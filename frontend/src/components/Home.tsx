@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import Recite from './Recite'
+import Credit from './Credit'
 
 type Props = {
   surahs: Surah[]
@@ -231,6 +232,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 })}</div>)}
           </>
         )}
+        <Credit />
       </div>
     </div>
   )

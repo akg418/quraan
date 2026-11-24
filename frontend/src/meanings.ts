@@ -42,14 +42,15 @@ export const TAFASIR = [
   { id: 94, name: 'البغوي' },
   { id: 93, name: 'الوسيط (طنطاوي)' },
 ]
-type Tafsir = { open: boolean; s: number; a: number; source: number; page: boolean } // page: the docked whole-page tafsir
+type Tafsir = { open: boolean; s: number; a: number; source: number; page: boolean; width: number } // width: the page-tafsir panel, dragged by its edge // page: the docked whole-page tafsir
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), page: load('tafsir.page', false) }
+let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), page: load('tafsir.page', false), width: load('tafsir.width', 420) }
 const subs = new Set<() => void>()
 const set = (p: Partial<Tafsir>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useTafsir = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export const openTafsir = (s: number, a: number) => set({ open: true, s, a })
 export const closeTafsir = () => set({ open: false })
+export const setTafsirWidth = (width: number, save = false) => { if (save) { try { localStorage.setItem('tafsir.width', String(Math.round(width))) } catch { /* blocked */ } } set({ width }) }
 export const setPageTafsir = (page: boolean) => { try { localStorage.setItem('tafsir.page', JSON.stringify(page)) } catch { /* blocked */ } set({ page }) }
 
 // a whole mushaf page of tafsir in one request: [{ key: "s:a", html }]

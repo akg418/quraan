@@ -20,7 +20,7 @@ import VerseMenu, { openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { setPageTafsir, useTafsir } from './meanings'
 import PageTafsir from './components/PageTafsir'
-import { openPlayer, pauseRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
+import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 
 const HEADER = 64
@@ -105,7 +105,7 @@ export default function App() {
   const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
   const [theme, setTheme] = useState<Theme>(() => store.get('theme', 'dark'))
-  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'book'))
+  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
   const [zoom, setZoom] = useState<number>(() => store.get('zoom', 1))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState(false)
@@ -123,8 +123,11 @@ export default function App() {
   const vp = useViewport()
   const tafsirState = useTafsir()
   // the page tafsir docks beside the mushaf on wide screens (the pages shrink to fit); on narrow ones it overlays
-  const dock = tafsirState.page && vp.w >= 1100 ? Math.round(Math.min(460, vp.w * 0.34)) : 0
+  const dock = tafsirState.page && vp.w >= 1100 ? Math.round(Math.max(300, Math.min(vp.w * 0.6, tafsirState.width))) : 0
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h)
+  // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
+  const roomy = (vp.w - dock - pageW) / 2 >= 170
+  const solidBars = mode === 'scroll' && !roomy
   useQuranCopy()
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
@@ -138,6 +141,14 @@ export default function App() {
   useEffect(() => store.set('zoom', zoom), [zoom])
   // close the font-size panel on any click outside it (without blocking scroll)
   const zoomRef = useRef<HTMLDivElement>(null)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!moreOpen) return
+    const away = (e: PointerEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [moreOpen])
   useEffect(() => {
     if (!zoomOpen) return
     const on = (e: PointerEvent) => { if (!zoomRef.current?.contains(e.target as Node)) setZoomOpen(false) }
@@ -244,6 +255,7 @@ export default function App() {
       return s && a && page ? { s, a, page } : null
     }
     let pressed = false // a long-press just opened a note: swallow the click that follows
+    let resumeAfter = false // a word interrupted the recitation
     const on = (e: MouseEvent) => {
       if (pressed) { pressed = false; e.preventDefault(); return }
       if (e.button !== 0 || e.defaultPrevented) return
@@ -261,8 +273,9 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
-      pauseRecitation()
-      playWord(s, a, p, el)
+      // a recitation in progress pauses for the tapped word, then carries on
+      if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
+      playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
     }
     // hovering a word fetches its recording so the tap plays instantly
     const hover = (e: PointerEvent) => {
@@ -346,39 +359,70 @@ export default function App() {
   const hasNext = currentId < MAX[route.kind]
 
   const btn = 'grid size-9 sm:size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink active:scale-95'
+  // big screens: header tools show a short label under the icon, so it's clear what each one does
+  const tool = 'lg:flex lg:h-12 lg:w-auto lg:min-w-11 lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:rounded-xl lg:px-1.5'
   const seg = (m: Mode) => `flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition sm:px-3 ${mode === m ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`
   const navBtn = 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
 
   return (
     <div className="flex h-full flex-col">
-      <header className={`relative z-30 grid shrink-0 ${mode === 'scroll' ? 'max-md:bg-bg/85 max-md:backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
-        {mode === 'scroll' && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent md:hidden" />}
+      <header className={`relative z-30 grid shrink-0 ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
+        {solidBars && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
         <div className="flex items-center">
-          <button className={btn} onClick={goHome} aria-label="الفهرس" title="الفهرس">
+          <button className={`${btn} ${tool}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
+          <span className="hidden text-[10px] leading-none lg:block">الفهرس</span>
           </button>
-          <button className={`${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(true)} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
+          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(true)} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
             <Icon d="M4 6h16M4 12h16M4 18h10" />
+          <span className="hidden text-[10px] leading-none lg:block">السور</span>
           </button>
-          <button className={`${btn} ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
+          <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
             <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
+          <span className="hidden text-[10px] leading-none lg:block">بحث</span>
           </button>
-          <button className={`${btn} ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
+          <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
             <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
+          <span className="hidden text-[10px] leading-none lg:block">تسميع</span>
           </button>
-          <button className={`${btn} ${tafsirState.page ? 'text-accent' : ''}`} onClick={() => setPageTafsir(!tafsirState.page)} aria-label="تفسير الصفحة" title="تفسير الصفحة">
+          <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.page ? 'text-accent' : ''}`} onClick={() => setPageTafsir(!tafsirState.page)} aria-label="تفسير الصفحة" title="تفسير الصفحة">
             <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
+          <span className="hidden text-[10px] leading-none lg:block">التفسير</span>
           </button>
-          <button className={`${btn} ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
+          <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
             <Icon d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z" />
+          <span className="hidden text-[10px] leading-none lg:block">استماع</span>
           </button>
-          <button className={`${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
+          <button className={`${tool} ${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
             <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+          <span className="hidden text-[10px] leading-none lg:block">علامة</span>
           </button>
+          {/* phones: the less-used tools fold into a menu so the header fits */}
+          <div className="relative sm:hidden" ref={moreRef}>
+            <button className={`${btn} ${moreOpen ? 'text-accent' : ''}`} onClick={() => setMoreOpen(o => !o)} aria-label="المزيد" aria-expanded={moreOpen}>
+              <Icon d="M5 12h.01M12 12h.01M19 12h.01" className="size-6" />
+            </button>
+            {moreOpen && (
+              <div role="menu" className="fade-in absolute top-11 right-0 z-50 w-56 rounded-2xl border border-line bg-bg-2/97 p-1.5 shadow-2xl backdrop-blur">
+                {([
+                  ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
+                  ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
+                  ['تفسير الصفحة', tafsirState.page, () => setPageTafsir(!tafsirState.page), 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
+                  ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
+                  [theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', false, toggleTheme, theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
+                ] as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
+                  <button key={label} role="menuitem" onClick={() => { setMoreOpen(false); fn() }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft ${on ? 'text-accent' : ''}`}>
+                    <Icon d={d} />{label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' ? 'title-halo md:pointer-events-none md:absolute md:top-[calc(100%-6px)] md:right-6 md:pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
-          <span className="font-quran text-lg leading-[1.5] whitespace-nowrap sm:text-2xl">{route.kind === 'surah' ? (curSurah ? `سورة ${curSurah.name}` : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>
+        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
+          <span className="q-trunc block max-w-full font-quran text-lg leading-[1.5] whitespace-nowrap max-[359px]:text-base sm:text-2xl">{route.kind === 'surah' ? (curSurah ? <><span className="max-[399px]:hidden">سورة </span>{curSurah.name}</> : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>{/* tiny phones: drop the word سورة so the name fits */}
           <span className="max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:text-xs">
             {route.kind === 'surah'
               ? (curJuz ? `الجزء ${toArabicDigits(curJuz.number)}` : '')
@@ -430,7 +474,7 @@ export default function App() {
               </>
             )}
           </div>
-          <button className={btn} onClick={toggleTheme} aria-label="تبديل الوضع">
+          <button className={`${btn} max-sm:hidden`} onClick={toggleTheme} aria-label="تبديل الوضع">
             {theme === 'dark'
               ? <Icon d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
               : <Icon d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />}
@@ -460,8 +504,8 @@ export default function App() {
       </main>
 
       {/* previous / next surah (or juz / hizb) */}
-      <footer className={`z-30 flex shrink-0 relative ${mode === 'scroll' ? 'max-md:bg-bg/85 max-md:backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8`} style={{ height: FOOTER }}>
-        {mode === 'scroll' && <div className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-linear-to-t from-bg/85 to-transparent md:hidden" />}
+      <footer className={`z-30 flex shrink-0 relative ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
+        {solidBars && <div className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-linear-to-t from-bg/85 to-transparent" />}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
@@ -495,7 +539,7 @@ export default function App() {
       )}
       <WordTip />
       {tafsirState.page && ready && (
-        <PageTafsir surahs={surahs} docked={dock > 0} width={dock || Math.min(440, Math.round(vp.w * 0.94))} top={HEADER} bottom={FOOTER}
+        <PageTafsir surahs={surahs} docked={dock > 0} width={dock || Math.round(Math.max(260, Math.min(vp.w - 16, tafsirState.width)))} maxWidth={dock ? vp.w * 0.6 : vp.w - 16} top={HEADER} bottom={FOOTER}
           pages={mode === 'book' && spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]}
           onGo={(vs, va, vp2) => go(vp2, true, { verse: { s: vs, a: va } })} />
       )}

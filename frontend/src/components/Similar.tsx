@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import Select from './Select'
+import Credit from './Credit'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean }
@@ -166,6 +167,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onHome, onOpenVe
             </article>
           ))}
         </div>
+        <Credit />
       </div>
       <button onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="لفوق" title="لفوق"
         className={`fixed bottom-6 left-6 z-30 grid size-11 place-items-center rounded-full border border-accent/40 bg-bg-2/95 text-accent shadow-xl backdrop-blur transition hover:bg-accent hover:text-bg ${showTop ? '' : 'pointer-events-none translate-y-4 opacity-0'}`}>
