@@ -1,0 +1,219 @@
+import { useLayoutEffect, useRef } from 'react'
+import type { PageData, Surah, VerseRef, Word } from '../api'
+import { inRange, toArabicDigits } from '../api'
+import { noteKey, useNotes } from '../notes'
+import { useFind, wordKey } from '../find'
+import { beforeFrom, useHifz } from '../hifz'
+import { usePlayer } from '../player'
+
+const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
+const BASE_FONT = 5.15 // cqw
+
+type Props = {
+  page?: PageData
+  surahs: Surah[]
+  side: 'single' | 'right' | 'left'
+  width: number
+  height: number
+  scope?: { first: VerseRef; last: VerseRef }
+  zoom?: number
+  autoHeight?: boolean // grow with content (scroll view at zoom > 100%)
+  hl?: VerseRef | null // verse to highlight (opened from search)
+}
+
+type Block = { type: 'surah'; surah: number } | { type: 'bismillah'; surah: number } | { type: 'text'; words: Word[] }
+// Merge consecutive mushaf lines into flowing paragraphs (used when text is enlarged).
+function groupLines(page: PageData): Block[] {
+  const out: Block[] = []
+  for (const l of page.lines) {
+    if (l.type === 'text') {
+      const last = out[out.length - 1]
+      if (last?.type === 'text') last.words = last.words.concat(l.words)
+      else out.push({ type: 'text', words: [...l.words] })
+    } else if (l.type === 'surah' || l.type === 'bismillah') out.push(l.type === 'surah' ? { type: 'surah', surah: l.surah } : { type: 'bismillah', surah: l.surah })
+  }
+  return out
+}
+
+export function pageSurahId(page?: PageData) {
+  const l = page?.lines.find(l => l.type === 'text')
+  return l && l.type === 'text' ? l.words[0].s : 1
+}
+
+// Verse-end marker. Clicking it opens the verse's note; a small pen badge shows when a note exists.
+function AyahMark({ n, dim, v, noted }: { n: string; dim: boolean; v: string; noted?: boolean }) {
+  return (
+    <span data-w={`﴿${n}﴾`} data-mark={v} title={noted ? 'عرض الملاحظة' : 'إضافة ملاحظة'} className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''}`} style={{ width: '1.15em', height: '1.15em' }}>
+      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full text-accent" aria-hidden>
+        <g fill="none" stroke="currentColor" strokeWidth="1.6">
+          <rect x="9" y="9" width="22" height="22" rx="1.5" />
+          <rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />
+          <circle cx="20" cy="20" r="10.5" strokeWidth="1" opacity=".55" />
+        </g>
+      </svg>
+      <span className="relative font-ui font-semibold text-accent select-none" style={{ fontSize: '0.36em', lineHeight: 1 }}>{n}</span>
+      {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
+    </span>
+  )
+}
+
+function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
+  return (
+    <div className={`relative flex w-full items-center justify-center ${dim ? 'opacity-30' : ''}`} style={{ height: '88%' }}>
+      <div className="absolute inset-x-[2%] inset-y-0 rounded-[0.4em] border border-accent/45 bg-accent-soft" />
+      <div className="absolute inset-x-[3.2%] inset-y-[14%] rounded-[0.3em] border border-accent/25" />
+      <span className="absolute right-[6%] text-accent/70" style={{ fontSize: '0.55em', lineHeight: 1 }}>❁</span>
+      <span className="absolute left-[6%] text-accent/70" style={{ fontSize: '0.55em', lineHeight: 1 }}>❁</span>
+      {/* Amiri Quran sits low in its box; lift it to the optical centre */}
+      <span data-w={`سورة ${surah?.name ?? ''}`} className="relative font-quran text-ink" style={{ fontSize: '0.88em', lineHeight: 1, transform: 'translateY(-0.2em)' }}>
+        سُورَةُ {surah?.name ?? ''}
+      </span>
+    </div>
+  )
+}
+
+export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
+  const linesRef = useRef<HTMLDivElement>(null)
+  const isShort = !!page && page.number <= 2
+  const reflow = zoom > 1.01 && !!page
+
+  // Shrink font if any line overflows its width (keeps exact 15-line layout).
+  useLayoutEffect(() => {
+    const box = linesRef.current
+    if (!box || !page || reflow) return
+    let cancelled = false
+    const base = BASE_FONT * (isShort ? 1.12 : 1)
+    const fit = () => {
+      if (cancelled) return
+      box.style.fontSize = `${base}cqw`
+      let ratio = 1
+      box.querySelectorAll<HTMLElement>('.q-line').forEach(el => {
+        ratio = Math.max(ratio, el.scrollWidth / el.clientWidth)
+      })
+      if (ratio > 1.001) box.style.fontSize = `${base / (ratio * 1.01)}cqw`
+    }
+    fit()
+    document.fonts?.ready.then(fit)
+    return () => { cancelled = true }
+  }, [page, width, isShort, reflow])
+
+  const surah = surahs.find(s => s.id === pageSurahId(page))
+  const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
+  const out = (v: VerseRef) => !!scope && !inRange(v, scope)
+  const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
+  const notes = useNotes()
+  const noted = new Set(notes.map(x => noteKey(x.s, x.a)))
+  const find = useFind()
+  const hifz = useHifz()
+  const rec = usePlayer().cur
+  const recite = (w: Word) => (rec && w.s === rec.s && w.a === rec.a ? 'q-recite' : '')
+  // test mode: hidden unless uncovered; mistake marks show while testing
+  const hz = (w: Word) => {
+    if (!hifz.test) return ''
+    const k = wordKey(w.s, w.a, w.p ?? 0)
+    const m = hifz.marks[k]
+    return `${hifz.revealed.has(k) || beforeFrom(w.s, w.a) ? '' : hifz.hint ? 'q-hidden q-hint' : 'q-hidden'} ${m ? (m.kind === 'mistake' ? 'q-err' : 'q-stuck') : ''}`
+  }
+  const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
+
+  return (
+    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+      style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
+      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col mushaf-frame rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
+        <div className="flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
+          <span className="font-quran text-ink/80" style={{ fontSize: '3.3cqw' }}>{surah?.name}</span>
+          <span>{page ? `الجزء ${toArabicDigits(page.juz)}` : ''}</span>
+        </div>
+        <div className="my-[1.8%] h-px bg-gradient-to-l from-transparent via-accent/40 to-transparent" />
+
+        {reflow && page ? (
+          <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner -mx-[3%] min-h-0 flex-1 overflow-y-auto px-[3%]'}`}
+            style={{ fontSize: `${BASE_FONT * zoom}cqw` }}>
+            {groupLines(page).map((b, i) =>
+              b.type === 'surah' ? (
+                <div key={i} data-surah-head={b.surah} className="my-[0.35em] flex items-center" style={{ height: '1.5em', fontSize: `${1 / Math.sqrt(zoom)}em` }}>
+                  <SurahHeader surah={surahs.find(s => s.id === b.surah)} dim={out({ s: b.surah, a: 1 })} />
+                </div>
+              ) : b.type === 'bismillah' ? (
+                <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}><span data-w={BISMILLAH}>{BISMILLAH}</span></p>
+              ) : (
+                <p key={i} className="reflow-p">
+                  {b.words.map((w, j) => w.e
+                    ? <span key={j}><AyahMark n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))} /> </span>
+                    : <span key={j}><span data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${found(w)} ${hz(w)} ${recite(w)}`}>{w.t}</span> </span>)}
+                </p>
+              ),
+            )}
+          </div>
+        ) : (
+        <div
+          ref={linesRef}
+          className={`flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
+          style={{ fontSize: `${BASE_FONT}cqw` }}
+        >
+          {!page &&
+            Array.from({ length: 15 }, (_, i) => (
+              <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />
+            ))}
+          {page?.lines.map((line, i) => {
+            const h = isShort ? undefined : `${100 / 15}%`
+            if (line.type === 'surah')
+              return (
+                <div key={i} data-surah-head={line.surah} className="flex items-center" style={{ height: h ?? '1.5em' }}>
+                  <SurahHeader surah={surahs.find(s => s.id === line.surah)} dim={out({ s: line.surah, a: 1 })} />
+                </div>
+              )
+            if (line.type === 'bismillah')
+              return (
+                <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h }}>
+                  <span data-w={BISMILLAH}>{BISMILLAH}</span>
+                </div>
+              )
+            if (line.type === 'empty') return <div key={i} style={{ height: h }} />
+            return (
+              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h }}>
+                {line.words.map((w, j) =>
+                  w.e ? <AyahMark key={j} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))} />
+                    : <span key={j} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${found(w)} ${hz(w)} ${recite(w)}`}>{w.t}</span>,
+                )}
+              </div>
+            )
+          })}
+        </div>
+        )}
+
+        <div className="mt-[1.5%] flex items-center justify-center gap-[2%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
+          <span className="h-px w-[12%] bg-gradient-to-l from-accent/50 to-transparent" />
+          <span className="font-ui tabular-nums">{page ? toArabicDigits(page.number) : ''}</span>
+          <span className="h-px w-[12%] bg-gradient-to-r from-accent/50 to-transparent" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Shown in a spread where a page falls outside the current surah/juz/hizb.
+export function CoverPage({ width, height, side, title, subtitle, end }: {
+  width: number; height: number; side: 'single' | 'right' | 'left'; title: string; subtitle: string; end?: boolean
+}) {
+  const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
+  return (
+    <div className={`mushaf-page relative overflow-hidden rounded-[18px] select-none ${spine}`} style={{ width, height }}>
+      <div className="absolute inset-[3.2%] flex flex-col items-center justify-center mushaf-frame rounded-[10px] text-center">
+        <svg viewBox="0 0 40 40" className="mb-[6%] w-[16%] text-accent/70" fill="none" stroke="currentColor" strokeWidth="1">
+          <rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />
+          <circle cx="20" cy="20" r="6" />
+        </svg>
+        {end ? (
+          <span className="font-quran text-accent/80" style={{ fontSize: '6cqw' }}>صَدَقَ ٱللَّهُ ٱلْعَظِيمُ</span>
+        ) : (
+          <>
+            <span className="font-quran text-ink" style={{ fontSize: '9cqw', lineHeight: 1.6 }}>{title}</span>
+            <span className="mt-[2%] font-ui text-muted" style={{ fontSize: '3cqw' }}>{subtitle}</span>
+          </>
+        )}
+        <div className="mt-[8%] h-px w-[40%] bg-gradient-to-l from-transparent via-accent/50 to-transparent" />
+      </div>
+    </div>
+  )
+}

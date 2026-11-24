@@ -1,0 +1,102 @@
+export type Word = { t: string; e: number; s: number; a: number; p?: number }
+export type Line =
+  | { type: 'text'; words: Word[] }
+  | { type: 'surah'; surah: number }
+  | { type: 'bismillah'; surah: number }
+  | { type: 'empty' }
+export type PageData = { number: number; juz: number; hizb: number; lines: Line[] }
+export type Surah = {
+  id: number; name: string; nameSimple: string; revelation: string
+  versesCount: number; bismillahPre: boolean; startPage: number; endPage: number
+}
+export type VerseRef = { s: number; a: number }
+export type Division = {
+  number: number; first: VerseRef; last: VerseRef; startPage: number; endPage: number; versesCount: number
+}
+export type ScopeKind = 'surah' | 'juz' | 'hizb'
+// What the reader is limited to: one surah, juz or hizb.
+export type Scope = { kind: ScopeKind; id: number; title: string; subtitle: string; start: number; end: number; first: VerseRef; last: VerseRef }
+
+export const cmpVerse = (x: VerseRef, y: VerseRef) => (x.s - y.s) || (x.a - y.a)
+export const inRange = (v: VerseRef, sc: { first: VerseRef; last: VerseRef }) =>
+  cmpVerse(v, sc.first) >= 0 && cmpVerse(v, sc.last) <= 0
+
+export function makeScope(kind: ScopeKind, id: number, surahs: Surah[], juz: Division[], hizb: Division[]): Scope | null {
+  if (kind === 'surah') {
+    const s = surahs.find(x => x.id === id)
+    return s ? { kind, id, title: `سورة ${s.name}`, subtitle: `${s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – ${toArabicDigits(s.versesCount)} آية`, start: s.startPage, end: s.endPage, first: { s: id, a: 1 }, last: { s: id, a: s.versesCount } } : null
+  }
+  const d = (kind === 'juz' ? juz : hizb).find(x => x.number === id)
+  if (!d) return null
+  const fs = surahs.find(x => x.id === d.first.s)
+  return { kind, id, title: `${kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(id)}`, subtitle: `من سورة ${fs?.name ?? ''} آية ${toArabicDigits(d.first.a)}`, start: d.startPage, end: d.endPage, first: d.first, last: d.last }
+}
+
+export const surahAtPage = (surahs: Surah[], page: number) => [...surahs].reverse().find(s => s.startPage <= page)
+
+export const TOTAL_PAGES = 604
+
+const cache = new Map<number, Promise<PageData>>()
+
+export function fetchPage(n: number): Promise<PageData> {
+  let p = cache.get(n)
+  if (!p) {
+    // ?v: bump when page data changes, so day-cached copies from older builds are skipped
+    p = fetch(`/api/pages/${n}?v=2`).then(r => {
+      if (!r.ok) throw new Error('page ' + n)
+      return r.json()
+    })
+    p.catch(() => cache.delete(n))
+    cache.set(n, p)
+  }
+  return p
+}
+
+export const fetchSurahs = (): Promise<Surah[]> => fetch('/api/surahs').then(r => r.json())
+export const fetchJuz = (): Promise<Division[]> => fetch('/api/juz').then(r => r.json())
+export const fetchHizb = (): Promise<Division[]> => fetch('/api/hizb').then(r => r.json())
+
+export const toArabicDigits = (n: number | string) =>
+  String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
+
+export const normalizeArabic = (s: string) =>
+  s.replace(/[ً-ٰٟۖ-ۭ]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim()
+
+// ---------- search engine ----------
+export type Variant = { w: string; n: number }
+export type TermStat = { term: string; kind: string; neg: boolean; total: number; verses: number; inResults: number; variants: Variant[] | null; senses?: Variant[] }
+export type Seg = { w: number; from: number; to: number }
+export type Hit = { s: number; a: number; p: number; words: string[]; hl: number[] | null; segs: Seg[] | null; n: number }
+export type SearchResult = {
+  query: string; terms: TermStat[]; verses: number; occurrences: number; surahs: number
+  dist: number[]; distOcc: number[]; hits: Hit[] | null; didYouMean?: Variant[]; tookUs: number
+}
+export type CountResult = {
+  query: string; needle: string; method: string; total: number; verses: number; surahs: number
+  dist: number[]; hits: { s: number; a: number; p: number; n: number; words: string[] }[] | null; tookUs: number
+}
+export type Stats = {
+  verses: number; words: number; uniqueWords: number; letters: number
+  letterFreq: { l: string; n: number }[]; topWords: Variant[]; longestWords: Variant[] | null; longestLen: number; topRoots: Variant[] | null; roots: number
+  longestVerse: { s: number; a: number; p: number; w: number }; tookUs: number
+}
+
+async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const r = await fetch(url, { signal })
+  const j = await r.json()
+  if (!r.ok) throw new Error(j.error || 'request failed')
+  return j
+}
+const qs = (o: Record<string, string | number | boolean | undefined>) =>
+  Object.entries(o).filter(([, v]) => v !== undefined && v !== '' && v !== false)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v === true ? '1' : String(v))}`).join('&')
+
+export const searchText = (p: { q: string; mode?: 'text' | 'words'; scope?: string; exact?: boolean; whole?: boolean; near?: number; ex?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+  getJSON<SearchResult>(`/api/search?${qs(p)}`, signal)
+export const countText = (p: { q: string; script: string; fold: boolean; scope?: string; sort?: string; offset?: number; limit?: number }, signal?: AbortSignal) =>
+  getJSON<CountResult>(`/api/count?${qs({ ...p, fold: p.fold ? '1' : '0' })}`, signal)
+export const fetchStats = (scope: string, signal?: AbortSignal) => getJSON<Stats>(`/api/stats?${qs({ scope, top: 40 })}`, signal)
+export const suggest = (q: string, signal?: AbortSignal, kind?: 'root') => getJSON<Variant[] | null>(`/api/suggest?${qs({ q, kind })}`, signal)
+
+export const formatTook = (us: number) => (us < 1000 ? `${toArabicDigits(us)} ميكروثانية` : `${toArabicDigits((us / 1000).toFixed(1))} مللي ثانية`)
