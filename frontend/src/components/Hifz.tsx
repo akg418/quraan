@@ -2,6 +2,7 @@ import type { Division, Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
+import Credit from './Credit'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -153,6 +154,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onHome, onOpen
             <button className="mx-1 text-accent hover:underline" onClick={() => { if (confirm('تمسح جدول المراجعة لكل الصفحات؟')) cards.forEach(c => forgetPage(c.page)) }}>امسح الجدول كله</button>.
           </p>
         )}
+        <Credit />
       </div>
     </div>
   )

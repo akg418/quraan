@@ -4,6 +4,7 @@ import Select from './Select'
 import type { CountResult, Division, SearchResult, Seg, Stats, Surah, Variant } from '../api'
 import { countText, fetchStats, formatTook, searchText, suggest, toArabicDigits } from '../api'
 import SurahChart from './SurahChart'
+import Credit from './Credit'
 
 type Tab = 'words' | 'count' | 'stats' | 'guide'
 type Props = {
@@ -625,6 +626,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onHome
             )}
           </>
         )}
+        <Credit />
       </div>
     </div>
   )

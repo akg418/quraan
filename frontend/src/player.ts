@@ -214,6 +214,8 @@ export function skip(dir: 1 | -1) {
   const n = dir > 0 ? nextRef(base) : prevRef(base)
   if (n) { if (cmp(n, st.from) < 0) set({ from: n }); if (cmp(n, st.to) > 0) set({ to: n }); start(n) }
 }
+// continue a recitation that was paused for a tapped word
+export const resumeRecitation = () => { if (!st.playing && st.cur && items.length && ctx) { ctx.resume(); set({ playing: true }) } }
 export const pauseRecitation = () => { if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) } }
 
 // ---- spoken-style command: "شغل الدوسري سورة البقرة من آية ١ لآية ٥" ----

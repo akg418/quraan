@@ -30,20 +30,21 @@ function stop() {
   lit = null
 }
 
-export async function playWord(s: number, a: number, p: number, el?: Element) {
+// onDone runs when this word finishes (or fails), not when another word replaces it
+export async function playWord(s: number, a: number, p: number, el?: Element, onDone?: () => void) {
   stop()
   const au = get(s, a, p)
   current = au
   lit = el ?? null
   lit?.classList.add('q-loading')
   au.currentTime = 0
-  au.onended = () => { if (current === au) stop() }
+  au.onended = () => { if (current === au) { stop(); onDone?.() } }
   try {
     await au.play()
     if (current !== au) return
     lit?.classList.replace('q-loading', 'q-playing')
   } catch (e) {
-    if (current === au) stop()
+    if (current === au) { stop(); onDone?.() }
     console.warn('recitation failed', e)
     if (el) { // show the failure instead of staying silent
       el.classList.add('q-error')

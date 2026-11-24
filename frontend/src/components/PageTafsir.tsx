@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
-import { TAFASIR, fetchPageTafsir, openTafsir, setPageTafsir, setTafsirSource, useTafsir } from '../meanings'
+import { TAFASIR, fetchPageTafsir, openTafsir, setPageTafsir, setTafsirSource, setTafsirWidth, useTafsir } from '../meanings'
 
 type Item = { key: string; html: string; page: number }
 
 // Tafsir of everything on the open page(s), docked beside the mushaf and following page turns.
-export default function PageTafsir({ pages, surahs, width, docked, top, bottom, onGo }: {
-  pages: number[]; surahs: Surah[]; width: number; docked: boolean; top: number; bottom: number; onGo: (s: number, a: number, p: number) => void
+export default function PageTafsir({ pages, surahs, width, maxWidth, docked, top, bottom, onGo }: {
+  pages: number[]; surahs: Surah[]; width: number; maxWidth: number; docked: boolean; top: number; bottom: number; onGo: (s: number, a: number, p: number) => void
 }) {
   const t = useTafsir()
   const [items, setItems] = useState<Item[] | null>(null)
@@ -23,10 +23,24 @@ export default function PageTafsir({ pages, surahs, width, docked, top, bottom, 
     return () => { live = false }
   }, [pk, t.source]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // drag the inner edge to resize (the panel sits on the left, so its width is the pointer's x)
+  const [dragging, setDragging] = useState(false)
+  const clamp = (w: number) => Math.max(docked ? 300 : 260, Math.min(maxWidth, w))
+  const onDown = (e: React.PointerEvent) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); setDragging(true) }
+  const onMove = (e: React.PointerEvent) => { if (dragging) setTafsirWidth(clamp(e.clientX)) }
+  const onUp = (e: React.PointerEvent) => { if (!dragging) return; setDragging(false); setTafsirWidth(clamp(e.clientX), true) }
+  const nudge = (e: React.KeyboardEvent) => { const d = e.key === 'ArrowRight' ? 20 : e.key === 'ArrowLeft' ? -20 : 0; if (d) { e.preventDefault(); setTafsirWidth(clamp(width + d), true) } }
+
   let lastSurah = 0
   return (
     <aside aria-label="تفسير الصفحة" style={docked ? { width, top, bottom } : { width, top: 0, bottom: 0 }}
       className={`tafsir-panel fixed left-0 flex flex-col border-line bg-bg-2/97 backdrop-blur ${docked ? 'z-[45] rounded-r-2xl border-y border-r' : 'z-[56] border-r shadow-2xl'}`}>
+      <div role="separator" aria-orientation="vertical" aria-label="غيّر عرض التفسير" tabIndex={0} title="اسحب لتكبير أو تصغير التفسير"
+        onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onKeyDown={nudge} onDoubleClick={() => setTafsirWidth(420, true)}
+        className={`group absolute inset-y-0 -right-2 z-10 flex w-4 cursor-col-resize touch-none items-center justify-center ${dragging ? '' : ''}`}>
+        <span className={`h-12 w-1 rounded-full transition ${dragging ? 'bg-accent' : 'bg-line group-hover:bg-accent/70'}`} />
+      </div>
+      {dragging && <div className="fixed inset-0 z-[70] cursor-col-resize" />}{/* keeps the cursor and stops text selection while dragging */}
       <div className="flex items-center gap-2 border-b border-line px-4 py-3">
         <svg viewBox="0 0 24 24" className="size-5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" /></svg>
         <div className="min-w-0 flex-1">
