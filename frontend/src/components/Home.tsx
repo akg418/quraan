@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
-import Recite from './Recite'
 import Credit from './Credit'
+import TopNav from './TopNav'
 
 type Props = {
   surahs: Surah[]
@@ -15,9 +15,6 @@ type Props = {
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
   onRemoveBookmark: (page: number) => void
   onSearch: (q: string) => void
-  onSimilar: () => void
-  onHifz: () => void
-  onOpenVerse: (s: number, a: number, p: number) => void
 }
 
 type Tab = 'surah' | 'juz' | 'hizb' | 'marks'
@@ -35,7 +32,7 @@ const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch, onSimilar, onHifz, onOpenVerse }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch }: Props) {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('surah')
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
@@ -109,72 +106,43 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   return (
     <div className="scroll-thin h-full overflow-y-auto">
       <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-8">
-        <div className="flex h-16 items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <Star className="size-8 text-sm">ق</Star>
-            <span className="font-semibold">المصحف</span>
-          </div>
-          <button onClick={onToggleTheme} aria-label="تبديل الوضع"
-            className="grid size-10 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d={theme === 'dark'
-                ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z'
-                : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} />
-            </svg>
-          </button>
-        </div>
+        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
-        <section className="pt-8 pb-8 text-center sm:pt-14">
-          <h1 className="font-quran text-5xl leading-[1.6] text-ink sm:text-7xl">القرآن الكريم</h1>
-          <p className="mt-4 text-sm text-muted sm:text-base">مصحف المدينة، ١١٤ سورة، ٣٠ جزءًا، ٦٠ حزبًا</p>
-
-          <div className="relative mx-auto mt-8 max-w-xl">
+        {/* the index opens straight onto the surahs: a filter box and "continue reading", then the list */}
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
+          <div className="relative min-w-0 flex-1">
             <svg viewBox="0 0 24 24" className="pointer-events-none absolute top-1/2 right-4 z-10 size-5 -translate-y-1/2 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
             </svg>
             <input
-              value={q} onChange={e => setQ(e.target.value)} autoFocus
-              placeholder="ابحث: الكهف، جزء ٣٠، حزب ١٠، صفحة ٥٠"
-              className="w-full rounded-2xl border border-line bg-bg-2/80 py-4 pr-12 pl-4 text-base shadow-lg shadow-black/10 outline-none backdrop-blur transition placeholder:text-muted focus:border-accent"
+              value={q} onChange={e => setQ(e.target.value)}
+              placeholder="روح لسورة أو جزء أو صفحة: الكهف، جزء ٣٠، صفحة ٥٠"
+              className="h-full w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-10 text-base outline-none transition placeholder:text-muted focus:border-accent"
             />
             {q && (
-              <button onClick={() => setQ('')} className="absolute top-1/2 left-3 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink" aria-label="مسح">
+              <button onClick={() => setQ('')} className="absolute top-1/2 left-2 grid size-8 -translate-y-1/2 place-items-center rounded-full text-muted hover:text-ink" aria-label="مسح">
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
             )}
           </div>
-
-          <div className="mx-auto mt-3 flex max-w-xl flex-wrap justify-center gap-2">
-            <button onClick={() => onSearch(q)} className="group flex items-center gap-2 rounded-full border border-line bg-bg-2/60 px-4 py-2 text-sm text-muted transition hover:border-accent/60 hover:text-ink">
-              <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h10M4 18h7" /><circle cx="17" cy="16" r="3" /><path d="M21 20l-1.8-1.8" /></svg>
-              {q ? <>ابحث عن «<span className="text-ink">{q}</span>» داخل نص القرآن</> : 'البحث المتقدم في نص القرآن وعدّ الكلمات والحروف'}
-            </button>
-            {!q && (
-              <button onClick={onSimilar} className="group flex items-center gap-2 rounded-full border border-line bg-bg-2/60 px-4 py-2 text-sm text-muted transition hover:border-accent/60 hover:text-ink">
-                <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h10M4 12h16M4 17h10" /><path d="M18 5l2 2-2 2" /></svg>
-                المتشابهات
-              </button>
-            )}
-            {!q && (
-              <button onClick={onHifz} className="group flex items-center gap-2 rounded-full border border-line bg-bg-2/60 px-4 py-2 text-sm text-muted transition hover:border-accent/60 hover:text-ink">
-                <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4" /></svg>
-                مراجعة الحفظ
-              </button>
-            )}
-          </div>
-
           {last && lastLabel && !q && (
             <button onClick={() => onOpen(last.kind, last.id, last.page, last.frac)}
-              className="group mx-auto mt-5 flex items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-3 text-right transition hover:border-accent">
+              className="group flex shrink-0 items-center gap-3 rounded-2xl border border-accent/30 bg-accent-soft px-4 py-2.5 text-right transition hover:border-accent">
               <svg viewBox="0 0 24 24" className="size-5 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-              <span>
-                <span className="block text-xs text-muted">تابع القراءة</span>
-                <span className="block text-sm"><span className="font-quran text-lg">{lastLabel}</span> – صفحة {toArabicDigits(last.page)}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[11px] text-muted">تابع القراءة</span>
+                <span className="block text-sm"><span className="font-quran text-base">{lastLabel}</span> – صفحة {toArabicDigits(last.page)}</span>
               </span>
               <svg viewBox="0 0 24 24" className="size-4 text-muted transition group-hover:-translate-x-1" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
             </button>
           )}
-        </section>
+        </div>
+        {q && (
+          <button onClick={() => onSearch(q)} className="mb-5 flex items-center gap-2 text-sm text-muted transition hover:text-accent">
+            <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /></svg>
+            ابحث عن «<span className="text-ink">{q}</span>» جوه نص القرآن
+          </button>
+        )}
 
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
@@ -200,7 +168,6 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           )
         ) : (
           <>
-            <Recite surahs={surahs} onOpenVerse={onOpenVerse} />
             <div className="mb-5 flex items-center justify-between">
               <div className="inline-grid grid-cols-4 rounded-xl bg-bg-2 p-1 text-sm">
                 {([['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب'], ['marks', 'العلامات']] as const).map(([k, label]) => (

@@ -3,6 +3,7 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import Select from './Select'
 import Credit from './Credit'
+import TopNav from './TopNav'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean }
@@ -36,7 +37,7 @@ function Text({ v, tone }: { v: SimVerse; tone: 'main' | 'other' }) {
 }
 
 // Mutashabihat: verses whose wording nearly matches another verse, with the differences marked.
-export default function Similar({ surahs, theme, onToggleTheme, onHome, onOpenVerse }: {
+export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   surahs: Surah[]
   theme: 'dark' | 'light'
   onToggleTheme: () => void
@@ -92,18 +93,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onHome, onOpenVe
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
       <div className="mx-auto max-w-4xl px-4 pb-16">
-        <div className="flex h-16 items-center justify-between">
-          <button onClick={onHome} className="flex items-center gap-1 rounded-full px-3 py-2 text-sm text-muted transition hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
-            الفهرس
-          </button>
-          <h1 className="font-medium">المتشابهات</h1>
-          <button onClick={onToggleTheme} aria-label="تبديل الوضع" className="grid size-10 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d={theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} />
-            </svg>
-          </button>
-        </div>
+        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className={`${card} mb-4 p-4 text-sm leading-relaxed text-ink/85`}>
           آيات ألفاظها متقاربة جدًا، وده من أكتر الحاجات اللي بتلخبط الحافظ. الكلمات الملوّنة هي <span className="sim-diff">مواضع الاختلاف</span> في الآية، و<span className="sim-diff-o">المقابل ليها</span> في الآية الشبيهة.

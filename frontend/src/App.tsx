@@ -12,6 +12,7 @@ import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
 import Similar from './components/Similar'
 import Hifz from './components/Hifz'
+import Features from './components/Features'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
@@ -50,6 +51,7 @@ function parseHash(): Route {
 const isSearchHash = () => location.hash.startsWith('#/search')
 const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
+const isFeaturesHash = () => location.hash.startsWith('#/features')
 
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -101,6 +103,7 @@ export default function App() {
   const [searching, setSearching] = useState(isSearchHash)
   const [similar, setSimilar] = useState(isSimilarHash)
   const [hifzPage, setHifzPage] = useState(isHifzHash)
+  const [features, setFeatures] = useState(isFeaturesHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
@@ -203,6 +206,7 @@ export default function App() {
       setSearching(isSearchHash())
       setSimilar(isSimilarHash())
       setHifzPage(isHifzHash())
+      setFeatures(isFeaturesHash())
       setRoute(r)
       const v = r?.v ? { s: r.id, a: r.v } : null
       setHl(v)
@@ -321,6 +325,8 @@ export default function App() {
   const closeNav = useCallback(() => setNavOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
 
+  if (features)
+    return <Features theme={theme} onToggleTheme={toggleTheme} />
   if (hifzPage)
     return <Hifz surahs={surahs} juz={juz} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
       onOpenPage={(p, test) => { setTest(test); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
@@ -336,8 +342,7 @@ export default function App() {
 
   if (!route)
     return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks} last={last} theme={theme}
-      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} onSimilar={() => { location.hash = '#/similar' }} onHifz={() => { location.hash = '#/hifz' }}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
