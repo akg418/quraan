@@ -187,7 +187,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
         <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />
         <div className="rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full"
           style={{ height: `${thumbPct}%`, top: `${m.ratio * (100 - thumbPct)}%` }}>
-          <div className={`rail-label pointer-events-none absolute top-1/2 left-full ml-3 -translate-y-1/2 ${show ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
+          <div className={`rail-label pointer-events-none absolute max-md:hidden top-1/2 left-full ml-3 -translate-y-1/2 ${show ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
             <div className="flex items-center gap-3 whitespace-nowrap rounded-xl border border-accent/35 bg-bg-2/95 py-1.5 pr-3 pl-4 shadow-xl backdrop-blur">
               <span className="font-quran text-lg leading-none text-ink">{s ? `سورة ${s.name}` : ''}</span>
               <span className="h-5 w-px bg-accent/30" />
