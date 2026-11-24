@@ -426,7 +426,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''} ${mode === 'scroll' && vp.w < 768 ? 'invisible' : ''}`}>{/* small screens in scroll view: no surah/page label over the text */}{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
+        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
           <span className="q-trunc block max-w-full font-quran text-lg leading-[1.5] whitespace-nowrap max-[359px]:text-base sm:text-2xl">{route.kind === 'surah' ? (curSurah ? <><span className="max-[399px]:hidden">سورة </span>{curSurah.name}</> : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>{/* tiny phones: drop the word سورة so the name fits */}
           <span className="max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:text-xs">
             {route.kind === 'surah'
