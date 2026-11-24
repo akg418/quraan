@@ -3,6 +3,8 @@ import { surahAtPage, toArabicDigits } from '../api'
 import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
 import Credit from './Credit'
+import TopNav from './TopNav'
+import Recite from './Recite'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -11,7 +13,7 @@ const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد',
 const shade = (c?: Card) => !c ? 'bg-line/40' : c.interval >= 30 ? 'bg-accent' : c.interval >= 10 ? 'bg-accent/75' : c.interval >= 4 ? 'bg-accent/50' : c.grade < 3 ? 'bg-[#e0626f]/70' : 'bg-accent/25'
 
 // Memorization review: what is due today, a map of all 604 pages, logged mistakes, and a random quiz.
-export default function Hifz({ surahs, juz, theme, onToggleTheme, onHome, onOpenPage, onOpenVerse }: {
+export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, onOpenVerse }: {
   surahs: Surah[]
   juz: Division[]
   theme: 'dark' | 'light'
@@ -41,18 +43,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onHome, onOpen
   return (
     <div className="scroll-thin h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl px-4 pb-16">
-        <div className="flex h-16 items-center justify-between">
-          <button onClick={onHome} className="flex items-center gap-1 rounded-full px-3 py-2 text-sm text-muted transition hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
-            الفهرس
-          </button>
-          <h1 className="font-medium">مراجعة الحفظ</h1>
-          <button onClick={onToggleTheme} aria-label="تبديل الوضع" className="grid size-10 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <path d={theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} />
-            </svg>
-          </button>
-        </div>
+        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {tile('صفحات بتراجعها', cards.length)}
@@ -124,6 +115,8 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onHome, onOpen
             ))}
           </div>
         </section>
+
+        <Recite surahs={surahs} onOpenVerse={onOpenVerse} />
 
         {/* mistakes */}
         <section className={card}>

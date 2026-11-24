@@ -1,0 +1,110 @@
+import Credit from './Credit'
+import TopNav from './TopNav'
+
+// Every feature in one place: what it does, how to use it, and where to find it.
+type F = { title: string; what: string; how: React.ReactNode; where: string; go?: { label: string; hash: string } }
+type Group = { name: string; d: string; items: F[] }
+
+const k = (t: string) => <kbd className="rounded-md border border-line bg-bg px-1.5 py-0.5 font-sans text-[11px]">{t}</kbd>
+const READ = '#/surah/2/2'
+
+const GROUPS: Group[] = [
+  {
+    name: 'القراءة', d: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14',
+    items: [
+      { title: 'افتح سورة أو جزء أو صفحة', what: 'المصحف بخط مصحف المدينة، صفحة بصفحة زي المطبوع.', how: <>من صفحة <b>المصحف</b> دوس على أي سورة، أو اكتب في الخانة اللي فوق: «الكهف»، «جزء ٣٠»، «صفحة ٥٠».</>, where: 'المصحف (الصفحة الرئيسية)', go: { label: 'افتح المصحف', hash: '#/' } },
+      { title: 'تمرير أو كتاب', what: 'تقرا الصفحات تحت بعض بالتمرير، أو صفحتين جنب بعض زي الكتاب وتقلّب بالسحب.', how: <>فوق على الشمال: {k('تمرير')} / {k('كتاب')}. في الكتاب اسحب طرف الصفحة أو استخدم الأسهم {k('←')} {k('→')}.</>, where: 'جوه المصحف، الشريط اللي فوق', go: { label: 'جرّب', hash: READ } },
+      { title: 'تكبير الخط', what: 'يكبّر الآيات ويعيد ترتيب السطور عشان القراءة تبقى مريحة.', how: <>زرار {k('أأ')} فوق، وحرّك الشريط.</>, where: 'جوه المصحف، الشريط اللي فوق' },
+      { title: 'انتقال سريع وعلامة حفظ', what: 'تروح لأي سورة أو جزء وانت بتقرا، وتحط علامة مكان ما وقفت (بتظهر شريطة بين الصفحتين).', how: <>زرار {k('السور')} يفتح القايمة، وزرار {k('علامة')} يحفظ الصفحة. «تابع القراءة» في الصفحة الرئيسية بيرجّعك لآخر مكان.</>, where: 'جوه المصحف، الشريط اللي فوق' },
+    ],
+  },
+  {
+    name: 'الاستماع', d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z',
+    items: [
+      { title: 'نطق أي كلمة', what: 'تسمع الكلمة لوحدها بنطق واضح.', how: 'دوس على الكلمة في المصحف. ولو فيه تلاوة شغالة، بتقف لحد ما الكلمة تخلص وبعدين تكمّل.', where: 'جوه المصحف', go: { label: 'جرّب', hash: READ } },
+      { title: 'تلاوة بصوت ٢٠ قارئ', what: 'العفاسي، الدوسري، الحصري، المنشاوي، عبد الباسط، وغيرهم. الآية اللي بتتقري بتنوّر والصفحة بتقلب لوحدها، والآيات ورا بعض من غير تقطيع.', how: <>زرار {k('استماع')}، واختار من آية لآية والقارئ، أو اكتب جملة: «الدوسري البقرة من ١ لـ ٥»، «جزء عم بصوت المنشاوي»، «آية الكرسي ٣ مرات».</>, where: 'جوه المصحف، الشريط اللي فوق', go: { label: 'جرّب', hash: READ } },
+      { title: 'استمع من آية معيّنة', what: 'تبدأ التلاوة من الآية اللي انت عندها لآخر السورة.', how: <>دوس على رقم الآية ← {k('استمع من هنا')}.</>, where: 'جوه المصحف' },
+    ],
+  },
+  {
+    name: 'التفسير والمعاني', d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5',
+    items: [
+      { title: 'تفسير الصفحة', what: 'تفسير كل آيات الصفحة جنب المصحف، وبيتغيّر مع تقليب الصفحات. ٧ تفاسير: الميسّر، السعدي، ابن كثير، الطبري، القرطبي، البغوي، الوسيط.', how: <>زرار {k('التفسير')} فوق. اسحب حافة اللوحة عشان تكبّرها أو تصغّرها.</>, where: 'جوه المصحف، الشريط اللي فوق', go: { label: 'جرّب', hash: READ } },
+      { title: 'تفسير آية ومعاني كلماتها', what: 'كل التفاسير لآية واحدة، ومعاني كلماتها الغريبة من ٤ كتب.', how: <>دوس على رقم الآية ← {k('التفسير ومعاني الكلمات')}.</>, where: 'جوه المصحف' },
+      { title: 'معنى الكلمة', what: 'معنى الكلمات الغريبة يظهر فوق الكلمة.', how: 'وقّف الماوس على الكلمة ثانية. (على الموبايل: من تفسير الآية.)', where: 'جوه المصحف' },
+    ],
+  },
+  {
+    name: 'البحث', d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5',
+    items: [
+      { title: 'بحث وانت بتقرا', what: 'يلاقي الكلمة في المصحف كله، ويوديك لأقرب نتيجة بعد مكانك، ويقولك قبلها كام وبعدها كام.', how: <>زرار {k('بحث')} أو {k('Ctrl/⌘ + F')}، و{k('Enter')} للنتيجة التالية.</>, where: 'جوه المصحف' },
+      { title: 'البحث المتقدم وعدّ الكلمات', what: 'كلمة ظهرت كام مرة، بكل أشكالها أو بالجذر، كلمتين في نفس الآية، عدّ الحروف، وإحصائيات لكل سورة.', how: <>من صفحة {k('البحث')}. فيها تبويب «الدليل» بيشرح كل خاصية بأمثلة تدوس عليها.</>, where: 'صفحة البحث', go: { label: 'افتح البحث', hash: '#/search' } },
+    ],
+  },
+  {
+    name: 'الحفظ والمراجعة', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4',
+    items: [
+      { title: 'اختبار الحفظ على الصفحة', what: 'الكلمات بتستخبى وانت تسمّع، وتكشف كلمة أو سطر أو آية، وتبدأ من الآية اللي عايزها. تعلّم الكلمة اللي غلطت فيها وتقيّم الصفحة.', how: <>زرار {k('تسميع')} فوق. {k('مسافة')} تكشف اللي بعده. دوس على كلمة ظاهرة مرة = خطأ، مرتين = تردد.</>, where: 'جوه المصحف، الشريط اللي فوق', go: { label: 'جرّب', hash: READ } },
+      { title: 'جدول المراجعة', what: 'كل صفحة قيّمتها بيتحدد لها ميعاد مراجعة (تكرار متباعد)، وخريطة للـ٦٠٤ صفحة بقوة حفظك، وقايمة أخطائك.', how: 'قيّم الصفحة بعد التسميع (نسيت / صعب / جيد / ممتاز)، وارجع للصفحة دي كل يوم.', where: 'صفحة الحفظ والمراجعة', go: { label: 'افتحها', hash: '#/hifz' } },
+      { title: 'أكمل الآية', what: 'تظهرلك آية وانت تسمّع اللي بعدها، من السور والآيات اللي تختارها، بالتسلسل أو عشوائي.', how: 'اختار السور ومن آية كام لكام، ودوس ابدأ. المسافة تكشف الآية وبعدين تكمّل.', where: 'صفحة الحفظ والمراجعة', go: { label: 'افتحها', hash: '#/hifz' } },
+    ],
+  },
+  {
+    name: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2',
+    items: [
+      { title: 'الآيات المتشابهة', what: 'الآيات اللي ألفاظها قريبة جدًا من بعض، وكلمات الاختلاف ملوّنة. ١٣٤٢ زوج في القرآن كله.', how: 'اختار السورة، أو «الأشد تشابهًا». حط علامة «وقفت هنا» على أي آية وارجعلها بعدين.', where: 'صفحة المتشابهات', go: { label: 'افتحها', hash: '#/similar' } },
+    ],
+  },
+  {
+    name: 'الملاحظات', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+    items: [
+      { title: 'ملاحظة على آية', what: 'تكتب ملاحظتك على أي آية، وعلامة صغيرة بتفضل جنب رقمها.', how: <>دوس على رقم الآية ← {k('ملاحظة')}، أو كليك يمين على الكلمة (ضغطة طويلة على الموبايل). كلها في {k('السور')} ← الملاحظات.</>, where: 'جوه المصحف' },
+    ],
+  },
+]
+
+export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+  return (
+    <div className="scroll-thin h-full overflow-y-auto">
+      <div className="mx-auto max-w-5xl px-4 pb-16 sm:px-8">
+        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold">كل اللي تقدر تعمله</h1>
+          <p className="mt-1.5 text-sm text-muted">كل ميزة: بتعمل إيه، تستخدمها إزاي، ومكانها فين.</p>
+          <div className="scroll-none mt-4 flex gap-2 overflow-x-auto">
+            {GROUPS.map(g => <a key={g.name} href={`#/features`} onClick={e => { e.preventDefault(); document.getElementById(`f-${g.name}`)?.scrollIntoView({ behavior: 'smooth' }) }}
+              className="shrink-0 rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:border-accent/50 hover:text-accent">{g.name}</a>)}
+          </div>
+        </header>
+
+        {GROUPS.map(g => (
+          <section key={g.name} id={`f-${g.name}`} className="mb-8 scroll-mt-28">
+            <h2 className="mb-3 flex items-center gap-2 font-medium">
+              <span className="grid size-8 place-items-center rounded-lg bg-accent-soft text-accent">
+                <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={g.d} /></svg>
+              </span>
+              {g.name}
+            </h2>
+            <div className="grid gap-3 md:grid-cols-2">
+              {g.items.map(f => (
+                <article key={f.title} className="flex flex-col rounded-2xl border border-line bg-bg-2/70 p-4">
+                  <h3 className="font-medium">{f.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-ink/85">{f.what}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted"><span className="text-accent">إزاي: </span>{f.how}</p>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs">
+                    <span className="text-muted">📍 {f.where}</span>
+                    {f.go && <a href={f.go.hash} className="shrink-0 rounded-full bg-accent px-3 py-1 font-medium text-bg transition hover:opacity-90">{f.go.label}</a>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+        ))}
+        <p className="rounded-2xl border border-line bg-bg-2/50 p-4 text-sm leading-relaxed text-muted">
+          🔒 علاماتك وملاحظاتك وجدول حفظك محفوظين في المتصفح ده بس، ومحدش غيرك يقدر يشوفهم. الموقع مجاني ومن غير تسجيل.
+        </p>
+        <Credit />
+      </div>
+    </div>
+  )
+}
