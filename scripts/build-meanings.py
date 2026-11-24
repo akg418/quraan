@@ -1,0 +1,58 @@
+"""Build backend/app/data/meanings.json from Quranpedia's غريب القرآن dump.
+
+Source: https://quranpedia.net/dumps/meanings.json.gz (free to use inside apps, no attribution required).
+Each entry's text is aligned to word positions in the verse (imlaei spelling, fuzzy), so the reader can
+show a word's meaning on hover. Usage: python3 scripts/build-meanings.py path/to/meanings.json
+"""
+import json, re, sys, os
+
+HARAKAT = re.compile('[ً-ْٰـ۟-ۭ]')
+def fold(w):
+    w = HARAKAT.sub('', w)
+    w = re.sub('[أإآٱ]', 'ا', w).replace('ى', 'ي').replace('ة', 'ه').replace('ؤ', 'و').replace('ئ', 'ي').replace('ء', '')
+    return re.sub(r'[^ء-ي]', '', w)
+def lev(a, b):
+    prev = list(range(len(b) + 1))
+    for i in range(1, len(a) + 1):
+        cur = [i]
+        for j in range(1, len(b) + 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] != b[j - 1])))
+        prev = cur
+    return prev[-1]
+def dist(t, w):  # tolerate a missing/extra alef or a leading و/ف/ب/ل
+    if t == w: return 0
+    d = lev(t, w)
+    for p in 'وفبل':
+        if w.startswith(p): d = min(d, lev(t, w[1:]) + 0.5)
+        if t.startswith(p): d = min(d, lev(t[1:], w) + 0.5)
+    return min(d, lev(t.replace('ا', ''), w.replace('ا', '')) + 0.5)
+
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+verses = {(v['s'], v['a']): [fold(w) for w in (v.get('i') or v['u'])] for v in json.load(open(os.path.join(root, 'backend/app/data/verses.json')))}
+data = json.load(open(sys.argv[1]))['data']
+ORDER = ['السراج في بيان غريب القرآن', 'كلمات القرآن', 'تذكرة الأريب في تفسير الغريب', 'التبيان في تفسير غريب القرآن']
+SHORT = ['السراج (الخضيري)', 'كلمات القرآن (مخلوف)', 'تذكرة الأريب (ابن الجوزي)', 'التبيان (ابن الهائم)']
+out, total, placed = {}, 0, 0
+for x in data:
+    F = verses.get((x['surah'], x['ayah']))
+    if not F: continue
+    rows = out.setdefault(f"{x['surah']}:{x['ayah']}", [])
+    for m in x['meanings']:
+        name = m['book_info']['name']
+        if name not in ORDER: continue
+        b = ORDER.index(name)
+        for e in m['words']:
+            meaning = re.sub(r'\s+', ' ', e['meaning']).strip()
+            toks = [t for t in (fold(t) for t in e['text'].split()) if t]
+            if not toks or not meaning: continue
+            total += 1
+            k, best, bp = len(toks), 1e9, 0
+            for p in range(0, max(1, len(F) - k + 1)):
+                d = sum(dist(toks[i], F[p + i]) for i in range(min(k, len(F) - p)))
+                if d < best: best, bp = d, p
+            ok = best <= max(1, 0.34 * sum(map(len, toks)) / 2)
+            placed += ok
+            # [first word position (1-based, 0 = not located), word count, book, word as written, meaning]
+            rows.append([bp + 1 if ok else 0, k if ok else 0, b, e['text'], meaning])
+json.dump({'books': SHORT, 'source': 'quranpedia.net', 'v': out}, open(os.path.join(root, 'backend/app/data/meanings.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+print(f'{placed}/{total} placed on words, {len(out)} verses')

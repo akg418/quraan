@@ -1,0 +1,508 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Division, ScopeKind, Surah } from './api'
+import type { Scope, VerseRef } from './api'
+import { TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
+import Book from './components/Book'
+import Home from './components/Home'
+import Search from './components/Search'
+import { playWord, preload } from './audio'
+import { openNote } from './notes'
+import Navigator from './components/Navigator'
+import NoteEditor from './components/NoteEditor'
+import FindBar from './components/FindBar'
+import Similar from './components/Similar'
+import Hifz from './components/Hifz'
+import HifzBar, { revealNext } from './components/HifzBar'
+import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
+import PlayerBar from './components/PlayerBar'
+import WordTip from './components/WordTip'
+import VerseMenu, { openVerseMenu } from './components/VerseMenu'
+import TafsirPanel from './components/TafsirPanel'
+import { setPageTafsir, useTafsir } from './meanings'
+import PageTafsir from './components/PageTafsir'
+import { openPlayer, pauseRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
+import ScrollView, { type Jump, type Pos } from './components/ScrollView'
+
+const HEADER = 64
+const FOOTER = 68
+const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
+type Mode = 'book' | 'scroll'
+type Theme = 'dark' | 'light'
+type Route = { kind: ScopeKind; id: number; page?: number; y?: number; v?: number } | null
+export type Mark = { page: number; frac?: number; kind: ScopeKind; id: number }
+
+const store = {
+  get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
+  set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } },
+}
+
+function parseHash(): Route {
+  const [path, query] = location.hash.split('?')
+  const m = path.match(/^#\/(surah|juz|hizb)\/(\d+)(?:\/(\d+))?/)
+  if (!m) return null
+  const kind = m[1] as ScopeKind
+  const id = parseInt(m[2], 10)
+  if (id < 1 || id > MAX[kind]) return null
+  const q = new URLSearchParams(query ?? '')
+  const num = (k: string) => (q.get(k) ? parseFloat(q.get(k)!) : undefined)
+  return { kind, id, page: m[3] ? parseInt(m[3], 10) : undefined, y: num('y'), v: num('v') }
+}
+const isSearchHash = () => location.hash.startsWith('#/search')
+const isSimilarHash = () => location.hash.startsWith('#/similar')
+const isHifzHash = () => location.hash.startsWith('#/hifz')
+
+function useViewport() {
+  const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
+  useEffect(() => {
+    const on = () => setV({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', on)
+    return () => window.removeEventListener('resize', on)
+  }, [])
+  return v
+}
+
+function layoutFor(mode: Mode, w: number, h: number) {
+  if (mode === 'scroll') {
+    const pageW = Math.floor(Math.min(w - 24, 720))
+    return { spread: false, pageW, pageH: Math.floor(pageW / (w < 640 ? 0.6 : 0.68)) }
+  }
+  const RATIO = 0.66
+  const availH = h - HEADER - FOOTER - 16
+  const spread = w >= 1000 && w / availH > 1.15
+  let pageH = availH
+  let pageW = pageH * RATIO
+  const maxW = spread ? (w - 64) / 2 : w - 20
+  if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : Math.min(availH, pageW / 0.52) }
+  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH) }
+}
+
+// Copy selected Quran text as clean words (spans carry their text in data-w).
+function useQuranCopy() {
+  useEffect(() => {
+    const on = (e: ClipboardEvent) => {
+      const sel = document.getSelection()
+      if (!sel || sel.isCollapsed) return
+      const nodes = [...document.querySelectorAll<HTMLElement>('[data-w]')].filter(n => sel.containsNode(n, true))
+      if (!nodes.length) return
+      e.clipboardData?.setData('text/plain', nodes.map(n => n.dataset.w).join(' '))
+      e.preventDefault()
+    }
+    document.addEventListener('copy', on)
+    return () => document.removeEventListener('copy', on)
+  }, [])
+}
+
+const Icon = ({ d, className = 'size-5' }: { d: string; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+)
+
+export default function App() {
+  const [route, setRoute] = useState<Route>(parseHash)
+  const [searching, setSearching] = useState(isSearchHash)
+  const [similar, setSimilar] = useState(isSimilarHash)
+  const [hifzPage, setHifzPage] = useState(isHifzHash)
+  const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
+  const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
+  const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
+  const [theme, setTheme] = useState<Theme>(() => store.get('theme', 'dark'))
+  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'book'))
+  const [zoom, setZoom] = useState<number>(() => store.get('zoom', 1))
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
+  const [findOpen, setFindOpen] = useState(false)
+  const hifz = useHifz()
+  const [surahs, setSurahs] = useState<Surah[]>([])
+  const player = usePlayer()
+  useEffect(() => setPlayerSurahs(surahs), [surahs])
+  const [juz, setJuz] = useState<Division[]>([])
+  const [hizb, setHizb] = useState<Division[]>([])
+  const [bookmarks, setBookmarks] = useState<Mark[]>(() =>
+    store.get<(Mark | number)[]>('bookmarks', []).map(b => (typeof b === 'number' ? { page: b, kind: 'surah', id: 0 } : b)))
+  const posRef = useRef<Pos | null>(null)
+  const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
+  const vp = useViewport()
+  const tafsirState = useTafsir()
+  // the page tafsir docks beside the mushaf on wide screens (the pages shrink to fit); on narrow ones it overlays
+  const dock = tafsirState.page && vp.w >= 1100 ? Math.round(Math.min(460, vp.w * 0.34)) : 0
+  const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h)
+  useQuranCopy()
+
+  useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0d10' : '#ece6d8')
+    store.set('theme', theme)
+  }, [theme])
+  useEffect(() => store.set('mode', mode), [mode])
+  useEffect(() => store.set('zoom', zoom), [zoom])
+  // close the font-size panel on any click outside it (without blocking scroll)
+  const zoomRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!zoomOpen) return
+    const on = (e: PointerEvent) => { if (!zoomRef.current?.contains(e.target as Node)) setZoomOpen(false) }
+    document.addEventListener('pointerdown', on)
+    return () => document.removeEventListener('pointerdown', on)
+  }, [zoomOpen])
+
+  // the opened surah/juz/hizb only decides where reading starts; pages flow across the whole mushaf
+  const target = useMemo(() => (route ? makeScope(route.kind, route.id, surahs, juz, hizb) : null), [route, surahs, juz, hizb])
+  const scope: Scope | null = useMemo(() => (target
+    ? { ...target, start: 1, end: TOTAL_PAGES, first: { s: 1, a: 1 }, last: { s: 114, a: 6 } }
+    : null), [target])
+
+  const go = useCallback((p: number, smooth = false, at: { surah?: number; frac?: number; verse?: VerseRef } = {}) => {
+    setPage(p)
+    setJump(j => ({ page: p, smooth, n: j.n + 1, ...at }))
+  }, [])
+
+  // recitation: keep the verse being recited on screen (turn the page when it moves on)
+  useEffect(() => {
+    const v = player.cur
+    if (!v || !route) return
+    const el = document.querySelector(`.mushaf-page .q-word[data-v="${v.s}:${v.a}"]`)
+    if (el) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return }
+    const ctl = new AbortController()
+    fetch(`/api/verse?s=${v.s}&a=${v.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => d?.verse && go(d.verse.p, true, { verse: v })).catch(() => {})
+    return () => ctl.abort()
+  }, [player.cur, route, go])
+
+  // opened without a page → start of the chosen surah/juz/hizb
+  useEffect(() => {
+    if (target && (page < 1 || page > TOTAL_PAGES)) go(target.start, false, { surah: target.kind === 'surah' ? target.id : undefined })
+  }, [target, page, go])
+
+  // which surah/juz/hizb the reader is in now (follows the visible page)
+  const viewPage = spread ? Math.min(TOTAL_PAGES, (page % 2 === 0 ? page - 1 : page) + 1) : page
+  const currentId = !route ? 0
+    : route.kind === 'surah' ? surahAtPage(surahs, viewPage)?.id ?? route.id
+    : [...(route.kind === 'juz' ? juz : hizb)].reverse().find(d => d.startPage <= viewPage)?.number ?? route.id
+
+  useEffect(() => {
+    if (!route || page < 1 || page > TOTAL_PAGES) return
+    const l = { kind: route.kind, id: currentId, page, frac: posRef.current?.page === page ? posRef.current.frac : undefined }
+    store.set('last', l)
+    setLast(l)
+    history.replaceState(null, '', `#/${route.kind}/${currentId}/${page}`)
+  }, [page, route, currentId])
+
+  useEffect(() => {
+    const on = () => {
+      const r = parseHash()
+      setSearching(isSearchHash())
+      setSimilar(isSimilarHash())
+      setHifzPage(isHifzHash())
+      setRoute(r)
+      const v = r?.v ? { s: r.id, a: r.v } : null
+      setHl(v)
+      if (r) go(r.page ?? 0, false, { frac: r.y, verse: v ?? undefined })
+    }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [go])
+
+  const open = (kind: ScopeKind, id: number, p?: number, frac?: number) => {
+    location.hash = `#/${kind}/${id}${p ? `/${p}` : ''}${p && frac != null ? `?y=${frac.toFixed(4)}` : ''}`
+  }
+  const goHome = () => {
+    // remember the exact scroll spot for "continue reading"
+    if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
+    location.hash = '#/'
+  }
+  const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'))
+  const switchMode = (m: Mode) => { setMode(m); setJump(j => ({ page, smooth: false, n: j.n + 1 })) }
+
+  const unitOf = (p: number) => (spread ? Math.floor((p - 1) / 2) : p - 1)
+  const step = spread ? 2 : 1
+  const atStart = !scope || unitOf(page) <= unitOf(scope.start)
+  const atEnd = !scope || unitOf(page) >= unitOf(scope.end)
+  const next = useCallback(() => { if (!atEnd && scope) go(Math.min(scope.end, page + step), true) }, [atEnd, scope, go, page, step])
+  const prev = useCallback(() => { if (!atStart && scope) go(Math.max(scope.start, page - step), true) }, [atStart, scope, go, page, step])
+
+  useEffect(() => {
+    if (!route) return
+    const on = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindOpen(true); return } // our search, not the browser's
+      const el = e.target as HTMLElement
+      if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
+      if (document.querySelector('[role="dialog"]')) return // note editor / quick-nav panel handle their own keys
+      if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
+      if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
+      if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
+      if (e.key === 'Escape') goHome()
+    }
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [next, prev, route, mode])
+
+  // tap a word → hear it recited (skipped when the click ends a text selection or a page drag)
+  useEffect(() => {
+    // the verse a word / marker belongs to, plus the page it is on
+    const target = (el: HTMLElement) => {
+      const [s, a] = (el.dataset.v ?? el.dataset.mark ?? '').split(':').map(Number)
+      const page = Number((el.closest('[data-pg]') as HTMLElement | null)?.dataset.pg)
+      return s && a && page ? { s, a, page } : null
+    }
+    let pressed = false // a long-press just opened a note: swallow the click that follows
+    const on = (e: MouseEvent) => {
+      if (pressed) { pressed = false; e.preventDefault(); return }
+      if (e.button !== 0 || e.defaultPrevented) return
+      const mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
+      if (mark) { const t = target(mark); if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
+      const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
+      if (!el || document.querySelector('.book.turning')) return
+      const sel = window.getSelection()
+      if (sel && !sel.isCollapsed && sel.toString().trim()) return
+      const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
+      const p = Number(el.dataset.p)
+      if (!(s && a && p)) return
+      if (getHifz().test) { // memorization test: uncover a hidden word, or mark a visible one
+        if (el.classList.contains('q-hidden')) reveal([`${s}:${a}:${p}`])
+        else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
+        return
+      }
+      pauseRecitation()
+      playWord(s, a, p, el)
+    }
+    // hovering a word fetches its recording so the tap plays instantly
+    const hover = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
+      if (!el) return
+      const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
+      if (s && a) preload(s, a, Number(el.dataset.p))
+    }
+    // right-click a word → note on its verse
+    const menu = (e: MouseEvent) => {
+      const el = (e.target as Element).closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
+      const t = el && target(el)
+      if (!t || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
+      e.preventDefault()
+      openNote(t)
+    }
+    // touch: long-press a word → note (iOS has no contextmenu event)
+    let timer = 0, start: { x: number; y: number } | null = null
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
+      if (!el) return
+      start = { x: e.clientX, y: e.clientY }
+      timer = window.setTimeout(() => { const t = target(el); if (t) { pressed = true; openNote(t) } }, 550)
+    }
+    const move = (e: PointerEvent) => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) { clearTimeout(timer); start = null } }
+    const up = () => { clearTimeout(timer); start = null }
+    document.addEventListener('click', on, true)
+    document.addEventListener('pointerover', hover)
+    document.addEventListener('contextmenu', menu)
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('pointermove', move)
+    document.addEventListener('pointerup', up)
+    document.addEventListener('pointercancel', up)
+    return () => {
+      document.removeEventListener('click', on, true); document.removeEventListener('pointerover', hover)
+      document.removeEventListener('contextmenu', menu); document.removeEventListener('pointerdown', down)
+      document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up)
+    }
+  }, [])
+
+  const closeNav = useCallback(() => setNavOpen(false), [])
+  const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
+
+  if (hifzPage)
+    return <Hifz surahs={surahs} juz={juz} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
+      onOpenPage={(p, test) => { setTest(test); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  if (similar)
+    return <Similar surahs={surahs} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  if (searching)
+    return <Search surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  if (!route)
+    return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks} last={last} theme={theme}
+      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} onSimilar={() => { location.hash = '#/similar' }} onHifz={() => { location.hash = '#/hifz' }}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
+  const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
+  const curSurah = surahAtPage(surahs, viewPage)
+  const curJuz = [...juz].reverse().find(j => j.startPage <= displayPage)
+  // in scroll mode the mark keeps the exact scroll spot; in book mode the visible page
+  const markPage = mode === 'scroll' && posRef.current ? posRef.current.page : displayPage
+  const marked = bookmarks.some(b => b.page === markPage)
+  const toggleMark = () => {
+    if (marked) return saveMarks(bookmarks.filter(b => b.page !== markPage))
+    const frac = mode === 'scroll' && posRef.current ? posRef.current.frac : undefined
+    saveMarks([...bookmarks, { page: markPage, frac, kind: route.kind, id: currentId }].sort((a, b) => a.page - b.page))
+  }
+
+  const label = (kind: ScopeKind, id: number) =>
+    kind === 'surah' ? surahs.find(s => s.id === id)?.name ?? '' : `${kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(id)}`
+  const kindWord = route.kind === 'surah' ? 'السورة' : route.kind === 'juz' ? 'الجزء' : 'الحزب'
+  const hasPrev = currentId > 1
+  const hasNext = currentId < MAX[route.kind]
+
+  const btn = 'grid size-9 sm:size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink active:scale-95'
+  const seg = (m: Mode) => `flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition sm:px-3 ${mode === m ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`
+  const navBtn = 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className={`relative z-30 grid shrink-0 ${mode === 'scroll' ? 'max-md:bg-bg/85 max-md:backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
+        {mode === 'scroll' && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent md:hidden" />}
+        <div className="flex items-center">
+          <button className={btn} onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
+          </button>
+          <button className={`${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(true)} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
+            <Icon d="M4 6h16M4 12h16M4 18h10" />
+          </button>
+          <button className={`${btn} ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
+            <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
+          </button>
+          <button className={`${btn} ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
+            <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
+          </button>
+          <button className={`${btn} ${tafsirState.page ? 'text-accent' : ''}`} onClick={() => setPageTafsir(!tafsirState.page)} aria-label="تفسير الصفحة" title="تفسير الصفحة">
+            <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
+          </button>
+          <button className={`${btn} ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
+            <Icon d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z" />
+          </button>
+          <button className={`${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
+            <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
+          </button>
+        </div>
+
+        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' ? 'title-halo md:pointer-events-none md:absolute md:top-[calc(100%-6px)] md:right-6 md:pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
+          <span className="font-quran text-lg leading-[1.5] whitespace-nowrap sm:text-2xl">{route.kind === 'surah' ? (curSurah ? `سورة ${curSurah.name}` : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>
+          <span className="max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:text-xs">
+            {route.kind === 'surah'
+              ? (curJuz ? `الجزء ${toArabicDigits(curJuz.number)}` : '')
+              : (curSurah ? `سورة ${curSurah.name}` : '')} – صفحة {toArabicDigits(displayPage || '')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1 justify-self-end">
+          <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5">
+            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب">
+              <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
+              <span className="hidden sm:inline">كتاب</span>
+            </button>
+            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية">
+              <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
+              <span className="hidden sm:inline">تمرير</span>
+            </button>
+          </div>
+          <div className="relative" ref={zoomRef}>
+            <button className={`${btn} ${zoomOpen || zoom > 1.01 ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="حجم الخط" title="حجم الخط">
+              <span className="font-quran text-lg leading-none">أ<span className="text-xs">أ</span></span>
+            </button>
+            {zoomOpen && (
+              <>
+                <div className="fade-in absolute top-12 left-0 z-50 w-72 rounded-2xl border border-line bg-bg-2/95 p-4 shadow-2xl backdrop-blur">
+                  <div className="mb-3 flex items-center justify-between text-sm">
+                    <span className="font-medium">حجم الخط</span>
+                    <span className="tabular-nums text-accent">{toArabicDigits(Math.round(zoom * 100))}٪</span>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:border-accent hover:text-ink"
+                      onClick={() => setZoom(z => Math.max(1, Math.round((z - 0.1) * 10) / 10))} aria-label="تصغير">
+                      <span className="font-quran text-sm">أ</span>
+                    </button>
+                    <input type="range" min={100} max={200} step={10} value={Math.round(zoom * 100)} dir="ltr"
+                      onChange={e => setZoom(parseInt(e.target.value, 10) / 100)} className="page-range w-full" aria-label="حجم الخط" />
+                    <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:border-accent hover:text-ink"
+                      onClick={() => setZoom(z => Math.min(2, Math.round((z + 0.1) * 10) / 10))} aria-label="تكبير">
+                      <span className="font-quran text-xl">أ</span>
+                    </button>
+                  </div>
+                  <p className="mt-3 text-[11px] leading-relaxed text-muted">
+                    {zoom > 1.01 ? 'عند التكبير يُعاد ترتيب السطور لتسهيل القراءة.' : 'الحجم الأصلي يعرض الصفحة بترتيب سطور المصحف.'}
+                  </p>
+                  {zoom > 1.01 && (
+                    <button onClick={() => setZoom(1)} className="mt-2 text-xs text-accent hover:underline">العودة للحجم الأصلي</button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          <button className={btn} onClick={toggleTheme} aria-label="تبديل الوضع">
+            {theme === 'dark'
+              ? <Icon d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+              : <Icon d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />}
+          </button>
+        </div>
+      </header>
+
+      {/* in scroll view the pages run under the header/footer, which fade out instead of cutting them */}
+      <main className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
+        style={{ ...(mode === 'scroll' ? { marginTop: -HEADER, marginBottom: -FOOTER } : {}), marginLeft: dock }}>
+        {ready && scope && mode === 'book' && (
+          <>
+            <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية"
+              className="absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:left-6">
+              <Icon d="M15 6l-6 6 6 6" className="size-6" />
+            </button>
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={bookmarks.map(b => b.page)} onPageChange={setPage} />
+            <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة"
+              className="absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:right-6">
+              <Icon d="M9 6l6 6-6 6" className="size-6" />
+            </button>
+          </>
+        )}
+        {ready && scope && mode === 'scroll' && (
+          <ScrollView padTop={HEADER} padBottom={FOOTER} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+        )}
+      </main>
+
+      {/* previous / next surah (or juz / hizb) */}
+      <footer className={`z-30 flex shrink-0 relative ${mode === 'scroll' ? 'max-md:bg-bg/85 max-md:backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8`} style={{ height: FOOTER }}>
+        {mode === 'scroll' && <div className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-linear-to-t from-bg/85 to-transparent md:hidden" />}
+        <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
+          <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
+          <span className="min-w-0 text-right leading-tight">
+            <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>
+            <span className="block q-trunc font-quran text-base">{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
+          </span>
+        </button>
+        <button className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)}>
+          <span className="min-w-0 text-left leading-tight">
+            <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>
+            <span className="block q-trunc font-quran text-base">{hasNext ? label(route.kind, currentId + 1) : ''}</span>
+          </span>
+          <Icon d="M15 6l-6 6 6 6" className="size-4 shrink-0 text-muted transition group-hover:-translate-x-0.5" />
+        </button>
+      </footer>
+
+      {navOpen && (
+        <Navigator surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
+          onSurah={id => { setNavOpen(false); open('surah', id) }}
+          onJuz={n => { setNavOpen(false); open('juz', n) }}
+          onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+      )}
+      {findOpen && (
+        <FindBar surahs={surahs} top={HEADER + 6} onClose={() => setFindOpen(false)}
+          here={mode === 'scroll' && posRef.current ? posRef.current.page : displayPage}
+          onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })} />
+      )}
+      {hifz.test && ready && (
+        <HifzBar bottom={12} surahs={surahs}
+          pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
+      )}
+      <WordTip />
+      {tafsirState.page && ready && (
+        <PageTafsir surahs={surahs} docked={dock > 0} width={dock || Math.min(440, Math.round(vp.w * 0.94))} top={HEADER} bottom={FOOTER}
+          pages={mode === 'book' && spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]}
+          onGo={(vs, va, vp2) => go(vp2, true, { verse: { s: vs, a: va } })} />
+      )}
+      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} />
+      {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
+      {player.open && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
+      <NoteEditor surahs={surahs} />
+    </div>
+  )
+}

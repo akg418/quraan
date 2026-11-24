@@ -1,0 +1,379 @@
+// Package app is the HTTP API: embedded Quran data, the search index, and every /api route.
+// Used by the local server (backend/main.go) and the Vercel function (api/index.go).
+package app
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"hash/fnv"
+	"time"
+
+	"encoding/json"
+	"log"
+	"math/rand/v2"
+	"net/http"
+	"quraan/backend/search"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+)
+
+//go:embed data/pages.json data/surahs.json data/divisions.json data/verses.json data/meanings.json
+var dataFS embed.FS
+
+type Word struct {
+	T string `json:"t"`
+	E int    `json:"e"`
+	S int    `json:"s"`
+	A int    `json:"a"`
+	P int    `json:"p,omitempty"` // 1-based position of the word in its verse (names its word-audio file)
+}
+
+type Line struct {
+	Type  string `json:"type"`
+	Surah int    `json:"surah,omitempty"`
+	Words []Word `json:"words,omitempty"`
+}
+
+type Page struct {
+	Number int    `json:"number"`
+	Juz    int    `json:"juz"`
+	Hizb   int    `json:"hizb"`
+	Lines  []Line `json:"lines"`
+}
+
+type Surah struct {
+	ID           int    `json:"id"`
+	Name         string `json:"name"`
+	NameSimple   string `json:"nameSimple"`
+	Revelation   string `json:"revelation"`
+	VersesCount  int    `json:"versesCount"`
+	BismillahPre bool   `json:"bismillahPre"`
+	StartPage    int    `json:"startPage"`
+	EndPage      int    `json:"endPage"`
+}
+
+type VerseRef struct {
+	S int `json:"s"`
+	A int `json:"a"`
+}
+
+// Division is a juz or hizb: a contiguous verse range.
+type Division struct {
+	Number      int      `json:"number"`
+	First       VerseRef `json:"first"`
+	Last        VerseRef `json:"last"`
+	StartPage   int      `json:"startPage"`
+	EndPage     int      `json:"endPage"`
+	VersesCount int      `json:"versesCount"`
+}
+
+var (
+	pages  []Page
+	surahs []Surah
+	divs   struct {
+		Juz  []Division `json:"juz"`
+		Hizb []Division `json:"hizb"`
+	}
+)
+
+func load() {
+	mustDecode("data/pages.json", &pages)
+	mustDecode("data/surahs.json", &surahs)
+	mustDecode("data/divisions.json", &divs)
+	// number each word within its verse; verses can span pages, so count across the whole mushaf
+	pos := map[[2]int]int{}
+	for pi := range pages {
+		for li := range pages[pi].Lines {
+			ws := pages[pi].Lines[li].Words
+			for wi := range ws {
+				if ws[wi].E == 0 {
+					k := [2]int{ws[wi].S, ws[wi].A}
+					pos[k]++
+					ws[wi].P = pos[k]
+				}
+			}
+		}
+	}
+	var verses []search.Verse
+	mustDecode("data/verses.json", &verses)
+	start := time.Now()
+	idx = search.New(verses)
+	log.Printf("search index built in %v", time.Since(start))
+}
+
+var idx *search.Index
+
+// word meanings (غريب القرآن, from quranpedia.net), decoded on first request
+var meanings struct {
+	once  sync.Once
+	Books []string                   `json:"books"`
+	V     map[string]json.RawMessage `json:"v"` // "s:a" → [[pos, len, book, text, meaning], ...]
+}
+
+func intParam(r *http.Request, k string, d int) int {
+	if v, err := strconv.Atoi(r.URL.Query().Get(k)); err == nil {
+		return v
+	}
+	return d
+}
+
+// timed wraps a result with how long the engine took, in microseconds.
+func timed[T any](start time.Time, v T) map[string]any {
+	b, _ := json.Marshal(v)
+	var m map[string]any
+	json.Unmarshal(b, &m)
+	m["tookUs"] = time.Since(start).Microseconds()
+	return m
+}
+
+func mustDecode(path string, v any) {
+	b, err := dataFS.ReadFile(path)
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := json.Unmarshal(b, v); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+// etagged buffers each 200 response and tags it with a hash of its body. Browsers revalidate every
+// time ("no-cache") and get a bodiless 304 when nothing changed, so updates reach readers immediately
+// instead of a day-long cached copy (which once hid newly added word positions).
+func etagged(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rec := &bufWriter{h: http.Header{}, code: 200}
+		next.ServeHTTP(rec, r)
+		for k, v := range rec.h {
+			w.Header()[k] = v
+		}
+		if rec.code == 200 && r.Method == http.MethodGet && rec.h.Get("Cache-Control") != "no-store" {
+			sum := fnv.New64a()
+			sum.Write(rec.buf.Bytes())
+			etag := fmt.Sprintf(`"%x"`, sum.Sum64())
+			w.Header().Set("ETag", etag)
+			w.Header().Set("Cache-Control", "no-cache")
+			if r.Header.Get("If-None-Match") == etag {
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+		}
+		w.WriteHeader(rec.code)
+		w.Write(rec.buf.Bytes())
+	})
+}
+
+type bufWriter struct {
+	h    http.Header
+	code int
+	buf  bytes.Buffer
+}
+
+func (b *bufWriter) Header() http.Header         { return b.h }
+func (b *bufWriter) WriteHeader(c int)           { b.code = c }
+func (b *bufWriter) Write(p []byte) (int, error) { return b.buf.Write(p) }
+
+func cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var (
+	once    sync.Once
+	handler http.Handler
+)
+
+// Handler returns the API. Data loads and the index builds on first use (once per instance),
+// so a serverless cold start pays it on its first request only.
+func Handler() http.Handler {
+	once.Do(func() { handler = build() })
+	return handler
+}
+
+// Stats reports what was loaded, for the startup log.
+func Stats() (nPages, nSurahs int) { Handler(); return len(pages), len(surahs) }
+
+func build() http.Handler {
+	load()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"ok": true, "pages": len(pages)})
+	})
+	mux.HandleFunc("GET /api/surahs", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, surahs)
+	})
+	mux.HandleFunc("GET /api/juz", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, divs.Juz)
+	})
+	mux.HandleFunc("GET /api/hizb", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, divs.Hizb)
+	})
+	mux.HandleFunc("GET /api/pages/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 1 || n > len(pages) {
+			writeJSON(w, 404, map[string]string{"error": "page not found"})
+			return
+		}
+		writeJSON(w, 200, pages[n-1])
+	})
+
+	// meanings of the words on a page: {books, v: {"s:a": [[pos, len, book, text, meaning]...]}}
+	mux.HandleFunc("GET /api/meanings/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 1 || n > len(pages) {
+			writeJSON(w, 404, map[string]string{"error": "page not found"})
+			return
+		}
+		meanings.once.Do(func() { mustDecode("data/meanings.json", &meanings) })
+		v := map[string]json.RawMessage{}
+		for _, l := range pages[n-1].Lines {
+			for _, wd := range l.Words {
+				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
+				if m, ok := meanings.V[k]; ok {
+					v[k] = m
+				}
+			}
+		}
+		writeJSON(w, 200, map[string]any{"books": meanings.Books, "v": v})
+	})
+	// revision quiz: a random verse in scope (or on the given pages) and the verse after it
+	mux.HandleFunc("GET /api/quiz", func(w http.ResponseWriter, r *http.Request) {
+		sc, err := idx.ParseScope(r.URL.Query().Get("scope"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		onPage := map[int]bool{}
+		for _, p := range strings.Split(r.URL.Query().Get("pages"), ",") {
+			if n, err := strconv.Atoi(p); err == nil {
+				onPage[n] = true
+			}
+		}
+		var pool []int // a verse qualifies if it has a next verse in the same surah
+		for v := sc.Lo; v < sc.Hi && v+1 < len(idx.Verses); v++ {
+			if idx.Verses[v+1].S == idx.Verses[v].S && (len(onPage) == 0 || onPage[idx.Verses[v].P]) {
+				pool = append(pool, v)
+			}
+		}
+		if len(pool) == 0 {
+			writeJSON(w, 404, map[string]string{"error": "no verses in scope"})
+			return
+		}
+		v := pool[rand.IntN(len(pool))]
+		show := func(i int) map[string]any {
+			vv := idx.Verses[i]
+			return map[string]any{"s": vv.S, "a": vv.A, "p": vv.P, "words": vv.U}
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, map[string]any{"verse": show(v), "next": show(v + 1), "pool": len(pool)})
+	})
+	// one verse by surah:ayah plus the verse after it (null at the surah's end), for the recitation drill
+	mux.HandleFunc("GET /api/verse", func(w http.ResponseWriter, r *http.Request) {
+		s, a := intParam(r, "s", 0), intParam(r, "a", 0)
+		vs := idx.Verses
+		i := sort.Search(len(vs), func(i int) bool { return vs[i].S > s || vs[i].S == s && vs[i].A >= a })
+		if i == len(vs) || vs[i].S != s || vs[i].A != a {
+			writeJSON(w, 404, map[string]string{"error": "verse not found"})
+			return
+		}
+		show := func(v search.Verse) map[string]any { return map[string]any{"s": v.S, "a": v.A, "p": v.P, "words": v.U} }
+		var next any
+		if i+1 < len(vs) && vs[i+1].S == s {
+			next = show(vs[i+1])
+		}
+		writeJSON(w, 200, map[string]any{"verse": show(vs[i]), "next": next})
+	})
+	// mutashabihat: verses with near-identical wording; ?scope=surah:N, or ?top=N for the closest pairs
+	mux.HandleFunc("GET /api/similar", func(w http.ResponseWriter, r *http.Request) {
+		sc, err := idx.ParseScope(r.URL.Query().Get("scope"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, timed(time.Now(), idx.Similar(sc, intParam(r, "top", 0))))
+	})
+	// every occurrence of a letter sequence, for searching inside the reader
+	mux.HandleFunc("GET /api/find", func(w http.ResponseWriter, r *http.Request) {
+		occ, err := idx.FindAll(r.URL.Query().Get("q"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"total": len(occ), "occ": occ})
+	})
+	mux.HandleFunc("GET /api/search", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		sc, err := idx.ParseScope(q.Get("scope"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		var exclude map[string]bool
+		if ex := q.Get("ex"); ex != "" {
+			exclude = map[string]bool{}
+			for _, w := range strings.Split(ex, ",") {
+				if n := search.Normalize(w); n != "" {
+					exclude[n] = true
+				}
+			}
+		}
+		start := time.Now()
+		var res *search.Result
+		if q.Get("mode") == "words" {
+			res, err = idx.Search(q.Get("q"), sc, search.Options{
+				Exact: q.Get("exact") == "1", Whole: q.Get("whole") == "1", Near: intParam(r, "near", 0), Exclude: exclude,
+				Offset: intParam(r, "offset", 0), Limit: intParam(r, "limit", 30),
+			})
+		} else { // default: exact letter sequence, inside and across words
+			res, err = idx.TextSearch(q.Get("q"), sc, intParam(r, "offset", 0), intParam(r, "limit", 30), exclude)
+		}
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, timed(start, res))
+	})
+	mux.HandleFunc("GET /api/count", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		sc, err := idx.ParseScope(q.Get("scope"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		start := time.Now()
+		res, err := idx.Count(q.Get("q"), q.Get("script"), q.Get("fold") != "0", sc, q.Get("sort"), intParam(r, "offset", 0), intParam(r, "limit", 30))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, timed(start, res))
+	})
+	mux.HandleFunc("GET /api/stats", func(w http.ResponseWriter, r *http.Request) {
+		sc, err := idx.ParseScope(r.URL.Query().Get("scope"))
+		if err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
+			return
+		}
+		start := time.Now()
+		writeJSON(w, 200, timed(start, idx.Stats(sc, intParam(r, "top", 40))))
+	})
+	mux.HandleFunc("GET /api/suggest", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, idx.Suggest(r.URL.Query().Get("q"), 8, r.URL.Query().Get("kind") == "root"))
+	})
+
+	return cors(etagged(mux))
+}
