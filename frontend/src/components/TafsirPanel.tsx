@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
-import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, useTafsir, verseMeanings } from '../meanings'
+import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
 
 type V = { s: number; a: number; p: number; words: string[] }
@@ -48,6 +48,11 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
     return () => removeEventListener('keydown', k)
   }, [])
 
+  const [vw, setVw] = useState(innerWidth)
+  useEffect(() => { const on = () => setVw(innerWidth); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
+  const phone = vw < 640
+  // width limits: 320px up to 85% of the screen (and never past 1000px)
+  const clampW = (w: number) => Math.round(Math.max(320, Math.min(w, vw * 0.85, 1000)))
   const count = (s: number) => surahs[s - 1]?.versesCount ?? 0
   const step = (d: 1 | -1) => {
     let { s, a } = t
@@ -70,8 +75,30 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
   return (
     <div className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
       <div className="fade-in absolute inset-0 bg-black/30" onClick={closeTafsir} />
-      <aside role="dialog" aria-label="التفسير"
-        className="tafsir-panel absolute inset-y-0 left-0 flex w-[min(460px,94vw)] flex-col border-r border-line bg-bg-2/97 shadow-2xl backdrop-blur">
+      <aside role="dialog" aria-label="التفسير" style={{ width: phone ? '94vw' : clampW(t.width) }}
+        className="tafsir-panel absolute inset-y-0 left-0 flex flex-col border-r border-line bg-bg-2/97 shadow-2xl backdrop-blur">
+        {/* drag the edge to widen or narrow the panel (within limits); double-click resets */}
+        {!phone && (
+          <div role="separator" aria-orientation="vertical" aria-label="تغيير عرض لوحة التفسير" title="اسحب لتكبير أو تصغير اللوحة"
+            className="group absolute inset-y-0 -right-2 z-20 w-4 cursor-col-resize touch-none"
+            onDoubleClick={() => setTafsirWidth(460, true)}
+            onPointerDown={e => {
+              e.preventDefault()
+              const el = e.currentTarget
+              el.setPointerCapture(e.pointerId)
+              let w = t.width
+              const move = (ev: PointerEvent) => { w = clampW(ev.clientX); setTafsirWidth(w) }
+              const up = () => { setTafsirWidth(w, true); el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up) }
+              el.addEventListener('pointermove', move)
+              el.addEventListener('pointerup', up)
+              el.addEventListener('pointercancel', up)
+            }}>
+            <span className="absolute inset-y-0 left-1/2 w-px bg-line transition group-hover:w-[3px] group-hover:bg-accent group-active:w-[3px] group-active:bg-accent" />
+            <span className="absolute top-1/2 left-1/2 grid h-12 w-3 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-line bg-bg-2 group-hover:border-accent">
+              <span className="h-5 w-px bg-muted" />
+            </span>
+          </div>
+        )}
         <div className="flex items-center gap-1 border-b border-line px-3 py-3">
           <button onClick={() => step(-1)} className={iconBtn} aria-label="الآية السابقة" title="الآية السابقة"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg></button>
           <div className="min-w-0 flex-1 text-center">

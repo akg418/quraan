@@ -6,7 +6,6 @@ import Book from './components/Book'
 import Home from './components/Home'
 import Search from './components/Search'
 import { playWord, preload } from './audio'
-import { openNote } from './notes'
 import Navigator from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
@@ -16,11 +15,9 @@ import Features from './components/Features'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import WordTip from './components/WordTip'
-import VerseMenu, { openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
-import { setPageTafsir, useTafsir } from './meanings'
-import PageTafsir from './components/PageTafsir'
+import { openTafsir, useTafsir } from './meanings'
 import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
@@ -132,8 +129,7 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
-  // the page tafsir docks beside the mushaf on wide screens (the pages shrink to fit); on narrow ones it overlays
-  const dock = tafsirState.page && vp.w >= 1100 ? Math.round(Math.max(300, Math.min(vp.w * 0.6, tafsirState.width))) : 0
+  const dock = 0
   // page turning only where two pages fit side by side; smaller screens always scroll
   const canSpread = layoutFor('book', vp.w - dock, vp.h).spread
   const mode: Mode = canSpread ? savedMode : 'scroll'
@@ -243,7 +239,7 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindOpen(true); return } // our search, not the browser's
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
-      if (document.querySelector('[role="dialog"]')) return // note editor / quick-nav panel handle their own keys
+      if (document.querySelector('[role="dialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
@@ -292,13 +288,30 @@ export default function App() {
       const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
       if (s && a) preload(s, a, Number(el.dataset.p))
     }
-    // right-click a word → note on its verse
+    // the verse's options next to an element (word, marker or selection box)
+    const menuAt = (el: HTMLElement, r: DOMRect = el.getBoundingClientRect()) => {
+      const t = target(el)
+      if (t && !getHifz().test) openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 })
+    }
+    // right-click a word → the verse's options
     const menu = (e: MouseEvent) => {
       const el = (e.target as Element).closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
-      const t = el && target(el)
-      if (!t || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
+      if (!el || !target(el) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
       e.preventDefault()
-      openNote(t)
+      menuAt(el)
+    }
+    // selecting part of a verse (mouse drag, or the phone's selection handles) → that verse's options
+    let selTimer = 0
+    const selected = () => {
+      clearTimeout(selTimer)
+      selTimer = window.setTimeout(() => {
+        const sel = window.getSelection()
+        if (!sel || sel.isCollapsed || !sel.toString().trim() || document.querySelector('.verse-menu')) return
+        const node = sel.anchorNode
+        const el = (node instanceof Element ? node : node?.parentElement)?.closest?.('.q-word[data-v]') as HTMLElement | null
+          ?? [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => sel.containsNode(w, true)) ?? null
+        if (el) menuAt(el, sel.getRangeAt(0).getBoundingClientRect())
+      }, 450)
     }
     // touch: long-press a word → note (iOS has no contextmenu event)
     let timer = 0, start: { x: number; y: number } | null = null
@@ -307,7 +320,7 @@ export default function App() {
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
       start = { x: e.clientX, y: e.clientY }
-      timer = window.setTimeout(() => { const t = target(el); if (t) { pressed = true; openNote(t) } }, 550)
+      timer = window.setTimeout(() => { if (target(el)) { pressed = true; menuAt(el) } }, 550)
     }
     const move = (e: PointerEvent) => { if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) { clearTimeout(timer); start = null } }
     const up = () => { clearTimeout(timer); start = null }
@@ -318,7 +331,9 @@ export default function App() {
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
     document.addEventListener('pointercancel', up)
+    document.addEventListener('selectionchange', selected)
     return () => {
+      clearTimeout(selTimer); document.removeEventListener('selectionchange', selected)
       document.removeEventListener('click', on, true); document.removeEventListener('pointerover', hover)
       document.removeEventListener('contextmenu', menu); document.removeEventListener('pointerdown', down)
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up)
@@ -326,6 +341,13 @@ export default function App() {
   }, [])
 
   const closeNav = useCallback(() => setNavOpen(false), [])
+  // header tafsir: the panel opens on the first verse on screen
+  const openTafsirHere = () => {
+    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
+    const [s, a] = (el?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
+    openTafsir(s, a)
+  }
+  const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
 
@@ -394,7 +416,7 @@ export default function App() {
             <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
           <span className="hidden text-[10px] leading-none lg:block">تسميع</span>
           </button>
-          <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.page ? 'text-accent' : ''}`} onClick={() => setPageTafsir(!tafsirState.page)} aria-label="تفسير الصفحة" title="تفسير الصفحة">
+          <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
             <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
           <span className="hidden text-[10px] leading-none lg:block">التفسير</span>
           </button>
@@ -406,6 +428,10 @@ export default function App() {
             <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
           <span className="hidden text-[10px] leading-none lg:block">علامة</span>
           </button>
+          <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M9 3h10v16l-5-3.5L9 19z" /><path d="M5 7v14l5-3.5" opacity=".6" /><circle cx="14" cy="8" r="1.6" fill="currentColor" stroke="none" /></svg>
+            <span className="hidden text-[10px] leading-none lg:block">علاماتي</span>
+          </button>
           {/* phones: the less-used tools fold into a menu so the header fits */}
           <div className="relative sm:hidden" ref={moreRef}>
             <button className={`${btn} ${moreOpen ? 'text-accent' : ''}`} onClick={() => setMoreOpen(o => !o)} aria-label="المزيد" aria-expanded={moreOpen}>
@@ -416,8 +442,8 @@ export default function App() {
                 {([
                   ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
                   ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
-                  ['تفسير الصفحة', tafsirState.page, () => setPageTafsir(!tafsirState.page), 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
-                  ['الفواصل والتمييز', false, () => setNavOpen('fawasil'), 'M6 3h12v18l-6-4.5L6 21z'],
+                  ['التفسير', tafsirState.open, openTafsirHere, 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
+                  ['علاماتي (الفواصل والتمييز)', false, () => setNavOpen('marks'), 'M6 3h12v18l-6-4.5L6 21z'],
                   ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
                   [theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', false, toggleTheme, theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
                 ] as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
@@ -542,12 +568,7 @@ export default function App() {
         <HifzBar bottom={12} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      <WordTip />
-      {tafsirState.page && ready && (
-        <PageTafsir surahs={surahs} docked={dock > 0} width={dock || Math.round(Math.max(260, Math.min(vp.w - 16, tafsirState.width)))} maxWidth={dock ? vp.w * 0.6 : vp.w - 16} top={HEADER} bottom={FOOTER}
-          pages={mode === 'book' && spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]}
-          onGo={(vs, va, vp2) => go(vp2, true, { verse: { s: vs, a: va } })} />
-      )}
+      {ready && !hifz.test && !player.open && <VerseHint bottom={FOOTER + 10} />}
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}

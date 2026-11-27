@@ -317,6 +317,18 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .reflow-p .q-hc::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-hc::after { inset: -0.05em -0.2em; }
 
+/* 'badge' mark style: the verse stays plain, a coloured disc sits behind its number */
+.q-tint::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em; border-radius: 999px;
+  background: color-mix(in srgb, var(--hc) 55%, var(--page)); box-shadow: 0 0 0 0.05em var(--hc); }
+.mushaf-print .q-tint::after { inset: 0.02em -0.04em; }
+
 /* فاصل on a verse: a small coloured ribbon over its number */
 .fasil-badge { position: absolute; top: -0.32em; width: 0.2em; height: 0.42em; pointer-events: none;
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); box-shadow: 0 0 0 0.03em var(--page); }
+
+/* first-visit hint: verse numbers pulse until the reader taps one */
+.hint-marks .q-mark { animation: mark-pulse 1.8s ease-in-out infinite; }
+@keyframes mark-pulse { 0%, 100% { transform: none; filter: none; } 50% { transform: scale(1.18); filter: drop-shadow(0 0 0.25em var(--accent)); } }
+.verse-hint { animation: hint-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both; }
+@keyframes hint-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hint-marks .q-mark, .verse-hint { animation: none; } }

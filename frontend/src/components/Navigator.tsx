@@ -2,10 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
 import { normalizeArabic, toArabicDigits } from '../api'
 import { useNotes } from '../notes'
-import { FawasilList, HighlightList } from './Marks'
-import { useMarks } from '../marks'
+import { AllMarks } from './Marks'
 
-export type NavTab = 'surah' | 'juz' | 'notes' | 'fawasil' | 'hl'
+export type NavTab = 'surah' | 'juz' | 'notes' | 'marks'
 type Tab = NavTab
 export const openNavigator = (tab: NavTab) => dispatchEvent(new CustomEvent('open-navigator', { detail: tab }))
 
@@ -22,7 +21,6 @@ export default function Navigator({ tab: initial = 'surah', surahs, juz, current
 }) {
   const [tab, setTab] = useState<Tab>(initial)
   useEffect(() => setTab(initial), [initial])
-  const marks = useMarks()
   const [q, setQ] = useState('')
   const notes = useNotes()
   const list = useRef<HTMLDivElement>(null)
@@ -67,7 +65,7 @@ export default function Navigator({ tab: initial = 'surah', surahs, juz, current
         </div>
         <div className="px-4 pt-3">
           <div className="flex rounded-xl border border-line bg-bg p-0.5">
-            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabBtn('fawasil', 'الفواصل')}{tabBtn('hl', 'التمييز')}{tabBtn('notes', 'الملاحظات')}
+            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabBtn('marks', 'العلامات')}{tabBtn('notes', 'الملاحظات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
@@ -102,8 +100,7 @@ export default function Navigator({ tab: initial = 'surah', surahs, juz, current
             </div>
           )}
 
-          {tab === 'fawasil' && <FawasilList surahs={surahs} fawasil={marks.fawasil} onGo={f => onVerse(f.s, f.a, f.page)} />}
-          {tab === 'hl' && <HighlightList surahs={surahs} onGo={onVerse} />}
+          {tab === 'marks' && <AllMarks surahs={surahs} onGo={onVerse} />}
 
           {tab === 'notes' && (shownNotes.length ? shownNotes.map(n => (
             <button key={`${n.s}:${n.a}`} className={`${row} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>

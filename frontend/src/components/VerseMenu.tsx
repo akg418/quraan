@@ -13,8 +13,48 @@ type M = { s: number; a: number; page: number; x: number; y: number } | null
 let st: M = null
 const subs = new Set<() => void>()
 const set = (m: M) => { st = m; subs.forEach(f => f()) }
-export const openVerseMenu = (m: NonNullable<M>) => set(m)
+export const openVerseMenu = (m: NonNullable<M>) => { markTried(); set(m) }
 const close = () => set(null)
+
+// the verse's words as shown on the page (each word once, even where the page repeats it), then its number
+function copyVerse(s: number, a: number) {
+  const seen = new Set<string>()
+  const words = [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
+    .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })
+    .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w)
+  navigator.clipboard?.writeText(`${words.join(' ')} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
+}
+
+// First-visit hint: "tap a verse number". Gone for good once the reader has opened the menu (or closed the hint).
+const TIP = 'tip.verseMenu'
+let tried = (() => { try { return localStorage.getItem(TIP) === '1' } catch { return true } })()
+function markTried() {
+  if (tried) return
+  tried = true
+  try { localStorage.setItem(TIP, '1') } catch { /* blocked */ }
+  document.documentElement.classList.remove('hint-marks')
+  subs.forEach(f => f())
+}
+export function VerseHint({ bottom }: { bottom: number }) {
+  const done = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => tried)
+  useEffect(() => {
+    document.documentElement.classList.toggle('hint-marks', !done)
+    return () => document.documentElement.classList.remove('hint-marks')
+  }, [done])
+  if (done) return null
+  return (
+    <div role="note" className="verse-hint fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
+      <span className="relative grid size-7 shrink-0 place-items-center text-accent" aria-hidden>
+        <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
+        <span className="relative text-[10px] font-semibold">١</span>
+      </span>
+      <span className="leading-snug"><b className="text-accent">جرّب:</b> دوس على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
+      <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
+        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
+  )
+}
 
 export default function VerseMenu({ count, name }: { count: (s: number) => number; name: (s: number) => string }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
@@ -64,12 +104,13 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}><I d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" />أسباب النزول</button>
         <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}><I d="M4 7V5h16v2M9 19h6M12 5v14" />غريب الكلمات</button>
         <button role="menuitem" className={tile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}><I d="M8 5v14l11-7z" />استمع من هنا</button>
-        <button role="menuitem" className={`${tile} col-span-2`} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>
+        <button role="menuitem" className={tile} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>
+        <button role="menuitem" className={tile} onClick={() => { copyVerse(m.s, m.a); close() }}><I d="M8 8h11v13H8zM5 16V3h11" />نسخ الآية</button>
       </div>
 
       <div className="flex items-center justify-between">
         <h3 className={h}>الفواصل</h3>
-        {marks.fawasil.length > 0 && <button onClick={() => { close(); openNavigator('fawasil') }} className="mt-2 text-xs text-accent hover:underline">الكل ‹</button>}
+        {marks.fawasil.length > 0 && <button onClick={() => { close(); openNavigator('marks') }} className="mt-2 text-xs text-accent hover:underline">الكل ‹</button>}
       </div>
       <div className="space-y-1.5">
         {marks.fawasil.map(f => {

@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -40,13 +41,30 @@ public class MainActivity extends Activity {
         offline.setVisibility(View.GONE);
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // Android 15+ draws apps edge to edge: keep the site clear of the status bar, the navigation bar and
+        // camera cutouts (in both orientations), with the bars' area painted in the page background
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            int l, t, r, b;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                l = i.left; t = i.top; r = i.right; b = i.bottom;
+            } else {
+                l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
+                r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(l, t, r, b);
+            return insets;
+        });
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false); // word-by-word recitation plays on tap
-        s.setTextZoom(100); // the site has its own text size control
+        s.setTextZoom(100); // the site has its own text size control (ignore the phone's font scale)
+        s.setUseWideViewPort(true); // honour the site's <meta name="viewport"> like a browser does
+        s.setLoadWithOverviewMode(true);
+        s.setSupportZoom(false);
         s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1"); // the site hides its "download the app" button
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {

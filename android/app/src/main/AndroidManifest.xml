@@ -10,12 +10,12 @@
         android:theme="@style/AppTheme"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false">
-        <!-- fullUser: turns with the phone (unless the user locked rotation); configChanges keeps the page
-             loaded across rotation instead of restarting the activity -->
+        <!-- fullSensor: turns with the phone to portrait or landscape, even with the rotation lock on;
+             configChanges keeps the page loaded across rotation instead of restarting the activity -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:screenOrientation="fullUser"
+            android:screenOrientation="fullSensor"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|keyboard|uiMode|density"
             android:launchMode="singleTask">
             <intent-filter>

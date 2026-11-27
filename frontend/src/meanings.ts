@@ -25,14 +25,6 @@ export function loadPageMeanings(page: number): Promise<PageMeanings> {
 export const bookName = (i: number) => books[i] ?? ''
 export const verseMeanings = (s: number, a: number) => verses.get(`${s}:${a}`)
 
-// meanings covering word p of verse s:a, one per book (the first book is the most concise)
-export function wordMeanings(s: number, a: number, p: number): MeaningRow[] {
-  const rows = verses.get(`${s}:${a}`) ?? []
-  const seen = new Set<number>()
-  const rank = (b: number) => (b === st.gharib ? -1 : b) // the reader's chosen غريب book first
-  return rows.filter(r => r[0] > 0 && p >= r[0] && p < r[0] + r[1]).sort((x, y) => rank(x[2]) - rank(y[2]) || x[1] - y[1]).filter(r => !seen.has(r[2]) && (seen.add(r[2]), true))
-}
-
 // ---- tafsir panel ----
 export const TAFASIR = [
   { id: 16, name: 'الميسّر' },
@@ -44,9 +36,9 @@ export const TAFASIR = [
   { id: 93, name: 'الوسيط (طنطاوي)' },
 ]
 export type PanelTab = 'tafsir' | 'asbab' | 'gharib'
-type Tafsir = { open: boolean; s: number; a: number; source: number; page: boolean; width: number; tab: PanelTab; gharib: number } // width: the page-tafsir panel, dragged by its edge // page: the docked whole-page tafsir
+type Tafsir = { open: boolean; s: number; a: number; source: number; width: number; tab: PanelTab; gharib: number } // width: the panel, dragged by its edge
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), page: load('tafsir.page', false), width: load('tafsir.width', 420), tab: 'tafsir', gharib: load('gharib.book', 1) }
+let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load('gharib.book', 1) }
 const subs = new Set<() => void>()
 const set = (p: Partial<Tafsir>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useTafsir = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
@@ -71,21 +63,7 @@ export function fetchAsbab(s: number, a: number) {
 }
 export const closeTafsir = () => set({ open: false })
 export const setTafsirWidth = (width: number, save = false) => { if (save) { try { localStorage.setItem('tafsir.width', String(Math.round(width))) } catch { /* blocked */ } } set({ width }) }
-export const setPageTafsir = (page: boolean) => { try { localStorage.setItem('tafsir.page', JSON.stringify(page)) } catch { /* blocked */ } set({ page }) }
 
-// a whole mushaf page of tafsir in one request: [{ key: "s:a", html }]
-const pageCache = new Map<string, Promise<{ key: string; html: string }[]>>()
-export function fetchPageTafsir(source: number, page: number) {
-  const k = `${source}/${page}`
-  let p = pageCache.get(k)
-  if (!p) {
-    p = fetch(`https://api.quran.com/api/v4/tafsirs/${source}/by_page/${page}?per_page=60`).then(r => { if (!r.ok) throw new Error(); return r.json() })
-      .then(d => (d.tafsirs ?? []).map((x: { verse_key: string; text: string }) => ({ key: x.verse_key, html: sanitize(x.text ?? '') })))
-    p.catch(() => pageCache.delete(k))
-    pageCache.set(k, p)
-  }
-  return p
-}
 export const setTafsirSource = (source: number) => { try { localStorage.setItem('tafsir.source', String(source)) } catch { /* blocked */ } set({ source }) }
 export const setTafsirVerse = (s: number, a: number) => set({ s, a })
 

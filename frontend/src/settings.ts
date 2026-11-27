@@ -22,9 +22,12 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#13301f', bg: '#d7e7d9' },
 ]
 
-export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null }
+// markStyle: how a فاصل or highlight shows on its verse — 'fill' colours the verse, 'badge' keeps the verse
+// plain and colours only its number
+export type MarkStyle = 'fill' | 'badge'
+export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; markStyle: MarkStyle }
 const KEY = 'reader.settings'
-const DEFAULTS: Settings = { mushaf: 'default', theme: 'dark', page: null, ink: null }
+const DEFAULTS: Settings = { mushaf: 'default', theme: 'dark', page: null, ink: null, markStyle: 'fill' }
 
 function read(): Settings {
   try {

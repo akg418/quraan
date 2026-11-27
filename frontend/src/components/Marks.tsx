@@ -105,16 +105,18 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
 }
 
 // تمييز: every coloured verse, filterable by colour; the palette can be extended or trimmed here.
-export function HighlightList({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, a: number, page: number) => void }) {
+export function HighlightList({ surahs, onGo, only: given }: { surahs: Surah[]; onGo: (s: number, a: number, page: number) => void; only?: string | null }) {
   const { hl, palette } = useMarks()
-  const [only, setOnly] = useState<string | null>(null)
+  const [own, setOnly] = useState<string | null>(null)
+  const outside = given !== undefined // filtered by the parent's colour chips
+  const only = outside ? given : own
   const [editPalette, setEditPalette] = useState(false)
   const all = Object.entries(hl).map(([k, h]) => { const [s, a] = k.split(':').map(Number); return { s, a, ...h } }).sort((x, y) => x.s - y.s || x.a - y.a)
   const used = [...new Set(all.map(x => x.color))]
   const shown = only ? all.filter(x => x.color === only) : all
   return (
     <div className="px-2 pt-1">
-      {used.length > 1 && (
+      {!outside && used.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-1.5 px-1">
           <button onClick={() => setOnly(null)} className={`rounded-full border px-2.5 py-0.5 text-xs ${!only ? 'border-accent text-accent' : 'border-line text-muted'}`}>الكل ({toArabicDigits(all.length)})</button>
           {used.map(c => (
@@ -165,6 +167,38 @@ export function HighlightList({ surahs, onGo }: { surahs: Surah[]; onGo: (s: num
           <div className="flex flex-wrap gap-1.5">{palette.map(c => <span key={c} className="size-5 rounded-full" style={{ background: c }} />)}</div>
         )}
       </div>
+    </div>
+  )
+}
+
+// Every verse mark in one place — فواصل and highlighted verses — filterable by colour.
+export function AllMarks({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, a: number, page: number) => void }) {
+  const { fawasil, hl } = useMarks()
+  const [only, setOnly] = useState<string | null>(null)
+  const hls = Object.values(hl)
+  const count = (c: string) => fawasil.filter(f => f.color === c).length + hls.filter(h => h.color === c).length
+  const colors = [...new Set([...fawasil.map(f => f.color), ...hls.map(h => h.color)])]
+  const shownF = only ? fawasil.filter(f => f.color === only) : fawasil
+  const h = 'mb-1.5 mt-3 px-3 text-xs font-medium text-muted'
+  return (
+    <div>
+      {colors.length > 0 && (
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-bg-2/97 px-3 py-2 backdrop-blur">
+          <span className="text-[11px] text-muted">فلترة باللون:</span>
+          <button onClick={() => setOnly(null)} className={`rounded-full border px-2.5 py-0.5 text-xs ${!only ? 'border-accent text-accent' : 'border-line text-muted'}`}>الكل ({toArabicDigits(fawasil.length + hls.length)})</button>
+          {colors.map(c => (
+            <button key={c} onClick={() => setOnly(o => (o === c ? null : c))} aria-pressed={only === c} aria-label={`اللون ${c}`}
+              className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${only === c ? 'border-accent text-ink' : 'border-line text-muted'}`}>
+              <span className="size-3.5 rounded-full" style={{ background: c }} />{toArabicDigits(count(c))}
+            </button>
+          ))}
+        </div>
+      )}
+      <h3 className={h}>الفواصل</h3>
+      {fawasil.length && !shownF.length ? <p className="px-3 text-xs text-muted">مفيش فواصل باللون ده.</p>
+        : <FawasilList surahs={surahs} fawasil={shownF} onGo={f => onGo(f.s, f.a, f.page)} />}
+      <h3 className={h}>الآيات المميزة بالألوان</h3>
+      <HighlightList surahs={surahs} onGo={onGo} only={only} />
     </div>
   )
 }

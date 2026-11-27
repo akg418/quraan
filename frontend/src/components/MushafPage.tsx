@@ -46,19 +46,22 @@ export function pageSurahId(page?: PageData) {
 
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
-type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[] }
-function AyahMark({ n, dim, v, noted, glyph, font, hc, fasil }: MarkProps) {
+type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; tint?: string; fasil?: string[] }
+function AyahMark({ n, dim, v, noted, glyph, font, hc: fill, tint, fasil }: MarkProps) {
+  // 'fill' style colours the marker like the verse; 'badge' style colours only the marker (a disc behind it)
+  const hc = fill ?? tint
+  const cls = fill ? 'q-hc' : tint ? 'q-tint' : ''
   const badges = <>
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
   if (glyph)
     return (
-      <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark q-gmark relative inline-block shrink-0 transition-opacity ${dim ? 'opacity-25' : ''} ${hc ? 'q-hc' : ''}`}
+      <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark q-gmark relative inline-block shrink-0 transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`}
         style={{ fontFamily: font, ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>{glyph}{badges}</span>
     )
   return (
-    <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''} ${hc ? 'q-hc' : ''}`} style={{ width: '1.15em', height: '1.15em', ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>
+    <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`} style={{ width: '1.15em', height: '1.15em', ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>
       <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full text-accent" aria-hidden>
         <g fill="none" stroke="currentColor" strokeWidth="1.6">
           <rect x="9" y="9" width="22" height="22" rx="1.5" />
@@ -147,8 +150,11 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
     return `${hifz.revealed.has(k) || beforeFrom(w.s, w.a) ? '' : hifz.hint ? 'q-hidden q-hint' : 'q-hidden'} ${m ? (m.kind === 'mistake' ? 'q-err' : 'q-stuck') : ''}`
   }
   const marks = useMarks()
-  const hcOf = (w: Word) => marks.hl[vkey(w.s, w.a)]?.color
   const fasilOf = (w: Word) => { const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
+  // a verse's colour: its highlight, else the colour of a فاصل sitting on it
+  const markColor = (w: Word) => marks.hl[vkey(w.s, w.a)]?.color ?? fasilOf(w)?.[0]
+  const fillStyle = settings.markStyle !== 'badge'
+  const hcOf = (w: Word) => (fillStyle ? markColor(w) : undefined)
   // one word: its glyph in the page font (printed mushaf) or its text; highlight colour as --hc
   const word = (w: Word, key: number) => {
     const hc = hcOf(w)
@@ -163,7 +169,7 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
       className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)}`}>{font ? w.g : w.t}</span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
-    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} />
+    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} tint={fillStyle ? undefined : markColor(w)} fasil={fasilOf(w)} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (

@@ -75,6 +75,23 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, canSprea
       )}
 
       <section className="mt-5">
+        <h3 className={h}>عرض العلامات والتمييز</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {([['fill', 'تلوين الآية', 'الآية كلها بلون العلامة'], ['badge', 'رقم الآية بس', 'الآيات عادية، واللون على رقمها']] as const).map(([v, title, note]) => (
+            <button key={v} onClick={() => setSettings({ markStyle: v })} aria-pressed={s.markStyle === v}
+              className={`rounded-xl border p-2 text-right transition ${s.markStyle === v ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
+              <span className="mb-1.5 flex h-7 items-center justify-center gap-1 rounded-lg font-quran text-sm" style={{ background: 'var(--page)', color: 'var(--ink)' }}>
+                <span className="rounded px-1" style={v === 'fill' ? { background: 'color-mix(in srgb, #46a758 35%, var(--page))' } : undefined}>ٱلْحَمْدُ لِلَّهِ</span>
+                <span className="grid size-4 place-items-center rounded-full text-[8px]" style={v === 'badge' ? { background: '#46a758', color: '#fff' } : { border: '1px solid var(--accent)' }}>٢</span>
+              </span>
+              <span className="block text-xs font-medium">{title}</span>
+              <span className="block text-[10px] text-muted">{note}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="mt-5">
         <h3 className={h}>المصحف</h3>
         <MushafPicker value={s.mushaf} onPick={m => setSettings({ mushaf: m })} />
       </section>
