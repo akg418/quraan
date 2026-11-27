@@ -1,0 +1,7 @@
+.gradle/
+build/
+app/build/
+local.properties
+# signing key: keep a backup outside the repo; every update must be signed with the same key
+release.keystore
+keystore.properties

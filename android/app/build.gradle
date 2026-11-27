@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+def props = new Properties()
+def propsFile = rootProject.file('keystore.properties')
+if (propsFile.exists()) propsFile.withInputStream { props.load(it) }
+
+android {
+    namespace 'app.quraan'
+    compileSdk 36
+    defaultConfig {
+        applicationId 'app.quraan'
+        minSdk 24
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+    signingConfigs {
+        release {
+            if (propsFile.exists()) {
+                storeFile rootProject.file(props['storeFile'])
+                storePassword props['password']
+                keyAlias props['alias']
+                keyPassword props['password']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

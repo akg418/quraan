@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- eight-pointed star (two squares), the site's mark -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54">
+        <path android:pathData="M38,38h32v32h-32z" android:strokeColor="#C8A565" android:strokeWidth="3.2" android:fillColor="#00000000" />
+    </group>
+    <group android:pivotX="54" android:pivotY="54" android:rotation="45">
+        <path android:pathData="M38,38h32v32h-32z" android:strokeColor="#C8A565" android:strokeWidth="3.2" android:fillColor="#00000000" />
+    </group>
+    <path android:pathData="M54,46a8,8 0 1,0 0.01,0z" android:strokeColor="#C8A565" android:strokeWidth="2" android:fillColor="#00000000" />
+</vector>

@@ -29,6 +29,72 @@
   color-scheme: light;
 }
 
+[data-theme="black"] {
+  --bg: #000000;
+  --bg-2: #0c0c0c;
+  --page: #000000;
+  --page-edge: #000000;
+  --ink: #f4f4f4;
+  --muted: #8d8d8d;
+  --accent: #c8a565;
+  --accent-soft: rgba(200, 165, 101, 0.13);
+  --line: #222222;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+  color-scheme: dark;
+}
+[data-theme="navy"] {
+  --bg: #08101c;
+  --bg-2: #0d1726;
+  --page: #101b2c;
+  --page-edge: #152238;
+  --ink: #dde6f2;
+  --muted: #8392a8;
+  --accent: #7fb0e0;
+  --accent-soft: rgba(127, 176, 224, 0.14);
+  --line: #1d2a3e;
+  --shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color-scheme: dark;
+}
+[data-theme="cream"] {
+  --bg: #e9dcc2;
+  --bg-2: #e1d2b4;
+  --page: #fdf3df;
+  --page-edge: #f4e6c8;
+  --ink: #1d1710;
+  --muted: #7a6c55;
+  --accent: #a0742c;
+  --accent-soft: rgba(160, 116, 44, 0.13);
+  --line: #d8c7a6;
+  --shadow: 0 30px 70px -25px rgba(70, 50, 20, 0.35), 0 0 0 1px rgba(70, 50, 20, 0.06);
+  color-scheme: light;
+}
+[data-theme="white"] {
+  --bg: #eeeeee;
+  --bg-2: #e6e6e6;
+  --page: #ffffff;
+  --page-edge: #f6f6f6;
+  --ink: #111111;
+  --muted: #6f6f6f;
+  --accent: #2f6f4f;
+  --accent-soft: rgba(47, 111, 79, 0.11);
+  --line: #d9d9d9;
+  --shadow: 0 30px 70px -25px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  color-scheme: light;
+}
+[data-theme="green"] {
+  --bg: #d7e7d9;
+  --bg-2: #cfe1d2;
+  --page: #eef6ee;
+  --page-edge: #e2efe3;
+  --ink: #13301f;
+  --muted: #5f7766;
+  --accent: #2f7d4f;
+  --accent-soft: rgba(47, 125, 79, 0.12);
+  --line: #bcd3c0;
+  --shadow: 0 30px 70px -25px rgba(20, 60, 30, 0.3), 0 0 0 1px rgba(20, 60, 30, 0.06);
+  color-scheme: light;
+}
+
 @theme inline {
   --color-bg: var(--bg);
   --color-bg-2: var(--bg-2);
@@ -86,8 +152,8 @@ body {
 }
 .spine-right::after { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.22), transparent); border-radius: inherit; }
 .spine-left::after { right: 0; background: linear-gradient(-90deg, rgba(0,0,0,.22), transparent); border-radius: inherit; }
-[data-theme="light"] .spine-right::after { background: linear-gradient(90deg, rgba(90,60,20,.12), transparent); }
-[data-theme="light"] .spine-left::after { background: linear-gradient(-90deg, rgba(90,60,20,.12), transparent); }
+[data-base="light"] .spine-right::after { background: linear-gradient(90deg, rgba(90,60,20,.12), transparent); }
+[data-base="light"] .spine-left::after { background: linear-gradient(-90deg, rgba(90,60,20,.12), transparent); }
 
 /* ---------- Page flip ---------- */
 .book { perspective: 2600px; }
@@ -202,7 +268,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* mutashabihat: differing words in the verse (gold) and in its look-alike (rose) */
 .sim-diff { color: var(--accent); text-decoration: underline 0.07em color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 0.4em; }
 .sim-diff-o { color: #e88a96; text-decoration: underline 0.07em #e88a9699; text-underline-offset: 0.4em; }
-[data-theme="light"] .sim-diff-o { color: #b23a4c; }
+[data-base="light"] .sim-diff-o { color: #b23a4c; }
 
 /* memorization test: hidden words keep their width (a hint of length) as a faint bar */
 .q-word.q-hidden { color: transparent !important; text-shadow: none !important; text-decoration: none !important;
@@ -235,3 +301,22 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* horizontal rows that scroll without showing a bar */
 .scroll-none { scrollbar-width: none; }
 .scroll-none::-webkit-scrollbar { display: none; }
+
+/* printed mushaf (page fonts): words are single glyphs, so lines need only a hair of spacing */
+.mushaf-print .q-line { gap: 0.06em; }
+.mushaf-print .q-line.centered { gap: 0.2em; }
+.q-gmark { color: var(--ink); line-height: 1; }
+
+/* تمييز: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
+   it reaches down past the box because Arabic glyphs sit low, and spans the gap to the next word. */
+.q-line, .reflow-p { isolation: isolate; }
+.q-hc::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.4em -0.3em;
+  background: color-mix(in srgb, var(--hc) 30%, var(--page)); } /* opaque mix with the page, so neighbours overlap seamlessly */
+[data-base="dark"] .q-hc::after { background: color-mix(in srgb, var(--hc) 30%, var(--page)); }
+.mushaf-print .q-hc::after { inset: -0.1em -0.4em -0.1em; }
+.reflow-p .q-hc::after { inset: -0.1em -0.3em -0.4em; }
+.q-mark.q-hc::after { inset: -0.05em -0.2em; }
+
+/* فاصل on a verse: a small coloured ribbon over its number */
+.fasil-badge { position: absolute; top: -0.32em; width: 0.2em; height: 0.42em; pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); box-shadow: 0 0 0 0.03em var(--page); }

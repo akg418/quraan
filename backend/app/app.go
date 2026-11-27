@@ -20,11 +20,12 @@ import (
 	"sync"
 )
 
-//go:embed data/pages.json data/surahs.json data/divisions.json data/verses.json data/meanings.json
+//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json
 var dataFS embed.FS
 
 type Word struct {
 	T string `json:"t"`
+	G string `json:"g,omitempty"` // glyph code in a printed mushaf's page font (pages-v1/v2 only)
 	E int    `json:"e"`
 	S int    `json:"s"`
 	A int    `json:"a"`
@@ -79,11 +80,8 @@ var (
 	}
 )
 
-func load() {
-	mustDecode("data/pages.json", &pages)
-	mustDecode("data/surahs.json", &surahs)
-	mustDecode("data/divisions.json", &divs)
-	// number each word within its verse; verses can span pages, so count across the whole mushaf
+// numberWords sets each word's position within its verse; verses can span pages, so count across the whole mushaf
+func numberWords(pages []Page) {
 	pos := map[[2]int]int{}
 	for pi := range pages {
 		for li := range pages[pi].Lines {
@@ -97,6 +95,37 @@ func load() {
 			}
 		}
 	}
+}
+
+// the 1421 Madinah print (v2) has its own line breaks, loaded on first request; the default layout (pages.json)
+// is the 1405 print (v1) and carries its glyphs too
+var prints = map[string]*struct {
+	once  sync.Once
+	pages []Page
+}{"v2": {}}
+
+func printPages(m string) []Page {
+	p, ok := prints[m]
+	if !ok {
+		return pages
+	}
+	p.once.Do(func() { mustDecode("data/pages-"+m+".json", &p.pages); numberWords(p.pages) })
+	return p.pages
+}
+
+// أسباب النزول, decoded on first request
+var asbab struct {
+	once  sync.Once
+	Books []string           `json:"books"`
+	Texts []string           `json:"texts"`
+	V     map[string][][2]int `json:"v"` // "s:a" → [[book, text index], ...]
+}
+
+func load() {
+	mustDecode("data/pages.json", &pages)
+	mustDecode("data/surahs.json", &surahs)
+	mustDecode("data/divisions.json", &divs)
+	numberWords(pages)
 	var verses []search.Verse
 	mustDecode("data/verses.json", &verses)
 	start := time.Now()
@@ -228,7 +257,37 @@ func build() http.Handler {
 			writeJSON(w, 404, map[string]string{"error": "page not found"})
 			return
 		}
-		writeJSON(w, 200, pages[n-1])
+		writeJSON(w, 200, printPages(r.URL.Query().Get("m"))[n-1])
+	})
+	// أسباب النزول of one verse: {books, items: [{book, html}]}
+	mux.HandleFunc("GET /api/asbab", func(w http.ResponseWriter, r *http.Request) {
+		asbab.once.Do(func() { mustDecode("data/asbab.json", &asbab) })
+		items := []map[string]any{}
+		for _, x := range asbab.V[fmt.Sprintf("%d:%d", intParam(r, "s", 0), intParam(r, "a", 0))] {
+			items = append(items, map[string]any{"book": asbab.Books[x[0]], "html": asbab.Texts[x[1]]})
+		}
+		writeJSON(w, 200, map[string]any{"items": items})
+	})
+	// which verses on a page have أسباب نزول (to mark them)
+	mux.HandleFunc("GET /api/asbab/page/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 1 || n > len(pages) {
+			writeJSON(w, 404, map[string]string{"error": "page not found"})
+			return
+		}
+		asbab.once.Do(func() { mustDecode("data/asbab.json", &asbab) })
+		keys := []string{}
+		seen := map[string]bool{}
+		for _, l := range pages[n-1].Lines {
+			for _, wd := range l.Words {
+				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
+				if _, ok := asbab.V[k]; ok && !seen[k] {
+					seen[k] = true
+					keys = append(keys, k)
+				}
+			}
+		}
+		writeJSON(w, 200, keys)
 	})
 
 	// meanings of the words on a page: {books, v: {"s:a": [[pos, len, book, text, meaning]...]}}

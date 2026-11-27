@@ -1,15 +1,22 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="dark" data-base="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0d10" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><rect x='8' y='8' width='24' height='24' fill='none' stroke='%23c8a565' stroke-width='2.5'/><rect x='8' y='8' width='24' height='24' fill='none' stroke='%23c8a565' stroke-width='2.5' transform='rotate(45 20 20)'/></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=IBM+Plex+Sans+Arabic:wght@400;500;600&display=swap" rel="stylesheet" />
     <script>
-      try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+      // apply the saved theme before first paint (settings.ts owns the full logic)
+      try {
+        var s = JSON.parse(localStorage.getItem('reader.settings') || 'null'), t = s ? s.theme : JSON.parse(localStorage.getItem('theme') || '"dark"');
+        var light = { light: 1, cream: 1, white: 1, green: 1 };
+        document.documentElement.dataset.theme = t || 'dark';
+        document.documentElement.dataset.base = light[t] ? 'light' : 'dark';
+      } catch (e) {}
     </script>
     <title>المصحف</title>
   </head>

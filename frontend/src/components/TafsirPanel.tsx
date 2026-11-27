@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
-import { TAFASIR, bookName, closeTafsir, fetchTafsir, loadPageMeanings, setTafsirSource, setTafsirVerse, useTafsir, verseMeanings } from '../meanings'
+import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, useTafsir, verseMeanings } from '../meanings'
+import type { PanelTab } from '../meanings'
 
 type V = { s: number; a: number; p: number; words: string[] }
 
@@ -14,6 +15,15 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
   const [tafsir, setTafsir] = useState<{ html: string; verses: string[] } | null>(null)
   const [err, setErr] = useState('')
   const [rows, setRows] = useState<MeaningRow[]>([])
+  const [asbab, setAsbab] = useState<{ book: string; html: string }[] | null>(null)
+  const [asbabErr, setAsbabErr] = useState(false)
+  useEffect(() => {
+    if (t.tab !== 'asbab') return
+    let live = true
+    setAsbab(null); setAsbabErr(false)
+    fetchAsbab(t.s, t.a).then(x => live && setAsbab(x)).catch(() => live && setAsbabErr(true))
+    return () => { live = false }
+  }, [t.tab, t.s, t.a])
 
   useEffect(() => {
     const ctl = new AbortController()
@@ -26,11 +36,12 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
     return () => ctl.abort()
   }, [t.s, t.a])
   useEffect(() => {
+    if (t.tab !== 'tafsir') return
     let live = true
     setTafsir(null); setErr('')
     fetchTafsir(t.source, t.s, t.a).then(x => live && setTafsir(x)).catch(() => live && setErr('تعذّر تحميل التفسير. اتأكد إنك متصل بالإنترنت.'))
     return () => { live = false }
-  }, [t.source, t.s, t.a])
+  }, [t.source, t.s, t.a, t.tab])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTafsir() }
     addEventListener('keydown', k)
@@ -78,6 +89,52 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
             </button>
           )}
 
+          <div className="mt-3 flex rounded-xl border border-line bg-bg p-0.5">
+            {([['tafsir', 'التفسير'], ['asbab', 'أسباب النزول'], ['gharib', 'غريب القرآن']] as [PanelTab, string][]).map(([k, label]) => (
+              <button key={k} onClick={() => setPanelTab(k)} className={`flex-1 rounded-lg py-1.5 text-sm transition ${t.tab === k ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>{label}</button>
+            ))}
+          </div>
+
+          {t.tab === 'asbab' && (
+            <section className="mt-3">
+              {asbabErr ? <p className="text-sm text-muted">تعذّر التحميل. اتأكد إنك متصل بالإنترنت.</p>
+                : !asbab ? <div className="space-y-2 pt-1">{[90, 100, 75].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
+                : asbab.length ? asbab.map((x, i) => (
+                  <div key={i} className="mb-4 rounded-2xl border border-line p-4">
+                    <h4 className="mb-2 text-xs font-medium text-accent">{x.book}</h4>
+                    <div className="tafsir-text text-[15px] leading-loose text-ink/90" dangerouslySetInnerHTML={{ __html: x.html }} />
+                  </div>
+                ))
+                : <p className="py-6 text-center text-sm leading-relaxed text-muted">لم يُذكر للآية دي سبب نزول في الكتب المتاحة<br /><span className="text-[11px]">(أسباب النزول للواحدي، المحرر في أسباب النزول)</span></p>}
+            </section>
+          )}
+
+          {t.tab === 'gharib' && (() => {
+            const n = Math.max(bookCount(), 4)
+            const mine = [...groups.values()].map(g => ({ ...g, items: g.items.filter(r => r[2] === t.gharib) })).filter(g => g.items.length)
+            return (
+              <section className="mt-3">
+                <div className="mb-3 flex flex-wrap gap-1">
+                  {Array.from({ length: n }, (_, b) => bookName(b) && (
+                    <button key={b} onClick={() => setGharibBook(b)}
+                      className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${t.gharib === b ? 'border-accent/60 bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>{bookName(b)}</button>
+                  ))}
+                </div>
+                {mine.length ? (
+                  <div className="divide-y divide-line rounded-2xl border border-line">
+                    {mine.map((g, i) => (
+                      <div key={i} className="px-4 py-2.5">
+                        <div className="font-quran text-lg text-accent">{g.text}</div>
+                        {g.items.map((r, j) => <p key={j} className="mt-0.5 text-[15px] leading-relaxed text-ink/90">{r[4]}</p>)}
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'مفيش كلمات مشروحة في الآية دي في الكتاب ده. جرّب كتاب تاني.' : 'جارٍ التحميل…'}</p>}
+              </section>
+            )
+          })()}
+
+          {t.tab === 'tafsir' && <>
           <div className="sticky top-0 z-10 -mx-4 mt-3 flex flex-wrap gap-1 border-b border-line/60 bg-bg-2/97 px-4 py-2 backdrop-blur">
             {TAFASIR.map(x => (
               <button key={x.id} onClick={() => setTafsirSource(x.id)}
@@ -108,7 +165,8 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
               </div>
             </section>
           )}
-          <p className="mt-6 text-center text-[10px] text-muted">التفاسير من quran.com · معاني الكلمات من quranpedia.net</p>
+          </>}
+          <p className="mt-6 text-center text-[10px] text-muted">التفاسير من quran.com · أسباب النزول وغريب القرآن من quranpedia.net</p>
         </div>
       </aside>
     </div>

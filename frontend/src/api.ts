@@ -1,4 +1,4 @@
-export type Word = { t: string; e: number; s: number; a: number; p?: number }
+export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number } // g: glyph in the printed mushaf's page font
 export type Line =
   | { type: 'text'; words: Word[] }
   | { type: 'surah'; surah: number }
@@ -36,18 +36,21 @@ export const surahAtPage = (surahs: Surah[], page: number) => [...surahs].revers
 
 export const TOTAL_PAGES = 604
 
-const cache = new Map<number, Promise<PageData>>()
+const cache = new Map<string, Promise<PageData>>()
 
-export function fetchPage(n: number): Promise<PageData> {
-  let p = cache.get(n)
+// layout: 'v2' = the 1421 print's line breaks (also the tajweed print); otherwise the 1405 layout
+export const layoutOf = (m: string) => (m === 'v2' || m === 'v4' ? 'v2' : 'v1')
+export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageData> {
+  const k = `${layout}:${n}`
+  let p = cache.get(k)
   if (!p) {
     // ?v: bump when page data changes, so day-cached copies from older builds are skipped
-    p = fetch(`/api/pages/${n}?v=2`).then(r => {
+    p = fetch(`/api/pages/${n}?v=3${layout === 'v2' ? '&m=v2' : ''}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()
     })
-    p.catch(() => cache.delete(n))
-    cache.set(n, p)
+    p.catch(() => cache.delete(k))
+    cache.set(k, p)
   }
   return p
 }

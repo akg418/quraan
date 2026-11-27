@@ -29,7 +29,8 @@ export const verseMeanings = (s: number, a: number) => verses.get(`${s}:${a}`)
 export function wordMeanings(s: number, a: number, p: number): MeaningRow[] {
   const rows = verses.get(`${s}:${a}`) ?? []
   const seen = new Set<number>()
-  return rows.filter(r => r[0] > 0 && p >= r[0] && p < r[0] + r[1]).sort((x, y) => x[2] - y[2] || x[1] - y[1]).filter(r => !seen.has(r[2]) && (seen.add(r[2]), true))
+  const rank = (b: number) => (b === st.gharib ? -1 : b) // the reader's chosen غريب book first
+  return rows.filter(r => r[0] > 0 && p >= r[0] && p < r[0] + r[1]).sort((x, y) => rank(x[2]) - rank(y[2]) || x[1] - y[1]).filter(r => !seen.has(r[2]) && (seen.add(r[2]), true))
 }
 
 // ---- tafsir panel ----
@@ -42,13 +43,32 @@ export const TAFASIR = [
   { id: 94, name: 'البغوي' },
   { id: 93, name: 'الوسيط (طنطاوي)' },
 ]
-type Tafsir = { open: boolean; s: number; a: number; source: number; page: boolean; width: number } // width: the page-tafsir panel, dragged by its edge // page: the docked whole-page tafsir
+export type PanelTab = 'tafsir' | 'asbab' | 'gharib'
+type Tafsir = { open: boolean; s: number; a: number; source: number; page: boolean; width: number; tab: PanelTab; gharib: number } // width: the page-tafsir panel, dragged by its edge // page: the docked whole-page tafsir
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), page: load('tafsir.page', false), width: load('tafsir.width', 420) }
+let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), page: load('tafsir.page', false), width: load('tafsir.width', 420), tab: 'tafsir', gharib: load('gharib.book', 1) }
 const subs = new Set<() => void>()
 const set = (p: Partial<Tafsir>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useTafsir = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
-export const openTafsir = (s: number, a: number) => set({ open: true, s, a })
+export const openTafsir = (s: number, a: number, tab: PanelTab = 'tafsir') => set({ open: true, s, a, tab })
+export const setPanelTab = (tab: PanelTab) => set({ tab })
+// غريب القرآن book shown first (default: كلمات القرآن لحسنين مخلوف)
+export const setGharibBook = (gharib: number) => { try { localStorage.setItem('gharib.book', String(gharib)) } catch { /* blocked */ } set({ gharib }) }
+export const bookCount = () => books.length
+
+// أسباب النزول of a verse: [{book, html}]
+const asbabCache = new Map<string, Promise<{ book: string; html: string }[]>>()
+export function fetchAsbab(s: number, a: number) {
+  const k = `${s}:${a}`
+  let p = asbabCache.get(k)
+  if (!p) {
+    p = fetch(`/api/asbab?s=${s}&a=${a}`).then(r => { if (!r.ok) throw new Error(); return r.json() })
+      .then(d => (d.items ?? []).map((x: { book: string; html: string }) => ({ book: x.book, html: sanitize(x.html) })))
+    p.catch(() => asbabCache.delete(k))
+    asbabCache.set(k, p)
+  }
+  return p
+}
 export const closeTafsir = () => set({ open: false })
 export const setTafsirWidth = (width: number, save = false) => { if (save) { try { localStorage.setItem('tafsir.width', String(Math.round(width))) } catch { /* blocked */ } } set({ width }) }
 export const setPageTafsir = (page: boolean) => { try { localStorage.setItem('tafsir.page', JSON.stringify(page)) } catch { /* blocked */ } set({ page }) }
@@ -91,7 +111,7 @@ function sanitize(html: string) {
       if (n.nodeType !== Node.ELEMENT_NODE) return
       const el = n as HTMLElement, tag = el.tagName.toLowerCase()
       const keep = tag === 'p' || tag === 'br' ? document.createElement(tag)
-        : tag === 'span' && /arabic|qpc|blue|quran/.test(el.className) ? Object.assign(document.createElement('span'), { className: 'tafsir-q' })
+        : tag === 'span' && /arabic|qpc|blue|quran|tafsir-q/.test(el.className) ? Object.assign(document.createElement('span'), { className: 'tafsir-q' })
         : tag === 'b' || tag === 'strong' || tag === 'h2' || tag === 'h3' ? document.createElement('strong') : null
       if (keep) { walk(el, keep); to.appendChild(keep) } else walk(el, to)
     })

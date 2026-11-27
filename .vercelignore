@@ -4,3 +4,4 @@ scripts
 **/*_test.go
 *.log
 audio
+android

@@ -8,6 +8,8 @@ export const NAV: { hash: string; label: string; short?: string; d: string }[] =
   { hash: '#/hifz', label: 'الحفظ والمراجعة', short: 'الحفظ', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' },
   { hash: '#/features', label: 'المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
 ]
+export const APK_URL = '/quraan.apk'
+export const IN_APP = navigator.userAgent.includes('QuraanApp')
 const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
@@ -27,7 +29,15 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto max-md:hidden">
           {NAV.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
-        <button onClick={onToggleTheme} aria-label="تبديل الوضع" className="mr-auto grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink md:mr-0">
+        {/* Android app download (hidden inside the app itself) */}
+        {!IN_APP && (
+          <a href={APK_URL} download="quraan.apk" title="تحميل تطبيق المصحف لأندرويد (APK)"
+            className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg md:mr-0">
+            <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
+            <span className="max-sm:hidden">تحميل التطبيق</span><span className="sm:hidden">التطبيق</span>
+          </a>
+        )}
+        <button onClick={onToggleTheme} aria-label="تبديل الوضع" className={`${IN_APP ? 'mr-auto md:mr-0' : ''} grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink`}>
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d={theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} />
           </svg>

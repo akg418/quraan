@@ -11,9 +11,14 @@
   - banded edit distance for approximate spelling and "did you mean"
   - `go test ./search/` stress-tests every query type against brute force
 - `frontend/` — React + Vite + Tailwind v4 (port 5310, proxies `/api`).
+- Printed mushafs: `backend/app/data/pages.json` is the 1405 Madinah layout and carries each word's QCF V1
+  glyph (`g`); `pages-v2.json` is the 1421 layout with V2 glyphs (also used by the colour tajweed print, V4).
+  The per-page fonts load from quran.com's CDN (`frontend/src/qcf.ts`). Regenerate with `node scripts/fetch-mushafs.mjs`.
+- أسباب النزول: `backend/app/data/asbab.json`, built by `scripts/build-asbab.py` from Quranpedia's dumps.
+- `android/` — the Android app (a WebView of the site). See "Android app" below.
 - `scripts/` — regenerate data from api.quran.com (`fetch-quran.mjs`, `fetch-divisions.mjs`, `build-verses.mjs`).
 
-API: `/api/search?q=&scope=&near=&exact=1`, `/api/count?q=&script=u|i&fold=1`, `/api/stats?scope=`, `/api/suggest?q=`.
+API: `/api/pages/{n}?m=v2`, `/api/asbab?s=&a=`, `/api/search?q=&scope=&near=&exact=1`, `/api/count?q=&script=u|i&fold=1`, `/api/stats?scope=`, `/api/suggest?q=`.
 Scope: `surah:2`, `surah:2-5`, `juz:30`, `hizb:7`, `page:1-50`.
 
 Run: `make dev` → http://localhost:5310
@@ -33,3 +38,17 @@ route; `vercel.json` wires the build and the `/api` rewrite. No database, no env
 
 User data (bookmarks, notes, memorization progress) lives in each visitor's browser — nothing is stored
 on the server.
+
+
+## Android app
+
+`android/` is a small WebView app that opens the live site (updates need no reinstall). Build the APK and
+publish it as `frontend/public/quraan.apk` (the site's «تحميل التطبيق» button links there):
+
+```
+make apk
+```
+
+Needs JDK 17, Gradle and the Android SDK (`brew install openjdk@17 gradle` and
+`brew install --cask android-commandlinetools`). The first build creates `android/release.keystore`;
+**back it up** — every later version must be signed with the same key, or phones refuse the update.

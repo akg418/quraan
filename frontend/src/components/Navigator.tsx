@@ -2,11 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
 import { normalizeArabic, toArabicDigits } from '../api'
 import { useNotes } from '../notes'
+import { FawasilList, HighlightList } from './Marks'
+import { useMarks } from '../marks'
 
-type Tab = 'surah' | 'juz' | 'notes'
+export type NavTab = 'surah' | 'juz' | 'notes' | 'fawasil' | 'hl'
+type Tab = NavTab
+export const openNavigator = (tab: NavTab) => dispatchEvent(new CustomEvent('open-navigator', { detail: tab }))
 
 // Side panel opened from inside the reader: jump to any surah / juz, or back to a note.
-export default function Navigator({ surahs, juz, current, onClose, onSurah, onJuz, onVerse }: {
+export default function Navigator({ tab: initial = 'surah', surahs, juz, current, onClose, onSurah, onJuz, onVerse }: {
+  tab?: NavTab
   surahs: Surah[]
   juz: Division[]
   current: { surah?: number; juz?: number }
@@ -15,7 +20,9 @@ export default function Navigator({ surahs, juz, current, onClose, onSurah, onJu
   onJuz: (n: number) => void
   onVerse: (s: number, a: number, page: number) => void
 }) {
-  const [tab, setTab] = useState<Tab>('surah')
+  const [tab, setTab] = useState<Tab>(initial)
+  useEffect(() => setTab(initial), [initial])
+  const marks = useMarks()
   const [q, setQ] = useState('')
   const notes = useNotes()
   const list = useRef<HTMLDivElement>(null)
@@ -24,7 +31,7 @@ export default function Navigator({ surahs, juz, current, onClose, onSurah, onJu
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', key)
-    input.current?.focus({ preventScroll: true })
+    if (matchMedia('(hover: hover)').matches) input.current?.focus({ preventScroll: true })
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
 
@@ -41,7 +48,7 @@ export default function Navigator({ surahs, juz, current, onClose, onSurah, onJu
   const shownNotes = !nq ? notes : notes.filter(n => normalizeArabic(n.text).includes(nq) || normalizeArabic(surahs[n.s - 1]?.name ?? '').includes(nq))
 
   const tabBtn = (t: Tab, label: string, count?: number) => (
-    <button onClick={() => setTab(t)} className={`flex-1 rounded-lg py-1.5 text-sm transition ${tab === t ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+    <button onClick={() => setTab(t)} className={`flex-1 rounded-lg px-0.5 py-1.5 text-[13px] whitespace-nowrap transition ${tab === t ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
       {label}{count ? <span className="mr-1 text-[11px] tabular-nums opacity-70">({toArabicDigits(count)})</span> : null}
     </button>
   )
@@ -60,9 +67,9 @@ export default function Navigator({ surahs, juz, current, onClose, onSurah, onJu
         </div>
         <div className="px-4 pt-3">
           <div className="flex rounded-xl border border-line bg-bg p-0.5">
-            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabBtn('notes', 'الملاحظات', notes.length)}
+            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabBtn('fawasil', 'الفواصل')}{tabBtn('hl', 'التمييز')}{tabBtn('notes', 'الملاحظات')}
           </div>
-          {tab !== 'juz' && (
+          {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
               className="mt-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-accent" />
           )}
@@ -94,6 +101,9 @@ export default function Navigator({ surahs, juz, current, onClose, onSurah, onJu
               ))}
             </div>
           )}
+
+          {tab === 'fawasil' && <FawasilList surahs={surahs} fawasil={marks.fawasil} onGo={f => onVerse(f.s, f.a, f.page)} />}
+          {tab === 'hl' && <HighlightList surahs={surahs} onGo={onVerse} />}
 
           {tab === 'notes' && (shownNotes.length ? shownNotes.map(n => (
             <button key={`${n.s}:${n.a}`} className={`${row} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>

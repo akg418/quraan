@@ -3,6 +3,7 @@ import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
+import { useSettings } from '../settings'
 
 export type Jump = { page: number; smooth: boolean; n: number; surah?: number; frac?: number; verse?: VerseRef }
 // Reading position: page + how far down that page (0..1) the top of the view is.
@@ -130,11 +131,12 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
 
   // keep the reading position when text size or width changes
   const lastPos = useRef<Pos | null>(null)
+  const mushaf = useSettings().mushaf
   useEffect(() => {
     heights.current.clear()
     const p = lastPos.current
     if (p) { pending.current = { page: p.page, smooth: false, frac: p.frac }; requestAnimationFrame(resolve) }
-  }, [zoom, pageW]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [zoom, pageW, mushaf]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const trackPos = () => {
     const c = ref.current

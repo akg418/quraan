@@ -23,12 +23,14 @@ import { setPageTafsir, useTafsir } from './meanings'
 import PageTafsir from './components/PageTafsir'
 import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
+import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
+import { baseOf, toggleBase, useSettings } from './settings'
+import type { NavTab } from './components/Navigator'
 
 const HEADER = 64
 const FOOTER = 68
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
-type Theme = 'dark' | 'light'
 type Route = { kind: ScopeKind; id: number; page?: number; y?: number; v?: number } | null
 export type Mark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
@@ -56,9 +58,13 @@ const isFeaturesHash = () => location.hash.startsWith('#/features')
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
   useEffect(() => {
-    const on = () => setV({ w: window.innerWidth, h: window.innerHeight })
+    // rotating the phone: some browsers report the new size a moment after the event, so measure again
+    let t = 0
+    const on = () => { setV({ w: window.innerWidth, h: window.innerHeight }); clearTimeout(t); t = window.setTimeout(() => setV({ w: window.innerWidth, h: window.innerHeight }), 250) }
     window.addEventListener('resize', on)
-    return () => window.removeEventListener('resize', on)
+    window.addEventListener('orientationchange', on)
+    screen.orientation?.addEventListener?.('change', on)
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on); screen.orientation?.removeEventListener?.('change', on); clearTimeout(t) }
   }, [])
   return v
 }
@@ -107,11 +113,12 @@ export default function App() {
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
-  const [theme, setTheme] = useState<Theme>(() => store.get('theme', 'dark'))
-  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
-  const [zoom, setZoom] = useState<number>(() => store.get('zoom', 1))
+  const settings = useSettings()
+  const theme = baseOf(settings)
+  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
+  const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>([])
@@ -127,6 +134,9 @@ export default function App() {
   const tafsirState = useTafsir()
   // the page tafsir docks beside the mushaf on wide screens (the pages shrink to fit); on narrow ones it overlays
   const dock = tafsirState.page && vp.w >= 1100 ? Math.round(Math.max(300, Math.min(vp.w * 0.6, tafsirState.width))) : 0
+  // page turning only where two pages fit side by side; smaller screens always scroll
+  const canSpread = layoutFor('book', vp.w - dock, vp.h).spread
+  const mode: Mode = canSpread ? savedMode : 'scroll'
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h)
   // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
   const roomy = (vp.w - dock - pageW) / 2 >= 170
@@ -135,15 +145,14 @@ export default function App() {
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#0b0d10' : '#ece6d8')
-    store.set('theme', theme)
-  }, [theme])
-  useEffect(() => store.set('mode', mode), [mode])
+  useEffect(() => store.set('mode', savedMode), [savedMode])
   useEffect(() => store.set('zoom', zoom), [zoom])
-  // close the font-size panel on any click outside it (without blocking scroll)
-  const zoomRef = useRef<HTMLDivElement>(null)
+  // other parts of the reader (the verse menu) open the quick-nav panel on a tab
+  useEffect(() => {
+    const on = (e: Event) => setNavOpen((e as CustomEvent<NavTab>).detail)
+    addEventListener('open-navigator', on)
+    return () => removeEventListener('open-navigator', on)
+  }, [])
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -152,12 +161,6 @@ export default function App() {
     document.addEventListener('pointerdown', away)
     return () => document.removeEventListener('pointerdown', away)
   }, [moreOpen])
-  useEffect(() => {
-    if (!zoomOpen) return
-    const on = (e: PointerEvent) => { if (!zoomRef.current?.contains(e.target as Node)) setZoomOpen(false) }
-    document.addEventListener('pointerdown', on)
-    return () => document.removeEventListener('pointerdown', on)
-  }, [zoomOpen])
 
   // the opened surah/juz/hizb only decides where reading starts; pages flow across the whole mushaf
   const target = useMemo(() => (route ? makeScope(route.kind, route.id, surahs, juz, hizb) : null), [route, surahs, juz, hizb])
@@ -224,8 +227,8 @@ export default function App() {
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
     location.hash = '#/'
   }
-  const toggleTheme = () => setTheme(t => (t === 'dark' ? 'light' : 'dark'))
-  const switchMode = (m: Mode) => { setMode(m); setJump(j => ({ page, smooth: false, n: j.n + 1 })) }
+  const toggleTheme = toggleBase
+  const switchMode = (m: Mode) => { if (m === mode) return; setMode(m); setJump(j => ({ page, smooth: false, n: j.n + 1 })) }
 
   const unitOf = (p: number) => (spread ? Math.floor((p - 1) / 2) : p - 1)
   const step = spread ? 2 : 1
@@ -323,6 +326,7 @@ export default function App() {
   }, [])
 
   const closeNav = useCallback(() => setNavOpen(false), [])
+  const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
 
   if (features)
@@ -378,7 +382,7 @@ export default function App() {
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           <span className="hidden text-[10px] leading-none lg:block">الفهرس</span>
           </button>
-          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(true)} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
+          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen('surah')} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
             <Icon d="M4 6h16M4 12h16M4 18h10" />
           <span className="hidden text-[10px] leading-none lg:block">السور</span>
           </button>
@@ -413,6 +417,7 @@ export default function App() {
                   ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
                   ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
                   ['تفسير الصفحة', tafsirState.page, () => setPageTafsir(!tafsirState.page), 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
+                  ['الفواصل والتمييز', false, () => setNavOpen('fawasil'), 'M6 3h12v18l-6-4.5L6 21z'],
                   ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
                   [theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', false, toggleTheme, theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
                 ] as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
@@ -436,49 +441,41 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5">
-            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب">
-              <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
-              <span className="hidden sm:inline">كتاب</span>
+          {canSpread && (
+            <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-md:hidden">
+              <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب">
+                <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
+                <span className="hidden sm:inline">كتاب</span>
+              </button>
+              <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية">
+                <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
+                <span className="hidden sm:inline">تمرير</span>
+              </button>
+            </div>
+          )}
+          {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
+          <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
+            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom <= 1}
+              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
+              <span className="font-quran text-sm leading-none">أ−</span>
             </button>
-            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية">
-              <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
-              <span className="hidden sm:inline">تمرير</span>
+            <button data-display-toggle className={`h-9 min-w-12 px-1 text-xs tabular-nums transition hover:text-accent ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} title="حجم الخط والألوان والمصحف">
+              {toArabicDigits(Math.round(zoom * 100))}٪
+            </button>
+            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
+              <span className="font-quran text-lg leading-none">أ+</span>
             </button>
           </div>
-          <div className="relative" ref={zoomRef}>
-            <button className={`${btn} ${zoomOpen || zoom > 1.01 ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="حجم الخط" title="حجم الخط">
-              <span className="font-quran text-lg leading-none">أ<span className="text-xs">أ</span></span>
-            </button>
-            {zoomOpen && (
-              <>
-                <div className="fade-in absolute top-12 left-0 z-50 w-72 rounded-2xl border border-line bg-bg-2/95 p-4 shadow-2xl backdrop-blur">
-                  <div className="mb-3 flex items-center justify-between text-sm">
-                    <span className="font-medium">حجم الخط</span>
-                    <span className="tabular-nums text-accent">{toArabicDigits(Math.round(zoom * 100))}٪</span>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:border-accent hover:text-ink"
-                      onClick={() => setZoom(z => Math.max(1, Math.round((z - 0.1) * 10) / 10))} aria-label="تصغير">
-                      <span className="font-quran text-sm">أ</span>
-                    </button>
-                    <input type="range" min={100} max={200} step={10} value={Math.round(zoom * 100)} dir="ltr"
-                      onChange={e => setZoom(parseInt(e.target.value, 10) / 100)} className="page-range w-full" aria-label="حجم الخط" />
-                    <button className="grid size-9 shrink-0 place-items-center rounded-full border border-line text-muted hover:border-accent hover:text-ink"
-                      onClick={() => setZoom(z => Math.min(2, Math.round((z + 0.1) * 10) / 10))} aria-label="تكبير">
-                      <span className="font-quran text-xl">أ</span>
-                    </button>
-                  </div>
-                  <p className="mt-3 text-[11px] leading-relaxed text-muted">
-                    {zoom > 1.01 ? 'عند التكبير يُعاد ترتيب السطور لتسهيل القراءة.' : 'الحجم الأصلي يعرض الصفحة بترتيب سطور المصحف.'}
-                  </p>
-                  {zoom > 1.01 && (
-                    <button onClick={() => setZoom(1)} className="mt-2 text-xs text-accent hover:underline">العودة للحجم الأصلي</button>
-                  )}
-                </div>
-              </>
-            )}
-          </div>
+          {/* phones: one clear labeled button; bigger screens: an icon (with a label on large ones) */}
+          <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف"
+            className={`flex h-9 shrink-0 items-center gap-1 rounded-full border border-accent/45 bg-bg-2/80 px-2.5 text-xs transition active:scale-95 sm:hidden ${zoomOpen ? 'bg-accent-soft text-accent' : ''}`}>
+            <span className="font-quran text-lg leading-none">أ<span className="text-xs">أ</span></span>الخط
+          </button>
+          <button data-display-toggle className={`${btn} ${tool} max-sm:hidden ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="العرض: الألوان والمصحف" title="العرض: الألوان والمصحف">
+            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /></svg>
+            <span className="hidden text-[10px] leading-none lg:block">العرض</span>
+          </button>
           <button className={`${btn} max-sm:hidden`} onClick={toggleTheme} aria-label="تبديل الوضع">
             {theme === 'dark'
               ? <Icon d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -527,8 +524,11 @@ export default function App() {
         </button>
       </footer>
 
+      {zoomOpen && (
+        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} canSpread={canSpread} top={HEADER + 4} onClose={closeDisplay} />
+      )}
       {navOpen && (
-        <Navigator surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
+        <Navigator tab={navOpen} surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
           onSurah={id => { setNavOpen(false); open('surah', id) }}
           onJuz={n => { setNavOpen(false); open('juz', n) }}
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
@@ -548,7 +548,7 @@ export default function App() {
           pages={mode === 'book' && spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]}
           onGo={(vs, va, vp2) => go(vp2, true, { verse: { s: vs, a: va } })} />
       )}
-      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} />
+      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
