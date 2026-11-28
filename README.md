@@ -1,52 +1,101 @@
 # المصحف
 
-- `backend/` — Go API (port 8787). `backend/app` holds the routes and embeds the Quran data from `backend/app/data`; `backend/main.go` is the local server.
-- `api/index.go` — the same API as a Vercel serverless function.
-- `backend/search/` — the search engine (built in memory at startup, ~0.25s):
-  - inverted index of word positions (folded + diacritics-exact forms, mushaf + modern spelling)
-  - galloping intersection for AND, k-way heap merge for wildcards/OR, set difference for NOT
-  - sorted vocabulary + binary search for prefix / reversed vocabulary for suffix, suffix array for "contains"
-  - phrase = consecutive positions, proximity = smallest window covering all terms (sliding window)
-  - letter counts via prefix sums (O(1) per verse/range), any text via suffix array over the whole Quran
-  - banded edit distance for approximate spelling and "did you mean"
-  - `go test ./search/` stress-tests every query type against brute force
-- `frontend/` — React + Vite + Tailwind v4 (port 5310, proxies `/api`).
-- Printed mushafs: `backend/app/data/pages.json` is the 1405 Madinah layout and carries each word's QCF V1
-  glyph (`g`); `pages-v2.json` is the 1421 layout with V2 glyphs (also used by the colour tajweed print, V4).
-  The per-page fonts load from quran.com's CDN (`frontend/src/qcf.ts`). Regenerate with `node scripts/fetch-mushafs.mjs`.
-- أسباب النزول: `backend/app/data/asbab.json`, built by `scripts/build-asbab.py` from Quranpedia's dumps.
-- `android/` — the Android app (a WebView of the site). See "Android app" below.
-- `scripts/` — regenerate data from api.quran.com (`fetch-quran.mjs`, `fetch-divisions.mjs`, `build-verses.mjs`).
+A Quran reader (site + Android app): printed Madinah mushaf pages, search, tafsir, word meanings,
+أسباب النزول, recitation, memorization, and similar-verse (متشابهات) study.
 
-API: `/api/pages/{n}?m=v2`, `/api/asbab?s=&a=`, `/api/search?q=&scope=&near=&exact=1`, `/api/count?q=&script=u|i&fold=1`, `/api/stats?scope=`, `/api/suggest?q=`.
+Run locally: `make dev` → http://localhost:5310 (API on :8787). Tests: `go test ./backend/search/`.
+
+
+## Layout
+
+- `backend/app` — every `/api` route; embeds the Quran data from `backend/app/data` (`go:embed`).
+- `backend/main.go` — local API server. `api/index.go` — the same handler as a Vercel Go function.
+  `backend/offline` — the same handler on a loopback port, for the Android app.
+- `backend/search` — search engine, letter counts, similar verses (see below).
+- `frontend/` — React 19 + Vite + Tailwind v4 + TypeScript (dev server proxies `/api`).
+- `android/` — the Android app (WebView). `scripts/` — data builders and the APK build.
+
+
+## Topics and where they're used
+
+**Go (stdlib only)** — `backend/`. `net/http` routes with method patterns (`GET /api/pages/{n}`), data
+embedded in the binary, so the API needs no database and runs the same locally, on Vercel and on the phone.
+
+**Search engine** — `backend/search`, index built in memory at startup (~0.25s):
+- inverted index of word positions (folded + diacritics-exact forms, mushaf + modern spelling) — `index.go`
+- galloping intersection for AND, k-way heap merge for OR/wildcards, set difference for NOT — `algo.go`
+- sorted vocabulary + binary search for prefixes, reversed vocabulary for suffixes, suffix array for
+  "contains" and for any text across the whole Quran — `index.go`, `query.go`, `textsearch.go`
+- phrase = consecutive positions; proximity = smallest window covering all terms (sliding window)
+- letter counts with prefix sums (O(1) per verse/range) — `count.go`
+- banded edit distance for approximate spelling and "did you mean" — `algo.go`, `query.go`
+- `search_test.go` checks every query type against brute force
+
+**Similar verses (متشابهات)** — `backend/search/similar.go`: candidates share a word trigram; each pair is
+scored with word-level LCS (Dice ≥ 0.6) and the LCS backtrace marks the differing words. UI: `Similar.tsx`.
+
+**Printed mushafs** — `pages.json` (1405 print, QCF V1 glyphs) and `pages-v2.json` (1421 print, V2 glyphs,
+also used by the colour tajweed print V4). Each word is one glyph in a per-page font loaded on demand from
+`verses.quran.foundation` (`frontend/src/qcf.ts`). Default view uses self-hosted Amiri Quran (`public/fonts`).
+
+**Reader** — `ScrollView.tsx` (scroll mode) and `Book.tsx` (two-page spread). On a single page,
+`MushafPage.tsx` + `index.css` (`lift-right`/`lift-left`) draw the page as its side of the open mushaf.
+
+**Tafsir, meanings, أسباب النزول** — tafsirs from `api.quran.com` (`meanings.ts`, `TafsirPanel.tsx`); غريب
+القرآن from `meanings.json` and أسباب النزول from `asbab.json`, both built from Quranpedia dumps.
+
+**Audio** — word by word from `audio.qurancdn.com/wbw` (`audio.ts`, a tap plays exactly that word);
+verse-by-verse recitation from `everyayah.com` as a queue (`player.ts`, `PlayerBar.tsx`).
+
+**Memorization** — `hifz.ts`: test mode hides words, per-word mistake marks, SM-2 spaced repetition per page.
+`Recite.tsx`: recite the next verse drill (`/api/quiz`, `/api/verse`).
+
+**User data** — bookmarks, highlights (`marks.ts`), notes (`notes.ts`), memorization and settings live in
+the browser's `localStorage`; nothing is stored on the server.
+
+**State** — small stores with `useSyncExternalStore`, no state library. Routing is the URL hash (`#/...`).
+Surah/juz/hizb lists are imported from the JSON at build time, so they show instantly.
+
+
+## API
+
+`/api/surahs`, `/api/juz`, `/api/hizb`, `/api/pages/{n}?m=v2`, `/api/meanings/{n}`, `/api/asbab?s=&a=`,
+`/api/asbab/page/{n}`, `/api/search?q=&scope=&near=&exact=1`, `/api/find`, `/api/count?q=&script=u|i&fold=1`,
+`/api/stats?scope=`, `/api/suggest?q=`, `/api/similar`, `/api/quiz?scope=`, `/api/verse?s=&a=`,
+`/api/wordcounts`, `/api/health`.
 Scope: `surah:2`, `surah:2-5`, `juz:30`, `hizb:7`, `page:1-50`.
 
-Run: `make dev` → http://localhost:5310
+
+## Data scripts
+
+- `fetch-quran.mjs` (`make data`), `fetch-divisions.mjs`, `build-verses.mjs` (mushaf ↔ modern spelling,
+  roots/lemmas from the Quranic Arabic Corpus), `fetch-mushafs.mjs` — from api.quran.com.
+- `build-meanings.py`, `build-asbab.py` — from Quranpedia dumps.
+- `fetch-tafsir.mjs` — tafsir al-Muyassar bundled in the APK.
+- `fetch-audio.mjs` + `upload-audio.sh` (optional) — mirror a reciter to a Cloudflare R2 bucket.
 
 
 ## Deploy to Vercel (free, Hobby plan)
 
-The site is static React (`frontend/dist`) plus one Go function (`api/index.go`) that serves every `/api/*`
-route; `vercel.json` wires the build and the `/api` rewrite. No database, no environment variables.
-
-1. Put the project in a Git repo and push it to GitHub (or run the CLI from this folder).
-2. On vercel.com → **Add New → Project** → import the repo. Leave **Root Directory** as the repo root;
-   the build/output settings come from `vercel.json`.
-   — or with the CLI: `npx vercel` (first time: log in and accept the defaults), then `npx vercel --prod`.
-3. Open the deployment URL. The first API request after idle builds the search index (~0.5–1s); later
-   requests are fast.
-
-User data (bookmarks, notes, memorization progress) lives in each visitor's browser — nothing is stored
-on the server.
+The static build (`frontend/dist`) plus one Go function (`api/index.go`) for every `/api/*` route;
+`vercel.json` sets the build, the `/api` rewrite and cache headers. No database, no environment variables.
+Pushing to `main` deploys (repo imported in Vercel, Root Directory = repo root), or `npx vercel --prod`.
+The first API request after idle builds the search index (~0.5–1s).
 
 
 ## Android app
 
-`android/` is a small WebView app that opens the live site (updates need no reinstall). It also works
-offline (everything except recitation audio): the APK bundles the built site and the Go API
-(`backend/offline`, run on the phone on a loopback port), plus tafsir al-Muyassar
-(`scripts/fetch-tafsir.mjs`); printed-mushaf fonts and other tafsirs are kept on the phone once viewed online. Build the APK and
-publish it as `frontend/public/quraan.apk` (the site's «تحميل التطبيق» button links there):
+`android/` is a WebView of the live site, so updates need no reinstall. `MainActivity.java` intercepts
+requests to work offline:
+- the APK bundles the built site (served on the site's own origin, so `localStorage` is shared) and the Go
+  API (`backend/offline`, built for arm64/armv7 as `libquraanapi.so`, run on a loopback port);
+- tafsir al-Muyassar is bundled; mushaf fonts and other tafsirs are kept once viewed, or downloaded all at
+  once from the settings (`OfflineDownload.tsx`, Java bridge `QuraanOffline`);
+- the «التنزيلات» page (`Downloads.tsx`, app only, bridge `QuraanAudio`) downloads word audio and any
+  reciter for a surah, hizb, juz or the whole Quran; downloaded files then play offline. With no internet
+  and no file, tapping a word shows a popup linking there (`OfflineNotice.tsx`).
+
+Build and publish the APK as `frontend/public/quraan.apk` (the site's «تحميل التطبيق» button):
 
 ```
 make apk
