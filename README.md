@@ -49,12 +49,79 @@ verse-by-verse recitation from `everyayah.com` as a queue (`player.ts`, `PlayerB
 
 **Memorization** — `hifz.ts`: test mode hides words, per-word mistake marks, SM-2 spaced repetition per page.
 `Recite.tsx`: recite the next verse drill (`/api/quiz`, `/api/verse`).
+- No speech recognition: the user taps the words they got wrong to mark them.
+- The grade is chosen by the user, separately from the marks (marks don't set it): نسيت = 0, صعب = 3,
+  جيد = 4, ممتاز = 5.
+- SM-2 (`gradePages`): grade < 3 → back tomorrow; otherwise 1 day, then 3, then interval × ease;
+  «صعب» shortens the interval to 60%. Ease follows the SM-2 formula, minimum 1.3.
 
 **User data** — bookmarks, highlights (`marks.ts`), notes (`notes.ts`), memorization and settings live in
 the browser's `localStorage`; nothing is stored on the server.
 
 **State** — small stores with `useSyncExternalStore`, no state library. Routing is the URL hash (`#/...`).
 Surah/juz/hizb lists are imported from the JSON at build time, so they show instantly.
+
+
+## Arabic text handling
+
+- **Diacritics:** stripped from both the Quran text and the query before matching (`Normalize` in
+  `backend/search/normalize.go`), along with waqf signs, small letters and tatweel. `exact=1` keeps them.
+- **Letter folding:** أ إ آ ٱ → ا, ى → ي, ة → ه. Hamza on a seat (ؤ ئ) is kept on purpose: folding it made
+  «يوم» match «يؤمنون».
+- **Uthmani vs. modern spelling:** each mushaf word is aligned with its modern (imlaei) spelling
+  (`verses.json`). Word search matches the modern spelling first, then falls back to the mushaf rasm;
+  results are shown in the mushaf text with the matched letters highlighted. «الصلاة» and «الصلوة» both find
+  «ٱلصَّلَوٰةَ» (64 times in 61 verses).
+
+
+## Numbers (measured)
+
+- **Text:** 77,429 words in 6,236 verses; 14,704 distinct words (folded, modern spelling); 1,651 roots;
+  325,386 letters.
+- **Search time:** inside the server ~0.3 ms («الصلاة») to ~1.8 ms («الله», 2,557 hits). On a warm Vercel
+  instance under 1 ms of compute; ~0.4 s round trip from Egypt, almost all network.
+- **Binary:** ~26–30 MB with all data embedded (macOS 29.8 MB; Android arm64 26.3 MB, armv7 26.7 MB).
+- **Memory:** ~200 MB RSS after start-up and a few queries.
+- **Start-up:** index build ~0.4 s. First request on a cold Vercel instance ~3.7 s (instance start + data
+  decode + index); later requests are fast.
+
+
+## Design decisions
+
+- **Index built once per instance**, lazily on the first request (`sync.Once` in `backend/app`), not per
+  request. Only the first request after idle pays for it; surah/juz/hizb lists ship in the frontend bundle,
+  so the home page never waits for it.
+- **Similar verses are computed once** on the first `/api/similar` request (`simOnce`) and kept for the
+  instance: ~70 ms first time, ~14 ms after.
+- **Search runs in Go on a server, not in the browser:**
+  - the data is ~20 MB of JSON every visitor would have to download;
+  - the index needs ~200 MB RAM and ~0.4 s CPU, heavy for low-end phones;
+  - the same code runs on Vercel, locally, and as a native binary inside the Android app for offline use.
+
+  A browser build (JS/WASM) is possible, but it would move that cost to the user's device.
+
+
+## Sources
+
+- **Quran text** (uthmani + imlaei), surahs, pages, juz/hizb, mushaf page layouts: quran.com API
+  (Quran.Foundation).
+- **Printed mushafs:** fonts, not images. King Fahd Complex QCF fonts, served by Quran.Foundation's CDN
+  (`verses.quran.foundation`):
+  - V1: Madinah 1405 print;
+  - V2: Madinah 1421 print;
+  - V4: colour-coded tajweed print (COLRv1 colour fonts) on the 1421 layout.
+- **Default script:** Amiri Quran; UI font IBM Plex Sans Arabic. Both under the SIL Open Font License,
+  self-hosted.
+- **Roots and lemmas:** Quranic Arabic Corpus (via `mustafa0x/quran-morphology`).
+- **Tafsir:** quran.com API — الميسّر، السعدي، ابن كثير، الطبري، القرطبي، البغوي، الوسيط (طنطاوي).
+- **غريب القرآن:** quranpedia.net dumps — السراج (الخضيري)، كلمات القرآن (حسنين مخلوف)، تذكرة الأريب
+  (ابن الجوزي)، التبيان (ابن الهائم).
+- **أسباب النزول:** quranpedia.net dumps — أسباب نزول القرآن (الواحدي)، المحرر في أسباب نزول القرآن (المزيني).
+- **Word pronunciation:** quran.com word-by-word recordings (`audio.qurancdn.com/wbw`).
+- **Recitation:** everyayah.com, 20 recitations by 17 reciters:
+  - العفاسي، الدوسري، الحصري (مرتّل ومعلّم)، المنشاوي (مرتّل ومجوّد)، عبد الباسط (مرتّل ومجوّد)؛
+  - السديس، الشريم، المعيقلي، الغامدي، الشاطري، الحذيفي، محمد أيوب؛
+  - القطامي، فارس عباد، العجمي، الطبلاوي، هاني الرفاعي.
 
 
 ## API
@@ -80,20 +147,27 @@ Scope: `surah:2`, `surah:2-5`, `juz:30`, `hizb:7`, `page:1-50`.
 The static build (`frontend/dist`) plus one Go function (`api/index.go`) for every `/api/*` route;
 `vercel.json` sets the build, the `/api` rewrite and cache headers. No database, no environment variables.
 Pushing to `main` deploys (repo imported in Vercel, Root Directory = repo root), or `npx vercel --prod`.
-The first API request after idle builds the search index (~0.5–1s).
+The first API request after idle starts an instance and builds the search index (~3.7s measured).
 
 
 ## Android app
 
 `android/` is a WebView of the live site, so updates need no reinstall. `MainActivity.java` intercepts
 requests to work offline:
-- the APK bundles the built site (served on the site's own origin, so `localStorage` is shared) and the Go
-  API (`backend/offline`, built for arm64/armv7 as `libquraanapi.so`, run on a loopback port);
+- the APK bundles the built site and the Go API (`backend/offline`, built for arm64/armv7 as
+  `libquraanapi.so`, run on a loopback port);
+- the offline copy is **not** served from localhost. The WebView serves the bundled site on the real origin
+  `https://quraan-xi.vercel.app` (`shouldInterceptRequest`), and only `/api/*` is proxied to `127.0.0.1`
+  inside Java. The page sees one origin, so bookmarks, notes and memorization (`localStorage`) are the same
+  online and offline. The phone's browser and the app keep separate storage;
 - tafsir al-Muyassar is bundled; mushaf fonts and other tafsirs are kept once viewed, or downloaded all at
   once from the settings (`OfflineDownload.tsx`, Java bridge `QuraanOffline`);
 - the «التنزيلات» page (`Downloads.tsx`, app only, bridge `QuraanAudio`) downloads word audio and any
   reciter for a surah, hizb, juz or the whole Quran; downloaded files then play offline. With no internet
   and no file, tapping a word shows a popup linking there (`OfflineNotice.tsx`).
+
+Distributed as an APK, not on the Play Store: https://quraan-xi.vercel.app/quraan.apk. Because it is
+sideloaded, Play Protect shows a warning at install.
 
 Build and publish the APK as `frontend/public/quraan.apk` (the site's «تحميل التطبيق» button):
 
