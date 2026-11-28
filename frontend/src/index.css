@@ -332,3 +332,26 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .verse-hint { animation: hint-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hint-marks .q-mark, .verse-hint { animation: none; } }
+
+/* ---------- A single page shown as the right- or left-hand page of the open mushaf ----------
+   bound edge: the spine shadow (spine-right/left); free edge: lifted towards the reader, with the edges of the
+   pages under it and its bottom corner turned up */
+.lift-right { transform-origin: left center; transform: perspective(1800px) rotateY(-2.2deg);
+  box-shadow: var(--shadow), 2px 0 0 -1px var(--page-edge), 3px 1px 0 -1px var(--line), 5px 2px 0 -2px var(--page-edge), 6px 3px 0 -2px var(--line), 14px 10px 24px -10px rgba(0,0,0,.45); }
+.lift-left { transform-origin: right center; transform: perspective(1800px) rotateY(2.2deg);
+  box-shadow: var(--shadow), -2px 0 0 -1px var(--page-edge), -3px 1px 0 -1px var(--line), -5px 2px 0 -2px var(--page-edge), -6px 3px 0 -2px var(--line), -14px 10px 24px -10px rgba(0,0,0,.45); }
+/* light falls on the lifted edge */
+.lift-right::before, .lift-left::before { content: ""; position: absolute; top: 0; bottom: 0; width: 10%; pointer-events: none; border-radius: inherit; }
+.lift-right::before { right: 0; background: linear-gradient(-90deg, rgba(255,255,255,.05), transparent); }
+.lift-left::before { left: 0; background: linear-gradient(90deg, rgba(255,255,255,.05), transparent); }
+[data-base="light"] .lift-right::before { background: linear-gradient(-90deg, rgba(255,255,255,.5), transparent); }
+[data-base="light"] .lift-left::before { background: linear-gradient(90deg, rgba(255,255,255,.5), transparent); }
+.page-curl { position: absolute; bottom: 0; width: 10%; aspect-ratio: 1; pointer-events: none; z-index: 2; }
+/* the corner itself is folded away (background shows), its back lies over the page above the crease */
+.lift-right .page-curl { right: 0; border-bottom-right-radius: 18px;
+  background: linear-gradient(315deg, var(--bg) 0 49%, transparent 49.5%),
+              linear-gradient(315deg, transparent 49%, rgba(0,0,0,.45) 50%, color-mix(in srgb, var(--page) 72%, #fff) 56%, color-mix(in srgb, var(--page) 85%, #fff) 80%, color-mix(in srgb, var(--page) 92%, #000) 100%); }
+.lift-left .page-curl { left: 0; border-bottom-left-radius: 18px;
+  background: linear-gradient(45deg, var(--bg) 0 49%, transparent 49.5%),
+              linear-gradient(45deg, transparent 49%, rgba(0,0,0,.45) 50%, color-mix(in srgb, var(--page) 72%, #fff) 56%, color-mix(in srgb, var(--page) 85%, #fff) 80%, color-mix(in srgb, var(--page) 92%, #000) 100%); }
+@media (prefers-reduced-motion: reduce) { .lift-right, .lift-left { transform: none; } }

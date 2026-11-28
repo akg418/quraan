@@ -17,7 +17,7 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { PageSideHint, VerseHint, openVerseMenu, useVerseTipDone } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { openTafsir, useTafsir } from './meanings'
 import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
@@ -124,6 +124,7 @@ export default function App() {
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
+  const verseTipDone = useVerseTipDone()
   useEffect(() => setPlayerSurahs(surahs), [surahs])
   const [juz, setJuz] = useState<Division[]>(JUZ)
   const [hizb, setHizb] = useState<Division[]>(HIZB)
@@ -576,6 +577,7 @@ export default function App() {
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
       {ready && !hifz.test && !player.open && <VerseHint bottom={FOOTER + 10} />}
+      {ready && !hifz.test && !player.open && mode === 'scroll' && verseTipDone && <PageSideHint bottom={FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}

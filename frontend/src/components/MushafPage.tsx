@@ -133,7 +133,11 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   }, [page, width, height, isShort, reflow, glyph, fontReady, font])
 
   const surah = surahs.find(s => s.id === pageSurahId(page))
-  const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
+  // a page shown alone still looks like its place in the open printed mushaf: odd pages are the right-hand
+  // page (bound on their left), even pages the left-hand one, with the free edge lifted
+  const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
+  const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
+  const lift = side === 'single' && page ? `lift-${at}` : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const notes = useNotes()
@@ -173,7 +177,7 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${lift} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col mushaf-frame rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
         <div className="flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
@@ -236,11 +240,11 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
         <div className="mt-[1.5%] flex items-center justify-center gap-[2%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
           <span className="h-px w-[12%] bg-gradient-to-l from-accent/50 to-transparent" />
           <span className="font-ui tabular-nums">{page ? toArabicDigits(page.number) : ''}</span>
-          {/* in the printed mushaf odd pages sit on the right of the open book, even pages on the left */}
           {page && <span className="rounded-full border border-line px-[1.4%] font-ui leading-[1.6]" style={{ fontSize: '2.3cqw' }} title="مكان الصفحة في المصحف المطبوع">{page.number % 2 ? 'يمين' : 'شمال'}</span>}
           <span className="h-px w-[12%] bg-gradient-to-r from-accent/50 to-transparent" />
         </div>
       </div>
+      {lift && <span className="page-curl" aria-hidden />}
     </div>
   )
 }
