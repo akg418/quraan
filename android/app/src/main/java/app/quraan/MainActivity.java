@@ -12,6 +12,8 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -24,6 +26,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -39,14 +42,21 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 // The app is the website in a full-screen WebView. Online it shows the live site (updates need no
 // reinstall). Offline it serves the copy of the site bundled in the APK (assets/web) and answers /api/* with
 // the same Go API running on the phone (lib/libquraanapi.so), so reading, search and every tool keep working;
 // only recitation audio needs the internet. The page stays on the site's origin either way, so bookmarks,
 // highlights and notes are the same online and offline. Printed-mushaf page fonts and tafsirs fetched online
-// are kept on disk for offline use; tafsir al-Muyassar is bundled whole.
+// are kept on disk for offline use, or all downloaded at once from the site's settings (QuraanOffline);
+// tafsir al-Muyassar is bundled whole.
 public class MainActivity extends Activity {
     private WebView web;
     private View offline;
@@ -54,6 +64,7 @@ public class MainActivity extends Activity {
     private volatile boolean local;      // this page load is served from the APK
     private volatile boolean siteDown;   // the live site failed to load though the phone seemed online
     private File extDir;
+    private String ua;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -97,6 +108,8 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setSupportZoom(false);
         s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1"); // the site hides its "download the app" button
+        ua = s.getUserAgentString();
+        web.addJavascriptInterface(new Offline(), "QuraanOffline");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -138,6 +151,7 @@ public class MainActivity extends Activity {
         if (!"GET".equals(r.getMethod())) return null;
         if ("api.quran.com".equals(h) && path.startsWith("/api/v4/tafsirs/")) {
             WebResourceResponse b = bundledTafsir(path);
+            if (b == null) b = downloadedTafsir(path);
             return b != null ? b : kept(u, "application/json");
         }
         if ("verses.quran.foundation".equals(h) && path.startsWith("/fonts/")) return kept(u, "font/woff2");
@@ -211,22 +225,204 @@ public class MainActivity extends Activity {
 
     // files from other sites that never change for a given URL: served from disk once fetched
     private WebResourceResponse kept(Uri u, String type) throws Exception {
-        File f = new File(extDir, sha1(u.toString()));
-        if (!f.exists()) {
-            if (!online()) return null;
-            HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
-            c.setConnectTimeout(15000);
-            c.setReadTimeout(30000);
-            if (c.getResponseCode() != 200) return null;
-            File tmp = new File(extDir, f.getName() + ".tmp");
-            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[16384];
-                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
-            }
-            if (!tmp.renameTo(f)) return null;
-        }
+        File f = keptFile(u.toString());
+        if (!f.exists() && (!online() || save(u.toString(), f) < 0)) return null;
         return respond(200, type, new FileInputStream(f), "public, max-age=31536000");
     }
+
+    private File keptFile(String url) throws Exception { return new File(extDir, sha1(url)); }
+
+    // downloads url into f (atomically); returns its size, or -1 if the server did not answer 200
+    private long save(String url, File f) throws Exception {
+        HttpURLConnection c = open(url);
+        if (c.getResponseCode() != 200) return -1;
+        File tmp = new File(f.getPath() + "." + Thread.currentThread().getId() + ".tmp");
+        long n = 0;
+        try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[16384];
+            for (int k; (k = in.read(buf)) > 0; n += k) o.write(buf, 0, k);
+        }
+        if (!tmp.renameTo(f)) { tmp.delete(); return -1; }
+        return n;
+    }
+
+    private HttpURLConnection open(String url) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setConnectTimeout(15000);
+        c.setReadTimeout(60000);
+        c.setRequestProperty("User-Agent", ua);
+        return c;
+    }
+
+    // ---------- download everything for offline use ----------
+    // Tafsirs are saved per surah as tafsir/<id>/<surah>.json: {"<ayah>": [text, ["s:a", ...]]} (the verses the
+    // text explains together); page fonts under the same names as fonts kept while reading.
+
+    private final Map<String, JSONObject> surahCache = new LinkedHashMap<String, JSONObject>(4, .75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, JSONObject> e) { return size() > 3; }
+    };
+
+    private File tafsirFile(String id, int surah) { return new File(extDir, "tafsir/" + id + "/" + surah + ".json"); }
+
+    private WebResourceResponse downloadedTafsir(String path) throws Exception {
+        String[] seg = path.split("/"); // /api/v4/tafsirs/14/by_ayah/2:255
+        if (seg.length != 7 || !"by_ayah".equals(seg[5]) || !seg[6].matches("\\d+:\\d+")) return null;
+        String[] sa = seg[6].split(":");
+        File f = tafsirFile(seg[4], Integer.parseInt(sa[0]));
+        if (!f.exists()) return null;
+        JSONObject sur;
+        synchronized (surahCache) {
+            sur = surahCache.get(f.getPath());
+            if (sur == null) {
+                try (InputStream in = new FileInputStream(f)) { sur = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
+                surahCache.put(f.getPath(), sur);
+            }
+        }
+        JSONArray e = sur.optJSONArray(sa[1]);
+        if (e == null) return null;
+        JSONObject verses = new JSONObject();
+        JSONArray vs = e.optJSONArray(1);
+        if (vs == null || vs.length() == 0) verses.put(seg[6], new JSONObject());
+        else for (int i = 0; i < vs.length(); i++) verses.put(vs.getString(i), new JSONObject());
+        JSONObject t = new JSONObject().put("text", e.getString(0)).put("verses", verses);
+        return respond(200, "application/json", bytes(new JSONObject().put("tafsir", t).toString()), "no-store");
+    }
+
+    private JSONObject getJSON(String url) throws Exception {
+        HttpURLConnection c = open(url);
+        if (c.getResponseCode() != 200) throw new Exception(url + ": " + c.getResponseCode());
+        try (InputStream in = c.getInputStream()) { return new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
+    }
+
+    // one surah of one tafsir: the chapter listing, then verse by verse for any verses it leaves out
+    private long saveTafsirSurah(String id, int surah, int ayahs) throws Exception {
+        File f = tafsirFile(id, surah);
+        String api = "https://api.quran.com/api/v4/tafsirs/" + id;
+        JSONObject out = new JSONObject();
+        for (int page = 1; ; page++) {
+            JSONObject d = getJSON(api + "/by_chapter/" + surah + "?per_page=50&page=" + page);
+            JSONArray ts = d.getJSONArray("tafsirs");
+            for (int i = 0; i < ts.length(); i++) {
+                JSONObject t = ts.getJSONObject(i);
+                String[] k = t.getString("verse_key").split(":");
+                out.put(k[1], new JSONArray().put(t.optString("text", "")));
+            }
+            JSONObject pg = d.optJSONObject("pagination");
+            if (pg == null || pg.isNull("next_page")) break;
+        }
+        for (int a = 1; a <= ayahs; a++) {
+            if (out.has(String.valueOf(a))) continue;
+            JSONObject t = getJSON(api + "/by_ayah/" + surah + ":" + a).getJSONObject("tafsir");
+            JSONArray vs = t.optJSONObject("verses") == null ? new JSONArray() : t.getJSONObject("verses").names();
+            JSONArray e = new JSONArray().put(t.optString("text", "")).put(vs == null ? new JSONArray() : vs);
+            out.put(String.valueOf(a), e);
+            if (vs != null) for (int i = 0; i < vs.length(); i++) {
+                String[] k = vs.getString(i).split(":");
+                if (k.length == 2 && k[0].equals(String.valueOf(surah)) && !out.has(k[1])) out.put(k[1], e);
+            }
+        }
+        byte[] b = out.toString().getBytes(StandardCharsets.UTF_8);
+        f.getParentFile().mkdirs();
+        File tmp = new File(f.getPath() + ".tmp");
+        try (OutputStream o = new FileOutputStream(tmp)) { o.write(b); }
+        if (!tmp.renameTo(f)) throw new Exception("save " + f);
+        return b.length;
+    }
+
+    // what to fetch comes from the page: {fonts: [url], tafsirs: [id], ayahs: [verses per surah]}
+    private class Offline {
+        private volatile boolean running, stop;
+        private final AtomicInteger done = new AtomicInteger(), failed = new AtomicInteger();
+        private final AtomicLong bytes = new AtomicLong();
+        private volatile int total;
+        private volatile String error = "";
+
+        private boolean have(String kind, String item, int surah) throws Exception {
+            return kind.equals("f") ? keptFile(item).exists() : tafsirFile(item, surah).exists();
+        }
+
+        @JavascriptInterface
+        public synchronized String check(String job) {
+            if (running) return status();
+            try {
+                JSONObject j = new JSONObject(job);
+                JSONArray fonts = j.getJSONArray("fonts"), tafsirs = j.getJSONArray("tafsirs"), ayahs = j.getJSONArray("ayahs");
+                int n = 0;
+                for (int i = 0; i < fonts.length(); i++) if (have("f", fonts.getString(i), 0)) n++;
+                for (int i = 0; i < tafsirs.length(); i++) for (int s = 1; s <= ayahs.length(); s++) if (have("t", tafsirs.getString(i), s)) n++;
+                total = fonts.length() + tafsirs.length() * ayahs.length();
+                done.set(n);
+            } catch (Exception e) { error = String.valueOf(e.getMessage()); }
+            return status();
+        }
+
+        @JavascriptInterface
+        public synchronized void start(String job) {
+            if (running) return;
+            JSONObject j;
+            try { j = new JSONObject(job); } catch (Exception e) { error = "bad job"; return; }
+            if (!online()) { error = "offline"; return; }
+            running = true; stop = false; error = ""; failed.set(0); bytes.set(0);
+            runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            new Thread(() -> run(j)).start();
+        }
+
+        private void run(JSONObject j) {
+            ExecutorService pool = Executors.newFixedThreadPool(6);
+            try {
+                JSONArray fonts = j.getJSONArray("fonts"), tafsirs = j.getJSONArray("tafsirs"), ayahs = j.getJSONArray("ayahs");
+                total = fonts.length() + tafsirs.length() * ayahs.length();
+                done.set(0);
+                for (int i = 0; i < fonts.length(); i++) {
+                    String url = fonts.getString(i);
+                    pool.submit(() -> item(() -> { File f = keptFile(url); return f.exists() ? 0 : save(url, f); }));
+                }
+                for (int i = 0; i < tafsirs.length(); i++) for (int s = 1; s <= ayahs.length(); s++) {
+                    String id = tafsirs.getString(i); int surah = s, n = ayahs.getInt(s - 1);
+                    pool.submit(() -> item(() -> tafsirFile(id, surah).exists() ? 0 : saveTafsirSurah(id, surah, n)));
+                }
+                pool.shutdown();
+                pool.awaitTermination(1, TimeUnit.DAYS);
+                if (!stop && failed.get() > 0) error = online() ? "failed:" + failed.get() : "offline";
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
+                pool.shutdownNow();
+            } finally {
+                running = false;
+                runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            }
+        }
+
+        private void item(Job job) {
+            if (stop) return;
+            for (int tries = 0; tries < 3 && !stop; tries++) {
+                try {
+                    long n = job.run();
+                    if (n < 0) throw new Exception("not found");
+                    bytes.addAndGet(n);
+                    done.incrementAndGet();
+                    return;
+                } catch (Exception e) {
+                    if (!online()) { error = "offline"; stop = true; break; }
+                    try { Thread.sleep(1500L * (tries + 1)); } catch (InterruptedException ie) { return; }
+                }
+            }
+            failed.incrementAndGet();
+        }
+
+        @JavascriptInterface
+        public void stop() { stop = true; }
+
+        @JavascriptInterface
+        public String status() {
+            try {
+                return new JSONObject().put("running", running).put("done", done.get()).put("total", total)
+                    .put("bytes", bytes.get()).put("error", error).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+    }
+
+    private interface Job { long run() throws Exception; }
 
     private static WebResourceResponse respond(int code, String type, InputStream body, String cache) {
         Map<String, String> h = new HashMap<>();

@@ -26,7 +26,7 @@ fi
 (cd ../frontend && npm run build >/dev/null)
 rm -rf app/src/main/assets/web app/src/main/jniLibs
 rsync -a --exclude quraan.apk ../frontend/dist/ app/src/main/assets/web/
-for abi in arm64-v8a:arm64 armeabi-v7a:arm x86_64:amd64; do
+for abi in arm64-v8a:arm64 armeabi-v7a:arm; do
   mkdir -p "app/src/main/jniLibs/${abi%%:*}"
   (cd .. && CGO_ENABLED=0 GOOS=linux GOARCH="${abi##*:}" GOARM=7 go build -trimpath -ldflags="-s -w" \
     -o "android/app/src/main/jniLibs/${abi%%:*}/libquraanapi.so" ./backend/offline)

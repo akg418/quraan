@@ -10,7 +10,7 @@ const ready = new Set<string>()
 
 export const fontFamily = (m: MushafId, page: number) => `qcf-${m}-p${page}`
 
-function url(m: MushafId, page: number) {
+export function url(m: MushafId, page: number) {
   if (m === 'v4') return `${CDN}/v4/colrv1/woff2/p${page}.woff2`
   return `${CDN}/${m}/woff2/p${page}.woff2`
 }
