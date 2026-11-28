@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">المصحف</string>
+    <string name="app_name">قرآني</string>
     <string name="site_host">quraan-xi.vercel.app</string>
     <string name="offline">مفيش اتصال بالإنترنت. اتصل وحاول تاني.</string>
     <string name="retry">إعادة المحاولة</string>

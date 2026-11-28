@@ -1,4 +1,4 @@
-# المصحف
+# قرآني
 
 A Quran reader (site + Android app): printed Madinah mushaf pages, search, tafsir, word meanings,
 أسباب النزول, recitation, memorization, and similar-verse (متشابهات) study.

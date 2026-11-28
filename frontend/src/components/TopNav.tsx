@@ -26,14 +26,14 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
       <div className="flex h-14 items-center gap-2">
         <a href="#/" className="flex shrink-0 items-center gap-2 font-semibold" aria-label="الصفحة الرئيسية">
           <span className="grid size-8 place-items-center rounded-lg border border-accent/50 font-quran text-lg text-accent">ق</span>
-          <span className="max-sm:hidden">المصحف</span>
+          <span className="max-sm:hidden">قرآني</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto max-md:hidden">
           {NAV.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
         {/* Android app download (hidden inside the app itself) */}
         {!IN_APP && (
-          <a href={APK_URL} download="quraan.apk" title="تحميل تطبيق المصحف لأندرويد (APK)"
+          <a href={APK_URL} download="quraan.apk" title="تحميل تطبيق قرآني لأندرويد (APK)"
             className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg md:mr-0">
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
             <span className="max-sm:hidden">تحميل التطبيق</span><span className="sm:hidden">التطبيق</span>
