@@ -42,13 +42,16 @@ on the server.
 
 ## Android app
 
-`android/` is a small WebView app that opens the live site (updates need no reinstall). Build the APK and
+`android/` is a small WebView app that opens the live site (updates need no reinstall). It also works
+offline (everything except recitation audio): the APK bundles the built site and the Go API
+(`backend/offline`, run on the phone on a loopback port), plus tafsir al-Muyassar
+(`scripts/fetch-tafsir.mjs`); printed-mushaf fonts and other tafsirs are kept on the phone once viewed online. Build the APK and
 publish it as `frontend/public/quraan.apk` (the site's «تحميل التطبيق» button links there):
 
 ```
 make apk
 ```
 
-Needs JDK 17, Gradle and the Android SDK (`brew install openjdk@17 gradle` and
+Needs Go, Node, JDK 17, Gradle and the Android SDK (`brew install openjdk@17 gradle` and
 `brew install --cask android-commandlinetools`). The first build creates `android/release.keystore`;
 **back it up** — every later version must be signed with the same key, or phones refuse the update.

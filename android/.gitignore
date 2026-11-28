@@ -5,3 +5,6 @@ local.properties
 # signing key: keep a backup outside the repo; every update must be signed with the same key
 release.keystore
 keystore.properties
+# built by scripts/build-apk.sh
+app/src/main/assets/web/
+app/src/main/jniLibs/

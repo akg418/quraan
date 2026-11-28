@@ -4,6 +4,9 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -12,6 +15,7 @@ import android.view.WindowInsets;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -20,18 +24,45 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-// The app is the website in a full-screen WebView: readers get every update without reinstalling, and
-// their bookmarks, highlights and notes stay in the WebView's storage like in a browser.
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HashMap;
+import java.util.Map;
+
+// The app is the website in a full-screen WebView. Online it shows the live site (updates need no
+// reinstall). Offline it serves the copy of the site bundled in the APK (assets/web) and answers /api/* with
+// the same Go API running on the phone (lib/libquraanapi.so), so reading, search and every tool keep working;
+// only recitation audio needs the internet. The page stays on the site's origin either way, so bookmarks,
+// highlights and notes are the same online and offline. Printed-mushaf page fonts and tafsirs fetched online
+// are kept on disk for offline use; tafsir al-Muyassar is bundled whole.
 public class MainActivity extends Activity {
     private WebView web;
     private View offline;
-    private String home;
+    private String host, home;
+    private volatile boolean local;      // this page load is served from the APK
+    private volatile boolean siteDown;   // the live site failed to load though the phone seemed online
+    private File extDir;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        home = "https://" + getString(R.string.site_host) + "/";
+        host = getString(R.string.site_host);
+        home = "https://" + host + "/";
+        extDir = new File(getFilesDir(), "ext");
+        extDir.mkdirs();
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0B0D10"));
@@ -71,24 +102,185 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
-                if (getString(R.string.site_host).equals(u.getHost())) return false;
+                if (host.equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
                 return true; // other sites open in the browser
             }
 
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                try { return intercept(r); } catch (Exception e) { return null; }
+            }
+
+            @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
-                if (r.isForMainFrame()) offline.setVisibility(View.VISIBLE);
+                if (!r.isForMainFrame()) return;
+                if (!local) { siteDown = true; v.post(v::reload); } // the live site is unreachable: use the bundled one
+                else offline.setVisibility(View.VISIBLE);
             }
         });
 
+        if (!online()) new Thread(this::apiPort).start(); // start the offline API before the page asks
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(deepLink(getIntent()));
     }
 
+    // ---------- offline serving ----------
+
+    private WebResourceResponse intercept(WebResourceRequest r) throws Exception {
+        Uri u = r.getUrl();
+        String h = u.getHost(), path = u.getPath() == null ? "/" : u.getPath();
+        if (host.equals(h)) {
+            if (r.isForMainFrame()) local = siteDown || !online();
+            if (path.startsWith("/api/")) return local || !online() ? localApi(r) : null;
+            return local ? asset(path) : null;
+        }
+        if (!"GET".equals(r.getMethod())) return null;
+        if ("api.quran.com".equals(h) && path.startsWith("/api/v4/tafsirs/")) {
+            WebResourceResponse b = bundledTafsir(path);
+            return b != null ? b : kept(u, "application/json");
+        }
+        if ("verses.quran.foundation".equals(h) && path.startsWith("/fonts/")) return kept(u, "font/woff2");
+        return null;
+    }
+
+    // the site's files from assets/web; unknown paths are app routes, answered with index.html
+    private WebResourceResponse asset(String path) {
+        String p = path.replaceAll("^/+", "");
+        InputStream in = null;
+        if (!p.isEmpty() && !p.contains("..")) try { in = getAssets().open("web/" + p); } catch (Exception ignored) { }
+        if (in == null) {
+            try { in = getAssets().open("web/index.html"); } catch (Exception e) { return null; }
+            p = "index.html";
+        }
+        return respond(200, mime(p), in, p.startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache");
+    }
+
+    private WebResourceResponse localApi(WebResourceRequest r) throws Exception {
+        int port = apiPort();
+        if (port <= 0) return respond(503, "application/json", bytes("{\"error\":\"offline api unavailable\"}"), "no-store");
+        Uri u = r.getUrl();
+        String q = u.getEncodedQuery();
+        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + u.getEncodedPath() + (q == null ? "" : "?" + q)).openConnection();
+        c.setRequestMethod(r.getMethod());
+        int code = c.getResponseCode();
+        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+        String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0];
+        return respond(code, type, in == null ? bytes("") : in, "no-store");
+    }
+
+    private Process api;
+    private int port;
+
+    // starts the Go API once (it exits by itself when the app's process, which holds its stdin, dies)
+    private synchronized int apiPort() {
+        if (api != null && port > 0) return port;
+        try {
+            File bin = new File(getApplicationInfo().nativeLibraryDir, "libquraanapi.so");
+            api = new ProcessBuilder(bin.getAbsolutePath()).redirectErrorStream(true).start();
+            BufferedReader out = new BufferedReader(new InputStreamReader(api.getInputStream()));
+            String line;
+            while ((line = out.readLine()) != null) {
+                if (line.matches("\\d+")) { port = Integer.parseInt(line); break; }
+            }
+            Thread drain = new Thread(() -> { try { while (out.readLine() != null) { } } catch (Exception ignored) { } });
+            drain.setDaemon(true);
+            drain.start();
+        } catch (Exception e) {
+            port = 0;
+        }
+        return port;
+    }
+
+    private JSONObject muyassar;
+
+    // tafsir al-Muyassar (id 16) ships in assets/tafsir-16.json: {"s:a": "text"}
+    private WebResourceResponse bundledTafsir(String path) throws Exception {
+        String[] seg = path.split("/"); // /api/v4/tafsirs/16/by_ayah/2:255
+        if (seg.length != 7 || !"16".equals(seg[4]) || !"by_ayah".equals(seg[5])) return null;
+        synchronized (this) {
+            if (muyassar == null) {
+                try (InputStream in = getAssets().open("tafsir-16.json")) { muyassar = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
+            }
+        }
+        String key = seg[6];
+        if (!muyassar.has(key)) return null;
+        JSONObject t = new JSONObject().put("text", muyassar.getString(key)).put("verses", new JSONObject().put(key, new JSONObject()));
+        return respond(200, "application/json", bytes(new JSONObject().put("tafsir", t).toString()), "no-store");
+    }
+
+    // files from other sites that never change for a given URL: served from disk once fetched
+    private WebResourceResponse kept(Uri u, String type) throws Exception {
+        File f = new File(extDir, sha1(u.toString()));
+        if (!f.exists()) {
+            if (!online()) return null;
+            HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(30000);
+            if (c.getResponseCode() != 200) return null;
+            File tmp = new File(extDir, f.getName() + ".tmp");
+            try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[16384];
+                for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+            }
+            if (!tmp.renameTo(f)) return null;
+        }
+        return respond(200, type, new FileInputStream(f), "public, max-age=31536000");
+    }
+
+    private static WebResourceResponse respond(int code, String type, InputStream body, String cache) {
+        Map<String, String> h = new HashMap<>();
+        h.put("Access-Control-Allow-Origin", "*");
+        h.put("Cache-Control", cache);
+        String reason = code == 200 ? "OK" : code == 404 ? "Not Found" : code >= 500 ? "Server Error" : "Error";
+        boolean text = type.startsWith("text/") || type.contains("json") || type.contains("javascript") || type.contains("svg");
+        return new WebResourceResponse(type, text ? "utf-8" : null, code, reason, h, body);
+    }
+
+    private static String mime(String p) {
+        String e = p.substring(p.lastIndexOf('.') + 1).toLowerCase();
+        switch (e) {
+            case "html": return "text/html";
+            case "js": return "text/javascript";
+            case "css": return "text/css";
+            case "json": return "application/json";
+            case "webmanifest": return "application/manifest+json";
+            case "svg": return "image/svg+xml";
+            case "png": return "image/png";
+            case "woff2": return "font/woff2";
+            case "woff": return "font/woff";
+            case "ttf": return "font/ttf";
+            default: return "application/octet-stream";
+        }
+    }
+
+    private boolean online() {
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        Network n = cm == null ? null : cm.getActiveNetwork();
+        NetworkCapabilities c = n == null ? null : cm.getNetworkCapabilities(n);
+        return c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+
+    private static InputStream bytes(String s) { return new ByteArrayInputStream(s.getBytes(StandardCharsets.UTF_8)); }
+
+    private static byte[] readAll(InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        for (int n; (n = in.read(buf)) > 0; ) o.write(buf, 0, n);
+        return o.toByteArray();
+    }
+
+    private static String sha1(String s) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (byte x : MessageDigest.getInstance("SHA-1").digest(s.getBytes(StandardCharsets.UTF_8))) b.append(String.format("%02x", x));
+        return b.toString();
+    }
+
+    // ---------- navigation ----------
+
     private String deepLink(Intent i) {
         Uri u = i == null ? null : i.getData();
-        return u != null && getString(R.string.site_host).equals(u.getHost()) ? u.toString() : home;
+        return u != null && host.equals(u.getHost()) ? u.toString() : home;
     }
 
     @Override
@@ -120,6 +312,12 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (api != null) api.destroy();
+        super.onDestroy();
     }
 
     @Override

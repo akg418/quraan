@@ -11,8 +11,8 @@ android {
         applicationId 'app.quraan'
         minSdk 24
         targetSdk 36
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '1.2'
     }
     signingConfigs {
         release {
@@ -30,6 +30,8 @@ android {
             signingConfig signingConfigs.release
         }
     }
+    // the offline API is an executable shipped as a native library: it must be unpacked on install to run
+    packaging { jniLibs { useLegacyPackaging true } }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

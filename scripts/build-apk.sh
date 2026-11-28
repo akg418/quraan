@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Build the signed Android APK and publish it as frontend/public/quraan.apk.
+# The APK carries the site and the API so it works offline (see MainActivity).
 # Bump versionCode in android/app/build.gradle for each release, so phones accept it as an update.
 set -euo pipefail
 cd "$(dirname "$0")/../android"
@@ -20,6 +21,17 @@ if [ ! -f release.keystore ]; then
   printf 'storeFile=release.keystore\nalias=quraan\npassword=%s\n' "$pass" > keystore.properties
   echo "Created android/release.keystore — back it up together with android/keystore.properties."
 fi
+
+# offline copy: the site (without the APK itself) and the Go API built for the phone's CPUs
+(cd ../frontend && npm run build >/dev/null)
+rm -rf app/src/main/assets/web app/src/main/jniLibs
+rsync -a --exclude quraan.apk ../frontend/dist/ app/src/main/assets/web/
+for abi in arm64-v8a:arm64 armeabi-v7a:arm x86_64:amd64; do
+  mkdir -p "app/src/main/jniLibs/${abi%%:*}"
+  (cd .. && CGO_ENABLED=0 GOOS=linux GOARCH="${abi##*:}" GOARM=7 go build -trimpath -ldflags="-s -w" \
+    -o "android/app/src/main/jniLibs/${abi%%:*}/libquraanapi.so" ./backend/offline)
+done
+[ -f app/src/main/assets/tafsir-16.json ] || (cd .. && node scripts/fetch-tafsir.mjs 16)
 
 gradle --no-daemon -q assembleRelease
 cp app/build/outputs/apk/release/app-release.apk ../frontend/public/quraan.apk
