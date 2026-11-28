@@ -21,7 +21,7 @@ Run locally: `make dev` → http://localhost:5310 (API on :8787). Tests: `go tes
 **Go (stdlib only)** — `backend/`. `net/http` routes with method patterns (`GET /api/pages/{n}`), data
 embedded in the binary, so the API needs no database and runs the same locally, on Vercel and on the phone.
 
-**Search engine** — `backend/search`, index built in memory at startup (~0.25s):
+**Search engine** — `backend/search`, index built in memory on the first request (~0.4s):
 - inverted index of word positions (folded + diacritics-exact forms, mushaf + modern spelling) — `index.go`
 - galloping intersection for AND, k-way heap merge for OR/wildcards, set difference for NOT — `algo.go`
 - sorted vocabulary + binary search for prefixes, reversed vocabulary for suffixes, suffix array for
