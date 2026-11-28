@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
-import { TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
+import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
 import Search from './components/Search'
@@ -11,7 +11,9 @@ import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
 import Similar from './components/Similar'
 import Hifz from './components/Hifz'
+import Downloads from './components/Downloads'
 import Features from './components/Features'
+import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
@@ -51,6 +53,7 @@ const isSearchHash = () => location.hash.startsWith('#/search')
 const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
+const isDownloadsHash = () => location.hash.startsWith('#/downloads')
 
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -107,6 +110,7 @@ export default function App() {
   const [similar, setSimilar] = useState(isSimilarHash)
   const [hifzPage, setHifzPage] = useState(isHifzHash)
   const [features, setFeatures] = useState(isFeaturesHash)
+  const [downloads, setDownloads] = useState(isDownloadsHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
@@ -118,11 +122,11 @@ export default function App() {
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
   const hifz = useHifz()
-  const [surahs, setSurahs] = useState<Surah[]>([])
+  const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
   useEffect(() => setPlayerSurahs(surahs), [surahs])
-  const [juz, setJuz] = useState<Division[]>([])
-  const [hizb, setHizb] = useState<Division[]>([])
+  const [juz, setJuz] = useState<Division[]>(JUZ)
+  const [hizb, setHizb] = useState<Division[]>(HIZB)
   const [bookmarks, setBookmarks] = useState<Mark[]>(() =>
     store.get<(Mark | number)[]>('bookmarks', []).map(b => (typeof b === 'number' ? { page: b, kind: 'surah', id: 0 } : b)))
   const posRef = useRef<Pos | null>(null)
@@ -206,6 +210,7 @@ export default function App() {
       setSimilar(isSimilarHash())
       setHifzPage(isHifzHash())
       setFeatures(isFeaturesHash())
+      setDownloads(isDownloadsHash())
       setRoute(r)
       const v = r?.v ? { s: r.id, a: r.v } : null
       setHl(v)
@@ -351,6 +356,8 @@ export default function App() {
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
 
+  if (downloads)
+    return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
   if (features)
     return <Features theme={theme} onToggleTheme={toggleTheme} />
   if (hifzPage)
@@ -569,6 +576,7 @@ export default function App() {
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
       {ready && !hifz.test && !player.open && <VerseHint bottom={FOOTER + 10} />}
+      <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}

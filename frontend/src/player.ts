@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
+import { isNetError, showOffline } from './notice'
 
 // Verse-by-verse recitation from everyayah.com (one mp3 per ayah, CORS-enabled), played as a queue
 // from one verse to another, across surahs if needed. The reader highlights and follows the verse.
@@ -182,7 +183,12 @@ function start(v: VRef) {
   ticker = window.setInterval(tick, 40)
   pending = true
   schedule(withBasmala(v), 0, x.currentTime + 0.05, g)
-    .catch(() => { if (g === gen) set({ playing: false, loading: false, error: 'الملف ده مش متاح للقارئ ده' }) })
+    .catch(e => {
+      if (g !== gen) return
+      const net = isNetError(e)
+      set({ playing: false, loading: false, error: net ? 'مفيش إنترنت' : 'الملف ده مش متاح للقارئ ده' })
+      if (net) showOffline('recite')
+    })
     .finally(() => { if (g === gen) pending = false })
 }
 

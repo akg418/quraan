@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1"); // the site hides its "download the app" button
         ua = s.getUserAgentString();
         web.addJavascriptInterface(new Offline(), "QuraanOffline");
+        web.addJavascriptInterface(new AudioFiles(), "QuraanAudio");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -155,6 +156,8 @@ public class MainActivity extends Activity {
             return b != null ? b : kept(u, "application/json");
         }
         if ("verses.quran.foundation".equals(h) && path.startsWith("/fonts/")) return kept(u, "font/woff2");
+        File au = audioFile(h, path);
+        if (au != null && au.exists()) return respond(200, "audio/mpeg", new FileInputStream(au), "public, max-age=31536000");
         return null;
     }
 
@@ -423,6 +426,177 @@ public class MainActivity extends Activity {
     }
 
     private interface Job { long run() throws Exception; }
+
+    // ---------- recitation audio downloaded for offline use ----------
+    // audio/<folder>/<file>: "wbw" holds quran.com's word-by-word files, every other folder one everyayah.com
+    // reciter. Downloaded files are served for those URLs (online too, saving data).
+
+    private File audioDir(String folder) { return new File(extDir, "audio/" + folder); }
+
+    private File audioFile(String h, String path) {
+        String[] seg = path.split("/");
+        if ("audio.qurancdn.com".equals(h) && seg.length == 3 && "wbw".equals(seg[1])) return new File(audioDir("wbw"), seg[2]);
+        if ("everyayah.com".equals(h) && seg.length == 4 && "data".equals(seg[1])) return new File(audioDir(seg[2]), seg[3]);
+        return null;
+    }
+
+    private static boolean safeName(String s) { return s.matches("[A-Za-z0-9_.-]+") && !s.startsWith("."); }
+
+    // A queue of downloads, one at a time, each a folder + base URL + file names:
+    // {key, title, folder, base, files: [names]}. 8 files in flight; files on disk are skipped, so a
+    // stopped or failed download resumes where it left off.
+    private class AudioFiles {
+        private final java.util.List<JSONObject> queue = new java.util.ArrayList<>();
+        private final Map<String, JSONObject> state = new LinkedHashMap<>(); // key -> status shown to the page
+        private volatile String cancelled = null;
+        private Thread worker;
+
+        @JavascriptInterface
+        public synchronized void enqueue(String job) {
+            try {
+                JSONObject j = new JSONObject(job);
+                String key = j.getString("key");
+                if (!safeName(j.getString("folder"))) return;
+                JSONObject old = state.get(key);
+                if (old != null && ("queued".equals(old.optString("state")) || "running".equals(old.optString("state")))) return;
+                state.put(key, new JSONObject().put("key", key).put("title", j.optString("title")).put("state", "queued")
+                    .put("done", 0).put("total", j.getJSONArray("files").length()).put("bytes", 0).put("error", ""));
+                queue.add(j);
+                if (worker == null || !worker.isAlive()) { worker = new Thread(this::work); worker.start(); }
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public synchronized void cancel(String key) {
+            for (int i = queue.size() - 1; i >= 0; i--) if (key.equals(queue.get(i).optString("key"))) queue.remove(i);
+            JSONObject st = state.get(key);
+            if (st != null && "running".equals(st.optString("state"))) cancelled = key;
+            else state.remove(key);
+        }
+
+        // forget finished/failed entries
+        @JavascriptInterface
+        public synchronized void clear(String key) {
+            JSONObject st = state.get(key);
+            if (st != null && !"running".equals(st.optString("state")) && !"queued".equals(st.optString("state"))) state.remove(key);
+        }
+
+        @JavascriptInterface
+        public synchronized String jobs() {
+            JSONArray a = new JSONArray();
+            for (JSONObject o : state.values()) a.put(o);
+            return a.toString();
+        }
+
+        // names of the files on the phone in a folder (fast: one directory read)
+        @JavascriptInterface
+        public String have(String folder) {
+            if (!safeName(folder)) return "[]";
+            String[] names = audioDir(folder).list();
+            JSONArray a = new JSONArray();
+            if (names != null) for (String n : names) if (n.endsWith(".mp3")) a.put(n);
+            return a.toString();
+        }
+
+        // folder -> [files, bytes] for every folder, plus the phone's free space
+        @JavascriptInterface
+        public String usage() {
+            try {
+                JSONObject o = new JSONObject();
+                File[] dirs = new File(extDir, "audio").listFiles();
+                if (dirs != null) for (File d : dirs) {
+                    File[] fs = d.listFiles();
+                    long b = 0; int n = 0;
+                    if (fs != null) for (File f : fs) if (f.getName().endsWith(".mp3")) { b += f.length(); n++; }
+                    o.put(d.getName(), new JSONArray().put(n).put(b));
+                }
+                return new JSONObject().put("folders", o).put("free", extDir.getUsableSpace()).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // delete some files of a folder, or all of it when files is empty
+        @JavascriptInterface
+        public void remove(String folder, String files) {
+            if (!safeName(folder)) return;
+            File d = audioDir(folder);
+            try {
+                JSONArray a = new JSONArray(files);
+                if (a.length() == 0) {
+                    File[] fs = d.listFiles();
+                    if (fs != null) for (File f : fs) f.delete();
+                    d.delete();
+                } else for (int i = 0; i < a.length(); i++) if (safeName(a.getString(i))) new File(d, a.getString(i)).delete();
+            } catch (Exception ignored) { }
+        }
+
+        private void work() {
+            runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            try {
+                while (true) {
+                    JSONObject j, st;
+                    synchronized (this) {
+                        if (queue.isEmpty()) { worker = null; return; }
+                        j = queue.remove(0);
+                        st = state.get(j.optString("key"));
+                        if (st == null) continue;
+                        try { st.put("state", "running"); } catch (Exception ignored) { }
+                    }
+                    run(j, st);
+                }
+            } finally {
+                runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            }
+        }
+
+        private void run(JSONObject j, JSONObject st) {
+            String key = j.optString("key");
+            AtomicInteger done = new AtomicInteger(), failed = new AtomicInteger();
+            AtomicLong bytes = new AtomicLong();
+            final boolean[] noNet = { false };
+            ExecutorService pool = Executors.newFixedThreadPool(8);
+            try {
+                File dir = audioDir(j.getString("folder"));
+                dir.mkdirs();
+                String base = j.getString("base");
+                JSONArray files = j.getJSONArray("files");
+                for (int i = 0; i < files.length(); i++) {
+                    String name = files.getString(i);
+                    if (!safeName(name)) { done.incrementAndGet(); continue; }
+                    pool.submit(() -> {
+                        if (key.equals(cancelled) || noNet[0]) return;
+                        File f = new File(dir, name);
+                        for (int t = 0; t < 3; t++) {
+                            try {
+                                long n = f.exists() ? 0 : save(base + name, f);
+                                if (n < 0) throw new Exception("http");
+                                bytes.addAndGet(n);
+                                done.incrementAndGet();
+                                return;
+                            } catch (Exception e) {
+                                if (!online()) { noNet[0] = true; return; }
+                                try { Thread.sleep(1500L * (t + 1)); } catch (InterruptedException ie) { return; }
+                            }
+                        }
+                        failed.incrementAndGet();
+                    });
+                }
+                pool.shutdown();
+                while (!pool.awaitTermination(500, TimeUnit.MILLISECONDS)) {
+                    synchronized (this) { st.put("done", done.get()).put("bytes", bytes.get()); }
+                }
+                synchronized (this) {
+                    st.put("done", done.get()).put("bytes", bytes.get());
+                    if (key.equals(cancelled)) { state.remove(key); cancelled = null; }
+                    else if (noNet[0]) st.put("state", "error").put("error", "offline");
+                    else if (failed.get() > 0) st.put("state", "error").put("error", "failed:" + failed.get());
+                    else st.put("state", "done");
+                }
+            } catch (Exception e) {
+                pool.shutdownNow();
+                synchronized (this) { try { st.put("state", "error").put("error", String.valueOf(e.getMessage())); } catch (Exception ignored) { } }
+            }
+        }
+    }
 
     private static WebResourceResponse respond(int code, String type, InputStream body, String cache) {
         Map<String, String> h = new HashMap<>();

@@ -8,6 +8,7 @@ export default defineConfig({
     host: true,
     port: 5310,
     strictPort: true,
+    fs: { allow: ['..'] }, // the surah lists are imported from backend/app/data
     proxy: { '/api': 'http://127.0.0.1:8787' },
   },
 })

@@ -236,6 +236,8 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
         <div className="mt-[1.5%] flex items-center justify-center gap-[2%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
           <span className="h-px w-[12%] bg-gradient-to-l from-accent/50 to-transparent" />
           <span className="font-ui tabular-nums">{page ? toArabicDigits(page.number) : ''}</span>
+          {/* in the printed mushaf odd pages sit on the right of the open book, even pages on the left */}
+          {page && <span className="rounded-full border border-line px-[1.4%] font-ui leading-[1.6]" style={{ fontSize: '2.3cqw' }} title="مكان الصفحة في المصحف المطبوع">{page.number % 2 ? 'يمين' : 'شمال'}</span>}
           <span className="h-px w-[12%] bg-gradient-to-r from-accent/50 to-transparent" />
         </div>
       </div>

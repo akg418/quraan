@@ -1,0 +1,265 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Division, Surah } from '../api'
+import { toArabicDigits } from '../api'
+import type { AudioJob, Usage, V } from '../offline'
+import {
+  CAN_DOWNLOAD, WBW, WBW_BASE, WORD_FILE_BYTES, audioBridge, formatBytes, reciterBase, recitedBytes, verseFiles,
+  versesBetween, wordCounts, wordFiles,
+} from '../offline'
+import { RECITERS } from '../player'
+import OfflineDownload from './OfflineDownload'
+import TopNav from './TopNav'
+
+// The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
+// surah, hizb, juz or the whole Quran. Everything downloaded plays and shows without internet.
+
+type Kind = 'surah' | 'hizb' | 'juz' | 'all'
+const KINDS: [Kind, string][] = [['surah', 'سورة'], ['hizb', 'حزب'], ['juz', 'جزء'], ['all', 'القرآن كله']]
+const ar = (s: string | number) => toArabicDigits(s)
+const size = (b: number) => ar(formatBytes(b))
+const NONE = new Set<string>()
+
+export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
+  surahs: Surah[]; juz: Division[]; hizb: Division[]; theme: 'dark' | 'light'; onToggleTheme: () => void
+}) {
+  const [jobs, setJobs] = useState<AudioJob[]>([])
+  const [usage, setUsage] = useState<Usage | null>(null)
+  const [have, setHave] = useState<Record<string, Set<string>>>({})
+  const [words, setWords] = useState<number[][] | null>(null)
+  const [wordsErr, setWordsErr] = useState(false)
+
+  useEffect(() => { wordCounts().then(setWords).catch(() => setWordsErr(true)) }, [])
+
+  const refresh = useCallback((folder?: string) => {
+    const b = audioBridge
+    if (!b) return
+    setUsage(JSON.parse(b.usage()))
+    if (folder) setHave(h => ({ ...h, [folder]: new Set<string>(JSON.parse(b.have(folder))) }))
+  }, [])
+  const haveOf = (folder: string) => have[folder] ?? NONE
+
+  useEffect(() => { refresh(WBW) }, [refresh])
+  // follow the queue; when a download ends, re-read what is on the phone
+  useEffect(() => {
+    const b = audioBridge
+    if (!b) return
+    let prev: AudioJob[] = [], last = ''
+    const tick = () => {
+      const raw = b.jobs()
+      if (raw === last) return
+      last = raw
+      const j: AudioJob[] = JSON.parse(raw)
+      setJobs(j)
+      for (const p of prev) {
+        const now = j.find(x => x.key === p.key)
+        if ((p.state === 'running' || p.state === 'queued') && (!now || now.state === 'done' || now.state === 'error')) refresh(p.key.split('|')[0])
+      }
+      prev = j
+    }
+    tick()
+    const t = setInterval(tick, 800)
+    return () => clearInterval(t)
+  }, [refresh])
+
+  const counts = useMemo(() => surahs.map(s => s.versesCount), [surahs])
+  const wbwFiles = useCallback((vs: V[]) => (words ? wordFiles(vs, words) : []), [words])
+  const wbwBytes = useCallback((vs: V[]) => wbwFiles(vs).length * WORD_FILE_BYTES, [wbwFiles])
+  const reciterName = (f: string) => (f === WBW ? 'نطق الكلمات' : RECITERS.find(r => r.id === f)?.name ?? f)
+  const folders = Object.entries(usage?.folders ?? {}).filter(([, [n]]) => n > 0)
+
+  if (!CAN_DOWNLOAD)
+    return (
+      <Shell theme={theme} onToggleTheme={onToggleTheme}>
+        <p className="rounded-2xl border border-line p-5 text-sm text-muted">التنزيل للاستخدام بدون إنترنت متاح في تطبيق أندرويد بس.</p>
+      </Shell>
+    )
+
+  return (
+    <Shell theme={theme} onToggleTheme={onToggleTheme}>
+      {usage && <p className="-mt-4 mb-5 text-xs text-muted">المساحة الفاضية على الموبايل: {size(usage.free)}</p>}
+
+      {jobs.length > 0 && (
+        <Card title="بيتنزّل دلوقتي">
+          <div className="space-y-3">
+            {jobs.map(j => <JobRow key={j.key} j={j} />)}
+          </div>
+        </Card>
+      )}
+
+      <Card title="المصاحف والتفاسير" note="خطوط المصاحف المطبوعة الثلاثة وكل التفاسير. المصحف بالخط الأميري وتفسير الميسّر وكل أدوات البحث شغالين من غير نت من الأول.">
+        <OfflineDownload bare />
+      </Card>
+
+      <Card title="نطق الكلمات" note="الصوت اللي بتسمعه لما تدوس على أي كلمة في المصحف. كل كلمة ملف لوحدها، فالقرآن كله كبير (حوالي ٤٫٥ جيجا) — نزّل اللي بتقراه.">
+        {words ? <ScopeDownload folder={WBW} base={WBW_BASE} label="نطق الكلمات" surahs={surahs} juz={juz} hizb={hizb} counts={counts}
+          files={wbwFiles} estimate={wbwBytes}
+          have={haveOf(WBW)} jobs={jobs} refresh={refresh} />
+          : <p className="text-xs text-muted">{wordsErr ? 'تعذّر تحميل قايمة الكلمات، افتح الصفحة تاني.' : 'لحظة…'}</p>}
+      </Card>
+
+      <Card title="التلاوة" note="آية آية بصوت القارئ اللي تختاره، لزرار «استماع». تقدر تنزّل لأكتر من قارئ.">
+        {words && <ReciterDownload surahs={surahs} juz={juz} hizb={hizb} counts={counts} words={words} haveOf={haveOf} jobs={jobs} refresh={refresh} />}
+      </Card>
+
+      {folders.length > 0 && (
+        <Card title="المتنزّل على الموبايل">
+          <ul className="divide-y divide-line/60">
+            {folders.map(([f, [n, b]]) => (
+              <li key={f} className="flex items-center gap-3 py-2">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm">{reciterName(f)}</span>
+                  <span className="block text-[11px] text-muted">{ar(n)} ملف · {size(b)}</span>
+                </span>
+                <button onClick={() => { if (confirm(`تمسح كل ملفات «${reciterName(f)}» من الموبايل؟`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
+                  className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-red-400/60 hover:text-red-400">حذف الكل</button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </Shell>
+  )
+}
+
+function Shell({ theme, onToggleTheme, children }: { theme: 'dark' | 'light'; onToggleTheme: () => void; children: React.ReactNode }) {
+  return (
+    <div className="scroll-thin h-full overflow-y-auto">
+      <div className="mx-auto max-w-2xl px-4 pb-16 sm:px-8">
+        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+        <header className="mb-6">
+          <h1 className="text-2xl font-semibold">التنزيلات</h1>
+          <p className="mt-1.5 text-sm text-muted">نزّل اللي محتاجه مرة واحدة وهو معاك نت، وبعدها يشتغل من غير إنترنت. الأفضل على واي فاي، ولو التحميل وقف بيكمّل من مكانه. خلّي التطبيق مفتوح لحد ما يخلص.</p>
+        </header>
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function Card({ title, note, children }: { title: string; note?: string; children: React.ReactNode }) {
+  return (
+    <section className="mb-4 rounded-2xl border border-line bg-bg-2/60 p-4">
+      <h2 className="text-base font-semibold">{title}</h2>
+      {note && <p className="mt-1 text-xs leading-relaxed text-muted">{note}</p>}
+      <div className="mt-3">{children}</div>
+    </section>
+  )
+}
+
+function Bar({ pct }: { pct: number }) {
+  return (
+    <div className="h-2 overflow-hidden rounded-full bg-line/60" dir="ltr">
+      <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${Math.min(100, pct)}%` }} />
+    </div>
+  )
+}
+
+function JobRow({ j }: { j: AudioJob }) {
+  const pct = j.total ? Math.floor((j.done / j.total) * 100) : 0
+  const state = j.state === 'queued' ? 'مستني دوره' : j.state === 'done' ? '✓ خلص' : j.state === 'error' ? (j.error === 'offline' ? 'النت فصل — دوس «تنزيل» تاني يكمّل' : 'شوية ملفات ما نزلتش — دوس «تنزيل» تاني') : `${ar(pct)}٪ · ${size(j.bytes)}`
+  return (
+    <div>
+      <div className="mb-1 flex items-center gap-2 text-sm">
+        <span className="min-w-0 flex-1 truncate">{j.title}</span>
+        {j.state === 'running' || j.state === 'queued'
+          ? <button onClick={() => audioBridge!.cancel(j.key)} className="text-xs text-muted hover:text-ink">إيقاف</button>
+          : <button onClick={() => audioBridge!.clear(j.key)} className="text-xs text-muted hover:text-ink" aria-label="إخفاء">✕</button>}
+      </div>
+      <Bar pct={j.state === 'done' ? 100 : pct} />
+      <div className={`mt-1 text-[11px] ${j.state === 'error' ? 'text-red-400' : 'text-muted'}`}>{state}</div>
+    </div>
+  )
+}
+
+type ScopeProps = {
+  surahs: Surah[]; juz: Division[]; hizb: Division[]; counts: number[]
+  jobs: AudioJob[]; refresh: (folder?: string) => void
+}
+
+function ReciterDownload({ words, haveOf, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
+  const [rec, setRec] = useState(() => { try { return JSON.parse(localStorage.getItem('player.reciter') ?? 'null') ?? RECITERS[0].id } catch { return RECITERS[0].id } })
+  const r = RECITERS.find(x => x.id === rec) ?? RECITERS[0]
+  const { refresh } = p
+  useEffect(() => { refresh(r.id) }, [r.id, refresh])
+  const wordsIn = (vs: V[]) => vs.reduce((n, v) => n + (words[v.s - 1]?.[v.a - 1] ?? 0), 0)
+  return (
+    <>
+      <label className="mb-3 block">
+        <span className="mb-1 block text-xs text-muted">القارئ</span>
+        <select value={r.id} onChange={e => setRec(e.target.value)} className="w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm">
+          {RECITERS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </label>
+      <ScopeDownload key={r.id} folder={r.id} base={reciterBase(r.id)} label={r.name} files={verseFiles}
+        estimate={vs => recitedBytes(r.id, wordsIn(vs))} have={haveOf(r.id)} {...p} />
+    </>
+  )
+}
+
+// pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it
+function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz, hizb, counts, jobs, refresh }: ScopeProps & {
+  folder: string; base: string; label: string; files: (vs: V[]) => string[]; estimate: (vs: V[]) => number; have: Set<string>
+}) {
+  const [kind, setKind] = useState<Kind>('surah')
+  const [id, setId] = useState(1)
+  const options = kind === 'surah' ? surahs.map(s => [s.id, `${ar(s.id)}. ${s.name}`] as const)
+    : kind === 'all' ? [] : (kind === 'juz' ? juz : hizb).map(d => [d.number, `${kind === 'juz' ? 'الجزء' : 'الحزب'} ${ar(d.number)}`] as const)
+  const verses = useMemo(() => {
+    if (!counts.length) return []
+    if (kind === 'all') return versesBetween({ s: 1, a: 1 }, { s: 114, a: counts[113] }, counts)
+    if (kind === 'surah') return versesBetween({ s: id, a: 1 }, { s: id, a: counts[id - 1] }, counts)
+    const d = (kind === 'juz' ? juz : hizb).find(x => x.number === id)
+    return d ? versesBetween(d.first, d.last, counts) : []
+  }, [kind, id, counts, juz, hizb])
+  const list = useMemo(() => files(verses), [files, verses])
+  const present = useMemo(() => list.filter(f => have.has(f)), [list, have])
+  const missing = list.length - present.length
+  const scopeName = kind === 'all' ? 'القرآن كله' : options.find(o => o[0] === id)?.[1].replace(/^[٠-٩]+\. /, 'سورة ') ?? ''
+  const key = `${folder}|${kind}|${id}`
+  const job = jobs.find(j => j.key === key && (j.state === 'running' || j.state === 'queued'))
+  const full = list.length > 0 && missing === 0
+  const pct = list.length ? Math.floor((present.length / list.length) * 100) : 0
+  const est = useMemo(() => estimate(verses), [estimate, verses]) * (missing / Math.max(1, list.length))
+
+  const download = () => audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
+  const remove = () => {
+    if (!confirm(`تمسح «${label} — ${scopeName}» من الموبايل؟`)) return
+    audioBridge?.remove(folder, JSON.stringify(present))
+    refresh(folder)
+  }
+
+  return (
+    <div>
+      <div className="mb-2 grid grid-cols-4 gap-1 rounded-xl border border-line p-1">
+        {KINDS.map(([k, name]) => (
+          <button key={k} onClick={() => { setKind(k); setId(1) }}
+            className={`rounded-lg py-1.5 text-xs transition ${kind === k ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>{name}</button>
+        ))}
+      </div>
+      {kind !== 'all' && (
+        <select value={id} onChange={e => setId(Number(e.target.value))} className="mb-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm">
+          {options.map(([v, name]) => <option key={v} value={v}>{name}</option>)}
+        </select>
+      )}
+      <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+        <span>{full ? '✓ متنزّل كله ويشتغل من غير نت' : present.length ? `متنزّل ${ar(pct)}٪` : 'مش متنزّل'}</span>
+        <span>{ar(list.length)} ملف</span>
+      </div>
+      <Bar pct={pct} />
+      <div className="mt-3 flex gap-2">
+        {job ? (
+          <button onClick={() => audioBridge?.cancel(key)} className="flex-1 rounded-xl border border-line py-2 text-sm text-muted hover:text-ink">
+            {job.state === 'queued' ? 'مستني دوره — إلغاء' : `بيتنزّل ${ar(job.total ? Math.floor((job.done / job.total) * 100) : 0)}٪ — إيقاف`}
+          </button>
+        ) : !full && (
+          <button onClick={download} disabled={!list.length} className="flex-1 rounded-xl border border-accent bg-accent-soft py-2 text-sm text-accent disabled:opacity-40">
+            {present.length ? 'كمّل التنزيل' : 'تنزيل'} <span className="text-[11px] opacity-80">(حوالي {size(est)})</span>
+          </button>
+        )}
+        {present.length > 0 && !job && (
+          <button onClick={remove} className="rounded-xl border border-line px-4 py-2 text-sm text-muted hover:border-red-400/60 hover:text-red-400">حذف</button>
+        )}
+      </div>
+    </div>
+  )
+}

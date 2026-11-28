@@ -10,6 +10,8 @@ export const NAV: { hash: string; label: string; short?: string; d: string }[] =
 ]
 export const APK_URL = '/quraan.apk'
 export const IN_APP = navigator.userAgent.includes('QuraanApp')
+// the downloads page exists only in the Android app (the app's QuraanAudio bridge)
+if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14' })
 const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {

@@ -116,8 +116,8 @@ func printPages(m string) []Page {
 // أسباب النزول, decoded on first request
 var asbab struct {
 	once  sync.Once
-	Books []string           `json:"books"`
-	Texts []string           `json:"texts"`
+	Books []string            `json:"books"`
+	Texts []string            `json:"texts"`
 	V     map[string][][2]int `json:"v"` // "s:a" → [[book, text index], ...]
 }
 
@@ -244,6 +244,11 @@ func build() http.Handler {
 	})
 	mux.HandleFunc("GET /api/surahs", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, surahs)
+	})
+	// words per verse ([surah-1][ayah-1]): word audio files are numbered 1..n within each verse
+	mux.HandleFunc("GET /api/wordcounts", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=86400")
+		writeJSON(w, 200, wordCounts())
 	})
 	mux.HandleFunc("GET /api/juz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, divs.Juz)
@@ -436,3 +441,22 @@ func build() http.Handler {
 
 	return cors(etagged(mux))
 }
+
+var wordCountsOnce = sync.OnceValue(func() [][]int {
+	wc := make([][]int, len(surahs))
+	for i, su := range surahs {
+		wc[i] = make([]int, su.VersesCount)
+	}
+	for _, pg := range pages {
+		for _, l := range pg.Lines {
+			for _, w := range l.Words {
+				if w.S >= 1 && w.S <= len(wc) && w.A >= 1 && w.A <= len(wc[w.S-1]) && w.P > wc[w.S-1][w.A-1] {
+					wc[w.S-1][w.A-1] = w.P
+				}
+			}
+		}
+	}
+	return wc
+})
+
+func wordCounts() [][]int { return wordCountsOnce() }

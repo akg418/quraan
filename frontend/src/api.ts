@@ -1,3 +1,6 @@
+import surahsData from '../../backend/app/data/surahs.json'
+import divisionsData from '../../backend/app/data/divisions.json'
+
 export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number } // g: glyph in the printed mushaf's page font
 export type Line =
   | { type: 'text'; words: Word[] }
@@ -55,9 +58,13 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
   return p
 }
 
-export const fetchSurahs = (): Promise<Surah[]> => fetch('/api/surahs').then(r => r.json())
-export const fetchJuz = (): Promise<Division[]> => fetch('/api/juz').then(r => r.json())
-export const fetchHizb = (): Promise<Division[]> => fetch('/api/hizb').then(r => r.json())
+// The surah, juz and hizb lists ship in the bundle (the API's own data files), so they show at once
+export const SURAHS = surahsData as Surah[]
+export const JUZ = divisionsData.juz as Division[]
+export const HIZB = divisionsData.hizb as Division[]
+export const fetchSurahs = (): Promise<Surah[]> => Promise.resolve(SURAHS)
+export const fetchJuz = (): Promise<Division[]> => Promise.resolve(JUZ)
+export const fetchHizb = (): Promise<Division[]> => Promise.resolve(HIZB)
 
 export const toArabicDigits = (n: number | string) =>
   String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
