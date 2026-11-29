@@ -23,6 +23,7 @@ type Props = {
   zoom?: number
   autoHeight?: boolean // grow with content (scroll view at zoom > 100%)
   hl?: VerseRef | null // verse to highlight (opened from search)
+  flat?: boolean // inside Book view: no static 3D lift/curl
 }
 
 type Block = { type: 'surah'; surah: number } | { type: 'bismillah'; surah: number } | { type: 'text'; words: Word[] }
@@ -90,7 +91,7 @@ function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
   )
 }
 
-export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
+export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl, flat }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
@@ -137,7 +138,7 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   // page (bound on their left), even pages the left-hand one, with the free edge lifted
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
   const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
-  const lift = side === 'single' && page ? `lift-${at}` : ''
+  const lift = side === 'single' && page && !flat ? `lift-${at}` : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const notes = useNotes()
