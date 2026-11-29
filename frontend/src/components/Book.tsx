@@ -91,11 +91,13 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0 || turnRef.current) return
     // mouse: only the page edges/bottom grab (so text stays selectable); touch: anywhere
-    if (e.pointerType === 'mouse' && !(e.target as HTMLElement).closest('[data-grab]')) return
-    e.preventDefault() // don't start a text selection while grabbing the page
-    document.getSelection()?.removeAllRanges()
+    if (e.pointerType === 'mouse') {
+      if (!(e.target as HTMLElement).closest('[data-grab]')) return
+      e.preventDefault() // don't start a text selection while grabbing the page
+      document.getSelection()?.removeAllRanges()
+      e.currentTarget.setPointerCapture(e.pointerId)
+    }
     drag.current = { x: e.clientX, y: e.clientY, started: false, dir: 1, lastX: e.clientX, lastT: e.timeStamp, v: 0 }
-    e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current
@@ -112,6 +114,10 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
       if (to < minUnit || to > maxUnit) { drag.current = null; return }
       d.started = true
       d.dir = dir
+      document.getSelection()?.removeAllRanges()
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
+        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+      }
       setGrabbing(true)
       setTurn({ dir, to, angle: 0, drag: true })
     }
@@ -146,7 +152,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     n < scope.start || n > scope.end ? (
       <CoverPage width={pageW} height={pageH} side={side} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} scope={scope} zoom={zoom} hl={hl} />
+      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} scope={scope} zoom={zoom} hl={hl} flat />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )

@@ -116,7 +116,7 @@ export default function App() {
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
   const settings = useSettings()
   const theme = baseOf(settings)
-  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
@@ -135,9 +135,6 @@ export default function App() {
   const vp = useViewport()
   const tafsirState = useTafsir()
   const dock = 0
-  // page turning only where two pages fit side by side; smaller screens always scroll
-  const canSpread = layoutFor('book', vp.w - dock, vp.h).spread
-  const mode: Mode = canSpread ? savedMode : 'scroll'
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h)
   // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
   const roomy = (vp.w - dock - pageW) / 2 >= 170
@@ -146,7 +143,7 @@ export default function App() {
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
 
-  useEffect(() => store.set('mode', savedMode), [savedMode])
+  useEffect(() => store.set('mode', mode), [mode])
   useEffect(() => store.set('zoom', zoom), [zoom])
   // other parts of the reader (the verse menu) open the quick-nav panel on a tab
   useEffect(() => {
@@ -447,6 +444,21 @@ export default function App() {
             </button>
             {moreOpen && (
               <div role="menu" className="fade-in absolute top-11 right-0 z-50 w-56 rounded-2xl border border-line bg-bg-2/97 p-1.5 shadow-2xl backdrop-blur">
+                <div className="px-3 pt-1.5 pb-2">
+                  <div className="mb-1.5 text-xs text-muted">طريقة العرض</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {([
+                      ['book', 'أفقي', 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14'],
+                      ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z'],
+                    ] as const).map(([m, label, d]) => (
+                      <button key={m} onClick={() => { setMoreOpen(false); switchMode(m) }}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs transition ${mode === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                        <Icon d={d} className="size-4" />{label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="my-1 h-px bg-line/70" />
                 {([
                   ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
                   ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
@@ -475,18 +487,16 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          {canSpread && (
-            <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-md:hidden">
-              <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب">
-                <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
-                <span className="hidden sm:inline">كتاب</span>
-              </button>
-              <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية">
-                <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
-                <span className="hidden sm:inline">تمرير</span>
-              </button>
-            </div>
-          )}
+          <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
+            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب (تقليب يمين وشمال)">
+              <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
+              <span className="hidden sm:inline">كتاب</span>
+            </button>
+            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية (تمرير فوق وتحت)">
+              <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
+              <span className="hidden sm:inline">تمرير</span>
+            </button>
+          </div>
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
           <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom <= 1}
@@ -559,7 +569,7 @@ export default function App() {
       </footer>
 
       {zoomOpen && (
-        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} canSpread={canSpread} top={HEADER + 4} onClose={closeDisplay} />
+        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
       {navOpen && (
         <Navigator tab={navOpen} surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
