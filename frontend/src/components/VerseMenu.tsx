@@ -35,7 +35,6 @@ function markTried() {
   document.documentElement.classList.remove('hint-marks')
   subs.forEach(f => f())
 }
-export const useVerseTipDone = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => tried)
 export function VerseHint({ bottom }: { bottom: number }) {
   const done = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => tried)
   useEffect(() => {
@@ -51,29 +50,6 @@ export function VerseHint({ bottom }: { bottom: number }) {
       </span>
       <span className="leading-snug"><b className="text-accent">جرّب:</b> دوس على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
-        <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
-    </div>
-  )
-}
-
-// One-time note on how a page shows its place in the printed mushaf (MushafPage: lift-right / lift-left).
-const SIDE_TIP = 'tip.pageSide'
-let sideSeen = (() => { try { return localStorage.getItem(SIDE_TIP) === '1' } catch { return true } })()
-export function PageSideHint({ bottom }: { bottom: number }) {
-  const seen = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => sideSeen)
-  if (seen) return null
-  const close = () => { sideSeen = true; try { localStorage.setItem(SIDE_TIP, '1') } catch { /* blocked */ } subs.forEach(f => f()) }
-  return (
-    <div role="note" className="verse-hint fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
-      <svg viewBox="0 0 40 28" className="h-7 w-10 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
-        <path d="M20 5C15 3 9 2.5 3 3v20c6-.5 12 0 17 2 5-2 11-2.5 17-2V3c-6-.5-12 0-17 2zm0 0v20" />
-        <path d="M33 23l4-4" />
-      </svg>
-      <span className="leading-snug">
-        كل صفحة بتبيّن مكانها في المصحف المطبوع: <b className="text-accent">صفحة اليمين</b> طرفها اليمين مرفوع والكعب على شمالها، و<b className="text-accent">صفحة الشمال</b> العكس.
-      </span>
-      <button onClick={close} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>

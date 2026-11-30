@@ -17,7 +17,7 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import VerseMenu, { PageSideHint, VerseHint, openVerseMenu, useVerseTipDone } from './components/VerseMenu'
+import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { openTafsir, useTafsir } from './meanings'
 import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
@@ -124,7 +124,6 @@ export default function App() {
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
-  const verseTipDone = useVerseTipDone()
   useEffect(() => setPlayerSurahs(surahs), [surahs])
   const [juz, setJuz] = useState<Division[]>(JUZ)
   const [hizb, setHizb] = useState<Division[]>(HIZB)
@@ -448,7 +447,7 @@ export default function App() {
                   <div className="mb-1.5 text-xs text-muted">طريقة العرض</div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {([
-                      ['book', 'أفقي', 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14'],
+                      ['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'],
                       ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z'],
                     ] as const).map(([m, label, d]) => (
                       <button key={m} onClick={() => { setMoreOpen(false); switchMode(m) }}
@@ -488,13 +487,13 @@ export default function App() {
 
         <div className="flex items-center gap-1 justify-self-end">
           <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
-            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض الكتاب (تقليب يمين وشمال)">
-              <Icon className="size-4" d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" />
-              <span className="hidden sm:inline">كتاب</span>
+            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض أفقي (سحب يمين وشمال)">
+              <Icon className="size-4" d="M3 6h7v12H3zM14 6h7v12h-7z" />
+              <span className="hidden sm:inline">أفقي</span>
             </button>
-            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="صفحات متتالية (تمرير فوق وتحت)">
+            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="عرض رأسي (تمرير فوق وتحت)">
               <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
-              <span className="hidden sm:inline">تمرير</span>
+              <span className="hidden sm:inline">رأسي</span>
             </button>
           </div>
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
@@ -587,7 +586,6 @@ export default function App() {
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
       {ready && !hifz.test && !player.open && <VerseHint bottom={FOOTER + 10} />}
-      {ready && !hifz.test && !player.open && mode === 'scroll' && verseTipDone && <PageSideHint bottom={FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}

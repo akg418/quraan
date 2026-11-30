@@ -23,7 +23,6 @@ type Props = {
   zoom?: number
   autoHeight?: boolean // grow with content (scroll view at zoom > 100%)
   hl?: VerseRef | null // verse to highlight (opened from search)
-  flat?: boolean // inside Book view: no static 3D lift/curl
 }
 
 type Block = { type: 'surah'; surah: number } | { type: 'bismillah'; surah: number } | { type: 'text'; words: Word[] }
@@ -91,7 +90,7 @@ function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
   )
 }
 
-export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl, flat }: Props) {
+export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
@@ -134,11 +133,8 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   }, [page, width, height, isShort, reflow, glyph, fontReady, font])
 
   const surah = surahs.find(s => s.id === pageSurahId(page))
-  // a page shown alone still looks like its place in the open printed mushaf: odd pages are the right-hand
-  // page (bound on their left), even pages the left-hand one, with the free edge lifted
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
   const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
-  const lift = side === 'single' && page && !flat ? `lift-${at}` : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const notes = useNotes()
@@ -178,9 +174,9 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${lift} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
-      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col mushaf-frame rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
+      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
         <div className="flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
           <span className="font-quran text-ink/80" style={{ fontSize: '3.3cqw' }}>{surah?.name}</span>
           <span>{page ? `الجزء ${toArabicDigits(page.juz)}` : ''}</span>
@@ -238,14 +234,45 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
         </div>
         )}
 
-        <div className="mt-[1.5%] flex items-center justify-center gap-[2%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
+        <div className="mt-[1.5%] flex items-center justify-center gap-[2.5%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
           <span className="h-px w-[12%] bg-gradient-to-l from-accent/50 to-transparent" />
-          <span className="font-ui tabular-nums">{page ? toArabicDigits(page.number) : ''}</span>
-          {page && <span className="rounded-full border border-line px-[1.4%] font-ui leading-[1.6]" style={{ fontSize: '2.3cqw' }} title="مكان الصفحة في المصحف المطبوع">{page.number % 2 ? 'يمين' : 'شمال'}</span>}
+          {page && (() => {
+            const isRight = page.number % 2 === 1
+            const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
+            return (
+              <span
+                className="relative inline-flex items-center justify-center"
+                style={{ width: '2.6em', height: '1.7em' }}
+                title={isRight ? 'صفحة يمين في المصحف' : 'صفحة شمال في المصحف'}
+                aria-label={`صفحة ${page.number} (${isRight ? 'يمين' : 'شمال'})`}
+              >
+                <svg viewBox="0 0 52 34" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
+                  <path
+                    d="M26 7C20 3.5 11 3.5 4 6.5V28C11 25.5 20 25.5 26 29Z"
+                    fill={!isRight ? shade : 'none'}
+                    stroke="currentColor"
+                    strokeOpacity="0.45"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                  <path
+                    d="M26 7C32 3.5 41 3.5 48 6.5V28C41 25.5 32 25.5 26 29Z"
+                    fill={isRight ? shade : 'none'}
+                    stroke="currentColor"
+                    strokeOpacity="0.45"
+                    strokeWidth="2"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                <span className="relative font-ui font-semibold leading-none text-ink tabular-nums" style={{ fontSize: '0.82em', transform: 'translateY(-0.04em)' }}>
+                  {toArabicDigits(page.number)}
+                </span>
+              </span>
+            )
+          })()}
           <span className="h-px w-[12%] bg-gradient-to-r from-accent/50 to-transparent" />
         </div>
       </div>
-      {lift && <span className="page-curl" aria-hidden />}
     </div>
   )
 }
@@ -257,7 +284,7 @@ export function CoverPage({ width, height, side, title, subtitle, end }: {
   const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
   return (
     <div className={`mushaf-page relative overflow-hidden rounded-[18px] select-none ${spine}`} style={{ width, height }}>
-      <div className="absolute inset-[3.2%] flex flex-col items-center justify-center mushaf-frame rounded-[10px] text-center">
+      <div className="absolute inset-[3.2%] flex flex-col items-center justify-center rounded-[10px] text-center">
         <svg viewBox="0 0 40 40" className="mb-[6%] w-[16%] text-accent/70" fill="none" stroke="currentColor" strokeWidth="1">
           <rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />
           <circle cx="20" cy="20" r="6" />

@@ -65,7 +65,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
       <section className="mt-5">
         <h3 className={h}>طريقة العرض</h3>
         <div className="grid grid-cols-2 gap-2">
-          {([['book', 'أفقي', 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14'], ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z']] as const).map(([m, label, d]) => (
+          {([['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'], ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z']] as const).map(([m, label, d]) => (
             <button key={m} onClick={() => setMode(m)}
               className={`flex items-center justify-center gap-2 rounded-xl border py-2 text-sm transition ${mode === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d={d} /></svg>{label}

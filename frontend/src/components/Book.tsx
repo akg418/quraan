@@ -17,13 +17,14 @@ type Props = {
   onPageChange: (page: number) => void
 }
 
-type Turn = { dir: 1 | -1; to: number; angle: number; drag: boolean; cancel?: boolean }
+type Slide = { dir: 1 | -1; to: number; progress: number; drag: boolean; cancel?: boolean }
 type Drag = { x: number; y: number; started: boolean; dir: 1 | -1; lastX: number; lastT: number; v: number }
+
+const GAP = 20
 
 // Spread k shows pages 2k+1 (right) and 2k+2 (left), like a printed mushaf.
 const unitOf = (p: number, spread: boolean) => (spread ? Math.floor((p - 1) / 2) : p - 1)
 const pagesOf = (u: number, spread: boolean) => (spread ? [2 * u + 1, 2 * u + 2] : [u + 1])
-const easeInOut = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
 export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
   const unit = unitOf(page, spread)
@@ -31,65 +32,68 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const maxUnit = unitOf(scope.end, spread)
   const [shown, setShownState] = useState(unit)
   const shownRef = useRef(unit)
-  const [turn, setTurnState] = useState<Turn | null>(null)
-  const turnRef = useRef<Turn | null>(null)
+  const [slide, setSlideState] = useState<Slide | null>(null)
+  const slideRef = useRef<Slide | null>(null)
   const drag = useRef<Drag | null>(null)
   const raf = useRef(0)
   const lastSpread = useRef(spread)
   const [grabbing, setGrabbing] = useState(false)
 
-  const setTurn = (t: Turn | null) => { turnRef.current = t; setTurnState(t) }
+  const totalW = spread ? pageW * 2 : pageW
+  const stride = totalW + GAP
+
+  const setSlide = (s: Slide | null) => { slideRef.current = s; setSlideState(s) }
   const setShown = (u: number) => { shownRef.current = u; setShownState(u) }
 
   const finish = () => {
-    const t = turnRef.current
-    if (!t) return
-    setShown(t.to)
-    setTurn(null)
-    if (t.drag) onPageChange(pagesOf(t.to, spread)[0])
+    const s = slideRef.current
+    if (!s) return
+    setShown(s.to)
+    setSlide(null)
+    if (s.drag) onPageChange(pagesOf(s.to, spread)[0])
   }
 
   const animate = (target: number, done: () => void) => {
     cancelAnimationFrame(raf.current)
-    const from = turnRef.current?.angle ?? 0
-    const dur = Math.max(160, (Math.abs(target - from) / 180) * 720)
+    const from = slideRef.current?.progress ?? 0
+    const dur = Math.max(150, Math.abs(target - from) * 280)
     const t0 = performance.now()
     const tick = (now: number) => {
-      const cur = turnRef.current
+      const cur = slideRef.current
       if (!cur) return
       const k = Math.min(1, (now - t0) / dur)
-      const e = from === 0 && target === 180 ? easeInOut(k) : 1 - Math.pow(1 - k, 3)
-      setTurn({ ...cur, angle: from + (target - from) * e })
+      const e = 1 - Math.pow(1 - k, 3)
+      setSlide({ ...cur, progress: from + (target - from) * e })
       if (k < 1) raf.current = requestAnimationFrame(tick)
       else done()
     }
     raf.current = requestAnimationFrame(tick)
   }
 
-  // external navigation (keys, buttons, scrubber, index) → animated turn
+  // external navigation (keys, buttons, scrubber, index) → horizontal slide
   useEffect(() => {
     if (lastSpread.current !== spread) {
       lastSpread.current = spread
       cancelAnimationFrame(raf.current)
-      setTurn(null)
+      setSlide(null)
       setShown(unit)
       return
     }
     if (drag.current?.started) return
-    const cur = turnRef.current
+    const cur = slideRef.current
     if (cur && !cur.cancel && cur.to === unit) return
     const base = cur && !cur.cancel ? cur.to : shownRef.current
-    if (cur) { cancelAnimationFrame(raf.current); setShown(base); setTurn(null) }
+    if (cur) { cancelAnimationFrame(raf.current); setShown(base); setSlide(null) }
     if (unit === base) return
-    setTurn({ dir: unit > base ? 1 : -1, to: unit, angle: 0, drag: false })
-    animate(180, finish)
+    setSlide({ dir: unit > base ? 1 : -1, to: unit, progress: 0, drag: false })
+    animate(1, finish)
   }, [unit, spread]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => () => cancelAnimationFrame(raf.current), [])
 
-  // ---- drag to turn ----
+  // ---- drag to slide ----
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || turnRef.current) return
+    if (e.button !== 0 || slideRef.current) return
     // mouse: only the page edges/bottom grab (so text stays selectable); touch: anywhere
     if (e.pointerType === 'mouse') {
       if (!(e.target as HTMLElement).closest('[data-grab]')) return
@@ -119,32 +123,31 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
         try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
       }
       setGrabbing(true)
-      setTurn({ dir, to, angle: 0, drag: true })
+      setSlide({ dir, to, progress: 0, drag: true })
     }
-    const span = spread ? pageW * 1.7 : pageW * 1.2
-    const p = Math.min(1, Math.max(0, (dx * d.dir) / span))
+    const p = Math.min(1, Math.max(0, (dx * d.dir) / stride))
     const dt = e.timeStamp - d.lastT
     if (dt > 0) d.v = ((e.clientX - d.lastX) * d.dir) / dt
     d.lastX = e.clientX
     d.lastT = e.timeStamp
-    const cur = turnRef.current
-    if (cur) setTurn({ ...cur, angle: p * 180 })
+    const cur = slideRef.current
+    if (cur) setSlide({ ...cur, progress: p })
   }
   const onPointerUp = () => {
     const d = drag.current
     drag.current = null
     setGrabbing(false)
     if (!d?.started) return
-    const cur = turnRef.current
+    const cur = slideRef.current
     if (!cur) return
-    if (cur.angle > 65 || d.v > 0.45) animate(180, finish)
-    else { setTurn({ ...cur, cancel: true }); animate(0, () => setTurn(null)) }
+    if (cur.progress > 0.25 || d.v > 0.4) animate(1, finish)
+    else { setSlide({ ...cur, cancel: true }); animate(0, () => setSlide(null)) }
   }
 
   // ---- render ----
   const oldP = pagesOf(shown, spread)
-  const newP = turn ? pagesOf(turn.to, spread) : oldP
-  const ribbonOn = !turn && oldP.some(p => marks.includes(p))
+  const newP = slide ? pagesOf(slide.to, spread) : oldP
+  const ribbonOn = !slide && oldP.some(p => marks.includes(p))
   const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2]
   const data = usePages([...oldP, ...newP, ...pre])
 
@@ -152,20 +155,22 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     n < scope.start || n > scope.end ? (
       <CoverPage width={pageW} height={pageH} side={side} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} scope={scope} zoom={zoom} hl={hl} flat />
+      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} scope={scope} zoom={zoom} hl={hl} />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )
 
-  const a = turn?.angle ?? 0
-  const lift = Math.sin((a * Math.PI) / 180)
-  const shade = (dirToSpine: 'left' | 'right', k: number) => (
-    <div className="pointer-events-none absolute inset-0 z-10 rounded-[18px]"
-      style={{ background: `linear-gradient(to ${dirToSpine === 'right' ? 'left' : 'right'}, rgba(0,0,0,${0.5 * k}), rgba(0,0,0,${0.12 * k}) 45%, transparent 75%)` }} />
-  )
-  const corner = (pos: 'bl' | 'br') => (
-    <div className={`page-corner page-corner-${pos}`} aria-hidden />
-  )
+  const renderUnit = (pages: number[]) =>
+    spread ? (
+      <div className="relative flex" style={{ width: totalW, height: pageH }}>
+        <div className="absolute inset-y-0 right-0">{P(pages[0], 'right')}</div>
+        <div className="absolute inset-y-0 left-0">{P(pages[1], 'left')}</div>
+        <div className="pointer-events-none absolute inset-y-[2%] left-1/2 z-20 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-black/30 to-transparent" />
+      </div>
+    ) : (
+      P(pages[0], 'single')
+    )
+
   const zones = (
     <>
       <div data-grab className="grab-zone absolute inset-y-0 left-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
@@ -178,65 +183,27 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp,
   }
   const grab = { touchAction: 'pan-y' as const, cursor: grabbing ? 'grabbing' : undefined }
+  const p = slide?.progress ?? 0
+  const dir = slide?.dir ?? 1
 
-  if (!spread) {
-    const [o] = oldP
-    const [n] = newP
-    return (
-      <div className={`book relative ${turn || grabbing ? 'turning' : ''}`} style={{ width: pageW, height: pageH, ...grab }} {...handlers}>
-        {!turn && <><div className="absolute inset-0">{P(o, 'single')}</div>{shown < maxUnit && corner('bl')}{shown > minUnit && corner('br')}</>}
-        {zones}
-        <Ribbon on={ribbonOn} height={pageH} style={{ right: 34 }} />
-        {turn?.dir === 1 && (
+  return (
+    <div className={`book relative ${slide || grabbing ? 'turning' : ''}`} style={{ width: totalW, height: pageH, ...grab }} {...handlers}>
+      <div className={`absolute inset-0 ${slide ? 'overflow-hidden rounded-[18px]' : ''}`}>
+        {!slide ? (
+          renderUnit(oldP)
+        ) : (
           <>
-            <div className="absolute inset-0">{P(n, 'single')}{shade('right', 1 - a / 180)}</div>
-            <SoftSheet angle={a} lead={1} origin="right" width={pageW} height={pageH} style={{ zIndex: 10, opacity: a > 110 ? 1 - (a - 110) / 70 : 1 }}
-              front={P(o, 'single')} shadeFront={shade('right', lift)} back={<div className="mushaf-page h-full rounded-[18px]" />} />
-          </>
-        )}
-        {turn?.dir === -1 && (
-          <>
-            <div className="absolute inset-0">{P(o, 'single')}{shade('right', a / 180)}</div>
-            <SoftSheet angle={180 - a} lead={-1} origin="right" width={pageW} height={pageH} style={{ zIndex: 10, opacity: a < 70 ? a / 70 : 1 }}
-              front={P(n, 'single')} shadeFront={shade('right', lift)} back={<div className="mushaf-page h-full rounded-[18px]" />} />
+            <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(${dir * p * stride}px, 0, 0)` }}>
+              {renderUnit(oldP)}
+            </div>
+            <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(${dir * (p - 1) * stride}px, 0, 0)` }}>
+              {renderUnit(newP)}
+            </div>
           </>
         )}
       </div>
-    )
-  }
-
-  const [r, l] = newP
-  const [or, ol] = oldP
-  return (
-    <div className={`book relative flex ${turn || grabbing ? 'turning' : ''}`} style={{ width: pageW * 2, height: pageH, ...grab }} {...handlers}>
-      {/* base: destination spread (RTL → right page first) */}
-      <div className="absolute inset-y-0 right-0">{P(r, 'right')}</div>
-      <div className="absolute inset-y-0 left-0">{P(l, 'left')}{turn?.dir === 1 && shade('right', 1 - a / 180)}</div>
-      {turn?.dir === -1 && <div className="pointer-events-none absolute inset-y-0 right-0 z-[2]" style={{ width: pageW }}>{shade('left', 1 - a / 180)}</div>}
-
-      {!turn && <>{shown < maxUnit && corner('bl')}{shown > minUnit && corner('br')}</>}
       {zones}
-      <Ribbon on={ribbonOn} height={pageH} style={{ left: '50%', marginLeft: -9 }} />
-
-      {turn?.dir === 1 && (
-        <>
-          <div className="absolute inset-y-0 right-0 z-[1]">{P(or, 'right')}</div>
-          <div className="absolute inset-y-0 left-0 z-10" style={{ width: pageW, transformStyle: 'preserve-3d' }}>
-            <SoftSheet angle={a} lead={1} origin="right" width={pageW} height={pageH}
-              front={P(ol, 'left')} shadeFront={shade('right', lift)} back={P(r, 'right')} shadeBack={shade('left', lift)} />
-          </div>
-        </>
-      )}
-      {turn?.dir === -1 && (
-        <>
-          <div className="absolute inset-y-0 left-0 z-[1]">{P(ol, 'left')}</div>
-          <div className="absolute inset-y-0 right-0 z-10" style={{ width: pageW, transformStyle: 'preserve-3d' }}>
-            <SoftSheet angle={a} lead={1} origin="left" width={pageW} height={pageH}
-              front={P(or, 'right')} shadeFront={shade('left', lift)} back={P(l, 'left')} shadeBack={shade('right', lift)} />
-          </div>
-        </>
-      )}
-      <div className="pointer-events-none absolute inset-y-[2%] left-1/2 z-20 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-black/30 to-transparent" />
+      <Ribbon on={ribbonOn} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 34 }} />
     </div>
   )
 }
@@ -248,40 +215,4 @@ function Ribbon({ on, height, style }: { on: boolean; height: number; style: Rea
       <div className="ribbon-cloth" />
     </div>
   )
-}
-
-// A turning leaf that bends like paper: N vertical strips, each hinged on the previous one, so the
-// free edge leads the spine while the page is lifted (the bend fades out flat at 0° and 180°).
-function SoftSheet({ angle, lead, origin, width, height, front, back, shadeFront, shadeBack, style }: {
-  angle: number; lead: 1 | -1; origin: 'right' | 'left'; width: number; height: number
-  front: React.ReactNode; back: React.ReactNode; shadeFront?: React.ReactNode; shadeBack?: React.ReactNode; style?: React.CSSProperties
-}) {
-  const N = 6, w = width / N
-  const bend = 64 * Math.sin((angle * Math.PI) / 180) * lead
-  const abs = Array.from({ length: N }, (_, k) => Math.min(180, Math.max(0, angle + bend * (k / (N - 1) - 0.5))))
-  const sign = origin === 'right' ? 1 : -1
-  let node: React.ReactNode = null
-  for (let k = N - 1; k >= 0; k--) {
-    const local = abs[k] - (k ? abs[k - 1] : 0)
-    // slice k counted from the spine; the front page's spine is on `origin`, the back page's on the other side
-    const fromOrigin = k * w, fromFar = width - (k + 1) * w
-    const frontLeft = origin === 'right' ? -fromFar : -fromOrigin
-    const backLeft = origin === 'right' ? -fromOrigin : -fromFar
-    const light = Math.cos((abs[k] * Math.PI) / 180) // facing the viewer → 1
-    node = (
-      <div className="sheet absolute top-0" style={{ width: w + 0.75, height, [origin]: k ? '100%' : 0, marginInline: k ? -0.75 : 0,
-        transformOrigin: `${origin} center`, transform: `rotateY(${sign * local}deg)` }}>
-        <div className="sheet-face overflow-hidden">
-          <div className="absolute top-0" style={{ width, height, left: frontLeft }}>{front}{shadeFront}</div>
-          <div className="pointer-events-none absolute inset-0" style={{ background: `rgba(0,0,0,${(0.28 * (1 - Math.max(0, light))).toFixed(3)})` }} />
-        </div>
-        <div className="sheet-face sheet-back overflow-hidden">
-          <div className="absolute top-0" style={{ width, height, left: backLeft }}>{back}{shadeBack}</div>
-          <div className="pointer-events-none absolute inset-0" style={{ background: `rgba(0,0,0,${(0.28 * (1 - Math.max(0, -light))).toFixed(3)})` }} />
-        </div>
-        {node}
-      </div>
-    )
-  }
-  return <div className="pointer-events-none absolute inset-y-0" style={{ width, [origin]: 0, transformStyle: 'preserve-3d', ...style }}>{node}</div>
 }
