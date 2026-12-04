@@ -107,11 +107,17 @@ public class MainActivity extends Activity {
         s.setUseWideViewPort(true); // honour the site's <meta name="viewport"> like a browser does
         s.setLoadWithOverviewMode(true);
         s.setSupportZoom(false);
-        s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1"); // the site hides its "download the app" button
+        // QuraanApp/1: the site hides its "download the app" button; QuraanBuild/<versionCode>: the site compares
+        // it with the newest version published from its dashboard and asks to update (apps before 1.8 send none)
+        s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1 QuraanBuild/" + versionCode());
         ua = s.getUserAgentString();
         web.addJavascriptInterface(new Offline(), "QuraanOffline");
         web.addJavascriptInterface(new AudioFiles(), "QuraanAudio");
         web.setWebChromeClient(new WebChromeClient());
+        // the WebView can't save files: hand downloads (an APK update) to the browser
+        web.setDownloadListener((url, agent, disposition, mime, length) -> {
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -657,6 +663,11 @@ public class MainActivity extends Activity {
     protected void onNewIntent(Intent i) {
         super.onNewIntent(i);
         if (i.getData() != null) web.loadUrl(deepLink(i));
+    }
+
+    @SuppressWarnings("deprecation")
+    private int versionCode() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionCode; } catch (Exception e) { return 0; }
     }
 
     private View offlineView() {

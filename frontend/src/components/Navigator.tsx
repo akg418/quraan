@@ -9,8 +9,9 @@ type Tab = NavTab
 export const openNavigator = (tab: NavTab) => dispatchEvent(new CustomEvent('open-navigator', { detail: tab }))
 
 // Side panel opened from inside the reader: jump to any surah / juz, or back to a note.
-export default function Navigator({ tab: initial = 'surah', surahs, juz, current, onClose, onSurah, onJuz, onVerse }: {
+export default function Navigator({ tab: initial = 'surah', tabs, surahs, juz, current, onClose, onSurah, onJuz, onVerse }: {
   tab?: NavTab
+  tabs: { marks: boolean; notes: boolean } // optional tabs that are switched on
   surahs: Surah[]
   juz: Division[]
   current: { surah?: number; juz?: number }
@@ -65,7 +66,7 @@ export default function Navigator({ tab: initial = 'surah', surahs, juz, current
         </div>
         <div className="px-4 pt-3">
           <div className="flex rounded-xl border border-line bg-bg p-0.5">
-            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabBtn('marks', 'العلامات')}{tabBtn('notes', 'الملاحظات')}
+            {tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabs.marks && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
@@ -100,9 +101,9 @@ export default function Navigator({ tab: initial = 'surah', surahs, juz, current
             </div>
           )}
 
-          {tab === 'marks' && <AllMarks surahs={surahs} onGo={onVerse} />}
+          {tab === 'marks' && tabs.marks && <AllMarks surahs={surahs} onGo={onVerse} />}
 
-          {tab === 'notes' && (shownNotes.length ? shownNotes.map(n => (
+          {tab === 'notes' && tabs.notes && (shownNotes.length ? shownNotes.map(n => (
             <button key={`${n.s}:${n.a}`} className={`${row} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>
               <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-accent/40 text-accent">
                 <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>

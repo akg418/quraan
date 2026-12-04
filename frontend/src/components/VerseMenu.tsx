@@ -6,6 +6,7 @@ import { openPlayer, play } from '../player'
 import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, Ribbon } from './Marks'
 import { openNavigator } from './Navigator'
+import { useFeatures } from '../features'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note, the فواصل (move one here or
 // add a new one) and highlight colours.
@@ -59,6 +60,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
 export default function VerseMenu({ count, name }: { count: (s: number) => number; name: (s: number) => string }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
+  const f = useFeatures() // only the switched-on features' options
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(COLORS[5])
@@ -100,14 +102,17 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       </div>
 
       <div className="mt-2 grid grid-cols-2 gap-1.5">
-        <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}><I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير</button>
-        <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}><I d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" />أسباب النزول</button>
-        <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}><I d="M4 7V5h16v2M9 19h6M12 5v14" />غريب الكلمات</button>
-        <button role="menuitem" className={tile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}><I d="M8 5v14l11-7z" />استمع من هنا</button>
-        <button role="menuitem" className={tile} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>
+        {f.tafsir && <>
+          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}><I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير</button>
+          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}><I d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" />أسباب النزول</button>
+          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}><I d="M4 7V5h16v2M9 19h6M12 5v14" />غريب الكلمات</button>
+        </>}
+        {f.recitation && <button role="menuitem" className={tile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}><I d="M8 5v14l11-7z" />استمع من هنا</button>}
+        {f.notes && <button role="menuitem" className={tile} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>}
         <button role="menuitem" className={tile} onClick={() => { copyVerse(m.s, m.a); close() }}><I d="M8 8h11v13H8zM5 16V3h11" />نسخ الآية</button>
       </div>
 
+      {f.marks && <>
       <div className="flex items-center justify-between">
         <h3 className={h}>الفواصل</h3>
         {marks.fawasil.length > 0 && <button onClick={() => { close(); openNavigator('marks') }} className="mt-2 text-xs text-accent hover:underline">الكل ‹</button>}
@@ -146,6 +151,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
 
       <h3 className={h}>التمييز</h3>
       <ColorChoices value={hc} onPick={c => setHighlight(m.s, m.a, m.page, c === hc ? null : c)} onClear={hc ? () => setHighlight(m.s, m.a, m.page, null) : undefined} />
+      </>}
     </div>
   )
 }

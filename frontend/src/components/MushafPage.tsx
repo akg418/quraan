@@ -9,6 +9,7 @@ import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
 import { fontFamily, usePageFont } from '../qcf'
 import { useMarks, vkey } from '../marks'
+import { useFeatures } from '../features'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
@@ -137,8 +138,9 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
   const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
+  const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
   const notes = useNotes()
-  const noted = new Set(notes.map(x => noteKey(x.s, x.a)))
+  const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
   const hifz = useHifz()
   const rec = usePlayer().cur
@@ -151,9 +153,9 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
     return `${hifz.revealed.has(k) || beforeFrom(w.s, w.a) ? '' : hifz.hint ? 'q-hidden q-hint' : 'q-hidden'} ${m ? (m.kind === 'mistake' ? 'q-err' : 'q-stuck') : ''}`
   }
   const marks = useMarks()
-  const fasilOf = (w: Word) => { const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
+  const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
   // a verse's colour: its highlight, else the colour of a فاصل sitting on it
-  const markColor = (w: Word) => marks.hl[vkey(w.s, w.a)]?.color ?? fasilOf(w)?.[0]
+  const markColor = (w: Word) => (feat.marks ? marks.hl[vkey(w.s, w.a)]?.color : undefined) ?? fasilOf(w)?.[0]
   const fillStyle = settings.markStyle !== 'badge'
   const hcOf = (w: Word) => (fillStyle ? markColor(w) : undefined)
   // one word: its glyph in the page font (printed mushaf) or its text; highlight colour as --hc
