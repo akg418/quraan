@@ -224,17 +224,24 @@ func cors(next http.Handler) http.Handler {
 var (
 	once    sync.Once
 	handler http.Handler
+	data    = sync.OnceValue(build)
 )
 
-// Handler returns the API. Data loads and the index builds on first use (once per instance),
-// so a serverless cold start pays it on its first request only.
+// Handler returns the API. Data loads and the index builds on first use of a Quran route (once per
+// instance), so a serverless cold start pays it on its first request only; the light routes in meta.go
+// (update notice, usage counts) never load it.
 func Handler() http.Handler {
-	once.Do(func() { handler = build() })
+	once.Do(func() {
+		mux := http.NewServeMux()
+		meta(mux)
+		mux.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { data().ServeHTTP(w, r) }))
+		handler = cors(mux)
+	})
 	return handler
 }
 
 // Stats reports what was loaded, for the startup log.
-func Stats() (nPages, nSurahs int) { Handler(); return len(pages), len(surahs) }
+func Stats() (nPages, nSurahs int) { data(); return len(pages), len(surahs) }
 
 func build() http.Handler {
 	load()

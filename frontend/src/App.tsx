@@ -12,15 +12,17 @@ import FindBar from './components/FindBar'
 import Similar from './components/Similar'
 import Hifz from './components/Hifz'
 import Downloads from './components/Downloads'
-import Features from './components/Features'
+import Features, { FeatureOff } from './components/Features'
+import Admin from './components/Admin'
+import { getFeatures, useFeatures, verseMenuOn } from './features'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
-import { openTafsir, useTafsir } from './meanings'
-import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, usePlayer } from './player'
+import { closeTafsir, openTafsir, useTafsir } from './meanings'
+import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, stop as stopRecitation, usePlayer } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
@@ -54,6 +56,7 @@ const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
+const isAdminHash = () => location.hash.startsWith('#/admin')
 
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -111,12 +114,16 @@ export default function App() {
   const [hifzPage, setHifzPage] = useState(isHifzHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
+  const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
   const settings = useSettings()
   const theme = baseOf(settings)
-  const [mode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  const feat = useFeatures()
+  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  // horizontal paging is an optional feature: while it's off the reader scrolls
+  const mode: Mode = feat.horizontal ? savedMode : 'scroll'
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
@@ -142,8 +149,12 @@ export default function App() {
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
 
-  useEffect(() => store.set('mode', mode), [mode])
+  useEffect(() => store.set('mode', savedMode), [savedMode])
   useEffect(() => store.set('zoom', zoom), [zoom])
+  useEffect(() => { if (!feat.hifzTest && getHifz().test) setTest(false) }, [feat.hifzTest])
+  useEffect(() => { if (!feat.recitation && getPlayer().open) { stopRecitation(); openPlayer(false) } }, [feat.recitation])
+  useEffect(() => { if (!feat.tafsir) closeTafsir() }, [feat.tafsir])
+  useEffect(() => { if (!feat.find) setFindOpen(false) }, [feat.find])
   // other parts of the reader (the verse menu) open the quick-nav panel on a tab
   useEffect(() => {
     const on = (e: Event) => setNavOpen((e as CustomEvent<NavTab>).detail)
@@ -208,6 +219,7 @@ export default function App() {
       setHifzPage(isHifzHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
+      setAdmin(isAdminHash())
       setRoute(r)
       const v = r?.v ? { s: r.id, a: r.v } : null
       setHl(v)
@@ -238,7 +250,7 @@ export default function App() {
   useEffect(() => {
     if (!route) return
     const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); setFindOpen(true); return } // our search, not the browser's
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && getFeatures().find) { e.preventDefault(); setFindOpen(true); return } // our search, not the browser's
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
       if (document.querySelector('[role="dialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
@@ -265,7 +277,7 @@ export default function App() {
       if (pressed) { pressed = false; e.preventDefault(); return }
       if (e.button !== 0 || e.defaultPrevented) return
       const mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
-      if (mark) { const t = target(mark); if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
+      if (mark) { const t = target(mark); if (t && verseMenuOn(getFeatures())) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el || document.querySelector('.book.turning')) return
       const sel = window.getSelection()
@@ -278,13 +290,14 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
+      if (!getFeatures().wordAudio) return
       // a recitation in progress pauses for the tapped word, then carries on
       if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
       playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
     }
     // hovering a word fetches its recording so the tap plays instantly
     const hover = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse') return
+      if (e.pointerType !== 'mouse' || !getFeatures().wordAudio) return
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el) return
       const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
@@ -293,12 +306,12 @@ export default function App() {
     // the verse's options next to an element (word, marker or selection box)
     const menuAt = (el: HTMLElement, r: DOMRect = el.getBoundingClientRect()) => {
       const t = target(el)
-      if (t && !getHifz().test) openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 })
+      if (t && !getHifz().test && verseMenuOn(getFeatures())) openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 })
     }
     // right-click a word → the verse's options
     const menu = (e: MouseEvent) => {
       const el = (e.target as Element).closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
-      if (!el || !target(el) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
+      if (!el || !target(el) || !verseMenuOn(getFeatures()) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
       e.preventDefault()
       menuAt(el)
     }
@@ -353,13 +366,19 @@ export default function App() {
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
 
+  if (admin) return <Admin />
+  const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
+  if (downloads && !feat.downloads) return off('downloads', 'التنزيلات')
+  if (hifzPage && !feat.hifzPage) return off('hifzPage', 'الحفظ والمراجعة')
+  if (similar && !feat.similar) return off('similar', 'المتشابهات')
+  if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
   if (features)
     return <Features theme={theme} onToggleTheme={toggleTheme} />
   if (hifzPage)
     return <Hifz surahs={surahs} juz={juz} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
-      onOpenPage={(p, test) => { setTest(test); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
+      onOpenPage={(p, test) => { setTest(test && feat.hifzTest); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
 
   if (similar)
@@ -371,7 +390,7 @@ export default function App() {
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
 
   if (!route)
-    return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks} last={last} theme={theme}
+    return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} theme={theme}
       onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
@@ -412,30 +431,30 @@ export default function App() {
             <Icon d="M4 6h16M4 12h16M4 18h10" />
           <span className="hidden text-[10px] leading-none lg:block">السور</span>
           </button>
-          <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
+          {feat.find && <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
             <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
           <span className="hidden text-[10px] leading-none lg:block">بحث</span>
-          </button>
-          <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
+          </button>}
+          {feat.hifzTest && <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
             <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
           <span className="hidden text-[10px] leading-none lg:block">تسميع</span>
-          </button>
-          <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
+          </button>}
+          {feat.tafsir && <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
             <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
           <span className="hidden text-[10px] leading-none lg:block">التفسير</span>
-          </button>
-          <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
+          </button>}
+          {feat.recitation && <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
             <Icon d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z" />
           <span className="hidden text-[10px] leading-none lg:block">استماع</span>
-          </button>
-          <button className={`${tool} ${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
+          </button>}
+          {feat.bookmark && <button className={`${tool} ${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
             <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
           <span className="hidden text-[10px] leading-none lg:block">علامة</span>
-          </button>
-          <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
+          </button>}
+          {feat.marks && <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M9 3h10v16l-5-3.5L9 19z" /><path d="M5 7v14l5-3.5" opacity=".6" /><circle cx="14" cy="8" r="1.6" fill="currentColor" stroke="none" /></svg>
             <span className="hidden text-[10px] leading-none lg:block">علاماتي</span>
-          </button>
+          </button>}
           {/* phones: the less-used tools fold into a menu so the header fits */}
           <div className="relative sm:hidden" ref={moreRef}>
             <button className={`${btn} ${moreOpen ? 'text-accent' : ''}`} onClick={() => setMoreOpen(o => !o)} aria-label="المزيد" aria-expanded={moreOpen}>
@@ -443,7 +462,7 @@ export default function App() {
             </button>
             {moreOpen && (
               <div role="menu" className="fade-in absolute top-11 right-0 z-50 w-56 rounded-2xl border border-line bg-bg-2/97 p-1.5 shadow-2xl backdrop-blur">
-                <div className="px-3 pt-1.5 pb-2">
+                {feat.horizontal && <><div className="px-3 pt-1.5 pb-2">
                   <div className="mb-1.5 text-xs text-muted">طريقة العرض</div>
                   <div className="grid grid-cols-2 gap-1.5">
                     {([
@@ -457,15 +476,16 @@ export default function App() {
                     ))}
                   </div>
                 </div>
-                <div className="my-1 h-px bg-line/70" />
+                <div className="my-1 h-px bg-line/70" /></>}
                 {([
-                  ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
-                  ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
-                  ['التفسير', tafsirState.open, openTafsirHere, 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
-                  ['علاماتي (الفواصل والتمييز)', false, () => setNavOpen('marks'), 'M6 3h12v18l-6-4.5L6 21z'],
-                  ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
+                  feat.find && ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
+                  feat.hifzTest && ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
+                  feat.tafsir && ['التفسير', tafsirState.open, openTafsirHere, 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
+                  feat.marks && ['علاماتي (الفواصل والتمييز)', false, () => setNavOpen('marks'), 'M6 3h12v18l-6-4.5L6 21z'],
+                  feat.recitation && ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
                   [theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', false, toggleTheme, theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
-                ] as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
+                  ['المميزات (فتح وقفل)', false, () => { location.hash = '#/features' }, 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'],
+                ].filter(Boolean) as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
                   <button key={label} role="menuitem" onClick={() => { setMoreOpen(false); fn() }}
                     className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft ${on ? 'text-accent' : ''}`}>
                     <Icon d={d} />{label}
@@ -486,7 +506,7 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
+          {feat.horizontal && <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
             <button className={seg('book')} onClick={() => switchMode('book')} title="عرض أفقي (سحب يمين وشمال)">
               <Icon className="size-4" d="M3 6h7v12H3zM14 6h7v12h-7z" />
               <span className="hidden sm:inline">أفقي</span>
@@ -495,7 +515,7 @@ export default function App() {
               <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
               <span className="hidden sm:inline">رأسي</span>
             </button>
-          </div>
+          </div>}
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
           <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom <= 1}
@@ -515,10 +535,10 @@ export default function App() {
             className={`flex h-9 shrink-0 items-center gap-1 rounded-full border border-accent/45 bg-bg-2/80 px-2.5 text-xs transition active:scale-95 sm:hidden ${zoomOpen ? 'bg-accent-soft text-accent' : ''}`}>
             <span className="font-quran text-lg leading-none">أ<span className="text-xs">أ</span></span>الخط
           </button>
-          <button data-display-toggle className={`${btn} ${tool} max-sm:hidden ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="العرض: الألوان والمصحف" title="العرض: الألوان والمصحف">
+          {feat.display && <button data-display-toggle className={`${btn} ${tool} max-sm:hidden ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="العرض: الألوان والمصحف" title="العرض: الألوان والمصحف">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /></svg>
             <span className="hidden text-[10px] leading-none lg:block">العرض</span>
-          </button>
+          </button>}
           <button className={`${btn} max-sm:hidden`} onClick={toggleTheme} aria-label="تبديل الوضع">
             {theme === 'dark'
               ? <Icon d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
@@ -536,7 +556,7 @@ export default function App() {
               className="absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:left-6">
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={bookmarks.map(b => b.page)} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة"
               className="absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:right-6">
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -571,25 +591,25 @@ export default function App() {
         <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
       {navOpen && (
-        <Navigator tab={navOpen} surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
+        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes }} surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
           onSurah={id => { setNavOpen(false); open('surah', id) }}
           onJuz={n => { setNavOpen(false); open('juz', n) }}
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       )}
-      {findOpen && (
+      {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEADER + 6} onClose={() => setFindOpen(false)}
           here={mode === 'scroll' && posRef.current ? posRef.current.page : displayPage}
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })} />
       )}
-      {hifz.test && ready && (
+      {hifz.test && feat.hifzTest && ready && (
         <HifzBar bottom={12} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      {ready && !hifz.test && !player.open && <VerseHint bottom={FOOTER + 10} />}
+      {ready && !hifz.test && !player.open && verseMenuOn(feat) && <VerseHint bottom={FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
-      {tafsirState.open && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
+      {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
     </div>
   )

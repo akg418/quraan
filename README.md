@@ -62,6 +62,21 @@ the browser's `localStorage`; nothing is stored on the server.
 Surah/juz/hizb lists are imported from the JSON at build time, so they show instantly.
 
 
+**Optional features** — `features.ts`: reading, moving between surahs/pages and text size are always on; every
+other feature (search, tafsir, recitation, memorization, marks, notes, horizontal view, mushaf/colours, …) starts
+off and is switched on from the features page (`#/features`, with «تفعيل الكل»). Visitors from before this change
+keep the features they already have data in.
+
+**Dashboard and update notice** — `#/admin` (not linked), routes in `backend/app/meta.go`:
+- counts: site visitors, app downloads (`/api/download`), app users by version; one anonymous ping per device
+  per day (random id, `app.ts`);
+- update notice: the app (1.8+) sends `QuraanBuild/<versionCode>` in its user agent (older apps send none and
+  count as 0); when the dashboard's version is higher, the site shows «فيه تحديث جديد» with its message and link.
+  Online, every app version loads the live site, so old installs get the notice too.
+- storage: Upstash Redis via the Vercel Marketplace (`KV_REST_API_URL`, `KV_REST_API_TOKEN`); without it,
+  memory only. `ADMIN_TOKEN` protects the dashboard.
+
+
 ## Arabic text handling
 
 - **Diacritics:** stripped from both the Quran text and the query before matching (`Normalize` in
@@ -129,7 +144,8 @@ Surah/juz/hizb lists are imported from the JSON at build time, so they show inst
 `/api/surahs`, `/api/juz`, `/api/hizb`, `/api/pages/{n}?m=v2`, `/api/meanings/{n}`, `/api/asbab?s=&a=`,
 `/api/asbab/page/{n}`, `/api/search?q=&scope=&near=&exact=1`, `/api/find`, `/api/count?q=&script=u|i&fold=1`,
 `/api/stats?scope=`, `/api/suggest?q=`, `/api/similar`, `/api/quiz?scope=`, `/api/verse?s=&a=`,
-`/api/wordcounts`, `/api/health`.
+`/api/wordcounts`, `/api/health`, `/api/app/latest`, `POST /api/ping`, `/api/download`,
+`/api/admin/stats`, `/api/admin/config` (Bearer `ADMIN_TOKEN`).
 Scope: `surah:2`, `surah:2-5`, `juz:30`, `hizb:7`, `page:1-50`.
 
 
@@ -145,7 +161,8 @@ Scope: `surah:2`, `surah:2-5`, `juz:30`, `hizb:7`, `page:1-50`.
 ## Deploy to Vercel (free, Hobby plan)
 
 The static build (`frontend/dist`) plus one Go function (`api/index.go`) for every `/api/*` route;
-`vercel.json` sets the build, the `/api` rewrite and cache headers. No database, no environment variables.
+`vercel.json` sets the build, the `/api` rewrite and cache headers. The dashboard needs Upstash Redis (Marketplace)
+and an `ADMIN_TOKEN` environment variable; everything else needs neither.
 Pushing to `main` deploys (repo imported in Vercel, Root Directory = repo root), or `npx vercel --prod`.
 The first API request after idle starts an instance and builds the search index (~3.7s measured).
 

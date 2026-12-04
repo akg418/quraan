@@ -1,0 +1,55 @@
+// The Android app and its update notice, plus one anonymous ping a day for the dashboard's counts.
+
+export const IN_APP = navigator.userAgent.includes('QuraanApp')
+// app 1.8+ adds its versionCode to the user agent; older apps only say "QuraanApp/1" → 0
+export const APP_BUILD: number | null = IN_APP ? Number(navigator.userAgent.match(/QuraanBuild\/(\d+)/)?.[1] ?? 0) : null
+// the site's download button (counted, then redirected to the APK)
+export const APK_URL = '/api/download'
+// The app opens links to its own site inside itself and can't download files there, so the update button
+// sends it to the same APK on GitHub, which opens in the phone's browser.
+const GITHUB_APK = 'https://github.com/akg418/quraan/raw/main/frontend/public/quraan.apk'
+
+export type Latest = { version: number; name: string; message: string; url: string }
+
+export function updateLink(l: Latest) {
+  const u = l.url || '/quraan.apk'
+  let sameSite = u.startsWith('/')
+  try { if (!sameSite) sameSite = new URL(u).host === location.host } catch { /* bad url: keep it */ }
+  return IN_APP && sameSite ? GITHUB_APK : u
+}
+
+export async function fetchLatest(): Promise<Latest | null> {
+  try {
+    const r = await fetch('/api/app/latest', { cache: 'no-store' })
+    return r.ok ? await r.json() : null
+  } catch { return null }
+}
+
+const get = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const put = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* blocked */ } }
+
+function deviceId() {
+  let id = get('device.id')
+  if (!id) {
+    const b = new Uint8Array(12)
+    crypto.getRandomValues(b)
+    id = [...b].map(x => x.toString(16).padStart(2, '0')).join('')
+    put('device.id', id)
+  }
+  return id
+}
+
+// once per day per device: counts unique visitors (site) and active users (app) — a random id, nothing personal
+export function ping() {
+  if (!navigator.onLine) return
+  const today = new Date().toISOString().slice(0, 10)
+  const kind = IN_APP ? 'app' : 'web'
+  if (get('ping.day') === `${kind}:${today}`) return
+  fetch('/api/ping', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: deviceId(), kind, build: APP_BUILD ?? 0 }) })
+    .then(r => { if (r.ok) put('ping.day', `${kind}:${today}`) })
+    .catch(() => {})
+}
+
+// "later" hides the notice for that version for a day
+export const snoozed = (v: number) => { try { const s = JSON.parse(get('update.later') ?? 'null'); return s?.v === v && s.until > Date.now() } catch { return false } }
+export const snooze = (v: number) => put('update.later', JSON.stringify({ v, until: Date.now() + 864e5 }))

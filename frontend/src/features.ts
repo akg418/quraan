@@ -1,0 +1,72 @@
+import { useSyncExternalStore } from 'react'
+
+// Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
+// everything else starts off so the site stays simple, and each one is switched on from the features page.
+
+export type FeatureId =
+  | 'horizontal' | 'display' | 'bookmark' | 'marks' | 'notes'
+  | 'wordAudio' | 'recitation' | 'tafsir'
+  | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'similar' | 'downloads'
+
+export const FEATURE_IDS: FeatureId[] = [
+  'horizontal', 'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
+  'find', 'search', 'hifzTest', 'hifzPage', 'similar', 'downloads',
+]
+
+const KEY = 'features'
+type State = Record<FeatureId, boolean>
+const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
+
+const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
+const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }
+
+// Someone who used the site before features could be switched off keeps whatever they already have data in
+// (marks, notes, memorization…), so nothing they relied on disappears; newcomers start with everything off.
+function migrate(): State {
+  const s = none()
+  if (has('bookmarks')) s.bookmark = true
+  if (has('fawasil') || has('highlights')) s.marks = true
+  if (has('notes')) s.notes = true
+  if (has('hifz.cards') || has('hifz.marks')) { s.hifzTest = true; s.hifzPage = true }
+  if (raw('mode') === '"book"') s.horizontal = true
+  try {
+    const r = JSON.parse(raw('reader.settings') ?? 'null')
+    if (r && ((r.mushaf && r.mushaf !== 'default') || r.page || r.ink || (r.theme && !['dark', 'light'].includes(r.theme)))) s.display = true
+  } catch { /* ignore */ }
+  if (raw('tafsir.source') || raw('gharib.book')) s.tafsir = true
+  if (raw('player.reciter') || raw('player.repeat')) s.recitation = true
+  return s
+}
+
+function read(): State {
+  try {
+    const v = raw(KEY)
+    if (v) return { ...none(), ...JSON.parse(v) }
+  } catch { /* fall through */ }
+  const s = migrate()
+  save(s)
+  return s
+}
+function save(s: State) { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* blocked */ } }
+
+let st = read()
+const subs = new Set<() => void>()
+const emit = () => { save(st); subs.forEach(f => f()) }
+
+export const getFeatures = () => st
+export const isOn = (id: FeatureId) => st[id]
+export const useFeatures = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
+export function setFeature(id: FeatureId, on: boolean) { st = { ...st, [id]: on }; emit() }
+export function setAll(on: boolean) { st = Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State; emit() }
+export const allOn = (s: State) => FEATURE_IDS.every(id => s[id])
+
+// the verse options menu (tap a verse number, long-press, select) has something to offer
+export const verseMenuOn = (s: State) => s.tafsir || s.recitation || s.notes || s.marks
+
+// pages that belong to a feature: opening one while it's off shows a "switch it on" card instead
+export const ROUTE_FEATURE: [prefix: string, id: FeatureId, name: string][] = [
+  ['#/search', 'search', 'البحث'],
+  ['#/similar', 'similar', 'المتشابهات'],
+  ['#/hifz', 'hifzPage', 'الحفظ والمراجعة'],
+  ['#/downloads', 'downloads', 'التنزيلات'],
+]

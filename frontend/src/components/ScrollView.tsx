@@ -85,12 +85,80 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
     idle.current = window.setTimeout(() => setActive(false), 1100)
   }
   const thumbPct = Math.max(5, m.view * 100)
-  const seek = (clientY: number) => {
+  // The rail: grabbing the thumb drags through the mushaf fast; a tap on the rest of the rail only steps one
+  // page towards it (held down, it keeps stepping), so a stray touch never throws the reader far away.
+  const grab = useRef<number | null>(null) // where on the thumb it was grabbed (px from its top)
+  const thumbBox = () => {
     const r = railRef.current!.getBoundingClientRect()
-    const thumb = (r.height * thumbPct) / 100
-    const k = Math.min(1, Math.max(0, (clientY - r.top - thumb / 2) / (r.height - thumb)))
+    const h = (r.height * thumbPct) / 100
+    const top = r.top + m.ratio * (r.height - h)
+    return { r, h, top }
+  }
+  const seek = (clientY: number) => {
+    const { r, h } = thumbBox()
+    const k = Math.min(1, Math.max(0, (clientY - r.top - (grab.current ?? h / 2)) / (r.height - h)))
     const c = ref.current!
     c.scrollTop = k * (c.scrollHeight - c.clientHeight)
+  }
+  // page whose slot holds the top of the view
+  const pageAtTop = () => {
+    const c = ref.current!
+    const y = c.scrollTop + padTop + 40 // a little into the view, past the gap between pages
+    for (let p = Math.max(scope.start, current.current - 3); p <= Math.min(scope.end, current.current + 3); p++) {
+      const el = slots.current.get(p)
+      if (el && y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) return { p, el }
+    }
+    return { p: current.current, el: slots.current.get(current.current) }
+  }
+  const stepTo = useRef<number | null>(null) // page the last step is heading to, while the rail is held
+  const step = (dir: 1 | -1) => {
+    const c = ref.current!
+    const at = pageAtTop()
+    let p: number
+    if (stepTo.current != null) p = stepTo.current + dir
+    // going back: first to the top of the page being read, unless already there
+    else if (dir < 0 && at.el && c.scrollTop + padTop - (at.el.offsetTop + 14) > 24) p = at.p
+    else p = at.p + dir
+    p = Math.min(scope.end, Math.max(scope.start, p))
+    const el = slots.current.get(p)
+    if (!el) return
+    stepTo.current = p
+    setNear(prev => (prev.has(p) ? prev : new Set([...prev, p - 1, p, p + 1])))
+    c.scrollTo({ top: el.offsetTop + 14 - padTop - 4, behavior: 'smooth' })
+  }
+  const hold = useRef(0)
+  const release = () => {
+    window.clearTimeout(hold.current)
+    grab.current = null
+    setDragging(false)
+    window.setTimeout(() => { if (!hold.current) stepTo.current = null }, 0)
+    hold.current = 0
+  }
+  const railDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) return
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const { h, top } = thumbBox()
+    const slop = e.pointerType === 'mouse' ? 4 : 14
+    if (e.clientY >= top - slop && e.clientY <= top + h + slop) {
+      grab.current = Math.min(h, Math.max(0, e.clientY - top))
+      setDragging(true)
+      return
+    }
+    stepTo.current = null
+    const y = e.clientY
+    const dir: 1 | -1 = y < top ? -1 : 1
+    step(dir)
+    setActive(true)
+    // keep stepping while held, until the thumb reaches the finger
+    const again = (delay: number) => {
+      hold.current = window.setTimeout(() => {
+        const b = thumbBox()
+        if ((dir < 0 && y >= b.top) || (dir > 0 && y <= b.top + b.h)) return
+        step(dir)
+        again(450)
+      }, delay)
+    }
+    again(550)
   }
 
   // Where the view should land; resolved once the target page has rendered.
@@ -182,12 +250,12 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
       <div ref={railRef}
         style={{ top: padTop + 16, bottom: padBottom + 16 }}
         className={`rail absolute left-2 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
-        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); setDragging(true); seek(e.clientY) }}
+        onPointerDown={railDown}
         onPointerMove={e => dragging && seek(e.clientY)}
-        onPointerUp={() => setDragging(false)}
-        onPointerCancel={() => setDragging(false)}>
+        onPointerUp={release}
+        onPointerCancel={release}>
         <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />
-        <div className="rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full"
+        <div className={`rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
           style={{ height: `${thumbPct}%`, top: `${m.ratio * (100 - thumbPct)}%` }}>
           <div className={`rail-label pointer-events-none absolute max-md:hidden top-1/2 left-full ml-3 -translate-y-1/2 ${show ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
             <div className="flex items-center gap-3 whitespace-nowrap rounded-xl border border-accent/35 bg-bg-2/95 py-1.5 pr-3 pl-4 shadow-xl backdrop-blur">

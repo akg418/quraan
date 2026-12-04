@@ -15,6 +15,8 @@ type Props = {
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
   onRemoveBookmark: (page: number) => void
   onSearch: (q: string) => void
+  showMarks: boolean // the bookmarks tab (feature: bookmark)
+  canSearch: boolean // the "search inside the Quran text" link (feature: search)
 }
 
 type Tab = 'surah' | 'juz' | 'hizb' | 'marks'
@@ -32,7 +34,7 @@ const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('surah')
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
@@ -137,7 +139,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             </button>
           )}
         </div>
-        {q && (
+        {q && canSearch && (
           <button onClick={() => onSearch(q)} className="mb-5 flex items-center gap-2 text-sm text-muted transition hover:text-accent">
             <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /></svg>
             ابحث عن «<span className="text-ink">{q}</span>» جوه نص القرآن
@@ -169,8 +171,8 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         ) : (
           <>
             <div className="mb-5 flex items-center justify-between">
-              <div className="inline-grid grid-cols-4 rounded-xl bg-bg-2 p-1 text-sm">
-                {([['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب'], ['marks', 'العلامات']] as const).map(([k, label]) => (
+              <div className={`inline-grid ${showMarks ? 'grid-cols-4' : 'grid-cols-3'} rounded-xl bg-bg-2 p-1 text-sm`}>
+                {([['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب'], ['marks', 'العلامات']] as const).filter(([k]) => k !== 'marks' || showMarks).map(([k, label]) => (
                   <button key={k} onClick={() => setTab(k)}
                     className={`rounded-lg px-3 py-1.5 transition sm:px-5 ${tab === k ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'}`}>
                     {label}
@@ -181,7 +183,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             {tab === 'surah' && <div className={grid}>{surahs.map(s => <SurahCard key={s.id} s={s} />)}</div>}
             {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
             {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
-            {tab === 'marks' && (bookmarks.length === 0
+            {tab === 'marks' && showMarks && (bookmarks.length === 0
               ? <p className="py-16 text-center text-sm text-muted">لا توجد علامات بعد. أثناء القراءة اضغط أيقونة العلامة لحفظ الصفحة.</p>
               : <div className={grid}>{bookmarks.map(({ page: p, frac }) => {
                   const s = surahAtPage(surahs, p)

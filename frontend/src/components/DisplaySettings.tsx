@@ -5,6 +5,7 @@ import { fontFamily, loadPageFont } from '../qcf'
 import type { MushafId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
+import { useFeatures } from '../features'
 import { MUSHAFS, THEMES, baseOf, setSettings, themeOf, useSettings } from '../settings'
 
 type Mode = 'book' | 'scroll'
@@ -19,6 +20,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
   top: number; onClose: () => void
 }) {
   const s = useSettings()
+  const f = useFeatures() // only the switched-on features' sections; text size is always here
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -62,7 +64,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         </div>
       </section>
 
-      <section className="mt-5">
+      {f.horizontal && <section className="mt-5">
         <h3 className={h}>طريقة العرض</h3>
         <div className="grid grid-cols-2 gap-2">
           {([['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'], ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z']] as const).map(([m, label, d]) => (
@@ -72,9 +74,9 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
-      <section className="mt-5">
+      {f.marks && <section className="mt-5">
         <h3 className={h}>عرض العلامات والتمييز</h3>
         <div className="grid grid-cols-2 gap-2">
           {([['fill', 'تلوين الآية', 'الآية كلها بلون العلامة'], ['badge', 'رقم الآية بس', 'الآيات عادية، واللون على رقمها']] as const).map(([v, title, note]) => (
@@ -89,21 +91,21 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
             </button>
           ))}
         </div>
-      </section>
+      </section>}
 
-      <section className="mt-5">
+      {f.display && <section className="mt-5">
         <h3 className={h}>المصحف</h3>
         <MushafPicker value={s.mushaf} onPick={m => setSettings({ mushaf: m })} />
-      </section>
+      </section>}
 
-      {CAN_DOWNLOAD && (
+      {CAN_DOWNLOAD && f.downloads && (
         <>
           <OfflineDownload />
           <a href="#/downloads" className="mt-2 block text-center text-xs text-accent hover:underline">كل التنزيلات (الخطوط والتفاسير والأصوات) ←</a>
         </>
       )}
 
-      <section className="mt-5">
+      {f.display && <section className="mt-5">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-xs font-medium text-muted">الألوان</h3>
           {(custom || s.theme !== 'dark') && (
@@ -125,7 +127,12 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           <ColorRow label="لون الكلام" value={s.ink ?? t.ink} customised={!!s.ink} onChange={v => setSettings({ ink: v })} onReset={() => setSettings({ ink: null })} />
           <div className="mt-2 grid h-12 place-items-center rounded-lg border border-line font-quran text-xl" style={{ background: s.page ?? t.page, color: s.ink ?? t.ink }}>ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ</div>
         </div>
-      </section>
+      </section>}
+      {!(f.horizontal && f.display) && (
+        <a href="#/features" className="mt-4 block rounded-xl border border-dashed border-line py-2 text-center text-xs text-muted transition hover:border-accent hover:text-accent">
+          اختيار المصحف والألوان وطريقة العرض من صفحة المميزات ←
+        </a>
+      )}
     </div>
   )
 }

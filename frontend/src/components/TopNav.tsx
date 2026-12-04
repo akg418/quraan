@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
+import { APK_URL, IN_APP } from '../app'
+import { useFeatures, type FeatureId } from '../features'
 
 // One top bar for every page outside the reader, so the site's sections are always one tap away.
-export const NAV: { hash: string; label: string; short?: string; d: string }[] = [
+// Sections that belong to an optional feature show only while it is switched on.
+export const NAV: { hash: string; label: string; short?: string; d: string; feature?: FeatureId }[] = [
   { hash: '#/', label: 'المصحف', d: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14' },
-  { hash: '#/search', label: 'البحث', d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' },
-  { hash: '#/similar', label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2' },
-  { hash: '#/hifz', label: 'الحفظ والمراجعة', short: 'الحفظ', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' },
+  { hash: '#/search', label: 'البحث', d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5', feature: 'search' },
+  { hash: '#/similar', label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', feature: 'similar' },
+  { hash: '#/hifz', label: 'الحفظ والمراجعة', short: 'الحفظ', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4', feature: 'hifzPage' },
   { hash: '#/features', label: 'المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
 ]
-export const APK_URL = '/quraan.apk'
-export const IN_APP = navigator.userAgent.includes('QuraanApp')
 // the downloads page exists only in the Android app (the app's QuraanAudio bridge)
-if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14' })
+if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14', feature: 'downloads' })
 const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
@@ -21,6 +22,8 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])
+  const f = useFeatures()
+  const nav = NAV.filter(n => !n.feature || f[n.feature])
   return (
     <nav className="sticky top-0 z-30 -mx-4 mb-4 border-b border-line/70 bg-bg/85 px-4 backdrop-blur-md sm:-mx-8 sm:px-8" aria-label="أقسام الموقع">
       <div className="flex h-14 items-center gap-2">
@@ -29,11 +32,11 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
           <span className="max-sm:hidden">قرآني</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto max-md:hidden">
-          {NAV.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
+          {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
         {/* Android app download (hidden inside the app itself) */}
         {!IN_APP && (
-          <a href={APK_URL} download="quraan.apk" title="تحميل تطبيق قرآني لأندرويد (APK)"
+          <a href={APK_URL} title="تحميل تطبيق قرآني لأندرويد (APK)"
             className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg md:mr-0">
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
             <span className="max-sm:hidden">تحميل التطبيق</span><span className="sm:hidden">التطبيق</span>
@@ -47,7 +50,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
       </div>
       {/* phones: the sections as a swipeable row under the brand */}
       <div className="scroll-none -mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
-        {NAV.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
+        {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
       </div>
     </nav>
   )
