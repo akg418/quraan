@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
 import { usePages } from '../usePages'
@@ -43,14 +44,17 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const stride = totalW + GAP
 
   // The slide's progress moves the two pages straight in the DOM, once per frame, without a React render;
-  // state only changes when a slide starts, changes target or ends.
-  const oldRef = useRef<HTMLDivElement>(null)
-  const newRef = useRef<HTMLDivElement>(null)
+  // state only changes when a slide starts, changes target or ends. The neighbouring units stay mounted but
+  // hidden, so a turn starts with its page already built and fitted.
+  const els = useRef(new Map<number, HTMLDivElement>())
   const paint = () => {
     const s = slideRef.current
     const p = s?.progress ?? 0, d = s?.dir ?? 1
-    if (oldRef.current) oldRef.current.style.transform = s ? `translate3d(${d * p * stride}px, 0, 0)` : ''
-    if (newRef.current) newRef.current.style.transform = `translate3d(${d * (p - 1) * stride}px, 0, 0)`
+    for (const [u, el] of els.current) {
+      const on = u === shownRef.current || u === s?.to
+      el.style.visibility = on ? '' : 'hidden'
+      el.style.transform = !s || !on ? '' : u === s.to ? `translate3d(${d * (p - 1) * stride}px, 0, 0)` : `translate3d(${d * p * stride}px, 0, 0)`
+    }
   }
   const setSlide = (s: Slide | null) => {
     const prev = slideRef.current
@@ -61,11 +65,17 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   useLayoutEffect(paint)
   const setShown = (u: number) => { shownRef.current = u; setShownState(u) }
 
+  // Ending a slide commits right away (not on React's next task): otherwise the arriving page is painted
+  // for a frame or more at its start position, off-screen, and the reader sees a blank flash.
+  const end = (to?: number) => {
+    slideRef.current = null
+    flushSync(() => { if (to !== undefined) setShown(to); setSlideState(null) })
+    paint()
+  }
   const finish = () => {
     const s = slideRef.current
     if (!s) return
-    setShown(s.to)
-    setSlide(null)
+    end(s.to)
     if (s.drag) onPageChange(pagesOf(s.to, spread)[0])
   }
 
@@ -73,11 +83,13 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     cancelAnimationFrame(raf.current)
     const from = slideRef.current?.progress ?? 0
     const dur = Math.max(150, Math.abs(target - from) * 280)
-    const t0 = performance.now()
+    let t0 = performance.now()
     const tick = (now: number) => {
       const cur = slideRef.current
       if (!cur) return
-      const k = Math.min(1, (now - t0) / dur)
+      // a far jump mounts its page first: hold still until it's there rather than slide into a blank
+      if (!els.current.has(cur.to)) { t0 = now; raf.current = requestAnimationFrame(tick); return }
+      const k = Math.min(1, Math.max(0, (now - t0) / dur)) // a frame time can predate t0: never step backwards
       const e = 1 - Math.pow(1 - k, 3)
       setSlide({ ...cur, progress: from + (target - from) * e })
       if (k < 1) raf.current = requestAnimationFrame(tick)
@@ -138,8 +150,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
         try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
       }
-      setGrabbing(true)
-      setSlide({ dir, to, progress: 0, drag: true })
+      flushSync(() => { setGrabbing(true); setSlide({ dir, to, progress: 0, drag: true }) })
     }
     const p = Math.min(1, Math.max(0, (dx * d.dir) / stride))
     const dt = e.timeStamp - d.lastT
@@ -157,7 +168,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     const cur = slideRef.current
     if (!cur) return
     if (cur.progress > 0.25 || d.v > 0.4) animate(1, finish)
-    else { setSlide({ ...cur, cancel: true }); animate(0, () => setSlide(null)) }
+    else { setSlide({ ...cur, cancel: true }); animate(0, () => end()) }
   }
 
   // ---- render ----
@@ -166,6 +177,8 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const ribbonOn = !slide && oldP.some(p => marks.includes(p))
   const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2]
   const data = usePages([...oldP, ...newP, ...pre])
+  const near = useDeferredValue(shown) // neighbours mount after the turn, at low priority
+  const units = [...new Set([near - 1, near + 1, shown, ...(slide ? [slide.to] : [])])].filter(u => u >= minUnit && u <= maxUnit)
 
   const P = (n: number, side: 'single' | 'right' | 'left') =>
     n < scope.start || n > scope.end ? (
@@ -205,9 +218,11 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
       <div className={`absolute inset-0 ${slide ? 'overflow-hidden rounded-[18px]' : ''}`}>
         {/* keyed by page unit: the page being read stays the same element when a slide starts and ends,
             so it is never rebuilt (and re-measured) mid-swipe */}
-        {(slide ? [shown, slide.to] : [shown]).map((u, i) => (
-          <div key={u} ref={i === 0 ? oldRef : newRef} className={`absolute inset-0 ${slide ? 'will-change-transform' : ''}`}>
-            {renderUnit(i === 0 ? oldP : newP)}
+        {units.map(u => (
+          <div key={u} ref={el => { if (el) els.current.set(u, el); else els.current.delete(u) }}
+            aria-hidden={u !== shown || undefined}
+            className={`absolute inset-0 ${slide ? 'will-change-transform' : ''}`}>
+            {renderUnit(pagesOf(u, spread))}
           </div>
         ))}
       </div>
