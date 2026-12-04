@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
 import { usePages } from '../usePages'
@@ -42,7 +42,23 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const totalW = spread ? pageW * 2 : pageW
   const stride = totalW + GAP
 
-  const setSlide = (s: Slide | null) => { slideRef.current = s; setSlideState(s) }
+  // The slide's progress moves the two pages straight in the DOM, once per frame, without a React render;
+  // state only changes when a slide starts, changes target or ends.
+  const oldRef = useRef<HTMLDivElement>(null)
+  const newRef = useRef<HTMLDivElement>(null)
+  const paint = () => {
+    const s = slideRef.current
+    const p = s?.progress ?? 0, d = s?.dir ?? 1
+    if (oldRef.current) oldRef.current.style.transform = s ? `translate3d(${d * p * stride}px, 0, 0)` : ''
+    if (newRef.current) newRef.current.style.transform = `translate3d(${d * (p - 1) * stride}px, 0, 0)`
+  }
+  const setSlide = (s: Slide | null) => {
+    const prev = slideRef.current
+    slideRef.current = s
+    if (!s || !prev || prev.to !== s.to || prev.dir !== s.dir) setSlideState(s)
+    paint()
+  }
+  useLayoutEffect(paint)
   const setShown = (u: number) => { shownRef.current = u; setShownState(u) }
 
   const finish = () => {
@@ -183,24 +199,17 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp,
   }
   const grab = { touchAction: 'pan-y' as const, cursor: grabbing ? 'grabbing' : undefined }
-  const p = slide?.progress ?? 0
-  const dir = slide?.dir ?? 1
 
   return (
     <div className={`book relative ${slide || grabbing ? 'turning' : ''}`} style={{ width: totalW, height: pageH, ...grab }} {...handlers}>
       <div className={`absolute inset-0 ${slide ? 'overflow-hidden rounded-[18px]' : ''}`}>
-        {!slide ? (
-          renderUnit(oldP)
-        ) : (
-          <>
-            <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(${dir * p * stride}px, 0, 0)` }}>
-              {renderUnit(oldP)}
-            </div>
-            <div className="absolute inset-0 will-change-transform" style={{ transform: `translate3d(${dir * (p - 1) * stride}px, 0, 0)` }}>
-              {renderUnit(newP)}
-            </div>
-          </>
-        )}
+        {/* keyed by page unit: the page being read stays the same element when a slide starts and ends,
+            so it is never rebuilt (and re-measured) mid-swipe */}
+        {(slide ? [shown, slide.to] : [shown]).map((u, i) => (
+          <div key={u} ref={i === 0 ? oldRef : newRef} className={`absolute inset-0 ${slide ? 'will-change-transform' : ''}`}>
+            {renderUnit(i === 0 ? oldP : newP)}
+          </div>
+        ))}
       </div>
       {zones}
       <Ribbon on={ribbonOn} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 34 }} />

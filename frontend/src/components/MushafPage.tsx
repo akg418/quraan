@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
 import type { PageData, Surah, VerseRef, Word } from '../api'
 import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
@@ -91,7 +91,9 @@ function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
   )
 }
 
-export default function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
+const fitted = new Map<string, number>()
+
+function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
@@ -109,6 +111,11 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
     if (!box || !page || reflow || (glyph && !fontReady)) return
     let cancelled = false
     const base = BASE_FONT * (isShort ? 1.12 : 1)
+    // the fitted size, in container units, depends only on the page, the mushaf and the page's shape, so
+    // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
+    const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}`
+    const hit = fitted.get(key)
+    if (hit) { box.style.fontSize = `${hit}cqw`; return }
     const fit = () => {
       if (cancelled) return
       box.style.fontSize = `${base}cqw`
@@ -120,16 +127,20 @@ export default function MushafPage({ page, surahs, side, width, height, scope, z
         for (const c of el.children) w += (c as HTMLElement).getBoundingClientRect().width
         ratio = Math.max(ratio, w / el.clientWidth)
       })
+      let size = base
       if (glyph) {
         if (!ratio) return
-        let px = parseFloat(getComputedStyle(box).fontSize) / (ratio * 1.02)
-        if (isShort) px = Math.min(px, parseFloat(getComputedStyle(box).fontSize))
+        const basePx = parseFloat(getComputedStyle(box).fontSize)
+        let px = basePx / (ratio * 1.02)
+        if (isShort) px = Math.min(px, basePx)
         else px = Math.min(px, (box.clientHeight / 15) * 0.82)
-        box.style.fontSize = `${px}px`
-      } else if (ratio > 1.001) box.style.fontSize = `${base / (ratio * 1.01)}cqw`
+        size = (base * px) / basePx
+      } else if (ratio > 1.001) size = base / (ratio * 1.01)
+      box.style.fontSize = `${size}cqw`
+      if (document.fonts?.status !== 'loading') fitted.set(key, size) // only once the real font measured it
     }
     fit()
-    document.fonts?.ready.then(fit)
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
     return () => { cancelled = true }
   }, [page, width, height, isShort, reflow, glyph, fontReady, font])
 
@@ -304,3 +315,6 @@ export function CoverPage({ width, height, side, title, subtitle, end }: {
     </div>
   )
 }
+
+// re-draws only when its own props or the stores it reads change, not whenever the reader around it does
+export default memo(MushafPage)

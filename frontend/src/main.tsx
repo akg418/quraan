@@ -1,4 +1,4 @@
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
@@ -9,7 +9,18 @@ ping()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Suspense fallback={<div className="grid h-full place-items-center text-muted">…</div>}>
+      <App />
+    </Suspense>
     <UpdateNotice />
   </StrictMode>,
 )
+
+// the other pages are split out so the mushaf opens sooner; fetch them once it's idle, so opening one is instant
+const later = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 2500))
+later(() => {
+  import('./components/Search')
+  import('./components/Hifz')
+  import('./components/Similar')
+  import('./components/Downloads')
+})
