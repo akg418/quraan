@@ -3,8 +3,11 @@
 export const IN_APP = navigator.userAgent.includes('QuraanApp')
 // app 1.8+ adds its versionCode to the user agent; older apps only say "QuraanApp/1" → 0
 export const APP_BUILD: number | null = IN_APP ? Number(navigator.userAgent.match(/QuraanBuild\/(\d+)/)?.[1] ?? 0) : null
-// the site's download button (counted, then redirected to the APK)
-export const APK_URL = '/api/download'
+// the site's download button links straight to the file (a redirect through the API was unreliable on
+// some phones, and followed the dashboard's update link even when that pointed at a page); the click is
+// counted on the side
+export const APK_URL = '/quraan.apk'
+export const countDownload = () => { try { navigator.sendBeacon?.('/api/download') } catch { /* no beacon */ } }
 // The app opens links to its own site inside itself and can't download files there, so the update button
 // sends it to the same APK on GitHub, which opens in the phone's browser.
 const GITHUB_APK = 'https://github.com/akg418/quraan/raw/main/frontend/public/quraan.apk'

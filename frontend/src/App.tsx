@@ -15,6 +15,7 @@ import Downloads from './components/Downloads'
 import Features, { FeatureOff } from './components/Features'
 import Admin from './components/Admin'
 import { getFeatures, useFeatures, verseMenuOn } from './features'
+import { ROTATIONS, rotationSupported, setRotation, useRotation } from './orientation'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
@@ -162,6 +163,7 @@ export default function App() {
     return () => removeEventListener('open-navigator', on)
   }, [])
   const [moreOpen, setMoreOpen] = useState(false)
+  const rotation = useRotation()
   const moreRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!moreOpen) return
@@ -455,6 +457,14 @@ export default function App() {
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M9 3h10v16l-5-3.5L9 19z" /><path d="M5 7v14l5-3.5" opacity=".6" /><circle cx="14" cy="8" r="1.6" fill="currentColor" stroke="none" /></svg>
             <span className="hidden text-[10px] leading-none lg:block">علاماتي</span>
           </button>}
+          {rotationSupported && (() => {
+            const i = ROTATIONS.findIndex(r => r[0] === rotation), [, label, d] = ROTATIONS[i]
+            return <button className={`${tool} ${btn} max-sm:hidden ${rotation !== 'auto' ? 'text-accent' : ''}`} onClick={() => setRotation(ROTATIONS[(i + 1) % 3][0])}
+              aria-label={`دوران الشاشة: ${label}`} title={`دوران الشاشة: ${label} (دوس للتغيير)`}>
+              <Icon d={d} />
+              <span className="hidden text-[10px] leading-none lg:block">{rotation === 'auto' ? 'الدوران' : `ثابت ${label}`}</span>
+            </button>
+          })()}
           {/* phones: the less-used tools fold into a menu so the header fits */}
           <div className="relative sm:hidden" ref={moreRef}>
             <button className={`${btn} ${moreOpen ? 'text-accent' : ''}`} onClick={() => setMoreOpen(o => !o)} aria-label="المزيد" aria-expanded={moreOpen}>
@@ -471,6 +481,18 @@ export default function App() {
                     ] as const).map(([m, label, d]) => (
                       <button key={m} onClick={() => { setMoreOpen(false); switchMode(m) }}
                         className={`flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs transition ${mode === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                        <Icon d={d} className="size-4" />{label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="my-1 h-px bg-line/70" /></>}
+                {rotationSupported && <><div className="px-3 pt-1.5 pb-2">
+                  <div className="mb-1.5 text-xs text-muted">دوران الشاشة</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {ROTATIONS.map(([m, label, d]) => (
+                      <button key={m} onClick={() => setRotation(m)} aria-pressed={rotation === m}
+                        className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-xs transition ${rotation === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
                         <Icon d={d} className="size-4" />{label}
                       </button>
                     ))}
