@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
@@ -36,8 +36,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
   const reflow = zoom > 1.01
   const est = reflow ? pageH * zoom * zoom * 0.9 : pageH
 
-  const nums: number[] = []
-  for (let n = scope.start; n <= scope.end; n++) nums.push(n)
+  const nums = useMemo(() => Array.from({ length: scope.end - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, scope.end])
   const data = usePages([...near].sort((a, b) => a - b))
 
   useEffect(() => {
@@ -66,7 +65,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
   }, [scope.start, scope.end]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- custom scroll rail ----
-  const [m, setM] = useState({ ratio: 0, view: 0.1 }) // scroll position, visible fraction
+  // scroll position and visible fraction live in a ref and move the thumb directly: scrolling never re-renders
+  // the reader (a React render per scroll event made the pages stutter on phones)
+  const m = useRef({ ratio: 0, view: 0.1 }).current
+  const thumbRef = useRef<HTMLDivElement>(null)
+  const thumbPctOf = () => Math.max(5, m.view * 100)
+  const paintThumb = () => {
+    const t = thumbRef.current
+    if (!t) return
+    const pct = thumbPctOf()
+    t.style.height = `${pct}%`
+    t.style.top = `${m.ratio * (100 - pct)}%`
+  }
   const [active, setActive] = useState(false)
   const [dragging, setDragging] = useState(false)
   const railRef = useRef<HTMLDivElement>(null)
@@ -75,22 +85,29 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
     const c = ref.current
     if (!c) return
     const max = c.scrollHeight - c.clientHeight
-    setM({ ratio: max > 0 ? c.scrollTop / max : 0, view: Math.min(1, c.clientHeight / c.scrollHeight) })
+    m.ratio = max > 0 ? c.scrollTop / max : 0
+    m.view = Math.min(1, c.clientHeight / c.scrollHeight)
+    paintThumb()
   }
+  const frame = useRef(0)
   const onScroll = () => {
-    measure()
-    if (!pending.current) trackPos()
-    setActive(true)
+    if (!frame.current) frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      measure()
+      if (!pending.current) trackPos()
+    })
+    if (!activeRef.current) { activeRef.current = true; setActive(true) }
     window.clearTimeout(idle.current)
-    idle.current = window.setTimeout(() => setActive(false), 1100)
+    idle.current = window.setTimeout(() => { activeRef.current = false; setActive(false) }, 1100)
   }
-  const thumbPct = Math.max(5, m.view * 100)
+  const activeRef = useRef(false)
+  useLayoutEffect(paintThumb) // after any render, put the thumb back where the ref says
   // The rail: grabbing the thumb drags through the mushaf fast; a tap on the rest of the rail only steps one
   // page towards it (held down, it keeps stepping), so a stray touch never throws the reader far away.
   const grab = useRef<number | null>(null) // where on the thumb it was grabbed (px from its top)
   const thumbBox = () => {
     const r = railRef.current!.getBoundingClientRect()
-    const h = (r.height * thumbPct) / 100
+    const h = (r.height * thumbPctOf()) / 100
     const top = r.top + m.ratio * (r.height - h)
     return { r, h, top }
   }
@@ -225,11 +242,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
   const j = [...juz].reverse().find(d => d.startPage <= cur)
   const show = active || dragging
 
-  return (
-    <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} className="no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
-        <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
-          {nums.map(n => {
+  // the pages only change when the set near the view, their data or the layout does, not on scroll
+  const pageList = useMemo(() => nums.map(n => {
             const isNear = near.has(n)
             return (
               <div key={n} data-page={n}
@@ -242,7 +256,13 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
                 )}
               </div>
             )
-          })}
+          }), [nums, scope, near, data, surahs, pageW, pageH, zoom, reflow, hl, est])
+
+  return (
+    <div className="absolute inset-0">
+      <div ref={ref} onScroll={onScroll} className="no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+        <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
+          {pageList}
         </div>
       </div>
 
@@ -255,8 +275,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
         onPointerUp={release}
         onPointerCancel={release}>
         <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />
-        <div className={`rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-          style={{ height: `${thumbPct}%`, top: `${m.ratio * (100 - thumbPct)}%` }}>
+        <div ref={thumbRef} className={`rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
           <div className={`rail-label pointer-events-none absolute max-md:hidden top-1/2 left-full ml-3 -translate-y-1/2 ${show ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
             <div className="flex items-center gap-3 whitespace-nowrap rounded-xl border border-accent/35 bg-bg-2/95 py-1.5 pr-3 pl-4 shadow-xl backdrop-blur">
               <span className="font-quran text-lg leading-none text-ink">{s ? `سورة ${s.name}` : ''}</span>

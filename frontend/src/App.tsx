@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
 import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
-import Search from './components/Search'
+const Search = lazy(() => import('./components/Search'))
 import { playWord, preload } from './audio'
 import Navigator from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
-import Similar from './components/Similar'
-import Hifz from './components/Hifz'
-import Downloads from './components/Downloads'
+const Similar = lazy(() => import('./components/Similar'))
+const Hifz = lazy(() => import('./components/Hifz'))
+const Downloads = lazy(() => import('./components/Downloads'))
 import Features, { FeatureOff } from './components/Features'
-import Admin from './components/Admin'
+const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from './orientation'
 import OfflineNotice from './components/OfflineNotice'

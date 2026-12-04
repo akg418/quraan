@@ -40,6 +40,8 @@ export const surahAtPage = (surahs: Surah[], page: number) => [...surahs].revers
 export const TOTAL_PAGES = 604
 
 const cache = new Map<string, Promise<PageData>>()
+const got = new Map<string, PageData>() // pages already arrived, for drawing them in the same frame
+export const cachedPage = (n: number, layout: 'v1' | 'v2' = 'v1') => got.get(`${layout}:${n}`)
 
 // layout: 'v2' = the 1421 print's line breaks (also the tajweed print); otherwise the 1405 layout
 export const layoutOf = (m: string) => (m === 'v2' || m === 'v4' ? 'v2' : 'v1')
@@ -51,7 +53,7 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
     p = fetch(`/api/pages/${n}?v=3${layout === 'v2' ? '&m=v2' : ''}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()
-    })
+    }).then((d: PageData) => { got.set(k, d); return d })
     p.catch(() => cache.delete(k))
     cache.set(k, p)
   }
