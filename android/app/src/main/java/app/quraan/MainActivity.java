@@ -3,6 +3,7 @@ package app.quraan;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -74,6 +75,7 @@ public class MainActivity extends Activity {
         home = "https://" + host + "/";
         extDir = new File(getFilesDir(), "ext");
         extDir.mkdirs();
+        applyRotation(getSharedPreferences("screen", MODE_PRIVATE).getString("rotation", "auto"));
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#0B0D10"));
@@ -113,6 +115,7 @@ public class MainActivity extends Activity {
         ua = s.getUserAgentString();
         web.addJavascriptInterface(new Offline(), "QuraanOffline");
         web.addJavascriptInterface(new AudioFiles(), "QuraanAudio");
+        web.addJavascriptInterface(new Screen(), "QuraanScreen");
         web.setWebChromeClient(new WebChromeClient());
         // the WebView can't save files: hand downloads (an APK update) to the browser
         web.setDownloadListener((url, agent, disposition, mime, length) -> {
@@ -336,6 +339,26 @@ public class MainActivity extends Activity {
         try (OutputStream o = new FileOutputStream(tmp)) { o.write(b); }
         if (!tmp.renameTo(f)) throw new Exception("save " + f);
         return b.length;
+    }
+
+    // the site's "screen rotation" choice: auto, always portrait or always landscape; kept so it holds from launch
+    private void applyRotation(String m) {
+        setRequestedOrientation("portrait".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                : "landscape".equals(m) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
+    }
+
+    private class Screen {
+        @JavascriptInterface
+        public String get() { return getSharedPreferences("screen", MODE_PRIVATE).getString("rotation", "auto"); }
+
+        @JavascriptInterface
+        public void set(String m) {
+            if (!"portrait".equals(m) && !"landscape".equals(m)) m = "auto";
+            getSharedPreferences("screen", MODE_PRIVATE).edit().putString("rotation", m).apply();
+            final String mode = m;
+            runOnUiThread(() -> applyRotation(mode));
+        }
     }
 
     // what to fetch comes from the page: {fonts: [url], tafsirs: [id], ayahs: [verses per surah]}

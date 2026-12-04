@@ -1,6 +1,6 @@
 import Credit from './Credit'
 import TopNav from './TopNav'
-import { APK_URL, IN_APP } from '../app'
+import { APK_URL, IN_APP, countDownload } from '../app'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 
 // Every feature in one place: what it does, how to use it, where to find it, and its on/off switch.
@@ -154,7 +154,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
                       <p className="mt-2 text-sm leading-relaxed text-muted"><span className="text-accent">إزاي: </span>{f.how}</p>
                       <div className="mt-auto flex items-center justify-between gap-2 pt-3 text-xs">
                         <span className="text-muted">📍 {f.where}</span>
-                        {f.go && enabled && <a href={f.go.hash} className="shrink-0 rounded-full bg-accent px-3 py-1 font-medium text-bg transition hover:opacity-90">{f.go.label}</a>}
+                        {f.go && enabled && <a href={f.go.hash} {...(f.go.hash === APK_URL ? { download: 'quraan.apk', onClick: countDownload } : {})} className="shrink-0 rounded-full bg-accent px-3 py-1 font-medium text-bg transition hover:opacity-90">{f.go.label}</a>}
                       </div>
                     </article>
                   )

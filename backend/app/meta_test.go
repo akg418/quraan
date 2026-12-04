@@ -58,6 +58,11 @@ func TestMeta(t *testing.T) {
 	if w := call(t, mux, "GET", "/api/download", "", ""); w.Code != 302 || w.Header().Get("Location") != "https://x.test/a.apk" {
 		t.Fatalf("download: %d %s", w.Code, w.Header().Get("Location"))
 	}
+	for u, want := range map[string]string{"https://x.test/": "/quraan.apk", "https://x.test/a.APK?v=2": "https://x.test/a.APK?v=2", "": "/quraan.apk"} {
+		if !isAPK(u) && want != "/quraan.apk" || isAPK(u) && want != u {
+			t.Fatalf("isAPK(%q) disagrees with %q", u, want)
+		}
+	}
 	call(t, mux, "POST", "/api/download", "", "")
 
 	var s struct {

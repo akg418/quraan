@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -106,7 +107,8 @@ func meta(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/download", func(w http.ResponseWriter, r *http.Request) {
 		countDownload()
 		to := "/quraan.apk"
-		if c, err := loadConfig(st); err == nil && c.URL != "" {
+		// the dashboard's link may be a page (the update notice's "read more"); only an APK replaces the file
+		if c, err := loadConfig(st); err == nil && isAPK(c.URL) {
 			to = c.URL
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -407,4 +409,9 @@ func sum(xs []int) int {
 		t += x
 	}
 	return t
+}
+
+func isAPK(u string) bool {
+	p, err := url.Parse(u)
+	return err == nil && strings.HasSuffix(strings.ToLower(p.Path), ".apk")
 }

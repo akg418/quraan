@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { APP_BUILD, fetchLatest, snooze, snoozed, updateLink, type Latest } from '../app'
+import { APP_BUILD, countDownload, fetchLatest, snooze, snoozed, updateLink, type Latest } from '../app'
 
 // Inside the Android app: a newer version was published from the dashboard → ask to update.
 export default function UpdateNotice() {
@@ -11,7 +11,7 @@ export default function UpdateNotice() {
   if (!l) return null
   const later = () => { snooze(l.version); setL(null) }
   const update = () => {
-    navigator.sendBeacon?.('/api/download')
+    countDownload()
     location.href = updateLink(l)
     setL(null)
   }

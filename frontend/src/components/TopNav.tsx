@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { APK_URL, IN_APP } from '../app'
+import { APK_URL, IN_APP, countDownload } from '../app'
 import { useFeatures, type FeatureId } from '../features'
 
 // One top bar for every page outside the reader, so the site's sections are always one tap away.
@@ -36,7 +36,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         </div>
         {/* Android app download (hidden inside the app itself) */}
         {!IN_APP && (
-          <a href={APK_URL} title="تحميل تطبيق قرآني لأندرويد (APK)"
+          <a href={APK_URL} download="quraan.apk" onClick={countDownload} title="تحميل تطبيق قرآني لأندرويد (APK)"
             className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg md:mr-0">
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
             <span className="max-sm:hidden">تحميل التطبيق</span><span className="sm:hidden">التطبيق</span>
