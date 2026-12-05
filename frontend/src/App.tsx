@@ -73,14 +73,15 @@ function useViewport() {
   return v
 }
 
-function layoutFor(mode: Mode, w: number, h: number) {
+function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
     const pageW = Math.floor(Math.min(w - 24, 720))
     return { spread: false, pageW, pageH: Math.floor(pageW / (w < 640 ? 0.6 : 0.68)) }
   }
   const RATIO = 0.66
-  const availH = h - HEADER - FOOTER - 16
-  const spread = w >= 1000 && w / availH > 1.15
+  const baseAvailH = h - HEADER - FOOTER - 16
+  const availH = barsHidden ? h - 16 : baseAvailH
+  const spread = w >= 1000 && w / baseAvailH > 1.15
   let pageH = availH
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : w - 20
@@ -129,6 +130,8 @@ export default function App() {
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [barsHiddenRaw, setBarsHidden] = useState(false)
+  const tapRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
@@ -141,8 +144,10 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const barsHidden = barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen && !moreOpen && !hifz.test
   const dock = 0
-  const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h)
+  const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
   const roomy = (vp.w - dock - pageW) / 2 >= 170
   const solidBars = mode === 'scroll' && !roomy
@@ -162,7 +167,6 @@ export default function App() {
     addEventListener('open-navigator', on)
     return () => removeEventListener('open-navigator', on)
   }, [])
-  const [moreOpen, setMoreOpen] = useState(false)
   const rotation = useRotation()
   const moreRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -232,9 +236,11 @@ export default function App() {
   }, [go])
 
   const open = (kind: ScopeKind, id: number, p?: number, frac?: number) => {
+    setBarsHidden(false)
     location.hash = `#/${kind}/${id}${p ? `/${p}` : ''}${p && frac != null ? `?y=${frac.toFixed(4)}` : ''}`
   }
   const goHome = () => {
+    setBarsHidden(false)
     // remember the exact scroll spot for "continue reading"
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
     location.hash = '#/'
@@ -249,21 +255,48 @@ export default function App() {
   const next = useCallback(() => { if (!atEnd && scope) go(Math.min(scope.end, page + step), true) }, [atEnd, scope, go, page, step])
   const prev = useCallback(() => { if (!atStart && scope) go(Math.max(scope.start, page - step), true) }, [atStart, scope, go, page, step])
 
+  const onMainPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0) { tapRef.current = null; return }
+    if (zoomOpen || navOpen || findOpen || moreOpen || tafsirState.open || document.querySelector('[role="dialog"], [role="menu"], .verse-menu')) {
+      tapRef.current = null
+      return
+    }
+    tapRef.current = { x: e.clientX, y: e.clientY, t: Date.now() }
+  }
+  const onMainClick = (e: React.MouseEvent) => {
+    const tap = tapRef.current
+    tapRef.current = null
+    if (!tap || e.defaultPrevented) return
+    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8 || Date.now() - tap.t > 400) return
+    if (document.querySelector('.book.turning')) return
+    const sel = window.getSelection()
+    if (sel && !sel.isCollapsed && sel.toString().trim()) return
+    const el = e.target as Element
+    if (el.closest('button, a, input, textarea, select, [role="button"], .rail, [data-mark]')) return
+    if (el.closest('.q-word[data-p]') && (getHifz().test || getFeatures().wordAudio)) return
+    setBarsHidden(h => !h)
+  }
+
   useEffect(() => {
     if (!route) return
     const on = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && getFeatures().find) { e.preventDefault(); setFindOpen(true); return } // our search, not the browser's
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && getFeatures().find) { e.preventDefault(); setBarsHidden(false); setFindOpen(true); return } // our search, not the browser's
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
       if (document.querySelector('[role="dialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
-      if (e.key === 'Escape') goHome()
+      if (e.key === 'Escape') {
+        if (moreOpen) { setMoreOpen(false); return }
+        if (findOpen) { setFindOpen(false); return }
+        if (barsHidden) { setBarsHidden(false); return }
+        goHome()
+      }
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [next, prev, route, mode])
+  }, [next, prev, route, mode, moreOpen, findOpen, barsHidden])
 
   // tap a word → hear it recited (skipped when the click ends a text selection or a page drag)
   useEffect(() => {
@@ -422,7 +455,10 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
-      <header className={`relative z-30 grid shrink-0 ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
+      <header
+        aria-hidden={barsHidden || undefined}
+        inert={barsHidden || undefined}
+        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
         <div className="flex items-center">
           <button className={`${btn} ${tool}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
@@ -569,18 +605,21 @@ export default function App() {
         </div>
       </header>
 
-      {/* in scroll view the pages run under the header/footer, which fade out instead of cutting them */}
-      <main className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ ...(mode === 'scroll' ? { marginTop: -HEADER, marginBottom: -FOOTER } : {}), marginLeft: dock }}>
+      {/* pages span the full viewport under the header/footer so hiding the bars causes zero layout shift */}
+      <main
+        onPointerDownCapture={onMainPointerDown}
+        onClick={onMainClick}
+        className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
+        style={{ marginTop: -HEADER, marginBottom: -FOOTER, marginLeft: dock }}>
         {ready && scope && mode === 'book' && (
           <>
-            <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية"
-              className="absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:left-6">
+            <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
+              className={`absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:left-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
             <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
-            <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة"
-              className="absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition hover:text-accent disabled:opacity-25 md:grid lg:right-6">
+            <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
+              className={`absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:right-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
             </button>
           </>
@@ -591,7 +630,10 @@ export default function App() {
       </main>
 
       {/* previous / next surah (or juz / hizb) */}
-      <footer className={`z-30 flex shrink-0 relative ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
+      <footer
+        aria-hidden={barsHidden || undefined}
+        inert={barsHidden || undefined}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
         {solidBars && <div className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-linear-to-t from-bg/85 to-transparent" />}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
@@ -627,7 +669,7 @@ export default function App() {
         <HifzBar bottom={12} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      {ready && !hifz.test && !player.open && verseMenuOn(feat) && <VerseHint bottom={FOOTER + 10} />}
+      {ready && !hifz.test && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
