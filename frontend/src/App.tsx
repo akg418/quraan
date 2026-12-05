@@ -16,6 +16,7 @@ import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from './orientation'
+import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
@@ -400,6 +401,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
+  useWakeLock(!!route && !admin && !downloads && !features && !hifzPage && !similar && !searching)
 
   if (admin) return <Admin />
   const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />

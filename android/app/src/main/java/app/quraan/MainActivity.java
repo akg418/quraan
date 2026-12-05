@@ -64,6 +64,8 @@ public class MainActivity extends Activity {
     private String host, home;
     private volatile boolean local;      // this page load is served from the APK
     private volatile boolean siteDown;   // the live site failed to load though the phone seemed online
+    private volatile boolean keepScreenOn; // reader's "keep screen on" toggle
+    private final AtomicInteger wakeLocks = new AtomicInteger(); // active offline/audio downloads
     private File extDir;
     private String ua;
 
@@ -348,6 +350,13 @@ public class MainActivity extends Activity {
                 : ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
     }
 
+    private void syncKeepScreenOn() {
+        runOnUiThread(() -> {
+            if (keepScreenOn || wakeLocks.get() > 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
     private class Screen {
         @JavascriptInterface
         public String get() { return getSharedPreferences("screen", MODE_PRIVATE).getString("rotation", "auto"); }
@@ -358,6 +367,12 @@ public class MainActivity extends Activity {
             getSharedPreferences("screen", MODE_PRIVATE).edit().putString("rotation", m).apply();
             final String mode = m;
             runOnUiThread(() -> applyRotation(mode));
+        }
+
+        @JavascriptInterface
+        public void setKeepOn(boolean on) {
+            keepScreenOn = on;
+            syncKeepScreenOn();
         }
     }
 
@@ -395,7 +410,8 @@ public class MainActivity extends Activity {
             try { j = new JSONObject(job); } catch (Exception e) { error = "bad job"; return; }
             if (!online()) { error = "offline"; return; }
             running = true; stop = false; error = ""; failed.set(0); bytes.set(0);
-            runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            wakeLocks.incrementAndGet();
+            syncKeepScreenOn();
             new Thread(() -> run(j)).start();
         }
 
@@ -421,7 +437,8 @@ public class MainActivity extends Activity {
                 pool.shutdownNow();
             } finally {
                 running = false;
-                runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+                wakeLocks.decrementAndGet();
+                syncKeepScreenOn();
             }
         }
 
@@ -559,7 +576,8 @@ public class MainActivity extends Activity {
         }
 
         private void work() {
-            runOnUiThread(() -> getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+            wakeLocks.incrementAndGet();
+            syncKeepScreenOn();
             try {
                 while (true) {
                     JSONObject j, st;
@@ -573,7 +591,8 @@ public class MainActivity extends Activity {
                     run(j, st);
                 }
             } finally {
-                runOnUiThread(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
+                wakeLocks.decrementAndGet();
+                syncKeepScreenOn();
             }
         }
 
