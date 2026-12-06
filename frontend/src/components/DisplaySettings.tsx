@@ -7,6 +7,7 @@ import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
 import { MUSHAFS, THEMES, baseOf, setSettings, themeOf, useSettings } from '../settings'
+import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 
 type Mode = 'book' | 'scroll'
 export const ZOOM_MIN = 1
@@ -21,6 +22,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
 }) {
   const s = useSettings()
   const f = useFeatures() // only the switched-on features' sections; text size is always here
+  const keepAwake = useKeepAwake()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -63,6 +65,19 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           {zoom > 1.01 && <button onClick={() => setZoom(1)} className="shrink-0 text-accent hover:underline">الحجم الأصلي</button>}
         </div>
       </section>
+
+      {keepAwakeSupported && <section className="mt-5">
+        <button onClick={() => setKeepAwake(!keepAwake)} role="switch" aria-checked={keepAwake}
+          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-right transition ${keepAwake ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
+          <span>
+            <span className="block text-sm font-medium">إبقاء الشاشة مضاءة</span>
+            <span className="block text-[11px] text-muted">منع قفل الشاشة تلقائياً أثناء القراءة</span>
+          </span>
+          <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${keepAwake ? 'bg-accent' : 'bg-line'}`}>
+            <span className={`absolute top-0.5 size-4 rounded-full bg-bg transition-all ${keepAwake ? 'right-0.5' : 'right-4.5'}`} />
+          </span>
+        </button>
+      </section>}
 
       {f.horizontal && <section className="mt-5">
         <h3 className={h}>طريقة العرض</h3>
