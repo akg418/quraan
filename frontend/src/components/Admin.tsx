@@ -122,7 +122,7 @@ export default function Admin() {
                 <input value={cfg.url} onChange={e => setCfg({ ...cfg, url: e.target.value })} placeholder="فاضي = ملف التطبيق اللي على الموقع" className={`${input} mt-1`} dir="ltr" />
               </label>
               <p className="mt-1 text-[11px] text-muted">
-                لو اللينك على نفس الموقع أو فاضي، التطبيق بيفتح نسخة الـAPK اللي على GitHub في المتصفح (التطبيق مش بيقدر ينزّل ملفات من جوّاه).
+                لو اللينك صفحة على نفس الموقع، التطبيق (1.14 وأحدث) بيفتحها في متصفح الموبايل؛ لو فاضي أو التطبيق أقدم، بيفتح نسخة الـAPK اللي على GitHub (التطبيق مش بيقدر ينزّل ملفات من جوّاه). رسالة التحديث مش بتظهر غير لو الـAPK اللي على الموقع أحدث من المتثبّت.
               </p>
               <div className="mt-4 flex items-center gap-3">
                 <button onClick={save} className="rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg">حفظ</button>

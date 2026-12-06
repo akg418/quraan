@@ -127,6 +127,14 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
+                // ?open=browser: a page of our own site to open in the phone's browser (the update notice
+                // sends people to the site, where the APK can be downloaded)
+                if (host.equals(u.getHost()) && "browser".equals(u.getQueryParameter("open"))) {
+                    Uri.Builder b = u.buildUpon().clearQuery();
+                    for (String k : u.getQueryParameterNames()) if (!"open".equals(k)) for (String x : u.getQueryParameters(k)) b.appendQueryParameter(k, x);
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, b.build())); } catch (Exception ignored) { }
+                    return true;
+                }
                 if (host.equals(u.getHost())) return false;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
                 return true; // other sites open in the browser
