@@ -8,9 +8,10 @@ export const APP_BUILD: number | null = IN_APP ? Number(navigator.userAgent.matc
 // counted on the side
 export const APK_URL = '/quraan.apk'
 export const countDownload = () => { try { navigator.sendBeacon?.('/api/download') } catch { /* no beacon */ } }
-// The app opens links to its own site inside itself and can't download files there, so the update button
-// sends it to the same APK on GitHub, which opens in the phone's browser.
+// The app opens links to its own site inside itself and can't download files there. From build 15 a link
+// with ?open=browser opens in the phone's browser instead; older apps get the same APK from GitHub.
 const GITHUB_APK = 'https://github.com/akg418/quraan/raw/main/frontend/public/quraan.apk'
+const OPENS_BROWSER = 15
 
 export type Latest = { version: number; name: string; message: string; url: string }
 
@@ -18,7 +19,11 @@ export function updateLink(l: Latest) {
   const u = l.url || '/quraan.apk'
   let sameSite = u.startsWith('/')
   try { if (!sameSite) sameSite = new URL(u).host === location.host } catch { /* bad url: keep it */ }
-  return IN_APP && sameSite ? GITHUB_APK : u
+  if (!IN_APP || !sameSite) return u
+  if (!l.url || (APP_BUILD ?? 0) < OPENS_BROWSER) return GITHUB_APK
+  const x = new URL(u, location.origin)
+  x.searchParams.set('open', 'browser')
+  return x.href
 }
 
 export async function fetchLatest(): Promise<Latest | null> {
