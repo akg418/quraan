@@ -7,14 +7,17 @@ import { isNetError, showOffline } from './notice'
 const url = (s: number, a: number, p: number) =>
   `https://audio.qurancdn.com/wbw/${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(p).padStart(3, '0')}.mp3`
 
-// A few of quran.com's word files hold the wrong word: 002_220_008 says «لهم» (like 009) instead of «إصلاح»,
-// and 002_235_030 is a copy of 031 «حتى» instead of «النكاح». Found by comparing every file's sound profile
-// with its neighbours. Those words play from Alafasy's verse recording, cut at quran.com's word timings
+// A few of quran.com's word files hold a neighbouring word (e.g. 002_220_008 says «لهم» instead of «إصلاح»),
+// and 008_066_002 is missing. Found by comparing every file's sound profile with its neighbours. Those words play from Alafasy's verse recording, cut at quran.com's word timings
 // (api.quran.com/api/v4/verses/by_key/S:A?audio=7 → segments).
 // key "s:a:p" → [verse file on verses.quran.com, start s, end s]
 export const WORD_FIX: Record<string, [string, number, number]> = {
   '2:220:8': ['Alafasy/mp3/002220.mp3', 6.48, 7.64],
   '2:235:30': ['Alafasy/mp3/002235.mp3', 33.0, 34.19],
+  '8:66:2': ['Alafasy/mp3/008066.mp3', 1.05, 1.92],
+  '4:110:4': ['Alafasy/mp3/004110.mp3', 4.3, 4.73],
+  '9:69:8': ['Alafasy/mp3/009069.mp3', 9.07, 11.0],
+  '9:128:13': ['Alafasy/mp3/009128.mp3', 19.22, 20.21],
 }
 const fixOf = (s: number, a: number, p: number) => WORD_FIX[`${s}:${a}:${p}`]
 
