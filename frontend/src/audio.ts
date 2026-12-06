@@ -8,8 +8,8 @@ const url = (s: number, a: number, p: number) =>
   `https://audio.qurancdn.com/wbw/${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(p).padStart(3, '0')}.mp3`
 
 // A few of quran.com's word files hold a neighbouring word (e.g. 002_220_008 says «لهم» instead of «إصلاح»),
-// and 7 are missing (404). Found by comparing every file's sound profile with its neighbours. Those words
-// play from Alafasy's verse recording, cut at quran.com's word timings
+// one is cut short (020_010_006), and 7 are missing (404). Found by comparing every file's sound profile
+// with its neighbours and with the same word elsewhere. Those words play from Alafasy's verse recording, cut at quran.com's word timings
 // (api.quran.com/api/v4/verses/by_key/S:A?audio=7 → segments).
 // key "s:a:p" → [verse file on verses.quran.com, start s, end s]
 export const WORD_FIX: Record<string, [string, number, number]> = {
@@ -22,6 +22,7 @@ export const WORD_FIX: Record<string, [string, number, number]> = {
   '12:8:15': ['Alafasy/mp3/012008.mp3', 16.66, 19.1],
   '18:49:20': ['Alafasy/mp3/018049.mp3', 26.0, 27.08],
   '18:54:7': ['Alafasy/mp3/018054.mp3', 6.27, 7.37],
+  '20:10:6': ['Alafasy/mp3/020010.mp3', 4.64, 6.04],
   '60:2:7': ['Alafasy/mp3/060002.mp3', 9.34, 10.25],
   '79:1:2': ['Alafasy/mp3/079001.mp3', 2.88, 4.01],
   '98:7:1': ['Alafasy/mp3/098007.mp3', 0.2, 1.59],

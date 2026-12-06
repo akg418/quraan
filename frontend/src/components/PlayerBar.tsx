@@ -4,7 +4,7 @@ import { toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
 import { RECITERS, getPlayer, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, skip, stop, toggle, toggleLoop, usePlayer } from '../player'
-import { NumBox } from './Recite'
+import { NumBox } from './NumBox'
 import Select from './Select'
 
 // first verse visible on screen in the reader (default start of the range)

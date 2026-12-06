@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
-// everything else starts off so the site stays simple, and each one is switched on from the features page.
+// everything else starts off so the site stays simple (except DEFAULT_ON), and each one is switched on from
+// the features page.
 
 export type FeatureId =
   | 'horizontal' | 'display' | 'bookmark' | 'marks' | 'notes'
@@ -16,6 +17,10 @@ export const FEATURE_IDS: FeatureId[] = [
 const KEY = 'features'
 type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
+// on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
+const DEFAULT_ON: FeatureId[] = ['find', 'recite']
+const DEFAULTS_KEY = 'features.defaults'
+const DEFAULTS_VER = '1'
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }
@@ -24,6 +29,7 @@ const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !==
 // (marks, notes, memorization…), so nothing they relied on disappears; newcomers start with everything off.
 function migrate(): State {
   const s = none()
+  for (const id of DEFAULT_ON) s[id] = true
   if (has('bookmarks')) s.bookmark = true
   if (has('fawasil') || has('highlights')) s.marks = true
   if (has('notes')) s.notes = true
@@ -45,11 +51,17 @@ function read(): State {
     if (v) {
       const saved = JSON.parse(v)
       // the recitation drill used to live on the memorization page: whoever had that page keeps the drill
-      if (saved.recite === undefined) { saved.recite = !!saved.hifzPage; save({ ...none(), ...saved }) }
+      if (saved.recite === undefined) saved.recite = !!saved.hifzPage
+      if (raw(DEFAULTS_KEY) !== DEFAULTS_VER) {
+        for (const id of DEFAULT_ON) saved[id] = true
+        try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
+      }
+      save({ ...none(), ...saved })
       return { ...none(), ...saved }
     }
   } catch { /* fall through */ }
   const s = migrate()
+  try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
   save(s)
   return s
 }
