@@ -28,6 +28,15 @@ export async function fetchLatest(): Promise<Latest | null> {
   } catch { return null }
 }
 
+// versionCode of the APK the site serves (written by scripts/build-apk.sh): a dashboard version above it
+// isn't downloadable yet, so the notice would come back right after updating
+export async function publishedBuild(): Promise<number> {
+  try {
+    const r = await fetch('/quraan-apk.json', { cache: 'no-store' })
+    return r.ok ? Number((await r.json()).version) || 0 : 0
+  } catch { return 0 }
+}
+
 const get = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const put = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* blocked */ } }
 

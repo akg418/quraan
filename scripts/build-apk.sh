@@ -35,4 +35,8 @@ done
 
 gradle --no-daemon -q assembleRelease
 cp app/build/outputs/apk/release/app-release.apk ../frontend/public/quraan.apk
+# the site's update notice only offers a version that this file says is really published
+code=$(sed -n 's/.*versionCode \([0-9]*\).*/\1/p' app/build.gradle)
+name=$(sed -n "s/.*versionName '\(.*\)'.*/\1/p" app/build.gradle)
+printf '{"version":%s,"name":"%s"}\n' "$code" "$name" > ../frontend/public/quraan-apk.json
 ls -la ../frontend/public/quraan.apk
