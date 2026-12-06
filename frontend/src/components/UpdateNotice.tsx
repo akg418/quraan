@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
-import { APP_BUILD, countDownload, fetchLatest, snooze, snoozed, updateLink, type Latest } from '../app'
+import { APP_BUILD, countDownload, fetchLatest, publishedBuild, snooze, snoozed, updateLink, type Latest } from '../app'
 
 // Inside the Android app: a newer version was published from the dashboard → ask to update.
 export default function UpdateNotice() {
   const [l, setL] = useState<Latest | null>(null)
   useEffect(() => {
     if (APP_BUILD === null) return
-    fetchLatest().then(x => { if (x && x.version > APP_BUILD! && !snoozed(x.version)) setL(x) })
+    // our own APK (same-site link) must really be that new; another link is trusted as it is
+    Promise.all([fetchLatest(), publishedBuild()]).then(([x, apk]) => {
+      if (!x || x.version <= APP_BUILD! || snoozed(x.version)) return
+      const own = updateLink(x) !== x.url || !x.url
+      if (own && apk && apk <= APP_BUILD!) return
+      setL(x)
+    })
   }, [])
   if (!l) return null
   const later = () => { snooze(l.version); setL(null) }
