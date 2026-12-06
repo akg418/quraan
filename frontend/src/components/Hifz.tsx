@@ -4,7 +4,6 @@ import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import TopNav from './TopNav'
-import Recite from './Recite'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -115,8 +114,6 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
             ))}
           </div>
         </section>
-
-        <Recite surahs={surahs} onOpenVerse={onOpenVerse} />
 
         {/* mistakes */}
         <section className={card}>

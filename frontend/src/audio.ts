@@ -7,11 +7,23 @@ import { isNetError, showOffline } from './notice'
 const url = (s: number, a: number, p: number) =>
   `https://audio.qurancdn.com/wbw/${String(s).padStart(3, '0')}_${String(a).padStart(3, '0')}_${String(p).padStart(3, '0')}.mp3`
 
+// A few of quran.com's word files hold the wrong word: 002_220_008 says «لهم» (like 009) instead of «إصلاح»,
+// and 002_235_030 is a copy of 031 «حتى» instead of «النكاح». Found by comparing every file's sound profile
+// with its neighbours. Those words play from Alafasy's verse recording, cut at quran.com's word timings
+// (api.quran.com/api/v4/verses/by_key/S:A?audio=7 → segments).
+// key "s:a:p" → [verse file on verses.quran.com, start s, end s]
+export const WORD_FIX: Record<string, [string, number, number]> = {
+  '2:220:8': ['Alafasy/mp3/002220.mp3', 6.48, 7.64],
+  '2:235:30': ['Alafasy/mp3/002235.mp3', 33.0, 34.19],
+}
+const fixOf = (s: number, a: number, p: number) => WORD_FIX[`${s}:${a}:${p}`]
+
 // small cache of loaded words (hovering a word preloads it, so the tap plays at once). Files are fetched
 // rather than streamed, so the Android app can answer from words downloaded for offline use.
 const cache = new Map<string, Promise<HTMLAudioElement>>()
 function get(s: number, a: number, p: number) {
-  const u = url(s, a, p)
+  const f = fixOf(s, a, p)
+  const u = f ? `https://verses.quran.com/${f[0]}` : url(s, a, p)
   let el = cache.get(u)
   if (!el) {
     el = fetch(u).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() })
@@ -33,8 +45,10 @@ let current: HTMLAudioElement | null = null
 let seq = 0 // bumps on every tap; a slower earlier fetch then doesn't play
 let lit: Element | null = null
 
+let cutTimer = 0
 function stop() {
-  if (current) { current.pause(); current.onended = null }
+  clearTimeout(cutTimer)
+  if (current) { current.pause(); current.onended = null; current.onplaying = null }
   current = null
   lit?.classList.remove('q-playing', 'q-loading')
   lit = null
@@ -56,8 +70,11 @@ export async function playWord(s: number, a: number, p: number, el?: Element, on
   }
   if (my !== seq) return
   current = au
-  au.currentTime = 0
+  const f = fixOf(s, a, p)
+  au.currentTime = f ? f[1] : 0
   au.onended = () => { if (current === au) { stop(); onDone?.() } }
+  // a word cut from a verse: stop at its end time
+  if (f) au.onplaying = () => { clearTimeout(cutTimer); cutTimer = window.setTimeout(() => au.onended?.(new Event('ended')), Math.max(0, (f[2] - au.currentTime) * 1000)) }
   try {
     await au.play()
     if (current !== au) return

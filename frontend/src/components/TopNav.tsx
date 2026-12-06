@@ -9,6 +9,7 @@ export const NAV: { hash: string; label: string; short?: string; d: string; feat
   { hash: '#/search', label: 'البحث', d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5', feature: 'search' },
   { hash: '#/similar', label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', feature: 'similar' },
   { hash: '#/hifz', label: 'الحفظ والمراجعة', short: 'الحفظ', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4', feature: 'hifzPage' },
+  { hash: '#/recite', label: 'تسميع الآيات', short: 'التسميع', d: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3', feature: 'recite' },
   { hash: '#/features', label: 'المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
 ]
 // the downloads page exists only in the Android app (the app's QuraanAudio bridge)
@@ -25,10 +26,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
   return (
-    <nav className="sticky top-0 z-30 -mx-4 mb-4 border-b border-line/70 bg-bg/85 px-4 backdrop-blur-md sm:-mx-8 sm:px-8" aria-label="أقسام الموقع">
+    <nav className="sticky top-0 z-30 -mx-4 mb-5 px-2 pt-2 sm:-mx-8 sm:px-5 sm:pt-3" aria-label="أقسام الموقع">
+      {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge */}
+      <div className="topnav rounded-[22px] border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
       <div className="flex h-14 items-center gap-2">
-        <a href="#/" className="flex shrink-0 items-center gap-2 font-semibold" aria-label="الصفحة الرئيسية">
-          <span className="grid size-8 place-items-center rounded-lg border border-accent/50 font-quran text-lg text-accent">ق</span>
+        <a href="#/" className="flex shrink-0 items-center gap-2 ps-1 font-semibold" aria-label="الصفحة الرئيسية">
+          <span className="grid size-9 place-items-center rounded-full bg-linear-to-b from-accent/25 to-accent/5 font-quran text-lg text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]">ق</span>
           <span className="max-sm:hidden">قرآني</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto max-md:hidden">
@@ -49,8 +52,9 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         </button>
       </div>
       {/* phones: the sections as a swipeable row under the brand */}
-      <div className="scroll-none -mx-4 flex gap-1 overflow-x-auto px-4 pb-2 md:hidden">
+      <div className="scroll-none -mx-2.5 flex gap-1 overflow-x-auto px-2.5 pb-2 md:hidden">
         {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
+      </div>
       </div>
     </nav>
   )
@@ -59,9 +63,9 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
 function Link({ n, on }: { n: (typeof NAV)[number]; on: boolean }) {
   return (
     <a href={n.hash} aria-current={on ? 'page' : undefined}
-      className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 max-sm:px-2.5 text-sm whitespace-nowrap transition ${on ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-accent-soft/60 hover:text-ink'}`}>
+      className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 max-sm:px-2.5 text-sm whitespace-nowrap transition ${on ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_22%,transparent)]' : 'text-muted hover:bg-accent-soft/60 hover:text-ink'}`}>
       <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={n.d} /></svg>
-      {n.short ? <><span className="md:hidden">{n.short}</span><span className="max-md:hidden">{n.label}</span></> : n.label}
+      {n.short ? <><span className="xl:hidden">{n.short}</span><span className="max-xl:hidden">{n.label}</span></> : n.label}
     </a>
   )
 }

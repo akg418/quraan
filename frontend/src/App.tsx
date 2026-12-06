@@ -11,6 +11,7 @@ import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
 const Similar = lazy(() => import('./components/Similar'))
 const Hifz = lazy(() => import('./components/Hifz'))
+const Recite = lazy(() => import('./components/Recite'))
 const Downloads = lazy(() => import('./components/Downloads'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
@@ -56,6 +57,7 @@ function parseHash(): Route {
 const isSearchHash = () => location.hash.startsWith('#/search')
 const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
+const isReciteHash = () => location.hash.startsWith('#/recite')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
 const isAdminHash = () => location.hash.startsWith('#/admin')
@@ -74,15 +76,19 @@ function useViewport() {
   return v
 }
 
+// phone on its side: the bars would take a third of the height, so they float over the page instead
+const isCompact = (w: number, h: number) => h < 520 && w > h
+
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
     const pageW = Math.floor(Math.min(w - 24, 720))
     return { spread: false, pageW, pageH: Math.floor(pageW / (w < 640 ? 0.6 : 0.68)) }
   }
   const RATIO = 0.66
+  const compact = isCompact(w, h)
   const baseAvailH = h - HEADER - FOOTER - 16
-  const availH = barsHidden ? h - 16 : baseAvailH
-  const spread = w >= 1000 && w / baseAvailH > 1.15
+  const availH = barsHidden || compact ? h - 16 : baseAvailH // compact: bars overlay, so toggling them never resizes the page
+  const spread = compact ? w >= 700 && w / (h - 16) > 1.35 : w >= 1000 && w / baseAvailH > 1.15
   let pageH = availH
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : w - 20
@@ -115,6 +121,7 @@ export default function App() {
   const [searching, setSearching] = useState(isSearchHash)
   const [similar, setSimilar] = useState(isSimilarHash)
   const [hifzPage, setHifzPage] = useState(isHifzHash)
+  const [recitePage, setRecitePage] = useState(isReciteHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
   const [admin, setAdmin] = useState(isAdminHash)
@@ -131,7 +138,7 @@ export default function App() {
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
-  const [barsHiddenRaw, setBarsHidden] = useState(false)
+  const [barsHiddenRaw, setBarsHidden] = useState(() => isCompact(window.innerWidth, window.innerHeight))
   const tapRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
@@ -148,10 +155,13 @@ export default function App() {
   const [moreOpen, setMoreOpen] = useState(false)
   const barsHidden = barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen && !moreOpen && !hifz.test
   const dock = 0
+  const compact = isCompact(vp.w, vp.h)
+  // turning the phone on its side hides the bars (a tap brings them back); turning it upright shows them
+  useEffect(() => setBarsHidden(compact), [compact])
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
   const roomy = (vp.w - dock - pageW) / 2 >= 170
-  const solidBars = mode === 'scroll' && !roomy
+  const solidBars = compact || (mode === 'scroll' && !roomy)
   useQuranCopy()
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
@@ -224,6 +234,7 @@ export default function App() {
       setSearching(isSearchHash())
       setSimilar(isSimilarHash())
       setHifzPage(isHifzHash())
+      setRecitePage(isReciteHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
       setAdmin(isAdminHash())
@@ -237,7 +248,7 @@ export default function App() {
   }, [go])
 
   const open = (kind: ScopeKind, id: number, p?: number, frac?: number) => {
-    setBarsHidden(false)
+    setBarsHidden(compact)
     location.hash = `#/${kind}/${id}${p ? `/${p}` : ''}${p && frac != null ? `?y=${frac.toFixed(4)}` : ''}`
   }
   const goHome = () => {
@@ -401,12 +412,13 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  useWakeLock(!!route && !admin && !downloads && !features && !hifzPage && !similar && !searching)
+  useWakeLock(!!route && !admin && !downloads && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
   const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
   if (downloads && !feat.downloads) return off('downloads', 'التنزيلات')
   if (hifzPage && !feat.hifzPage) return off('hifzPage', 'الحفظ والمراجعة')
+  if (recitePage && !feat.recite) return off('recite', 'تسميع الآيات')
   if (similar && !feat.similar) return off('similar', 'المتشابهات')
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
@@ -416,6 +428,10 @@ export default function App() {
   if (hifzPage)
     return <Hifz surahs={surahs} juz={juz} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
       onOpenPage={(p, test) => { setTest(test && feat.hifzTest); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  if (recitePage)
+    return <Recite surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme}
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
 
   if (similar)
@@ -627,7 +643,7 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={HEADER} padBottom={FOOTER} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={compact ? 0 : HEADER} padBottom={compact ? 0 : FOOTER} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
         )}
       </main>
 
