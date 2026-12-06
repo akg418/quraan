@@ -18,9 +18,9 @@ const KEY = 'features'
 type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
-const DEFAULT_ON: FeatureId[] = ['find', 'recite']
+const DEFAULT_ON: FeatureId[] = ['recite']
 const DEFAULTS_KEY = 'features.defaults'
-const DEFAULTS_VER = '1'
+const DEFAULTS_VER = '2' // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switches it back off
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }
@@ -52,7 +52,9 @@ function read(): State {
       const saved = JSON.parse(v)
       // the recitation drill used to live on the memorization page: whoever had that page keeps the drill
       if (saved.recite === undefined) saved.recite = !!saved.hifzPage
-      if (raw(DEFAULTS_KEY) !== DEFAULTS_VER) {
+      const ver = raw(DEFAULTS_KEY)
+      if (ver !== DEFAULTS_VER) {
+        if (ver === '1') saved.find = false
         for (const id of DEFAULT_ON) saved[id] = true
         try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
       }
