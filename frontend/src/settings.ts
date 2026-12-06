@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 // Reader appearance: which printed mushaf to show, the colour theme, and optional custom page/text colours.
 
@@ -43,10 +44,24 @@ const subs = new Set<() => void>()
 export const getSettings = () => st
 export const useSettings = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export function setSettings(p: Partial<Settings>) {
+  const prev = st
   st = { ...st, ...p }
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
-  apply()
-  subs.forEach(f => f())
+  const commit = () => { apply(); subs.forEach(f => f()) }
+  if (prev.theme !== st.theme || prev.page !== st.page || prev.ink !== st.ink) recolor(commit)
+  else commit()
+}
+
+// Colour change as one smooth cross-fade of the whole screen. Each element's own CSS transition is
+// switched off meanwhile, otherwise every button, card and border would fade on its own clock.
+type VT = { finished: Promise<void> }
+function recolor(commit: () => void) {
+  const root = document.documentElement
+  const doc = document as Document & { startViewTransition?: (cb: () => void) => VT }
+  root.classList.add('recoloring')
+  const done = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('recoloring')))
+  if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { commit(); done(); return }
+  doc.startViewTransition(() => flushSync(commit)).finished.finally(done)
 }
 export const themeOf = (id: ThemeId) => THEMES.find(t => t.id === id) ?? THEMES[0]
 export const baseOf = (s: Settings) => themeOf(s.theme).base

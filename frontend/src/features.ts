@@ -6,11 +6,11 @@ import { useSyncExternalStore } from 'react'
 export type FeatureId =
   | 'horizontal' | 'display' | 'bookmark' | 'marks' | 'notes'
   | 'wordAudio' | 'recitation' | 'tafsir'
-  | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'similar' | 'downloads'
+  | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'similar' | 'downloads'
 
 export const FEATURE_IDS: FeatureId[] = [
   'horizontal', 'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
-  'find', 'search', 'hifzTest', 'hifzPage', 'similar', 'downloads',
+  'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'similar', 'downloads',
 ]
 
 const KEY = 'features'
@@ -28,6 +28,7 @@ function migrate(): State {
   if (has('fawasil') || has('highlights')) s.marks = true
   if (has('notes')) s.notes = true
   if (has('hifz.cards') || has('hifz.marks')) { s.hifzTest = true; s.hifzPage = true }
+  if (has('recite.cfg') || has('recite.cfg2')) s.recite = true
   if (raw('mode') === '"book"') s.horizontal = true
   try {
     const r = JSON.parse(raw('reader.settings') ?? 'null')
@@ -41,7 +42,12 @@ function migrate(): State {
 function read(): State {
   try {
     const v = raw(KEY)
-    if (v) return { ...none(), ...JSON.parse(v) }
+    if (v) {
+      const saved = JSON.parse(v)
+      // the recitation drill used to live on the memorization page: whoever had that page keeps the drill
+      if (saved.recite === undefined) { saved.recite = !!saved.hifzPage; save({ ...none(), ...saved }) }
+      return { ...none(), ...saved }
+    }
   } catch { /* fall through */ }
   const s = migrate()
   save(s)
@@ -68,5 +74,6 @@ export const ROUTE_FEATURE: [prefix: string, id: FeatureId, name: string][] = [
   ['#/search', 'search', 'البحث'],
   ['#/similar', 'similar', 'المتشابهات'],
   ['#/hifz', 'hifzPage', 'الحفظ والمراجعة'],
+  ['#/recite', 'recite', 'تسميع الآيات'],
   ['#/downloads', 'downloads', 'التنزيلات'],
 ]

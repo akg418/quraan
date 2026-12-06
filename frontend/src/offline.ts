@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES, fetchSurahs } from './api'
+import { WORD_FIX } from './audio'
 import { TAFASIR } from './meanings'
 import { url as fontUrl } from './qcf'
 import { MUSHAFS } from './settings'
@@ -64,8 +65,10 @@ export function versesBetween(first: V, last: V, counts: number[]): V[] {
     for (let a = s === first.s ? first.a : 1; a <= (s === last.s ? last.a : counts[s - 1]); a++) out.push({ s, a })
   return out
 }
+// words in WORD_FIX play from a verse recording instead (their quran.com file is wrong or missing)
 export const wordFiles = (vs: V[], words: number[][]) =>
-  vs.flatMap(v => Array.from({ length: words[v.s - 1]?.[v.a - 1] ?? 0 }, (_, i) => `${pad(v.s)}_${pad(v.a)}_${pad(i + 1)}.mp3`))
+  vs.flatMap(v => Array.from({ length: words[v.s - 1]?.[v.a - 1] ?? 0 }, (_, i) => i + 1)
+    .filter(p => !WORD_FIX[`${v.s}:${v.a}:${p}`]).map(p => `${pad(v.s)}_${pad(v.a)}_${pad(p)}.mp3`))
 // 001001 is also the basmala the player recites before each surah
 export const verseFiles = (vs: V[]) => ['001001.mp3', ...vs.filter(v => v.s !== 1 || v.a !== 1).map(v => `${pad(v.s)}${pad(v.a)}.mp3`)]
 

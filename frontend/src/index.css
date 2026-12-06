@@ -117,9 +117,12 @@ body {
   color: var(--ink);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
-  transition: background-color .3s, color .3s;
   overflow: hidden;
 }
+
+/* theme switch: the whole screen cross-fades at once (settings.ts recolor) */
+.recoloring, .recoloring *, .recoloring *::before, .recoloring *::after { transition: none !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 
 /* ---------- Mushaf page ---------- */
 .mushaf-page {
@@ -312,3 +315,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .verse-hint { animation: hint-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hint-marks .q-mark, .verse-hint { animation: none; } }
+
+/* site top bar (TopNav) */
+.topnav { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -14px rgb(0 0 0 / 0.45), 0 2px 6px -3px rgb(0 0 0 / 0.18); }
+[data-base="light"] .topnav { box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 30px -16px rgb(70 50 20 / 0.28), 0 2px 6px -3px rgb(70 50 20 / 0.12); }
