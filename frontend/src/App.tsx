@@ -81,18 +81,19 @@ const isCompact = (w: number, h: number) => h < 520 && w > h
 
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
-    const pageW = Math.floor(Math.min(w - 24, 720))
+    const pageW = Math.floor(Math.min(w - (w < 640 ? 8 : 24), 720))
     return { spread: false, pageW, pageH: Math.floor(pageW / (w < 640 ? 0.6 : 0.68)) }
   }
   const RATIO = 0.66
   const compact = isCompact(w, h)
-  const baseAvailH = h - HEADER - FOOTER - 16
-  const availH = barsHidden || compact ? h - 16 : baseAvailH // compact: bars overlay, so toggling them never resizes the page
+  const phone = w < 640 && !compact
+  const baseAvailH = h - HEADER - FOOTER - (phone ? 8 : 16)
+  const availH = barsHidden || compact ? (phone ? h : h - 16) : baseAvailH // compact: bars overlay, so toggling them never resizes the page
   const spread = compact ? w >= 700 && w / (h - 16) > 1.35 : w >= 1000 && w / baseAvailH > 1.15
   let pageH = availH
   let pageW = pageH * RATIO
-  const maxW = spread ? (w - 64) / 2 : w - 20
-  if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : Math.min(availH, pageW / 0.52) }
+  const maxW = spread ? (w - 64) / 2 : phone ? (barsHidden ? w : w - 8) : w - 20
+  if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : availH }
   return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH) }
 }
 
@@ -152,8 +153,7 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
-  const [moreOpen, setMoreOpen] = useState(false)
-  const barsHidden = barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen && !moreOpen && !hifz.test
+  const barsHidden = barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test
   const dock = 0
   const compact = isCompact(vp.w, vp.h)
   // turning the phone on its side hides the bars (a tap brings them back); turning it upright shows them
@@ -179,13 +179,6 @@ export default function App() {
     return () => removeEventListener('open-navigator', on)
   }, [])
   const rotation = useRotation()
-  const moreRef = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!moreOpen) return
-    const away = (e: PointerEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMoreOpen(false) }
-    document.addEventListener('pointerdown', away)
-    return () => document.removeEventListener('pointerdown', away)
-  }, [moreOpen])
 
   // the opened surah/juz/hizb only decides where reading starts; pages flow across the whole mushaf
   const target = useMemo(() => (route ? makeScope(route.kind, route.id, surahs, juz, hizb) : null), [route, surahs, juz, hizb])
@@ -269,7 +262,7 @@ export default function App() {
 
   const onMainPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) { tapRef.current = null; return }
-    if (zoomOpen || navOpen || findOpen || moreOpen || tafsirState.open || document.querySelector('[role="dialog"], [role="menu"], .verse-menu')) {
+    if (zoomOpen || navOpen || findOpen || tafsirState.open || document.querySelector('[role="dialog"], [role="menu"], .verse-menu')) {
       tapRef.current = null
       return
     }
@@ -300,7 +293,6 @@ export default function App() {
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
       if (e.key === 'Escape') {
-        if (moreOpen) { setMoreOpen(false); return }
         if (findOpen) { setFindOpen(false); return }
         if (barsHidden) { setBarsHidden(false); return }
         goHome()
@@ -308,7 +300,7 @@ export default function App() {
     }
     window.addEventListener('keydown', on)
     return () => window.removeEventListener('keydown', on)
-  }, [next, prev, route, mode, moreOpen, findOpen, barsHidden])
+  }, [next, prev, route, mode, findOpen, barsHidden])
 
   // tap a word → hear it recited (skipped when the click ends a text selection or a page drag)
   useEffect(() => {
@@ -483,7 +475,7 @@ export default function App() {
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           <span className="hidden text-[10px] leading-none lg:block">الفهرس</span>
           </button>
-          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen('surah')} aria-label="انتقال سريع" title="انتقال سريع: السور والأجزاء والملاحظات">
+          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(vp.w < 640 ? 'menu' : 'surah')} aria-label="القائمة والانتقال السريع" title="القائمة: السور والأجزاء والأدوات">
             <Icon d="M4 6h16M4 12h16M4 18h10" />
           <span className="hidden text-[10px] leading-none lg:block">السور</span>
           </button>
@@ -519,57 +511,6 @@ export default function App() {
               <span className="hidden text-[10px] leading-none lg:block">{rotation === 'auto' ? 'الدوران' : `ثابت ${label}`}</span>
             </button>
           })()}
-          {/* phones: the less-used tools fold into a menu so the header fits */}
-          <div className="relative sm:hidden" ref={moreRef}>
-            <button className={`${btn} ${moreOpen ? 'text-accent' : ''}`} onClick={() => setMoreOpen(o => !o)} aria-label="المزيد" aria-expanded={moreOpen}>
-              <Icon d="M5 12h.01M12 12h.01M19 12h.01" className="size-6" />
-            </button>
-            {moreOpen && (
-              <div role="menu" className="fade-in absolute top-11 right-0 z-50 w-56 rounded-2xl border border-line bg-bg-2/97 p-1.5 shadow-2xl backdrop-blur">
-                {feat.horizontal && <><div className="px-3 pt-1.5 pb-2">
-                  <div className="mb-1.5 text-xs text-muted">طريقة العرض</div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {([
-                      ['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'],
-                      ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z'],
-                    ] as const).map(([m, label, d]) => (
-                      <button key={m} onClick={() => { setMoreOpen(false); switchMode(m) }}
-                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs transition ${mode === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
-                        <Icon d={d} className="size-4" />{label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="my-1 h-px bg-line/70" /></>}
-                {rotationSupported && <><div className="px-3 pt-1.5 pb-2">
-                  <div className="mb-1.5 text-xs text-muted">دوران الشاشة</div>
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {ROTATIONS.map(([m, label, d]) => (
-                      <button key={m} onClick={() => setRotation(m)} aria-pressed={rotation === m}
-                        className={`flex items-center justify-center gap-1 rounded-xl border py-1.5 text-xs transition ${rotation === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
-                        <Icon d={d} className="size-4" />{label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="my-1 h-px bg-line/70" /></>}
-                {([
-                  feat.find && ['بحث في المصحف', findOpen, () => setFindOpen(o => !o), 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5'],
-                  feat.hifzTest && ['اختبار الحفظ', hifz.test, () => setTest(!hifz.test), 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1'],
-                  feat.tafsir && ['التفسير', tafsirState.open, openTafsirHere, 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5'],
-                  feat.marks && ['علاماتي (الفواصل والتمييز)', false, () => setNavOpen('marks'), 'M6 3h12v18l-6-4.5L6 21z'],
-                  feat.recitation && ['الاستماع', player.open, () => openPlayer(!player.open), 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z'],
-                  [theme === 'dark' ? 'الوضع الفاتح' : 'الوضع الداكن', false, toggleTheme, theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'],
-                  ['المميزات (فتح وقفل)', false, () => { location.hash = '#/features' }, 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z'],
-                ].filter(Boolean) as [string, boolean, () => void, string][]).map(([label, on, fn, d]) => (
-                  <button key={label} role="menuitem" onClick={() => { setMoreOpen(false); fn() }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft ${on ? 'text-accent' : ''}`}>
-                    <Icon d={d} />{label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
 
         <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
@@ -673,7 +614,16 @@ export default function App() {
         <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
       {navOpen && (
-        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes }} surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
+        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes }}
+          menu={{
+            mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
+            findOpen, onToggleFind: () => setFindOpen(o => !o),
+            hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
+            tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
+            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+            onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+          }}
+          surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
           onSurah={id => { setNavOpen(false); open('surah', id) }}
           onJuz={n => { setNavOpen(false); open('juz', n) }}
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
