@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Division, Surah } from '../api'
-import { normalizeArabic, toArabicDigits } from '../api'
+import type { Division, ScopeKind, Surah } from '../api'
+import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { useMarks } from '../marks'
 import { useNotes } from '../notes'
@@ -10,6 +10,8 @@ import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
 import { AllMarks } from './Marks'
+
+export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
 const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
   { id: 'horizontal', label: 'العرض الأفقي والرأسي' },
@@ -68,21 +70,27 @@ function Switch({ on }: { on: boolean }) {
   )
 }
 
-// Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / marks / notes.
-export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, juz, current, onClose, onSurah, onJuz, onVerse }: {
+// Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
+export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
   tab?: NavTab
-  tabs: { marks: boolean; notes: boolean } // optional tabs that are switched on
+  tabs: { marks: boolean; notes: boolean; bookmark?: boolean } // optional tabs that are switched on
   menu?: DrawerMenu
   surahs: Surah[]
   juz: Division[]
-  current: { surah?: number; juz?: number }
+  hizb?: Division[]
+  bookmarks?: NavBookmark[]
+  current: { surah?: number; juz?: number; hizb?: number }
   onClose: () => void
   onSurah: (id: number) => void
   onJuz: (n: number) => void
+  onHizb?: (n: number) => void
+  onOpenBookmark?: (m: NavBookmark) => void
+  onRemoveBookmark?: (page: number) => void
   onVerse: (s: number, a: number, page: number) => void
 }) {
   const [tab, setTab] = useState<Tab>(initial)
   useEffect(() => setTab(initial), [initial])
+  const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
   const [q, setQ] = useState('')
   const [manageOpen, setManageOpen] = useState(false)
   const notes = useNotes()
@@ -124,7 +132,8 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const run = (fn: () => void) => () => { onClose(); fn() }
   const goHash = (hash: string) => () => { onClose(); location.hash = hash }
 
-  const marksCount = marks.fawasil.length + Object.keys(marks.hl).length
+  const marksCount = (tabs.marks ? marks.fawasil.length + Object.keys(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
+  const showMarksTab = tabs.marks || !!tabs.bookmark
   const customColors = !!(settings.page || settings.ink)
   const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)
   const enabledCount = visibleFeatures.filter(f => feat[f.id]).length
@@ -138,7 +147,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const toolItems: MenuEntry[] = menu ? [
     { label: 'الفهرس (الصفحة الرئيسية)', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
     ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
-    ...(feat.marks ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
+    ...(showMarksTab ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
     ...(feat.notes ? [{ label: 'الملاحظات والفوائد', sub: notes.length ? `${toArabicDigits(notes.length)} ملاحظة` : undefined, fn: () => setTab('notes'), d: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }] : []),
     ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
     ...(feat.recite ? [{ label: 'تسميع الآيات', fn: goHash('#/recite'), d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' }] : []),
@@ -184,7 +193,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         {/* Section switcher tabs */}
         <div className="px-4 pb-3">
           <div className="scroll-none flex gap-0.5 overflow-x-auto rounded-xl border border-line bg-bg p-0.5">
-            {menu && tabBtn('menu', 'القائمة')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{tabs.marks && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
+            {menu && tabBtn('menu', 'القائمة')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
@@ -389,19 +398,73 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
           </div>}
 
           {tab === 'juz' && (
-            <div className="grid grid-cols-3 gap-2 p-4 pt-2">
-              {juz.map(d => (
-                <button key={d.number} data-current={d.number === current.juz || undefined} onClick={() => onJuz(d.number)}
-                  className={`rounded-xl border px-2 py-3 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.juz ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
-                  <span className="block text-[11px] text-muted">الجزء</span>
-                  <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
-                  <span className="block text-[10px] text-muted">ص {toArabicDigits(d.startPage)}</span>
-                </button>
-              ))}
+            <div className="p-4 pt-2">
+              {hizb.length > 0 && onHizb && (
+                <div className="mb-3 grid grid-cols-2 rounded-xl border border-line bg-bg p-0.5 text-xs">
+                  <button onClick={() => setDivKind('juz')} aria-pressed={divKind === 'juz'}
+                    className={`rounded-lg py-1.5 font-medium transition ${divKind === 'juz' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>الأجزاء ({toArabicDigits(juz.length)})</button>
+                  <button onClick={() => setDivKind('hizb')} aria-pressed={divKind === 'hizb'}
+                    className={`rounded-lg py-1.5 font-medium transition ${divKind === 'hizb' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>الأحزاب ({toArabicDigits(hizb.length)})</button>
+                </div>
+              )}
+              {divKind === 'juz' ? (
+                <div className="grid grid-cols-3 gap-2">
+                  {juz.map(d => (
+                    <button key={d.number} data-current={d.number === current.juz || undefined} onClick={() => onJuz(d.number)}
+                      className={`rounded-xl border px-2 py-3 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.juz ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                      <span className="block text-[11px] text-muted">الجزء</span>
+                      <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
+                      <span className="block text-[10px] text-muted">ص {toArabicDigits(d.startPage)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-2">
+                  {hizb.map(d => (
+                    <button key={d.number} data-current={d.number === current.hizb || undefined} onClick={() => onHizb?.(d.number)}
+                      className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.hizb ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                      <span className="block text-[11px] text-muted">الحزب</span>
+                      <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
+                      <span className="block text-[10px] text-muted">ج {toArabicDigits(Math.ceil(d.number / 2))} · ص {toArabicDigits(d.startPage)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {tab === 'marks' && tabs.marks && <div className="px-2"><AllMarks surahs={surahs} onGo={onVerse} /></div>}
+          {tab === 'marks' && showMarksTab && (
+            <div className="px-2">
+              {tabs.bookmark && (
+                <div className="mb-2">
+                  <h3 className="mb-1.5 mt-3 px-3 text-xs font-medium text-muted">علامات الصفحات</h3>
+                  {bookmarks.length > 0 ? (
+                    <div className="mx-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg/40">
+                      {bookmarks.map(b => {
+                        const s = surahAtPage(surahs, b.page)
+                        return (
+                          <div key={b.page} className="flex items-center gap-3 px-3 py-2.5">
+                            <button onClick={() => onOpenBookmark?.(b)} className="min-w-0 flex-1 text-right">
+                              <span className="block font-quran text-base leading-tight">{s ? `سورة ${s.name}` : `صفحة ${toArabicDigits(b.page)}`}</span>
+                              <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(b.page)}</span>
+                            </button>
+                            {onRemoveBookmark && (
+                              <button onClick={() => onRemoveBookmark(b.page)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف العلامة">
+                                <CloseIcon className="size-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط أيقونة العلامة في الأعلى لحفظ الصفحة.</p>
+                  )}
+                </div>
+              )}
+              {tabs.marks && <AllMarks surahs={surahs} onGo={onVerse} />}
+            </div>
+          )}
 
           {tab === 'notes' && tabs.notes && <div className="px-2 pt-1">
             {shownNotes.length ? shownNotes.map(n => (

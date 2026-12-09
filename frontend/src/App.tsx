@@ -54,6 +54,7 @@ function parseHash(): Route {
   const num = (k: string) => (q.get(k) ? parseFloat(q.get(k)!) : undefined)
   return { kind, id, page: m[3] ? parseInt(m[3], 10) : undefined, y: num('y'), v: num('v') }
 }
+const isHomeHash = () => location.hash.startsWith('#/home')
 const isSearchHash = () => location.hash.startsWith('#/search')
 const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
@@ -61,6 +62,16 @@ const isReciteHash = () => location.hash.startsWith('#/recite')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
 const isAdminHash = () => location.hash.startsWith('#/admin')
+const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isAdminHash()
+
+function defaultRoute(): NonNullable<Route> {
+  const l = store.get<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>('last', null)
+  if (l && l.id >= 1 && l.id <= MAX[l.kind] && l.page >= 1 && l.page <= TOTAL_PAGES) {
+    return { kind: l.kind, id: l.id, page: l.page, y: l.frac }
+  }
+  return { kind: 'surah', id: 1, page: 1 }
+}
+const resolveRoute = (): Route => parseHash() ?? (isSpecialHash() ? null : defaultRoute())
 
 function useViewport() {
   const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
@@ -120,7 +131,7 @@ const Icon = ({ d, className = 'size-5' }: { d: string; className?: string }) =>
 )
 
 export default function App() {
-  const [route, setRoute] = useState<Route>(parseHash)
+  const [route, setRoute] = useState<Route>(resolveRoute)
   const [searching, setSearching] = useState(isSearchHash)
   const [similar, setSimilar] = useState(isSimilarHash)
   const [hifzPage, setHifzPage] = useState(isHifzHash)
@@ -128,9 +139,9 @@ export default function App() {
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
   const [admin, setAdmin] = useState(isAdminHash)
-  const [hl, setHl] = useState<VerseRef | null>(() => { const r = parseHash(); return r?.v ? { s: r.id, a: r.v } : null })
-  const [page, setPage] = useState<number>(() => parseHash()?.page ?? 0)
-  const [jump, setJump] = useState<Jump>(() => { const r = parseHash(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
+  const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
+  const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
+  const [jump, setJump] = useState<Jump>(() => { const r = resolveRoute(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
   const settings = useSettings()
   const theme = baseOf(settings)
   const feat = useFeatures()
@@ -225,7 +236,7 @@ export default function App() {
 
   useEffect(() => {
     const on = () => {
-      const r = parseHash()
+      const r = resolveRoute()
       setSearching(isSearchHash())
       setSimilar(isSimilarHash())
       setHifzPage(isHifzHash())
@@ -250,7 +261,7 @@ export default function App() {
     setBarsHidden(false)
     // remember the exact scroll spot for "continue reading"
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
-    location.hash = '#/'
+    location.hash = '#/home'
   }
   const toggleTheme = toggleBase
   const switchMode = (m: Mode) => { if (m === mode) return; setMode(m); setJump(j => ({ page, smooth: false, n: j.n + 1 })) }
@@ -616,7 +627,7 @@ export default function App() {
         <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
       {navOpen && (
-        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes }}
+        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
           menu={{
             mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
             findOpen, onToggleFind: () => setFindOpen(o => !o),
@@ -625,9 +636,14 @@ export default function App() {
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
           }}
-          surahs={surahs} juz={juz} current={{ surah: curSurah?.id, juz: curJuz?.number }} onClose={closeNav}
+          surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
+          current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
+          onClose={closeNav}
           onSurah={id => { setNavOpen(false); open('surah', id) }}
           onJuz={n => { setNavOpen(false); open('juz', n) }}
+          onHizb={n => { setNavOpen(false); open('hizb', n) }}
+          onOpenBookmark={b => { setNavOpen(false); open(b.id ? b.kind : 'surah', b.id || (surahAtPage(surahs, b.page)?.id ?? 1), b.page, b.frac) }}
+          onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       )}
       {findOpen && feat.find && (

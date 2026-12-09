@@ -14,7 +14,7 @@ export const NAV: { hash: string; label: string; short?: string; d: string; feat
 ]
 // the downloads page exists only in the Android app (the app's QuraanAudio bridge)
 if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14', feature: 'downloads' })
-const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
+const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' || h.startsWith('#/home') ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const [active, setActive] = useState(() => activeOf(location.hash))
