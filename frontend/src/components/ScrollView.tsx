@@ -248,8 +248,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
             return (
               <div key={n} data-page={n}
                 ref={el => { if (el) slots.current.set(n, el); else slots.current.delete(n) }}
-                className="flex justify-center py-[14px]"
-                style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 28) }}>
+                className="flex justify-center py-1.5 sm:py-[14px]"
+                style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
                   <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH}
                     scope={scope} zoom={zoom} autoHeight={reflow} hl={hl} />

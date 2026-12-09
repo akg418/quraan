@@ -81,8 +81,10 @@ const isCompact = (w: number, h: number) => h < 520 && w > h
 
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
-    const pageW = Math.floor(Math.min(w - (w < 640 ? 8 : 24), 720))
-    return { spread: false, pageW, pageH: Math.floor(pageW / (w < 640 ? 0.6 : 0.68)) }
+    const phone = w < 640 && !isCompact(w, h)
+    const pageW = Math.floor(Math.min(phone ? w : w - 24, 720))
+    const baseH = Math.floor(pageW / (w < 640 ? 0.6 : 0.68))
+    return { spread: false, pageW, pageH: phone ? Math.max(baseH, h) : baseH }
   }
   const RATIO = 0.66
   const compact = isCompact(w, h)
