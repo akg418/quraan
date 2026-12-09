@@ -5,6 +5,7 @@ import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 // Recitation drill («أكمل الآية»): the user builds a scope out of segments — each one a run of juz, a run of
 // hizb, or an ayah range in one surah — then starts from a random verse or from a verse they pick. We show a
@@ -225,7 +226,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                   <span className="text-muted">إلى</span>
                   <Select className="w-36" wide value={g.to} onChange={to => setSeg(i, { ...g, to, from: Math.min(to, g.from) })} options={g.kind === 'juz' ? juzOpts : hizbOpts} />
                 </>}
-                {cfg.segs.length > 1 && <button onClick={() => update(cfg.segs.filter((_, j) => j !== i))} className="mr-auto px-2 text-muted hover:text-[#e0626f]" aria-label="إزالة النطاق">✕</button>}
+                {cfg.segs.length > 1 && <button onClick={() => update(cfg.segs.filter((_, j) => j !== i))} className="mr-auto grid size-7 place-items-center rounded-full text-muted hover:text-[#e0626f]" aria-label="إزالة النطاق"><CloseIcon /></button>}
               </div>
             ))}
           </div>

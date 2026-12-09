@@ -4,6 +4,7 @@ import { toArabicDigits } from '../api'
 import Select from './Select'
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean }
@@ -109,7 +110,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
             {marks.map(m => (
               <span key={`${m.s}:${m.a}`} className="flex items-center rounded-full border border-accent/40 bg-accent-soft text-xs">
                 <button onClick={() => goMark(m)} className="py-1 pr-3 pl-1.5 text-accent hover:underline"><span className="font-quran text-sm">{name(m.s)}</span> {toArabicDigits(m.a)}</button>
-                <button onClick={() => toggleMark(m)} className="pl-2.5 pr-1 text-muted hover:text-ink" aria-label="إزالة العلامة">✕</button>
+                <button onClick={() => toggleMark(m)} className="grid size-6 place-items-center rounded-full pl-1 text-muted hover:text-ink" aria-label="إزالة العلامة"><CloseIcon className="size-3" /></button>
               </span>
             ))}
           </div>

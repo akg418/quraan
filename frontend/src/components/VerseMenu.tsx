@@ -5,6 +5,7 @@ import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
 import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, Ribbon } from './Marks'
+import { CheckIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { useFeatures } from '../features'
 
@@ -128,7 +129,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
                 <span className="block truncate text-sm">{f.name}</span>
                 <span className="block text-[11px] text-muted"><span className="font-quran">{name(f.s)}</span>: {toArabicDigits(f.a)}</span>
               </span>
-              <span className="text-[11px] text-accent">{isHere ? 'هنا ✓' : 'انقله هنا'}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-accent">{isHere ? <><CheckIcon className="size-3" />هنا</> : 'انقله هنا'}</span>
             </button>
           )
         })}

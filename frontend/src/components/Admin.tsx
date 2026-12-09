@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { Latest } from '../app'
+import { CheckIcon } from './Icons'
 
 // Owner dashboard (#/admin, not linked anywhere): visitor / download / app-user counts, and the update
 // notice the Android app shows when its version is older than the one published here.
@@ -126,7 +127,7 @@ export default function Admin() {
               </p>
               <div className="mt-4 flex items-center gap-3">
                 <button onClick={save} className="rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg">حفظ</button>
-                {saved && <span className="text-sm text-accent">تم الحفظ ✓</span>}
+                {saved && <span className="inline-flex items-center gap-1 text-sm text-accent"><CheckIcon className="size-4" />تم الحفظ</span>}
               </div>
             </section>
           </>

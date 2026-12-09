@@ -1,5 +1,6 @@
 import { toArabicDigits } from '../api'
 import { useOfflineDownload } from '../offline'
+import { CheckIcon } from './Icons'
 
 // In the Android app: fetch every printed-mushaf font and every tafsir once, for reading without internet.
 export default function OfflineDownload({ bare }: { bare?: boolean }) {
@@ -19,7 +20,7 @@ export default function OfflineDownload({ bare }: { bare?: boolean }) {
             <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${pct}%` }} />
           </div>
           <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
-            <span>{complete ? '✓ تم تنزيل الكل وهو متاح دون إنترنت' : `${toArabicDigits(pct)}٪`}</span>
+            <span>{complete ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon />تم تنزيل الكل وهو متاح دون إنترنت</span> : `${toArabicDigits(pct)}٪`}</span>
             {st.running && <span>{toArabicDigits((st.bytes / 1048576).toFixed(0))} ميجابايت</span>}
           </div>
         </>

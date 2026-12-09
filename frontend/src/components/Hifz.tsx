@@ -4,6 +4,7 @@ import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -128,7 +129,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                   <span className="mr-auto flex items-center gap-3 text-xs">
                     <a href={`#/similar?s=${m.s}`} className="text-muted hover:text-accent" title="قد يكون الخطأ بسبب آية مشابهة">متشابهات السورة</a>
                     <button onClick={() => onOpenPage(m.page, true)} className="text-accent hover:underline">تسميع الصفحة</button>
-                    <button onClick={() => clearMark(k)} className="text-muted hover:text-ink" title="إزالة العلامة">✕</button>
+                    <button onClick={() => clearMark(k)} className="grid size-6 place-items-center rounded-full text-muted hover:text-ink" title="إزالة العلامة" aria-label="إزالة العلامة"><CloseIcon /></button>
                   </span>
                 </div>
               ))}

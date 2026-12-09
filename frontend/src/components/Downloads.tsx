@@ -9,6 +9,7 @@ import {
 import { RECITERS } from '../player'
 import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
+import { CheckIcon, CloseIcon } from './Icons'
 
 // The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
 // surah, hizb, juz or the whole Quran. Everything downloaded plays and shows without internet.
@@ -156,14 +157,14 @@ function Bar({ pct }: { pct: number }) {
 
 function JobRow({ j }: { j: AudioJob }) {
   const pct = j.total ? Math.floor((j.done / j.total) * 100) : 0
-  const state = j.state === 'queued' ? 'في قائمة الانتظار' : j.state === 'done' ? '✓ اكتمل' : j.state === 'error' ? (j.error === 'offline' ? 'انقطع الاتصال — اضغط «تنزيل» مجددًا للاستئناف' : 'تعذّر تنزيل بعض الملفات — اضغط «تنزيل» مجددًا') : `${ar(pct)}٪ · ${size(j.bytes)}`
+  const state = j.state === 'queued' ? 'في قائمة الانتظار' : j.state === 'done' ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon />اكتمل</span> : j.state === 'error' ? (j.error === 'offline' ? 'انقطع الاتصال — اضغط «تنزيل» مجددًا للاستئناف' : 'تعذّر تنزيل بعض الملفات — اضغط «تنزيل» مجددًا') : `${ar(pct)}٪ · ${size(j.bytes)}`
   return (
     <div>
       <div className="mb-1 flex items-center gap-2 text-sm">
         <span className="min-w-0 flex-1 truncate">{j.title}</span>
         {j.state === 'running' || j.state === 'queued'
           ? <button onClick={() => audioBridge!.cancel(j.key)} className="text-xs text-muted hover:text-ink">إيقاف</button>
-          : <button onClick={() => audioBridge!.clear(j.key)} className="text-xs text-muted hover:text-ink" aria-label="إخفاء">✕</button>}
+          : <button onClick={() => audioBridge!.clear(j.key)} className="grid size-6 place-items-center rounded-full text-muted hover:text-ink" aria-label="إخفاء"><CloseIcon /></button>}
       </div>
       <Bar pct={j.state === 'done' ? 100 : pct} />
       <div className={`mt-1 text-[11px] ${j.state === 'error' ? 'text-red-400' : 'text-muted'}`}>{state}</div>
@@ -242,7 +243,7 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
         </select>
       )}
       <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-        <span>{full ? '✓ منزّل بالكامل ويعمل دون إنترنت' : present.length ? `تم تنزيل ${ar(pct)}٪` : 'غير منزّل'}</span>
+        <span>{full ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon />منزّل بالكامل ويعمل دون إنترنت</span> : present.length ? `تم تنزيل ${ar(pct)}٪` : 'غير منزّل'}</span>
         <span>{ar(list.length)} ملف</span>
       </div>
       <Bar pct={pct} />
