@@ -58,7 +58,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
             <div>
               <div className="flex gap-2">
                 <input value={cmd} onChange={e => setCmd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') runCmd() }}
-                  placeholder="اكتب: الدوسري البقرة من ١ إلى ٥ · جزء عم · ٢:٢٥٥ كرر ٣ مرات"
+                  placeholder="مثال: الدوسري البقرة ١–٥ · جزء عم"
                   className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-accent/60" />
                 <button onClick={runCmd} className="rounded-xl bg-accent px-4 text-sm font-medium text-bg hover:opacity-90">تشغيل</button>
               </div>

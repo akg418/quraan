@@ -118,7 +118,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             </svg>
             <input
               value={q} onChange={e => setQ(e.target.value)}
-              placeholder="انتقل إلى سورة أو جزء أو صفحة: الكهف، جزء ٣٠، صفحة ٥٠"
+              placeholder="ابحث عن سورة أو جزء أو صفحة…"
               className="h-full w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-10 text-base outline-none transition placeholder:text-muted focus:border-accent"
             />
             {q && (
