@@ -13,7 +13,7 @@ type Section = { title: string; where: string; icon: string; items: Item[] }
 const W = (q: string, mode: 'text' | 'words' | 'root' = 'text', more: Partial<Extract<GuideAction, { tab: 'words' }>> = {}): GuideAction => ({ tab: 'words', mode, q, ...more })
 const K = (q: string, more: Partial<Extract<GuideAction, { tab: 'count' }>> = {}): GuideAction => ({ tab: 'count', q, script: 'u', ...more })
 
-const k = (s: string) => <kbd className="rounded-md border border-line bg-bg px-1.5 py-0.5 font-quran text-[0.95em] text-ink">{s}</kbd>
+const k = (s: string) => <kbd className="inline-block max-w-full rounded-md border border-line bg-bg px-1.5 py-0.5 align-baseline font-quran text-[0.95em] text-ink">{s}</kbd>
 const b = (s: string) => <b className="font-medium text-accent">{s}</b>
 
 const SECTIONS: Section[] = [

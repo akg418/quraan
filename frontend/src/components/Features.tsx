@@ -21,7 +21,7 @@ type Group = { name: string; d: string; items: F[] }
 type Filter = 'all' | 'on' | 'off'
 
 const k = (t: string) => (
-  <kbd className="rounded-md border border-line bg-bg px-1.5 py-0.5 font-sans text-[11px] text-ink/90">{t}</kbd>
+  <kbd className="inline-block whitespace-nowrap rounded-md border border-line bg-bg px-1.5 py-0.5 align-baseline font-sans text-[11px] text-ink/90">{t}</kbd>
 )
 const READ = '#/surah/2/2'
 
