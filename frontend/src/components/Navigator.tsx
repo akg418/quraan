@@ -137,7 +137,6 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
   const toolItems: MenuEntry[] = menu ? [
     { label: 'الفهرس (الصفحة الرئيسية)', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
-    { label: 'السور والأجزاء', fn: () => setTab('surah'), d: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14' },
     ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
     ...(feat.marks ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
     ...(feat.notes ? [{ label: 'الملاحظات والفوائد', sub: notes.length ? `${toArabicDigits(notes.length)} ملاحظة` : undefined, fn: () => setTab('notes'), d: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }] : []),
