@@ -96,4 +96,4 @@ export function forgetPage(page: number) {
 }
 
 export const dueCards = () => Object.values(st.cards).filter(c => c.due <= today()).sort((a, b) => a.due - b.due || a.page - b.page)
-export const daysWord = (n: number) => (n <= 0 ? 'اليوم' : n === 1 ? 'بكرة' : n === 2 ? 'بعد يومين' : n <= 10 ? `بعد ${toArabicDigits(n)} أيام` : `بعد ${toArabicDigits(n)} يوم`)
+export const daysWord = (n: number) => (n <= 0 ? 'اليوم' : n === 1 ? 'غدًا' : n === 2 ? 'بعد يومين' : n <= 10 ? `بعد ${toArabicDigits(n)} أيام` : `بعد ${toArabicDigits(n)} يومًا`)

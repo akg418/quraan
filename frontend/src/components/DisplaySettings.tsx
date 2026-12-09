@@ -124,7 +124,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-xs font-medium text-muted">الألوان</h3>
           {(custom || s.theme !== 'dark') && (
-            <button onClick={() => setSettings({ theme: 'dark', page: null, ink: null })} className="text-[11px] text-accent hover:underline">رجوع للافتراضي</button>
+            <button onClick={() => setSettings({ theme: 'dark', page: null, ink: null })} className="text-[11px] text-accent hover:underline">استعادة الافتراضي</button>
           )}
         </div>
         <div className="grid grid-cols-4 gap-2">
@@ -139,7 +139,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         <div className="mt-3 rounded-xl border border-line p-3">
           <p className="mb-2 text-[11px] text-muted">أو اختر ألوانك المفضّلة:</p>
           <ColorRow label="لون الصفحة" value={s.page ?? t.page} customised={!!s.page} onChange={v => setSettings({ page: v })} onReset={() => setSettings({ page: null })} />
-          <ColorRow label="لون الكلام" value={s.ink ?? t.ink} customised={!!s.ink} onChange={v => setSettings({ ink: v })} onReset={() => setSettings({ ink: null })} />
+          <ColorRow label="لون النص" value={s.ink ?? t.ink} customised={!!s.ink} onChange={v => setSettings({ ink: v })} onReset={() => setSettings({ ink: null })} />
           <div className="mt-2 grid h-12 place-items-center rounded-lg border border-line font-quran text-xl" style={{ background: s.page ?? t.page, color: s.ink ?? t.ink }}>ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ</div>
         </div>
       </section>}
