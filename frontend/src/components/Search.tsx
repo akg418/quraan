@@ -282,7 +282,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
 
   return (
     <div ref={scroller} className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-4 pb-20 sm:px-8">
+      <div className="mx-auto max-w-5xl px-4 pb-[max(5rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         {/* tabs */}

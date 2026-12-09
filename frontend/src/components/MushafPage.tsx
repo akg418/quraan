@@ -190,11 +190,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
-        <div className="flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
+        <div className="mb-[1.8%] flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
           <span className="font-quran text-ink/80" style={{ fontSize: '3.3cqw' }}>{surah?.name}</span>
           <span>{page ? `الجزء ${toArabicDigits(page.juz)}` : ''}</span>
         </div>
-        <div className="my-[1.8%] h-px bg-gradient-to-l from-transparent via-accent/40 to-transparent" />
 
         {reflow && page && glyph && !fontReady ? <div className="flex-1" /> : reflow && page ? (
           <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner -mx-[3%] min-h-0 flex-1 overflow-y-auto px-[3%]'}`}
@@ -247,43 +246,46 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         </div>
         )}
 
-        <div className="mt-[1.5%] flex items-center justify-center gap-[2.5%] text-muted select-none" style={{ fontSize: '2.8cqw' }}>
-          <span className="h-px w-[12%] bg-gradient-to-l from-accent/50 to-transparent" />
+        <div className="mt-[1.8%] flex items-center justify-center text-muted select-none" style={{ fontSize: '2.7cqw' }}>
           {page && (() => {
             const isRight = page.number % 2 === 1
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
             return (
-              <span
-                className="relative inline-flex items-center justify-center"
-                style={{ width: '2.6em', height: '1.7em' }}
-                title={isRight ? 'صفحة يمنى في المصحف' : 'صفحة يسرى في المصحف'}
-                aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})`}
+              <div
+                className="inline-flex items-center gap-[0.75em] rounded-full border border-accent/30 bg-accent-soft/60 px-[0.95em] py-[0.22em]"
+                title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · الحزب ${toArabicDigits(page.hizb)}`}
+                aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، الحزب ${page.hizb}`}
               >
-                <svg viewBox="0 0 52 34" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-                  <path
-                    d="M26 7C20 3.5 11 3.5 4 6.5V28C11 25.5 20 25.5 26 29Z"
-                    fill={!isRight ? shade : 'none'}
-                    stroke="currentColor"
-                    strokeOpacity="0.45"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M26 7C32 3.5 41 3.5 48 6.5V28C41 25.5 32 25.5 26 29Z"
-                    fill={isRight ? shade : 'none'}
-                    stroke="currentColor"
-                    strokeOpacity="0.45"
-                    strokeWidth="2"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                <span className="relative font-ui font-semibold leading-none text-ink tabular-nums" style={{ fontSize: '0.82em', transform: 'translateY(-0.04em)' }}>
-                  {toArabicDigits(page.number)}
+                <span className="inline-flex items-center gap-[0.4em]">
+                  <svg viewBox="0 0 52 34" className="shrink-0" style={{ width: '1.65em', height: '1.1em' }} fill="none" aria-hidden="true">
+                    <path
+                      d="M26 7C20 3.5 11 3.5 4 6.5V28C11 25.5 20 25.5 26 29Z"
+                      fill={!isRight ? shade : 'none'}
+                      stroke="currentColor"
+                      strokeOpacity={!isRight ? '0.85' : '0.45'}
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M26 7C32 3.5 41 3.5 48 6.5V28C41 25.5 32 25.5 26 29Z"
+                      fill={isRight ? shade : 'none'}
+                      stroke="currentColor"
+                      strokeOpacity={isRight ? '0.85' : '0.45'}
+                      strokeWidth="2.2"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span className="font-ui font-semibold leading-none text-ink tabular-nums">
+                    {toArabicDigits(page.number)}
+                  </span>
                 </span>
-              </span>
+                <span className="h-[0.95em] w-px bg-accent/30" aria-hidden="true" />
+                <span className="font-ui leading-none text-muted tabular-nums">
+                  الحزب {toArabicDigits(page.hizb)}
+                </span>
+              </div>
             )
           })()}
-          <span className="h-px w-[12%] bg-gradient-to-r from-accent/50 to-transparent" />
         </div>
       </div>
     </div>

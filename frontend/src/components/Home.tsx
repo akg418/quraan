@@ -107,7 +107,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         {/* the index opens straight onto the surahs: a filter box and "continue reading", then the list */}

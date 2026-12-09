@@ -171,7 +171,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <header className="mb-6">
@@ -247,7 +247,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
 export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; name: string; theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <div className="mx-auto mt-16 max-w-md rounded-2xl border border-line bg-bg-2/70 p-6 text-center">
           <h1 className="text-lg font-semibold">ميزة «{name}» معطّلة حاليًا</h1>

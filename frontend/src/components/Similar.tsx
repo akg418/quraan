@@ -93,7 +93,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
 
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
-      <div className="mx-auto max-w-4xl px-4 pb-16">
+      <div className="mx-auto max-w-4xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className={`${card} mb-4 p-4 text-sm leading-relaxed text-ink/85`}>

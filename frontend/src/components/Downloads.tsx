@@ -125,7 +125,7 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
 function Shell({ theme, onToggleTheme, children }: { theme: 'dark' | 'light'; onToggleTheme: () => void; children: React.ReactNode }) {
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-2xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <header className="mb-6">
           <h1 className="text-2xl font-semibold">التنزيلات</h1>
