@@ -470,38 +470,38 @@ export default function App() {
       <header
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1 px-1.5 select-none sm:px-6`} style={{ height: HEADER }}>
+        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
-        <div className="flex items-center">
+        <div className="flex items-center gap-0.5">
           <button className={`${btn} ${tool}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           <span className="hidden text-[10px] leading-none lg:block">الفهرس</span>
           </button>
-          <button className={`${tool} ${btn} ${navOpen ? 'text-accent' : ''}`} onClick={() => setNavOpen(vp.w < 640 ? 'menu' : 'surah')} aria-label="القائمة والانتقال السريع" title="القائمة: السور والأجزاء والأدوات">
+          <button className={`${tool} ${btn} ${navOpen ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setNavOpen(vp.w < 640 ? 'menu' : 'surah')} aria-label="القائمة والانتقال السريع" title="القائمة: السور والأجزاء والأدوات">
             <Icon d="M4 6h16M4 12h16M4 18h10" />
           <span className="hidden text-[10px] leading-none lg:block">السور</span>
           </button>
-          {feat.find && <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
+          {feat.find && <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
             <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
           <span className="hidden text-[10px] leading-none lg:block">بحث</span>
           </button>}
-          {feat.hifzTest && <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
+          {feat.hifzTest && <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
             <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
           <span className="hidden text-[10px] leading-none lg:block">تسميع</span>
           </button>}
-          {feat.tafsir && <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
+          {feat.tafsir && <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'bg-accent-soft text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
             <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
           <span className="hidden text-[10px] leading-none lg:block">التفسير</span>
           </button>}
-          {feat.recitation && <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
+          {feat.recitation && <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'bg-accent-soft text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
             <Icon d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z" />
           <span className="hidden text-[10px] leading-none lg:block">استماع</span>
           </button>}
-          {feat.bookmark && <button className={`${tool} ${btn} ${marked ? 'text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
+          {feat.bookmark && <button className={`${tool} ${btn} ${marked ? 'bg-accent-soft text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
             <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
           <span className="hidden text-[10px] leading-none lg:block">علامة</span>
           </button>}
-          {feat.marks && <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
+          {feat.marks && <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M9 3h10v16l-5-3.5L9 19z" /><path d="M5 7v14l5-3.5" opacity=".6" /><circle cx="14" cy="8" r="1.6" fill="currentColor" stroke="none" /></svg>
             <span className="hidden text-[10px] leading-none lg:block">علاماتي</span>
           </button>}

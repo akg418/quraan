@@ -49,10 +49,27 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
   }
   const ref = (v: VRef) => <><span className="font-quran text-base">{name(v.s)}</span> {v.a ? toArabicDigits(v.a) : '· البسملة'}</>
   const btn = 'grid size-9 place-items-center rounded-full transition hover:bg-accent-soft disabled:opacity-40'
+  // progress across the selected verse range (0..100%)
+  const progress = (() => {
+    if (!p.cur || !surahs.length) return 0
+    const idx = (v: VRef) => {
+      let sum = Math.max(1, v.a)
+      for (let s = 1; s < v.s; s++) sum += surahs[s - 1]?.versesCount ?? 0
+      return sum
+    }
+    const lo = idx(p.from), hi = idx(p.to), cur = idx(p.cur)
+    if (hi <= lo) return p.playing ? 100 : 0
+    return Math.max(0, Math.min(100, Math.round(((cur - lo + 1) / (hi - lo + 1)) * 100)))
+  })()
 
   return (
     <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
-      <div className="rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
+      <div className="overflow-hidden rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
+        {progress > 0 && (
+          <div className="h-[2.5px] w-full bg-line/40" aria-hidden="true">
+            <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          </div>
+        )}
         {panel && (
           <div className="space-y-3 border-b border-line p-3 text-sm">
             <div>
@@ -84,7 +101,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           </div>
         )}
 
-        <div className="flex items-center gap-1 px-2 py-1.5">
+        <div className="flex items-center gap-1 px-2 py-1">
           <button className={btn} onClick={() => skip(-1)} aria-label="الآية السابقة" title="الآية السابقة"><I d="M13 6l6 6-6 6M5 6l6 6-6 6" /></button>
           <button className={`${btn} size-10 bg-accent text-bg hover:bg-accent hover:opacity-90`} onClick={toggle} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
             {p.loading && p.playing ? <span className="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg" />
