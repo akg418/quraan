@@ -1,15 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
 import { normalizeArabic, toArabicDigits } from '../api'
-import { useFeatures } from '../features'
+import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
-import { CloseIcon } from './Icons'
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
 import { AllMarks } from './Marks'
+
+const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
+  { id: 'horizontal', label: 'العرض الأفقي والرأسي' },
+  { id: 'display', label: 'طبعات المصحف والألوان' },
+  { id: 'marks', label: 'الفواصل وتمييز الآيات' },
+  { id: 'bookmark', label: 'علامة حفظ الصفحة' },
+  { id: 'notes', label: 'الملاحظات على الآيات' },
+  { id: 'tafsir', label: 'التفسير وأسباب النزول والغريب' },
+  { id: 'recitation', label: 'التلاوة الصوتية للآيات' },
+  { id: 'wordAudio', label: 'نطق الكلمة منفردة' },
+  { id: 'find', label: 'البحث السريع داخل المصحف' },
+  { id: 'search', label: 'البحث المتقدم والإحصائيات' },
+  { id: 'hifzTest', label: 'اختبار الحفظ على الصفحة' },
+  { id: 'hifzPage', label: 'جدول المراجعة بالتكرار المتباعد' },
+  { id: 'recite', label: 'تسميع الآيات (أكمل الآية)' },
+  { id: 'similar', label: 'الآيات المتشابهة' },
+  { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', appOnly: true },
+]
+
+const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
+  { id: 'read', label: 'قراءة هادئة', ids: ['horizontal', 'display', 'bookmark', 'marks'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'recitation', 'wordAudio', 'marks'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['tafsir', 'search', 'find', 'notes', 'marks', 'display'] },
+]
 
 export type NavTab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'
 type Tab = NavTab
@@ -60,6 +84,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const [tab, setTab] = useState<Tab>(initial)
   useEffect(() => setTab(initial), [initial])
   const [q, setQ] = useState('')
+  const [manageOpen, setManageOpen] = useState(false)
   const notes = useNotes()
   const marks = useMarks()
   const feat = useFeatures()
@@ -101,6 +126,13 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   const marksCount = marks.fawasil.length + Object.keys(marks.hl).length
   const customColors = !!(settings.page || settings.ink)
+  const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)
+  const enabledCount = visibleFeatures.filter(f => feat[f.id]).length
+  const allEnabled = allOn(feat)
+  const applyPreset = (ids: FeatureId[]) => {
+    const keep = new Set(ids)
+    for (const id of FEATURE_IDS) setFeature(id, keep.has(id))
+  }
 
   type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
   const toolItems: MenuEntry[] = menu ? [
@@ -288,14 +320,54 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 </>
               )}
 
-              {/* Section 4: أخرى */}
+              {/* Section 4: أخرى والتحكم في الميزات */}
               <div className={secBand}>أخرى</div>
               <div className="py-1">
-                <button onClick={goHash('#/features')} className={menuRow}>
-                  <Icon d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" className="size-5 shrink-0 text-muted" />
+                <button onClick={() => setManageOpen(o => !o)} aria-expanded={manageOpen} className={menuRow}>
+                  <Icon d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" className={`size-5 shrink-0 ${manageOpen ? 'text-accent' : 'text-muted'}`} />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug">الميزات والإعدادات</span>
-                    <span className="mt-0.5 block text-[11px] text-muted">تفعيل أو تعطيل الأدوات الإضافية</span>
+                    <span className="block text-[15px] leading-snug">التحكم في الميزات</span>
+                    <span className="mt-0.5 block text-[11px] text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)} ميزة</span>
+                  </span>
+                  {manageOpen ? <ChevronUpIcon className="size-4 text-muted" /> : <ChevronDownIcon className="size-4 text-muted" />}
+                </button>
+
+                {manageOpen && (
+                  <div className="mx-4 mb-2 rounded-2xl border border-line bg-bg/60 p-3">
+                    <div className="flex items-center justify-between gap-2 pb-2.5">
+                      <span className="text-xs font-medium text-muted">باقات سريعة</span>
+                      <button onClick={() => setAll(!allEnabled)} className="text-xs font-medium text-accent hover:underline">
+                        {allEnabled ? 'تعطيل الكل' : 'تفعيل الكل'}
+                      </button>
+                    </div>
+                    <div className="mb-3 grid grid-cols-3 gap-1.5">
+                      {PRESETS.map(p => {
+                        const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
+                        return (
+                          <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
+                            className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                            {p.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <div className="divide-y divide-line/60">
+                      {visibleFeatures.map(f => (
+                        <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
+                          className="flex min-h-10 w-full items-center justify-between gap-3 py-2 text-right text-xs transition hover:text-accent">
+                          <span className={feat[f.id] ? 'text-ink' : 'text-muted'}>{f.label}</span>
+                          <Switch on={feat[f.id]} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <button onClick={goHash('#/features')} className={menuRow}>
+                  <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="size-5 shrink-0 text-muted" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] leading-snug">دليل الميزات</span>
+                    <span className="mt-0.5 block text-[11px] text-muted">التعرّف على جميع إمكانيات التطبيق</span>
                   </span>
                 </button>
               </div>
