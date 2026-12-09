@@ -26,13 +26,13 @@ export default function UpdateNotice() {
       <div role="alertdialog" aria-label="تحديث جديد" onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl border border-accent/40 bg-bg-2 p-5 text-center shadow-2xl">
         <svg viewBox="0 0 24 24" className="mx-auto mb-2 size-10 text-accent" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" /></svg>
-        <h2 className="text-lg font-semibold">فيه تحديث جديد{l.name ? ` (${l.name})` : ''}</h2>
+        <h2 className="text-lg font-semibold">يتوفّر تحديث جديد{l.name ? ` (${l.name})` : ''}</h2>
         <p className="mt-2 text-sm leading-relaxed whitespace-pre-line text-muted">
-          {l.message || 'نزلت نسخة جديدة من التطبيق. حدّث عشان توصلك آخر المميزات والإصلاحات.'}
+          {l.message || 'توفّر إصدار جديد من التطبيق. حدّث الآن للحصول على أحدث الميزات والإصلاحات.'}
         </p>
         <div className="mt-5 flex gap-2">
-          <button onClick={update} className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-medium text-bg transition hover:opacity-90">حدّث دلوقتي</button>
-          <button onClick={later} className="rounded-xl border border-line px-4 py-2.5 text-sm text-muted hover:text-ink">بعدين</button>
+          <button onClick={update} className="flex-1 rounded-xl bg-accent py-2.5 text-sm font-medium text-bg transition hover:opacity-90">تحديث الآن</button>
+          <button onClick={later} className="rounded-xl border border-line px-4 py-2.5 text-sm text-muted hover:text-ink">لاحقًا</button>
         </div>
       </div>
     </div>

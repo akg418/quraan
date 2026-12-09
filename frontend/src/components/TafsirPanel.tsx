@@ -156,7 +156,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
                       </div>
                     ))}
                   </div>
-                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'مفيش كلمات مشروحة في الآية دي في الكتاب ده. جرّب كتاب تاني.' : 'جارٍ التحميل…'}</p>}
+                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'لا توجد كلمات مشروحة لهذه الآية في هذا الكتاب. جرّب كتابًا آخر.' : 'جارٍ التحميل…'}</p>}
               </section>
             )
           })()}
@@ -174,7 +174,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
             {err ? <p className="text-sm text-muted">{err}</p>
               : !tafsir ? <div className="space-y-2 pt-1">{[90, 100, 75, 95].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
               : tafsir.html.trim() ? <div className="tafsir-text text-[15px] leading-loose text-ink/90" dangerouslySetInnerHTML={{ __html: tafsir.html }} />
-              : <p className="text-sm text-muted">تفسير الآية دي جاي مع الآيات اللي قبلها في الكتاب ده. جرّب الآية السابقة أو تفسير تاني.</p>}
+              : <p className="text-sm text-muted">تفسير هذه الآية مدمج مع الآيات السابقة لها في هذا الكتاب. جرّب الآية السابقة أو تفسيرًا آخر.</p>}
           </section>
 
           {groups.size > 0 && (

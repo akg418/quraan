@@ -79,17 +79,17 @@ export default function Admin() {
           <>
             {stats.store === 'memory' && (
               <p className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-                الأرقام والإعدادات متخزنة في الذاكرة بس (مفيش Upstash Redis متوصّل)، وبتضيع مع أول إعادة تشغيل.
+                الإحصائيات والإعدادات محفوظة في الذاكرة فقط (لا يوجد اتصال بـ Upstash Redis)، وتُفقد عند إعادة التشغيل.
               </p>
             )}
             <div className="grid gap-3 md:grid-cols-3">
-              <Card title="زوار الموقع" c={stats.web} note="أجهزة مختلفة فتحت الموقع من المتصفح (مش من التطبيق)." />
-              <Card title="تحميلات التطبيق" c={stats.downloads} note="مرات الضغط على تحميل التطبيق أو زرار التحديث." />
-              <Card title="مستخدمين التطبيق" c={stats.app} note="أجهزة مختلفة فتحت التطبيق وهي متصلة بالنت." />
+              <Card title="زوار الموقع" c={stats.web} note="أجهزة مختلفة فتحت الموقع من المتصفح (خارج التطبيق)." />
+              <Card title="تحميلات التطبيق" c={stats.downloads} note="مرات الضغط على تحميل التطبيق أو زر التحديث." />
+              <Card title="مستخدمو التطبيق" c={stats.app} note="أجهزة مختلفة فتحت التطبيق أثناء الاتصال بالإنترنت." />
             </div>
             {builds.length > 0 && (
               <div className="mt-3 rounded-2xl border border-line bg-bg-2/70 p-4">
-                <div className="mb-2 text-sm text-muted">مستخدمين التطبيق حسب النسخة (آخر ٣٠ يوم)</div>
+                <div className="mb-2 text-sm text-muted">مستخدمو التطبيق حسب الإصدار (آخر ٣٠ يومًا)</div>
                 <div className="flex flex-wrap gap-2 text-sm">
                   {builds.map(([b, c]) => (
                     <span key={b} className="rounded-full border border-line px-3 py-1">
@@ -103,30 +103,30 @@ export default function Admin() {
             <section className="mt-8 rounded-2xl border border-accent/40 bg-bg-2/70 p-5">
               <h2 className="font-medium">رسالة التحديث</h2>
               <p className="mt-1 text-xs leading-relaxed text-muted">
-                أي تطبيق رقم نسخته (versionCode) أقل من الرقم ده هيظهرله «فيه تحديث جديد» بالرسالة واللينك دول. ٠ = مفيش رسالة.
-                النسخ القديمة (١٫٧ أو أقدم) معروفة كـ٠، فأي رقم أكبر من ٠ هيوصلها.
+                كل تطبيق رقم إصداره (versionCode) أقل من هذا الرقم سيظهر له إشعار «يتوفّر تحديث جديد» بهذه الرسالة والرابط. القيمة ٠ تعني عدم إظهار إشعار.
+                الإصدارات القديمة (١٫٧ أو أقدم) تُحتسب كـ ٠، فأي رقم أكبر من ٠ يصل إليها.
               </p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <label className="text-sm">رقم آخر نسخة (versionCode)
+                <label className="text-sm">رقم آخر إصدار (versionCode)
                   <input type="number" min={0} value={cfg.version} onChange={e => setCfg({ ...cfg, version: Math.max(0, parseInt(e.target.value || '0', 10)) })} className={`${input} mt-1`} dir="ltr" />
                 </label>
-                <label className="text-sm">اسم النسخة اللي هيظهر (مثلًا ١٫٨)
+                <label className="text-sm">اسم الإصدار المعروض (مثلًا ١٫٨)
                   <input value={cfg.name} onChange={e => setCfg({ ...cfg, name: e.target.value })} className={`${input} mt-1`} />
                 </label>
               </div>
               <label className="mt-3 block text-sm">الرسالة
                 <textarea value={cfg.message} onChange={e => setCfg({ ...cfg, message: e.target.value })} rows={3}
-                  placeholder="نزلت نسخة جديدة من التطبيق. حدّث عشان توصلك آخر المميزات والإصلاحات." className={`${input} mt-1`} />
+                  placeholder="توفّر إصدار جديد من التطبيق. حدّث الآن للحصول على أحدث الميزات والإصلاحات." className={`${input} mt-1`} />
               </label>
-              <label className="mt-3 block text-sm">اللينك
-                <input value={cfg.url} onChange={e => setCfg({ ...cfg, url: e.target.value })} placeholder="فاضي = ملف التطبيق اللي على الموقع" className={`${input} mt-1`} dir="ltr" />
+              <label className="mt-3 block text-sm">الرابط
+                <input value={cfg.url} onChange={e => setCfg({ ...cfg, url: e.target.value })} placeholder="اتركه فارغًا لاستخدام ملف التطبيق على الموقع" className={`${input} mt-1`} dir="ltr" />
               </label>
               <p className="mt-1 text-[11px] text-muted">
-                لو اللينك صفحة على نفس الموقع، التطبيق (1.14 وأحدث) بيفتحها في متصفح الموبايل؛ لو فاضي أو التطبيق أقدم، بيفتح نسخة الـAPK اللي على GitHub (التطبيق مش بيقدر ينزّل ملفات من جوّاه). رسالة التحديث مش بتظهر غير لو الـAPK اللي على الموقع أحدث من المتثبّت.
+                إذا كان الرابط صفحة على الموقع نفسه، يفتحها التطبيق (1.14 وأحدث) في متصفح الهاتف؛ وإذا كان فارغًا أو كان الإصدار أقدم، يفتح ملف APK على GitHub. لا يظهر إشعار التحديث إلا إذا كان ملف APK على الموقع أحدث من الإصدار المثبّت.
               </p>
               <div className="mt-4 flex items-center gap-3">
                 <button onClick={save} className="rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg">حفظ</button>
-                {saved && <span className="text-sm text-accent">اتحفظ ✓</span>}
+                {saved && <span className="text-sm text-accent">تم الحفظ ✓</span>}
               </div>
             </section>
           </>

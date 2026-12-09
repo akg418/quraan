@@ -257,7 +257,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             </button>
           )) : (
             <div className="p-6 text-center text-sm leading-relaxed text-muted">
-              {notes.length ? 'لا توجد ملاحظات مطابقة' : <>لا توجد ملاحظات بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> أو كليك يمين على أي كلمة (ضغطة مطوّلة على الموبايل) لإضافة ملاحظة.</>}
+              {notes.length ? 'لا توجد ملاحظات مطابقة' : <>لا توجد ملاحظات بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> أو بالزر الأيمن على أي كلمة (أو ضغطة مطوّلة على الهاتف) لإضافة ملاحظة.</>}
             </div>
           ))}
         </div>

@@ -94,7 +94,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
       {f.marks && <section className="mt-5">
         <h3 className={h}>عرض العلامات والتمييز</h3>
         <div className="grid grid-cols-2 gap-2">
-          {([['fill', 'تلوين الآية', 'الآية كلها بلون العلامة'], ['badge', 'رقم الآية بس', 'الآيات عادية، واللون على رقمها']] as const).map(([v, title, note]) => (
+          {([['fill', 'تلوين الآية', 'تلوين الآية كاملة بلون العلامة'], ['badge', 'رقم الآية فقط', 'تبقى الآيات عادية، ويُلوّن رقمها فقط']] as const).map(([v, title, note]) => (
             <button key={v} onClick={() => setSettings({ markStyle: v })} aria-pressed={s.markStyle === v}
               className={`rounded-xl border p-2 text-right transition ${s.markStyle === v ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
               <span className="mb-1.5 flex h-7 items-center justify-center gap-1 rounded-lg font-quran text-sm" style={{ background: 'var(--page)', color: 'var(--ink)' }}>
@@ -137,7 +137,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           ))}
         </div>
         <div className="mt-3 rounded-xl border border-line p-3">
-          <p className="mb-2 text-[11px] text-muted">أو اختار ألوانك على مزاجك:</p>
+          <p className="mb-2 text-[11px] text-muted">أو اختر ألوانك المفضّلة:</p>
           <ColorRow label="لون الصفحة" value={s.page ?? t.page} customised={!!s.page} onChange={v => setSettings({ page: v })} onReset={() => setSettings({ page: null })} />
           <ColorRow label="لون الكلام" value={s.ink ?? t.ink} customised={!!s.ink} onChange={v => setSettings({ ink: v })} onReset={() => setSettings({ ink: null })} />
           <div className="mt-2 grid h-12 place-items-center rounded-lg border border-line font-quran text-xl" style={{ background: s.page ?? t.page, color: s.ink ?? t.ink }}>ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ</div>

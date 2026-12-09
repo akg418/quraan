@@ -506,7 +506,7 @@ export default function App() {
           {rotationSupported && (() => {
             const i = ROTATIONS.findIndex(r => r[0] === rotation), [, label, d] = ROTATIONS[i]
             return <button className={`${tool} ${btn} max-sm:hidden ${rotation !== 'auto' ? 'text-accent' : ''}`} onClick={() => setRotation(ROTATIONS[(i + 1) % 3][0])}
-              aria-label={`دوران الشاشة: ${label}`} title={`دوران الشاشة: ${label} (دوس للتغيير)`}>
+              aria-label={`دوران الشاشة: ${label}`} title={`دوران الشاشة: ${label} (اضغط للتغيير)`}>
               <Icon d={d} />
               <span className="hidden text-[10px] leading-none lg:block">{rotation === 'auto' ? 'الدوران' : `ثابت ${label}`}</span>
             </button>
@@ -524,7 +524,7 @@ export default function App() {
 
         <div className="flex items-center gap-1 justify-self-end">
           {feat.horizontal && <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
-            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض أفقي (سحب يمين وشمال)">
+            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض أفقي (السحب يمينًا ويسارًا)">
               <Icon className="size-4" d="M3 6h7v12H3zM14 6h7v12h-7z" />
               <span className="hidden sm:inline">أفقي</span>
             </button>

@@ -256,8 +256,8 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
               <span
                 className="relative inline-flex items-center justify-center"
                 style={{ width: '2.6em', height: '1.7em' }}
-                title={isRight ? 'صفحة يمين في المصحف' : 'صفحة شمال في المصحف'}
-                aria-label={`صفحة ${page.number} (${isRight ? 'يمين' : 'شمال'})`}
+                title={isRight ? 'صفحة يمنى في المصحف' : 'صفحة يسرى في المصحف'}
+                aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})`}
               >
                 <svg viewBox="0 0 52 34" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
                   <path

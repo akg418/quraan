@@ -77,7 +77,7 @@ export default function Select<T extends string | number>({ value, options, onCh
             className="m-1 mb-0 shrink-0 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm outline-none placeholder:text-muted/70 focus:border-accent/60" />
         )}
         <ul ref={list} id={id} role="listbox" className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1">
-          {shown.length === 0 && <li className="px-3 py-2 text-xs text-muted">مفيش نتايج</li>}
+          {shown.length === 0 && <li className="px-3 py-2 text-xs text-muted">لا توجد نتائج</li>}
           {shown.map((o, i) => {
             const sel = o.value === value
             return (
