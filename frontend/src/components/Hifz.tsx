@@ -76,7 +76,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
             </div>
           ) : (
             <p className="px-5 py-5 text-sm leading-relaxed text-muted">
-              {cards.length ? 'لا توجد مراجعات مستحقة اليوم. بارك الله فيك!' : <>لم تبدأ بعد. افتح أي صفحة في المصحف، واضغط زر <b className="text-accent">اختبار الحفظ</b> في الأعلى، ثم قيّم الصفحة ليظهر موعد مراجعتها هنا.</>}
+              {cards.length ? 'لا توجد مراجعات مستحقة اليوم. بارك الله فيك!' : <>لم تبدأ بعد. افتح أي صفحة في المصحف، واختر <b className="text-accent">إخفاء الآيات للتسميع</b> من القائمة، ثم قيّم الصفحة ليظهر موعد مراجعتها هنا.</>}
             </p>
           )}
         </section>
