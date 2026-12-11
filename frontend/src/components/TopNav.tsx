@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { APK_URL, IN_APP, countDownload } from '../app'
 import { useFeatures, type FeatureId } from '../features'
 
@@ -23,6 +23,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
     addEventListener('hashchange', on)
     return () => removeEventListener('hashchange', on)
   }, [])
+  // phones: keep the current section's tab in sight in the swipeable row
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current]')
+    if (el && on) el.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2
+  }, [active])
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
   return (
@@ -53,7 +59,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         </button>
       </div>
       {/* phones: the sections as a swipeable row under the brand */}
-      <div className="scroll-none flex gap-1.5 overflow-x-auto px-1 pb-2.5 scroll-px-2 after:block after:w-2 after:shrink-0 @2xl:hidden">
+      <div ref={row} className="scroll-none flex gap-1.5 overflow-x-auto px-1 pb-2.5 scroll-px-2 after:block after:w-2 after:shrink-0 @2xl:hidden">
         {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
       </div>
       </div>

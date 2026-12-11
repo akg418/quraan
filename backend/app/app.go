@@ -395,6 +395,17 @@ func build() http.Handler {
 		}
 		writeJSON(w, 200, timed(time.Now(), index().Similar(sc, intParam(r, "top", 0))))
 	})
+	// one verse's look-alikes (30% and up), best first
+	mux.HandleFunc("GET /api/similar-verse", func(w http.ResponseWriter, r *http.Request) {
+		s, a := intParam(r, "s", 0), intParam(r, "a", 0)
+		vs := index().Verses
+		i := sort.Search(len(vs), func(i int) bool { return vs[i].S > s || vs[i].S == s && vs[i].A >= a })
+		if i == len(vs) || vs[i].S != s || vs[i].A != a {
+			writeJSON(w, 404, map[string]string{"error": "verse not found"})
+			return
+		}
+		writeJSON(w, 200, index().SimilarTo(i))
+	})
 	// every occurrence of a letter sequence, for searching inside the reader
 	mux.HandleFunc("GET /api/find", func(w http.ResponseWriter, r *http.Request) {
 		occ, err := index().FindAll(r.URL.Query().Get("q"))
