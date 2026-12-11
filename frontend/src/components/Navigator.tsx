@@ -8,8 +8,9 @@ import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
+import { CloseIcon } from './Icons'
 import { AllMarks } from './Marks'
+import Switch from './Switch'
 
 export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
@@ -37,7 +38,7 @@ const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'study', label: 'تدبّر وبحث', ids: ['tafsir', 'search', 'find', 'notes', 'marks', 'display'] },
 ]
 
-export type NavTab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'
+export type NavTab = 'menu' | 'features' | 'surah' | 'juz' | 'notes' | 'marks'
 type Tab = NavTab
 export const openNavigator = (tab: NavTab) => dispatchEvent(new CustomEvent('open-navigator', { detail: tab }))
 
@@ -54,6 +55,8 @@ export type DrawerMenu = {
   onOpenTafsir: () => void
   playerOpen: boolean
   onTogglePlayer: () => void
+  marked: boolean // the page on screen is bookmarked
+  onToggleMark: () => void
   onOpenDisplay: () => void
   onHome: () => void
 }
@@ -61,14 +64,6 @@ export type DrawerMenu = {
 const Icon = ({ d, className = 'size-5 shrink-0' }: { d: string; className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
 )
-
-function Switch({ on }: { on: boolean }) {
-  return (
-    <span className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${on ? 'border-accent bg-accent' : 'border-line bg-bg'}`}>
-      <span className={`absolute top-0.5 size-4.5 rounded-full shadow transition-all ${on ? 'left-0.5 bg-bg' : 'left-[calc(100%-20px)] bg-muted'}`} />
-    </span>
-  )
-}
 
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
 export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
@@ -92,7 +87,6 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   useEffect(() => setTab(initial), [initial])
   const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
   const [q, setQ] = useState('')
-  const [manageOpen, setManageOpen] = useState(false)
   const notes = useNotes()
   const marks = useMarks()
   const feat = useFeatures()
@@ -112,6 +106,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   // bring the current surah / juz into view when a tab opens
   useEffect(() => {
     if (q) return
+    list.current?.scrollTo(0, 0)
     requestAnimationFrame(() => list.current?.querySelector('[data-current]')?.scrollIntoView({ block: 'center' }))
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -147,6 +142,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const toolItems: MenuEntry[] = menu ? [
     { label: 'الفهرس (الصفحة الرئيسية)', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
     ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
+    ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
     ...(showMarksTab ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
     ...(feat.notes ? [{ label: 'الملاحظات والفوائد', sub: notes.length ? `${toArabicDigits(notes.length)} ملاحظة` : undefined, fn: () => setTab('notes'), d: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }] : []),
     ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
@@ -193,7 +189,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         {/* Section switcher tabs */}
         <div className="px-4 pb-3">
           <div className="scroll-none flex gap-0.5 overflow-x-auto rounded-xl border border-line bg-bg p-0.5">
-            {menu && tabBtn('menu', 'القائمة')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
+            {menu && tabBtn('menu', 'القائمة')}{menu && tabBtn('features', 'المميزات')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
@@ -328,48 +324,16 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 </>
               )}
 
-              {/* Section 4: أخرى والتحكم في الميزات */}
+              {/* Section 4: أخرى */}
               <div className={secBand}>أخرى</div>
               <div className="py-1">
-                <button onClick={() => setManageOpen(o => !o)} aria-expanded={manageOpen} className={menuRow}>
-                  <Icon d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" className={`size-5 shrink-0 ${manageOpen ? 'text-accent' : 'text-muted'}`} />
+                <button onClick={() => setTab('features')} className={menuRow}>
+                  <Icon d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" className="size-5 shrink-0 text-muted" />
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug">التحكم في الميزات</span>
+                    <span className="block text-[15px] leading-snug">تفعيل المميزات وقفلها</span>
                     <span className="mt-0.5 block text-[11px] text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)} ميزة</span>
                   </span>
-                  {manageOpen ? <ChevronUpIcon className="size-4 text-muted" /> : <ChevronDownIcon className="size-4 text-muted" />}
                 </button>
-
-                {manageOpen && (
-                  <div className="mx-4 mb-2 rounded-2xl border border-line bg-bg/60 p-3">
-                    <div className="flex items-center justify-between gap-2 pb-2.5">
-                      <span className="text-xs font-medium text-muted">باقات سريعة</span>
-                      <button onClick={() => setAll(!allEnabled)} className="text-xs font-medium text-accent hover:underline">
-                        {allEnabled ? 'تعطيل الكل' : 'تفعيل الكل'}
-                      </button>
-                    </div>
-                    <div className="mb-3 grid grid-cols-3 gap-1.5">
-                      {PRESETS.map(p => {
-                        const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
-                        return (
-                          <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
-                            className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
-                            {p.label}
-                          </button>
-                        )
-                      })}
-                    </div>
-                    <div className="divide-y divide-line/60">
-                      {visibleFeatures.map(f => (
-                        <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
-                          className="flex min-h-10 w-full items-center justify-between gap-3 py-2 text-right text-xs transition hover:text-accent">
-                          <span className={feat[f.id] ? 'text-ink' : 'text-muted'}>{f.label}</span>
-                          <Switch on={feat[f.id]} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
 
                 <button onClick={goHash('#/features')} className={menuRow}>
                   <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="size-5 shrink-0 text-muted" />
@@ -378,6 +342,37 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                     <span className="mt-0.5 block text-[11px] text-muted">التعرّف على جميع إمكانيات التطبيق</span>
                   </span>
                 </button>
+              </div>
+            </div>
+          )}
+
+          {tab === 'features' && (
+            <div className="px-5 pt-1">
+              <div className="flex items-center justify-between gap-2 pb-2.5">
+                <span className="text-xs text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)}</span>
+                <button onClick={() => setAll(!allEnabled)} className="text-xs font-medium text-accent hover:underline">
+                  {allEnabled ? 'تعطيل الكل' : 'تفعيل الكل'}
+                </button>
+              </div>
+              <div className="mb-3 grid grid-cols-3 gap-1.5">
+                {PRESETS.map(p => {
+                  const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
+                  return (
+                    <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
+                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                      {p.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="divide-y divide-line/60">
+                {visibleFeatures.map(f => (
+                  <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
+                    className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-right text-sm transition hover:text-accent">
+                    <span className={feat[f.id] ? 'text-ink' : 'text-muted'}>{f.label}</span>
+                    <Switch on={feat[f.id]} />
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -458,7 +453,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                       })}
                     </div>
                   ) : (
-                    <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط أيقونة العلامة في الأعلى لحفظ الصفحة.</p>
+                    <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اختر «حفظ علامة للصفحة» من القائمة.</p>
                   )}
                 </div>
               )}

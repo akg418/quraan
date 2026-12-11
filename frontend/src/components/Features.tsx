@@ -1,10 +1,12 @@
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
-import { setFeature, useFeatures, type FeatureId } from '../features'
-import { MenuIcon } from './Icons'
+import { CAN_DOWNLOAD } from '../offline'
+import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import Switch from './Switch'
 
-// Calm editorial overview of the app's capabilities; toggling happens inside the reader's side drawer.
+// Calm editorial overview of the app's capabilities, each with its on/off switch (also in the reader's menu).
 type F = {
   title: string
   what: string
@@ -167,6 +169,8 @@ const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnl
 
 export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const on = useFeatures()
+  const all = allOn(on)
+  const ids = FEATURE_IDS.filter(id => id !== 'downloads' || CAN_DOWNLOAD)
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (
@@ -181,19 +185,15 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
           </p>
         </header>
 
-        {/* Quiet editorial note pointing to the side drawer */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-r-2 border-accent/70 pr-4">
-          <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink/85">
-            لتفعيل أي ميزة أو تعطيلها — أو اختيار باقة جاهزة — افتح{' '}
-            <span className="inline-flex items-center gap-1 font-medium text-accent">
-              <MenuIcon className="size-3.5" />
-              القائمة الجانبية
-            </span>{' '}
-            أثناء القراءة واختر <b className="font-medium text-ink">التحكم في الميزات</b>.
-          </p>
-          <a href={READ} className="shrink-0 text-sm font-medium text-accent hover:underline">
-            افتح المصحف ←
-          </a>
+        <div className="mb-8 flex items-center justify-between gap-4 rounded-2xl border border-accent/40 bg-bg-2/80 p-4">
+          <div>
+            <div className="text-[15px] font-medium">تفعيل كل المميزات</div>
+            <div className="mt-0.5 text-xs text-muted">مفعّل {toArabicDigits(ids.filter(id => on[id]).length)} من {toArabicDigits(ids.length)}</div>
+          </div>
+          <button onClick={() => setAll(!all)}
+            className={`shrink-0 rounded-full px-4 py-2 text-sm font-medium transition ${all ? 'border border-line text-muted hover:text-ink' : 'bg-accent text-bg hover:opacity-90'}`}>
+            {all ? 'تعطيل الكل' : 'تفعيل الكل'}
+          </button>
         </div>
 
         {/* Grouped, calm list sections matching SearchGuide & Home */}
@@ -212,20 +212,27 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                           <h3 className="text-[15px] font-medium leading-snug">{f.title}</h3>
-                          {f.id && on[f.id] && <span className="size-1.5 shrink-0 rounded-full bg-accent" title="مفعّلة" />}
                         </div>
                         <p className="mt-1 text-sm leading-relaxed text-muted">{f.what}</p>
                         {f.hint && <p className="mt-1 text-xs text-accent/80">{f.hint}</p>}
                       </div>
+                      <div className="flex shrink-0 flex-col items-end gap-2">
+                      {f.id && (
+                        <button role="switch" aria-checked={on[f.id]} aria-label={f.title} onClick={() => setFeature(f.id!, !on[f.id!])} className="p-1">
+                          <Switch on={on[f.id]} />
+                        </button>
+                      )}
+                      {f.basic && <span className="text-[11px] text-muted">مفعّلة دائمًا</span>}
                       {f.go && enabled && (
                         <a
                           href={f.go.hash}
                           {...(f.go.hash === APK_URL ? { download: 'quraan.apk', onClick: countDownload } : {})}
-                          className="mt-0.5 shrink-0 text-xs font-medium text-accent hover:underline"
+                          className="shrink-0 text-xs font-medium text-accent hover:underline"
                         >
                           {f.go.label} ←
                         </a>
                       )}
+                      </div>
                     </div>
                   )
                 })}
@@ -251,7 +258,7 @@ export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; 
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <div className="mx-auto mt-16 max-w-md rounded-2xl border border-line bg-bg-2/70 p-6 text-center">
           <h1 className="text-lg font-semibold">ميزة «{name}» معطّلة حاليًا</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من القائمة الجانبية داخل المصحف.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من صفحة المميزات.</p>
           <div className="mt-5 flex justify-center gap-2">
             <button onClick={() => setFeature(id, true)} className="min-h-10 rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg transition hover:opacity-90">تفعيل الميزة</button>
             <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">ميزات قرآني</a>

@@ -236,7 +236,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 
 /* verse marker: opens the verse note */
 .q-mark { cursor: pointer; transition: transform 0.15s; }
-@media (hover: hover) { .q-mark:hover { transform: scale(1.12); } }
+/* Its hit area sits above the neighbouring words' (which reach over it), and is finger-sized on touch screens. */
+.q-mark::before { content: ''; position: absolute; z-index: 2; inset: -0.2em -0.12em; }
+@media (pointer: coarse) { .q-mark::before { inset: auto; top: 50%; left: 50%; width: max(1.4em, 32px); height: max(1.6em, 36px); transform: translate(-50%, -50%); } }
+@media (hover: hover) { .q-mark:hover { transform: scale(1.12); z-index: 1; } }
 .note-badge { position: absolute; top: -0.06em; left: -0.06em; width: 0.34em; height: 0.34em; border-radius: 999px;
   background: var(--accent); box-shadow: 0 0 0 0.05em var(--bg-2), 0 0 0.3em color-mix(in srgb, var(--accent) 70%, transparent); }
 /* quick-navigation panel slides in from the right */
@@ -312,7 +315,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); box-shadow: 0 0 0 0.03em var(--page); }
 
 /* first-visit hint: verse numbers pulse until the reader taps one */
-.hint-marks .q-mark { animation: mark-pulse 1.8s ease-in-out infinite; }
+.hint-marks .q-mark { z-index: 1; animation: mark-pulse 1.8s ease-in-out infinite; }
 @keyframes mark-pulse { 0%, 100% { transform: none; filter: none; } 50% { transform: scale(1.18); filter: drop-shadow(0 0 0.25em var(--accent)); } }
 .verse-hint { animation: hint-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -16,7 +16,6 @@ const Downloads = lazy(() => import('./components/Downloads'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
-import { ROTATIONS, rotationSupported, setRotation, useRotation } from './orientation'
 import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
@@ -191,7 +190,6 @@ export default function App() {
     addEventListener('open-navigator', on)
     return () => removeEventListener('open-navigator', on)
   }, [])
-  const rotation = useRotation()
 
   // the opened surah/juz/hizb only decides where reading starts; pages flow across the whole mushaf
   const target = useMemo(() => (route ? makeScope(route.kind, route.id, surahs, juz, hizb) : null), [route, surahs, juz, hizb])
@@ -323,13 +321,25 @@ export default function App() {
       const page = Number((el.closest('[data-pg]') as HTMLElement | null)?.dataset.pg)
       return s && a && page ? { s, a, page } : null
     }
+    // touch: browsers may hand a tap on a small verse number to a word beside it; go by where the finger landed
+    let touch: { x: number; y: number } | null = null
+    const markNear = (e: MouseEvent) => {
+      const at = touch, page = (e.target as Element).closest?.('.mushaf-page')
+      touch = null
+      if (!at || !page) return null
+      return [...page.querySelectorAll<HTMLElement>('[data-mark]')].find(m => {
+        const r = m.getBoundingClientRect(), pad = 5
+        return at.x >= r.left - pad && at.x <= r.right + pad && at.y >= r.top - pad && at.y <= r.bottom + pad
+      }) ?? null
+    }
     let pressed = false // a long-press just opened a note: swallow the click that follows
     let resumeAfter = false // a word interrupted the recitation
     const on = (e: MouseEvent) => {
       if (pressed) { pressed = false; e.preventDefault(); return }
       if (e.button !== 0 || e.defaultPrevented) return
-      const mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
-      if (mark) { const t = target(mark); if (t && verseMenuOn(getFeatures())) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
+      let mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
+      if (!mark && (mark = markNear(e))) e.preventDefault()
+      if (mark) { const t = target(mark); if (!verseMenuOn(getFeatures())) setNavOpen('features') /* nothing to offer yet: show the switches */; else if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el || document.querySelector('.book.turning')) return
       const sel = window.getSelection()
@@ -383,6 +393,7 @@ export default function App() {
     // touch: long-press a word → note (iOS has no contextmenu event)
     let timer = 0, start: { x: number; y: number } | null = null
     const down = (e: PointerEvent) => {
+      touch = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }
       if (e.pointerType === 'mouse') return
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
@@ -470,10 +481,6 @@ export default function App() {
   const hasPrev = currentId > 1
   const hasNext = currentId < MAX[route.kind]
 
-  const btn = 'grid size-9 sm:size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink active:scale-95'
-  // big screens: header tools show a short label under the icon, so it's clear what each one does
-  const tool = 'lg:flex lg:h-12 lg:w-auto lg:min-w-11 lg:flex-col lg:items-center lg:justify-center lg:gap-1 lg:rounded-xl lg:px-1.5'
-  const seg = (m: Mode) => `flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs transition sm:px-3 ${mode === m ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`
   const navBtn = 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
 
   return (
@@ -484,46 +491,11 @@ export default function App() {
         className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
         <div className="flex items-center gap-0.5">
-          <button className={`${btn} ${tool}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
-          <span className="hidden text-[10px] leading-none lg:block">الفهرس</span>
+          {/* every reader tool lives in the menu, behind this one button */}
+          <button className={`flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 px-3 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 sm:h-10 sm:px-4 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
+            onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} title="القائمة: كل الأدوات والسور والمميزات">
+            <Icon d="M4 6h16M4 12h16M4 18h10" />القائمة
           </button>
-          <button className={`${tool} ${btn} ${navOpen ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setNavOpen(vp.w < 640 ? 'menu' : 'surah')} aria-label="القائمة والانتقال السريع" title="القائمة: السور والأجزاء والأدوات">
-            <Icon d="M4 6h16M4 12h16M4 18h10" />
-          <span className="hidden text-[10px] leading-none lg:block">السور</span>
-          </button>
-          {feat.find && <button className={`${tool} ${btn} max-sm:hidden ${findOpen ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف (Ctrl/⌘+F)">
-            <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
-          <span className="hidden text-[10px] leading-none lg:block">بحث</span>
-          </button>}
-          {feat.hifzTest && <button className={`${tool} ${btn} max-sm:hidden ${hifz.test ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setTest(!hifz.test)} aria-label="اختبار الحفظ" title="اختبار الحفظ: إخفاء الكلمات وتسميعها">
-            <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" />
-          <span className="hidden text-[10px] leading-none lg:block">تسميع</span>
-          </button>}
-          {feat.tafsir && <button className={`${tool} ${btn} max-sm:hidden ${tafsirState.open ? 'bg-accent-soft text-accent' : ''}`} onClick={openTafsirHere} aria-label="التفسير" title="التفسير وأسباب النزول وغريب القرآن">
-            <Icon d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />
-          <span className="hidden text-[10px] leading-none lg:block">التفسير</span>
-          </button>}
-          {feat.recitation && <button className={`${tool} ${btn} max-sm:hidden ${player.open ? 'bg-accent-soft text-accent' : ''}`} onClick={() => openPlayer(!player.open)} aria-label="الاستماع" title="الاستماع: تلاوة بصوت القرّاء">
-            <Icon d="M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z" />
-          <span className="hidden text-[10px] leading-none lg:block">استماع</span>
-          </button>}
-          {feat.bookmark && <button className={`${tool} ${btn} ${marked ? 'bg-accent-soft text-accent' : ''}`} onClick={toggleMark} aria-label="علامة" title="حفظ علامة">
-            <svg viewBox="0 0 24 24" className="size-5" fill={marked ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-          <span className="hidden text-[10px] leading-none lg:block">علامة</span>
-          </button>}
-          {feat.marks && <button className={`${tool} ${btn} max-[359px]:hidden ${navOpen === 'marks' ? 'bg-accent-soft text-accent' : ''}`} onClick={() => setNavOpen('marks')} aria-label="علاماتي: الفواصل والآيات المميزة" title="علاماتي: الفواصل والآيات المميزة بالألوان">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M9 3h10v16l-5-3.5L9 19z" /><path d="M5 7v14l5-3.5" opacity=".6" /><circle cx="14" cy="8" r="1.6" fill="currentColor" stroke="none" /></svg>
-            <span className="hidden text-[10px] leading-none lg:block">علاماتي</span>
-          </button>}
-          {rotationSupported && (() => {
-            const i = ROTATIONS.findIndex(r => r[0] === rotation), [, label, d] = ROTATIONS[i]
-            return <button className={`${tool} ${btn} max-sm:hidden ${rotation !== 'auto' ? 'text-accent' : ''}`} onClick={() => setRotation(ROTATIONS[(i + 1) % 3][0])}
-              aria-label={`دوران الشاشة: ${label}`} title={`دوران الشاشة: ${label} (اضغط للتغيير)`}>
-              <Icon d={d} />
-              <span className="hidden text-[10px] leading-none lg:block">{rotation === 'auto' ? 'الدوران' : `ثابت ${label}`}</span>
-            </button>
-          })()}
         </div>
 
         <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
@@ -536,16 +508,6 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          {feat.horizontal && <div className="flex rounded-full border border-line bg-bg-2/70 p-0.5 max-sm:hidden">
-            <button className={seg('book')} onClick={() => switchMode('book')} title="عرض أفقي (السحب يمينًا ويسارًا)">
-              <Icon className="size-4" d="M3 6h7v12H3zM14 6h7v12h-7z" />
-              <span className="hidden sm:inline">أفقي</span>
-            </button>
-            <button className={seg('scroll')} onClick={() => switchMode('scroll')} title="عرض رأسي (تمرير فوق وتحت)">
-              <Icon className="size-4" d="M7 3h10v7H7zM7 14h10v7H7z" />
-              <span className="hidden sm:inline">رأسي</span>
-            </button>
-          </div>}
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
           <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom <= 1}
@@ -564,15 +526,6 @@ export default function App() {
           <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف"
             className={`flex h-9 shrink-0 items-center gap-1 rounded-full border border-accent/45 bg-bg-2/80 px-2.5 text-xs transition active:scale-95 sm:hidden ${zoomOpen ? 'bg-accent-soft text-accent' : ''}`}>
             <span className="font-quran text-lg leading-none">أ<span className="text-xs">أ</span></span>الخط
-          </button>
-          {feat.display && <button data-display-toggle className={`${btn} ${tool} max-sm:hidden ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-label="العرض: الألوان والمصحف" title="العرض: الألوان والمصحف">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z" /><circle cx="7.5" cy="11" r="1" /><circle cx="10" cy="7" r="1" /><circle cx="14.5" cy="7" r="1" /></svg>
-            <span className="hidden text-[10px] leading-none lg:block">العرض</span>
-          </button>}
-          <button className={`${btn} max-sm:hidden`} onClick={toggleTheme} aria-label="تبديل الوضع">
-            {theme === 'dark'
-              ? <Icon d="M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              : <Icon d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" />}
           </button>
         </div>
       </header>
@@ -634,6 +587,7 @@ export default function App() {
             hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
             tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+            marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
           }}
           surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
