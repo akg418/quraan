@@ -1,20 +1,88 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
-import Select from './Select'
+import { normalizeArabic, toArabicDigits, type Hit } from '../api'
+import Select, { type Option } from './Select'
+import { NumBox } from './NumBox'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
-type SimOther = SimVerse & { score: number; same: boolean }
+type SimOther = SimVerse & { score: number; same: boolean; vdiff?: number[] }
 type SimGroup = { verse: SimVerse; others: SimOther[] }
 type SimResult = { groups: SimGroup[] | null; bySurah: number[]; verses: number; pairs: number }
-type Tab = 'surah' | 'top'
+type Tab = 'surah' | 'verse' | 'top'
+type V = { s: number; a: number }
 
 const readHash = () => {
   const p = new URLSearchParams(location.hash.split('?')[1] ?? '')
-  return { tab: (p.get('tab') === 'top' ? 'top' : 'surah') as Tab, s: Number(p.get('s')) || 2 }
+  const [s, a] = (p.get('v') ?? '').split(':').map(Number)
+  const verse: V | null = s >= 1 && s <= 114 && a >= 1 ? { s, a } : null
+  const tab: Tab = p.get('tab') === 'top' ? 'top' : verse || p.get('tab') === 'verse' ? 'verse' : 'surah'
+  return { tab, s: Number(p.get('s')) || 2, verse }
+}
+
+// The least similarity (%) to show, kept in this browser. The surah lists hold 60% and up; one verse's, 30%.
+const MIN_KEY = 'sim.min', FLOOR = { surah: 60, verse: 30 }
+const loadMin = () => { const n = Number(localStorage.getItem(MIN_KEY)); return n >= 30 && n <= 100 ? n : 60 }
+const score100 = (o: SimOther) => Math.round(o.score * 100)
+
+// "2:48" · "البقرة 48" → a verse; anything else is searched as verse text
+function parseRef(q: string, surahs: Surah[]): V | null {
+  const t = normalizeArabic(q).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  const m = t.match(/^(?:سوره\s+)?(.+?)\s*(?:[:،,-]|\s)\s*(?:ايه\s*)?(\d+)$/)
+  if (!m) return null
+  const name = m[1].trim(), a = Number(m[2])
+  const su = /^\d+$/.test(name) ? surahs[Number(name) - 1] : surahs.find(x => normalizeArabic(x.name) === name || normalizeArabic(x.name) === `ال${name}`)
+  return su && a >= 1 && a <= su.versesCount ? { s: su.id, a } : null
+}
+
+// Pick a verse: by its words or reference, or by surah and number.
+function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; value: V | null; options: Option<number>[]; onPick: (v: V) => void }) {
+  const [q, setQ] = useState('')
+  const [hits, setHits] = useState<Hit[] | null>(null) // null = nothing searched
+  const [failed, setFailed] = useState(false)
+  const at = parseRef(q, surahs)
+  const isRef = !!at
+  useEffect(() => {
+    setHits(null); setFailed(false)
+    if (isRef || normalizeArabic(q).length < 3) return
+    const ctl = new AbortController()
+    const t = setTimeout(() => {
+      fetch(`/api/search?limit=20&q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal })
+        .then(r => (r.ok ? r.json() : { hits: [] })).then(r => setHits(r.hits ?? [])).catch(e => { if (e.name !== 'AbortError') setFailed(true) })
+    }, 300)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [q, isRef])
+  const pick = (v: V) => { setQ(''); onPick(v) }
+  const item = 'block w-full rounded-lg px-3 py-2 text-right transition hover:bg-accent-soft'
+  const label = (v: V) => <span className="text-xs text-muted"><span className="font-quran text-sm text-accent">{surahs[v.s - 1]?.name}</span> – آية {toArabicDigits(v.a)}</span>
+  const open = !!at || !!hits || failed
+  return (
+    <div className={`${card} mb-4 p-3`}>
+      <form onSubmit={e => { e.preventDefault(); const v = at ?? hits?.[0]; if (v) pick({ s: v.s, a: v.a }) }}>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="اكتب جزءًا من الآية، أو البقرة ٤٨، أو ٢:٤٨" aria-label="ابحث عن آية"
+          className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-base outline-none placeholder:text-sm placeholder:text-muted/70 focus:border-accent" />
+      </form>
+      {open && (
+        <div className="scroll-thin mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-1">
+          {at ? <button className={item} onClick={() => pick(at)}>{label(at)}</button>
+            : failed ? <p className="p-3 text-center text-sm text-muted">تعذّر البحث، حاول مجددًا.</p>
+            : hits?.length ? hits.map(x => (
+              <button key={`${x.s}:${x.a}`} className={item} onClick={() => pick({ s: x.s, a: x.a })}>
+                {label(x)}
+                <span className="line-clamp-2 block font-quran text-lg leading-[1.9]">{x.words.map((w, i) => <span key={i} className={x.segs?.some(g => g.w === i) ? 'text-accent' : ''}>{w} </span>)}</span>
+              </button>
+            )) : <p className="p-3 text-center text-sm text-muted">لا توجد آية بهذا النص.</p>}
+        </div>
+      )}
+      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted">
+        أو اختر
+        <Select className="w-40" wide value={value?.s ?? 1} onChange={s => onPick({ s, a: 1 })} options={options} />
+        آية <NumBox label="رقم الآية" value={value?.a ?? 1} max={surahs[(value?.s ?? 1) - 1]?.versesCount ?? 1} onChange={a => onPick({ s: value?.s ?? 1, a })} />
+      </div>
+    </div>
+  )
 }
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 
@@ -48,6 +116,11 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   const init = readHash()
   const [tab, setTab] = useState<Tab>(init.tab)
   const [surah, setSurah] = useState(init.s)
+  const [verse, setVerse] = useState<V | null>(init.verse)
+  const [min, setMinState] = useState(loadMin)
+  const setMin = (n: number) => { setMinState(n); try { localStorage.setItem(MIN_KEY, String(n)) } catch { /* blocked */ } }
+  const floor = tab === 'verse' ? FLOOR.verse : FLOOR.surah
+  const least = tab === 'top' ? 0 : Math.max(min, floor)
   const [res, setRes] = useState<SimResult | null>(null)
   const [err, setErr] = useState('')
   const [marks, setMarks] = useState<SimMark[]>(loadMarks)
@@ -61,7 +134,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     setMarks(next)
     try { localStorage.setItem(MARKS_KEY, JSON.stringify(next)) } catch { /* blocked */ }
   }
-  const goMark = (m: SimMark) => { setJump(vid(m.s, m.a)); if (tab !== 'surah' || surah !== m.s) { setTab('surah'); setSurah(m.s) } }
+  const goMark = (m: SimMark) => { if (min > FLOOR.surah) setMin(FLOOR.surah); setJump(vid(m.s, m.a)); if (tab !== 'surah' || surah !== m.s) { setTab('surah'); setSurah(m.s) } }
   useEffect(() => {
     if (!jump || !res) return
     const el = document.getElementById(jump)
@@ -71,14 +144,21 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     setJump('')
   }, [jump, res])
 
-  useEffect(() => { history.replaceState(null, '', tab === 'top' ? '#/similar?tab=top' : `#/similar?s=${surah}`) }, [tab, surah])
+  useEffect(() => { history.replaceState(null, '', tab === 'top' ? '#/similar?tab=top' : tab === 'surah' ? `#/similar?s=${surah}` : verse ? `#/similar?v=${verse.s}:${verse.a}` : '#/similar?tab=verse') }, [tab, surah, verse])
   useEffect(() => {
     const ctl = new AbortController()
     setRes(null); setErr('')
+    if (tab === 'verse') {
+      if (verse) fetch(`/api/similar-verse?s=${verse.s}&a=${verse.a}`, { signal: ctl.signal })
+        .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+        .then((g: SimGroup) => setRes({ groups: [g], bySurah: [], verses: 0, pairs: 0 }))
+        .catch(e => { if (e.name !== 'AbortError') setErr('تعذّر التحميل') })
+      return () => ctl.abort()
+    }
     fetch(tab === 'top' ? '/api/similar?top=150' : `/api/similar?scope=surah:${surah}`, { signal: ctl.signal })
       .then(r => r.json()).then(setRes).catch(e => { if (e.name !== 'AbortError') setErr('تعذّر التحميل') })
     return () => ctl.abort()
-  }, [tab, surah])
+  }, [tab, surah, verse])
 
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (v: SimVerse) => (
@@ -88,17 +168,22 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     </button>
   )
   const pct = (x: number) => `${toArabicDigits(Math.round(x * 100))}٪`
-  const groups = res?.groups ?? []
+  // only look-alikes at or above the chosen percentage, and only their differences marked on the verse
+  const groups = (res?.groups ?? []).map(g => {
+    const others = g.others.filter(o => score100(o) >= least)
+    const diff = others.every(o => o.vdiff) ? [...new Set(others.flatMap(o => o.vdiff!))] : g.verse.diff
+    return { verse: { ...g.verse, diff }, others }
+  }).filter(g => g.others.length || tab === 'verse')
   const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? `${toArabicDigits(res.bySurah[s.id])} آية` : toArabicDigits(s.id) }))
 
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
-      <div className="mx-auto max-w-4xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
+      <div className="mx-auto max-w-4xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className={`${card} mb-4 p-4 text-sm leading-relaxed text-ink/85`}>
           آيات متقاربة في ألفاظها، وهي من أكثر ما يُلتبس على الحافظ. الكلمات الملوّنة تمثّل <span className="sim-diff">مواضع الاختلاف</span> في الآية، و<span className="sim-diff-o">مقابلها</span> في الآية المشابهة.
-          {res && <span className="text-muted"> في القرآن الكريم {toArabicDigits(res.verses)} آية لها متشابهات ({toArabicDigits(res.pairs)} زوجًا).</span>}
+          {!!res?.verses && <span className="text-muted"> في القرآن الكريم {toArabicDigits(res.verses)} آية لها متشابهات ({toArabicDigits(res.pairs)} زوجًا).</span>}
         </div>
 
         {marks.length > 0 && (
@@ -119,15 +204,25 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <div className="flex rounded-xl border border-line bg-bg-2/60 p-0.5 text-sm">
             <button onClick={() => setTab('surah')} className={`rounded-lg px-3 py-1.5 ${tab === 'surah' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>حسب السورة</button>
+            <button onClick={() => setTab('verse')} className={`rounded-lg px-3 py-1.5 ${tab === 'verse' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>ابحث بآية</button>
             <button onClick={() => setTab('top')} className={`rounded-lg px-3 py-1.5 ${tab === 'top' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>الأشد تشابهًا</button>
           </div>
           {tab === 'surah' && <Select className="w-56" wide value={surah} onChange={setSurah} options={surahOpts} />}
           {tab === 'surah' && res && <span className="text-xs text-muted">{toArabicDigits(groups.length)} آية في سورة {name(surah)} لها متشابهات</span>}
         </div>
 
+        {tab === 'verse' && <VersePicker surahs={surahs} value={verse} options={surahOpts} onPick={setVerse} />}
+        {tab !== 'top' && (
+          <label className={`${card} mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm`}>
+            <span>نسبة التشابه: <b className="font-medium text-accent tabular-nums">{least === 100 ? 'المكررة بنصها فقط' : `${toArabicDigits(least)}٪ فأكثر`}</b></span>
+            <input type="range" min={floor} max={100} step={5} value={least} onChange={e => setMin(Number(e.target.value))} aria-label="أقل نسبة تشابه" className="page-range h-6 min-w-40 flex-1" />
+          </label>
+        )}
+
         {err && <div className={`${card} p-6 text-center text-sm text-muted`}>{err}</div>}
-        {!res && !err && <div className={`${card} p-6 text-center text-sm text-muted`}>جارٍ التحميل…</div>}
-        {res && groups.length === 0 && <div className={`${card} p-6 text-center text-sm text-muted`}>لا توجد آيات متشابهة في هذه السورة.</div>}
+        {tab === 'verse' && !verse && <div className={`${card} p-6 text-center text-sm text-muted`}>اختر آية لعرض الآيات المتشابهة معها ونسبة تشابه كل منها.</div>}
+        {!res && !err && (tab !== 'verse' || verse) && <div className={`${card} p-6 text-center text-sm text-muted`}>جارٍ التحميل…</div>}
+        {res && groups.length === 0 && <div className={`${card} p-6 text-center text-sm text-muted`}>{least > floor ? 'لا توجد آيات بهذه النسبة. قلّل نسبة التشابه لعرض المزيد.' : 'لا توجد آيات متشابهة في هذه السورة.'}</div>}
 
         <div className="space-y-4">
           {groups.map(g => (
@@ -145,6 +240,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
                 <Text v={g.verse} tone="main" />
               </div>
               <div className="space-y-3 border-t border-line bg-bg/40 p-4 pt-3">
+                {tab === 'verse' && <p className="text-xs text-muted">{g.others.length ? `عدد الآيات المتشابهة: ${toArabicDigits(g.others.length)}` : least > floor ? 'لا توجد آيات بهذه النسبة. قلّل نسبة التشابه لعرض المزيد.' : 'لا توجد آيات متشابهة مع هذه الآية.'}</p>}
                 {g.others.map(o => (
                   <div key={`${o.s}:${o.a}`}>
                     <div className="mb-1 flex flex-wrap items-center gap-2">

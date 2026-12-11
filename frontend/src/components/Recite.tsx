@@ -194,7 +194,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
+      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <header className="mb-4">
           <h1 className="text-xl font-semibold">تسميع الآيات</h1>

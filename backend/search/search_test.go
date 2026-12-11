@@ -492,3 +492,49 @@ func TestSimilar(t *testing.T) {
 		}
 	}
 }
+
+func TestSimilarTo(t *testing.T) {
+	find := func(s, a int) int {
+		for i, v := range ix.Verses {
+			if v.S == s && v.A == a {
+				return i
+			}
+		}
+		t.Fatalf("no verse %d:%d", s, a)
+		return -1
+	}
+	// 2:48 and 2:123 are the classic pair
+	g := ix.SimilarTo(find(2, 48))
+	if len(g.Others) == 0 || g.Others[0].S != 2 || g.Others[0].A != 123 {
+		t.Fatalf("2:48: want 2:123 first, got %+v", g.Others)
+	}
+	for i, o := range g.Others {
+		if o.Score < simToMin || i > 0 && o.Score > g.Others[i-1].Score {
+			t.Fatalf("2:48: bad score/order at %d", i)
+		}
+	}
+	// 55:13 is repeated word for word 30 more times
+	same := 0
+	for _, o := range ix.SimilarTo(find(55, 13)).Others {
+		if o.Same {
+			same++
+		}
+	}
+	if same != 30 {
+		t.Fatalf("55:13: want 30 repeats, got %d", same)
+	}
+	// every pair the ready-made lists hold is found here too, with the same score
+	for _, v := range ix.similar().verses[:200] {
+		got := map[[2]int]float64{}
+		all := ix.SimilarTo(v)
+		for _, o := range all.Others {
+			got[[2]int{o.S, o.A}] = o.Score
+		}
+		for _, l := range ix.similar().links[v] {
+			o := ix.Verses[l.V]
+			if sc, ok := got[[2]int{o.S, o.A}]; len(all.Others) < simToMax && (!ok || sc != l.Score) {
+				t.Fatalf("verse %d missing %d:%d", v, o.S, o.A)
+			}
+		}
+	}
+}

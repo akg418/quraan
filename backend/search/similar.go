@@ -141,7 +141,8 @@ type SimVerse struct {
 type SimOther struct {
 	SimVerse
 	Score float64 `json:"score"`
-	Same  bool    `json:"same"` // identical wording (a repeated verse)
+	Same  bool    `json:"same"`  // identical wording (a repeated verse)
+	VDiff []int   `json:"vdiff"` // words of the main verse that this one lacks
 }
 
 type SimGroup struct {
@@ -187,7 +188,7 @@ func (ix *Index) Similar(sc Scope, top int) *SimResult {
 			return all[i].l.Score > all[j].l.Score || all[i].l.Score == all[j].l.Score && all[i].a < all[j].a
 		})
 		for _, p := range all[:min(top, len(all))] {
-			r.Groups = append(r.Groups, SimGroup{Verse: ix.sv(p.a, p.l.Diff), Others: []SimOther{{SimVerse: ix.sv(p.l.V, p.l.ODiff), Score: p.l.Score}}})
+			r.Groups = append(r.Groups, SimGroup{Verse: ix.sv(p.a, p.l.Diff), Others: []SimOther{{SimVerse: ix.sv(p.l.V, p.l.ODiff), Score: p.l.Score, VDiff: p.l.Diff}}})
 		}
 		return r
 	}
@@ -197,7 +198,7 @@ func (ix *Index) Similar(sc Scope, top int) *SimResult {
 		}
 		g := SimGroup{Verse: ix.sv(v, nil)}
 		for _, l := range d.links[v] {
-			o := SimOther{SimVerse: ix.sv(l.V, l.ODiff), Score: l.Score, Same: len(l.Diff) == 0 && len(l.ODiff) == 0}
+			o := SimOther{SimVerse: ix.sv(l.V, l.ODiff), Score: l.Score, Same: len(l.Diff) == 0 && len(l.ODiff) == 0, VDiff: l.Diff}
 			o.SimVerse.Diff = l.ODiff
 			g.Others = append(g.Others, o)
 		}
@@ -215,4 +216,31 @@ func (ix *Index) Similar(sc Scope, top int) *SimResult {
 		r.Groups = append(r.Groups, g)
 	}
 	return r
+}
+
+const (
+	simToMin = 0.3 // SimilarTo reaches further down than the ready-made lists
+	simToMax = 100
+)
+
+// SimilarTo compares one verse with the whole Quran, best match first (for the search by verse).
+func (ix *Index) SimilarTo(v int) SimGroup {
+	words := ix.words["i+n"]
+	a := words[v]
+	g := SimGroup{Verse: ix.sv(v, nil), Others: []SimOther{}}
+	for o, b := range words {
+		n := len(a) + len(b)
+		if o == v || n == 0 || 2*float64(min(len(a), len(b)))/float64(n) < simToMin {
+			continue
+		}
+		inA, inB, l := lcsMarks(a, b)
+		score := 2 * float64(l) / float64(n)
+		if score < simToMin || l < 2 && score < 1 {
+			continue
+		}
+		g.Others = append(g.Others, SimOther{SimVerse: ix.sv(o, missing(inB)), Score: score, Same: score == 1, VDiff: missing(inA)})
+	}
+	sort.SliceStable(g.Others, func(i, j int) bool { return g.Others[i].Score > g.Others[j].Score })
+	g.Others = g.Others[:min(simToMax, len(g.Others))]
+	return g
 }

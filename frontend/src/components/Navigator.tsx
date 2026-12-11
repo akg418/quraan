@@ -117,7 +117,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const shownNotes = !nq ? notes : notes.filter(n => normalizeArabic(n.text).includes(nq) || normalizeArabic(surahs[n.s - 1]?.name ?? '').includes(nq))
 
   const tabBtn = (t: Tab, label: string, count?: number) => (
-    <button onClick={() => setTab(t)} className={`flex-1 shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === t ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+    <button onClick={() => setTab(t)} className={`flex-1 shrink-0 rounded-lg px-1.5 py-1.5 text-xs max-[479px]:basis-[30%] font-medium whitespace-nowrap transition ${tab === t ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
       {label}{count ? <span className="mr-1 text-[11px] tabular-nums opacity-70">({toArabicDigits(count)})</span> : null}
     </button>
   )
@@ -188,7 +188,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
         {/* Section switcher tabs */}
         <div className="px-4 pb-3">
-          <div className="scroll-none flex gap-0.5 overflow-x-auto rounded-xl border border-line bg-bg p-0.5">
+          <div className="flex flex-wrap gap-0.5 rounded-xl border border-line bg-bg p-0.5">
             {menu && tabBtn('menu', 'القائمة')}{menu && tabBtn('features', 'المميزات')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
