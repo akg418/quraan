@@ -9,6 +9,7 @@ import {
 import { RECITERS } from '../player'
 import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
+import { CheckIcon, CloseIcon } from './Icons'
 
 // The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
 // surah, hizb, juz or the whole Quran. Everything downloaded plays and shows without internet.
@@ -70,39 +71,39 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   if (!CAN_DOWNLOAD)
     return (
       <Shell theme={theme} onToggleTheme={onToggleTheme}>
-        <p className="rounded-2xl border border-line p-5 text-sm text-muted">التنزيل للاستخدام بدون إنترنت متاح في تطبيق أندرويد بس.</p>
+        <p className="rounded-2xl border border-line p-5 text-sm text-muted">التنزيل للعمل دون اتصال بالإنترنت متاح في تطبيق أندرويد فقط.</p>
       </Shell>
     )
 
   return (
     <Shell theme={theme} onToggleTheme={onToggleTheme}>
-      {usage && <p className="-mt-4 mb-5 text-xs text-muted">المساحة الفاضية على الموبايل: {size(usage.free)}</p>}
+      {usage && <p className="-mt-4 mb-5 text-xs text-muted">المساحة المتاحة على الجهاز: {size(usage.free)}</p>}
 
       {jobs.length > 0 && (
-        <Card title="بيتنزّل دلوقتي">
+        <Card title="قيد التنزيل الآن">
           <div className="space-y-3">
             {jobs.map(j => <JobRow key={j.key} j={j} />)}
           </div>
         </Card>
       )}
 
-      <Card title="المصاحف والتفاسير" note="خطوط المصاحف المطبوعة الثلاثة وكل التفاسير. المصحف بالخط الأميري وتفسير الميسّر وكل أدوات البحث شغالين من غير نت من الأول.">
+      <Card title="المصاحف والتفاسير" note="خطوط المصاحف المطبوعة الثلاثة وجميع التفاسير. المصحف بالخط الأميري وتفسير الميسّر وأدوات البحث تعمل دون اتصال منذ البداية.">
         <OfflineDownload bare />
       </Card>
 
-      <Card title="نطق الكلمات" note="الصوت اللي بتسمعه لما تدوس على أي كلمة في المصحف. كل كلمة ملف لوحدها، فالقرآن كله كبير (حوالي ٤٫٥ جيجا) — نزّل اللي بتقراه.">
+      <Card title="نطق الكلمات" note="الصوت الذي يُسمع عند النقر على أي كلمة في المصحف. لكل كلمة ملف مستقل، لذا فحجم القرآن كاملًا كبير (نحو ٤٫٥ جيجابايت)؛ نزّل ما تقرؤه فقط.">
         {words ? <ScopeDownload folder={WBW} base={WBW_BASE} label="نطق الكلمات" surahs={surahs} juz={juz} hizb={hizb} counts={counts}
           files={wbwFiles} estimate={wbwBytes}
           have={haveOf(WBW)} jobs={jobs} refresh={refresh} />
-          : <p className="text-xs text-muted">{wordsErr ? 'تعذّر تحميل قايمة الكلمات، افتح الصفحة تاني.' : 'لحظة…'}</p>}
+          : <p className="text-xs text-muted">{wordsErr ? 'تعذّر تحميل قائمة الكلمات، أعد فتح الصفحة مجددًا.' : 'يرجى الانتظار…'}</p>}
       </Card>
 
-      <Card title="التلاوة" note="آية آية بصوت القارئ اللي تختاره، لزرار «استماع». تقدر تنزّل لأكتر من قارئ.">
+      <Card title="التلاوة" note="آيةً بآية بصوت القارئ الذي تختاره لمشغّل الاستماع، مع إمكانية التنزيل لأكثر من قارئ.">
         {words && <ReciterDownload surahs={surahs} juz={juz} hizb={hizb} counts={counts} words={words} haveOf={haveOf} jobs={jobs} refresh={refresh} />}
       </Card>
 
       {folders.length > 0 && (
-        <Card title="المتنزّل على الموبايل">
+        <Card title="الملفات المنزّلة على الجهاز">
           <ul className="divide-y divide-line/60">
             {folders.map(([f, [n, b]]) => (
               <li key={f} className="flex items-center gap-3 py-2">
@@ -110,7 +111,7 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
                   <span className="block truncate text-sm">{reciterName(f)}</span>
                   <span className="block text-[11px] text-muted">{ar(n)} ملف · {size(b)}</span>
                 </span>
-                <button onClick={() => { if (confirm(`تمسح كل ملفات «${reciterName(f)}» من الموبايل؟`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
+                <button onClick={() => { if (confirm(`هل تريد حذف جميع ملفات «${reciterName(f)}» من الجهاز؟`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
                   className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-red-400/60 hover:text-red-400">حذف الكل</button>
               </li>
             ))}
@@ -124,11 +125,11 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
 function Shell({ theme, onToggleTheme, children }: { theme: 'dark' | 'light'; onToggleTheme: () => void; children: React.ReactNode }) {
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-2xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <header className="mb-6">
           <h1 className="text-2xl font-semibold">التنزيلات</h1>
-          <p className="mt-1.5 text-sm text-muted">نزّل اللي محتاجه مرة واحدة وهو معاك نت، وبعدها يشتغل من غير إنترنت. الأفضل على واي فاي، ولو التحميل وقف بيكمّل من مكانه. خلّي التطبيق مفتوح لحد ما يخلص.</p>
+          <p className="mt-1.5 text-sm text-muted">نزّل ما تحتاجه مرة واحدة أثناء الاتصال بالإنترنت، ليعمل بعد ذلك دون اتصال. يُفضّل استخدام شبكة Wi-Fi، وفي حال التوقّف يُستأنف التنزيل من موضعه. أبقِ التطبيق مفتوحًا حتى يكتمل التنزيل.</p>
         </header>
         {children}
       </div>
@@ -156,14 +157,14 @@ function Bar({ pct }: { pct: number }) {
 
 function JobRow({ j }: { j: AudioJob }) {
   const pct = j.total ? Math.floor((j.done / j.total) * 100) : 0
-  const state = j.state === 'queued' ? 'مستني دوره' : j.state === 'done' ? '✓ خلص' : j.state === 'error' ? (j.error === 'offline' ? 'النت فصل — دوس «تنزيل» تاني يكمّل' : 'شوية ملفات ما نزلتش — دوس «تنزيل» تاني') : `${ar(pct)}٪ · ${size(j.bytes)}`
+  const state = j.state === 'queued' ? 'في قائمة الانتظار' : j.state === 'done' ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon />اكتمل</span> : j.state === 'error' ? (j.error === 'offline' ? 'انقطع الاتصال — اضغط «تنزيل» مجددًا للاستئناف' : 'تعذّر تنزيل بعض الملفات — اضغط «تنزيل» مجددًا') : `${ar(pct)}٪ · ${size(j.bytes)}`
   return (
     <div>
       <div className="mb-1 flex items-center gap-2 text-sm">
         <span className="min-w-0 flex-1 truncate">{j.title}</span>
         {j.state === 'running' || j.state === 'queued'
           ? <button onClick={() => audioBridge!.cancel(j.key)} className="text-xs text-muted hover:text-ink">إيقاف</button>
-          : <button onClick={() => audioBridge!.clear(j.key)} className="text-xs text-muted hover:text-ink" aria-label="إخفاء">✕</button>}
+          : <button onClick={() => audioBridge!.clear(j.key)} className="grid size-6 place-items-center rounded-full text-muted hover:text-ink" aria-label="إخفاء"><CloseIcon /></button>}
       </div>
       <Bar pct={j.state === 'done' ? 100 : pct} />
       <div className={`mt-1 text-[11px] ${j.state === 'error' ? 'text-red-400' : 'text-muted'}`}>{state}</div>
@@ -223,7 +224,7 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
 
   const download = () => audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
   const remove = () => {
-    if (!confirm(`تمسح «${label} — ${scopeName}» من الموبايل؟`)) return
+    if (!confirm(`هل تريد حذف «${label} — ${scopeName}» من الجهاز؟`)) return
     audioBridge?.remove(folder, JSON.stringify(present))
     refresh(folder)
   }
@@ -242,18 +243,18 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
         </select>
       )}
       <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
-        <span>{full ? '✓ متنزّل كله ويشتغل من غير نت' : present.length ? `متنزّل ${ar(pct)}٪` : 'مش متنزّل'}</span>
+        <span>{full ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon />منزّل بالكامل ويعمل دون إنترنت</span> : present.length ? `تم تنزيل ${ar(pct)}٪` : 'غير منزّل'}</span>
         <span>{ar(list.length)} ملف</span>
       </div>
       <Bar pct={pct} />
       <div className="mt-3 flex gap-2">
         {job ? (
           <button onClick={() => audioBridge?.cancel(key)} className="flex-1 rounded-xl border border-line py-2 text-sm text-muted hover:text-ink">
-            {job.state === 'queued' ? 'مستني دوره — إلغاء' : `بيتنزّل ${ar(job.total ? Math.floor((job.done / job.total) * 100) : 0)}٪ — إيقاف`}
+            {job.state === 'queued' ? 'في قائمة الانتظار — إلغاء' : `جارٍ التنزيل ${ar(job.total ? Math.floor((job.done / job.total) * 100) : 0)}٪ — إيقاف`}
           </button>
         ) : !full && (
           <button onClick={download} disabled={!list.length} className="flex-1 rounded-xl border border-accent bg-accent-soft py-2 text-sm text-accent disabled:opacity-40">
-            {present.length ? 'كمّل التنزيل' : 'تنزيل'} <span className="text-[11px] opacity-80">(حوالي {size(est)})</span>
+            {present.length ? 'استئناف التنزيل' : 'تنزيل'} <span className="text-[11px] opacity-80">(نحو {size(est)})</span>
           </button>
         )}
         {present.length > 0 && !job && (

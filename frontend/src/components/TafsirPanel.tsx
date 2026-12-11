@@ -74,9 +74,10 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
 
   return (
     <div className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
-      <div className="fade-in absolute inset-0 bg-black/30" onClick={closeTafsir} />
-      <aside role="dialog" aria-label="التفسير" style={{ width: phone ? '94vw' : clampW(t.width) }}
-        className="tafsir-panel absolute inset-y-0 left-0 flex flex-col border-r border-line bg-bg-2/97 shadow-2xl backdrop-blur">
+      <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={closeTafsir} />
+      <aside role="dialog" aria-label="التفسير" style={phone ? undefined : { width: clampW(t.width) }}
+        className={`tafsir-panel absolute flex flex-col bg-bg-2/98 shadow-2xl backdrop-blur ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
+        {phone && <div className="mx-auto mt-2.5 mb-0.5 h-1 w-10 shrink-0 rounded-full bg-line/90" aria-hidden="true" />}
         {/* drag the edge to widen or narrow the panel (within limits); double-click resets */}
         {!phone && (
           <div role="separator" aria-orientation="vertical" aria-label="تغيير عرض لوحة التفسير" title="اسحب لتكبير أو تصغير اللوحة"
@@ -156,7 +157,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
                       </div>
                     ))}
                   </div>
-                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'مفيش كلمات مشروحة في الآية دي في الكتاب ده. جرّب كتاب تاني.' : 'جارٍ التحميل…'}</p>}
+                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'لا توجد كلمات مشروحة لهذه الآية في هذا الكتاب. جرّب كتابًا آخر.' : 'جارٍ التحميل…'}</p>}
               </section>
             )
           })()}
@@ -174,7 +175,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
             {err ? <p className="text-sm text-muted">{err}</p>
               : !tafsir ? <div className="space-y-2 pt-1">{[90, 100, 75, 95].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
               : tafsir.html.trim() ? <div className="tafsir-text text-[15px] leading-loose text-ink/90" dangerouslySetInnerHTML={{ __html: tafsir.html }} />
-              : <p className="text-sm text-muted">تفسير الآية دي جاي مع الآيات اللي قبلها في الكتاب ده. جرّب الآية السابقة أو تفسير تاني.</p>}
+              : <p className="text-sm text-muted">تفسير هذه الآية مدمج مع الآيات السابقة لها في هذا الكتاب. جرّب الآية السابقة أو تفسيرًا آخر.</p>}
           </section>
 
           {groups.size > 0 && (

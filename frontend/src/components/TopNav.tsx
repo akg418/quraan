@@ -14,7 +14,7 @@ export const NAV: { hash: string; label: string; short?: string; d: string; feat
 ]
 // the downloads page exists only in the Android app (the app's QuraanAudio bridge)
 if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14', feature: 'downloads' })
-const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
+const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' || h.startsWith('#/home') ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const [active, setActive] = useState(() => activeOf(location.hash))
@@ -26,7 +26,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
   return (
-    <nav className="sticky top-0 z-30 -mx-4 mb-5 px-2 pt-2 sm:-mx-8 sm:px-5 sm:pt-3" aria-label="أقسام الموقع">
+    <nav className="sticky top-0 z-30 -mx-4 mb-5 bg-linear-to-b from-bg from-65% to-transparent px-2 pt-2 pb-1 sm:-mx-8 sm:px-5 sm:pt-3" aria-label="أقسام الموقع">
       {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge. Its parts size to
           the bar's own width (container queries), since pages differ in width */}
       <div className="topnav @container rounded-[22px] border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
@@ -35,7 +35,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
           <span className="grid size-9 place-items-center rounded-full bg-linear-to-b from-accent/25 to-accent/5 font-quran text-lg text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]">ق</span>
           <span className="@max-3xl:hidden">قرآني</span>
         </a>
-        <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto @max-2xl:hidden">
+        <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto px-1.5 scroll-px-2 @max-2xl:hidden">
           {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
         {/* Android app download (hidden inside the app itself) */}
@@ -53,7 +53,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         </button>
       </div>
       {/* phones: the sections as a swipeable row under the brand */}
-      <div className="scroll-none -mx-2.5 flex gap-1 overflow-x-auto px-2.5 pb-2 @2xl:hidden">
+      <div className="scroll-none flex gap-1.5 overflow-x-auto px-1 pb-2.5 scroll-px-2 after:block after:w-2 after:shrink-0 @2xl:hidden">
         {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
       </div>
       </div>

@@ -141,9 +141,9 @@ body {
   line-height: 1;
 }
 .q-line.centered { justify-content: center; gap: 0.32em; }
-.q-word { transition: color .15s; }
+.q-word { transition: color .28s ease, text-shadow .28s ease; }
 .q-word:hover { color: var(--accent); }
-.q-hl { color: var(--accent); text-shadow: 0 0 0.4em color-mix(in srgb, var(--accent) 45%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
+.q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 .spine-right::after, .spine-left::after {
   content: ""; position: absolute; top: 0; bottom: 0; width: 7%; pointer-events: none;
@@ -242,7 +242,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* quick-navigation panel slides in from the right */
 .nav-panel { animation: nav-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .nav-panel { animation: none; } }
+.sheet-up { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-panel, .sheet-up { animation: none; } }
 
 /* find-in-mushaf matches: all of them tinted, the selected one glowing */
 .q-word.q-find { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 0.35em; }
@@ -267,7 +269,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 @keyframes sim-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
 /* verse being recited by the player */
-.q-word.q-recite { color: var(--accent); text-shadow: 0 0 0.4em color-mix(in srgb, var(--accent) 45%, transparent); }
+.q-word.q-recite { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
 
 /* scroll mode: title over passing pages, readable without a box */
 .title-halo > * { text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 22px var(--bg); }

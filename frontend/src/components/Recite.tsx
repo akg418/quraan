@@ -5,6 +5,7 @@ import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 // Recitation drill («أكمل الآية»): the user builds a scope out of segments — each one a run of juz, a run of
 // hizb, or an ayah range in one surah — then starts from a random verse or from a verse they pick. We show a
@@ -162,7 +163,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const step = useCallback((dir: 1 | -1) => {
     if (!cur) return
     const g = stepIn(pool, cur.gi, dir)
-    if (g == null) { setNote(dir > 0 ? 'دي آخر آية في النطاق اللي اخترته' : 'دي أول آية في النطاق اللي اخترته'); return }
+    if (g == null) { setNote(dir > 0 ? 'هذه آخر آية في النطاق المحدّد' : 'هذه أول آية في النطاق المحدّد'); return }
     show(g)
   }, [cur, pool, show])
   const atStart = !cur || stepIn(pool, cur.gi, -1) == null
@@ -193,17 +194,17 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-16">
+      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <header className="mb-4">
           <h1 className="text-xl font-semibold">تسميع الآيات</h1>
-          <p className="mt-1 text-sm text-muted">تظهرلك آية، وانت تسمّع اللي بعدها، وبعدين تكشفها.</p>
+          <p className="mt-1 text-sm text-muted">تُعرض لك آية لتسمّع الآية التي تليها، ثم تكشفها للتحقّق.</p>
         </header>
 
         {/* scope: segments of juz / hizb / surah ranges */}
         <section className={`${card} mb-4`}>
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="font-medium">هتسمّع في إيه؟</h2>
+            <h2 className="font-medium">نطاق التسميع</h2>
             <span className="text-[11px] text-muted">{toArabicDigits(poolSize)} آية</span>
           </header>
           <div className="divide-y divide-line/70">
@@ -216,22 +217,22 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                   <Select className="w-44" wide value={g.s} onChange={s => setSeg(i, { kind: 'surah', s, from: 1, to: count(s) })} options={surahOpts} />
                   <span className="text-muted">من آية</span>
                   <NumBox label="من آية" value={g.from} max={count(g.s)} onChange={from => setSeg(i, { ...g, from })} />
-                  <span className="text-muted">لآية</span>
-                  <NumBox label="لآية" value={g.to} max={count(g.s)} onChange={to => setSeg(i, { ...g, to })} />
-                  {(g.from !== 1 || g.to !== count(g.s)) && <button onClick={() => setSeg(i, { ...g, from: 1, to: count(g.s) })} className="text-xs text-muted hover:text-accent">السورة كلها</button>}
+                  <span className="text-muted">إلى آية</span>
+                  <NumBox label="إلى آية" value={g.to} max={count(g.s)} onChange={to => setSeg(i, { ...g, to })} />
+                  {(g.from !== 1 || g.to !== count(g.s)) && <button onClick={() => setSeg(i, { ...g, from: 1, to: count(g.s) })} className="text-xs text-muted hover:text-accent">السورة كاملة</button>}
                 </> : <>
                   <span className="text-muted">من</span>
                   <Select className="w-36" wide value={g.from} onChange={from => setSeg(i, { ...g, from, to: Math.max(from, g.to) })} options={g.kind === 'juz' ? juzOpts : hizbOpts} />
                   <span className="text-muted">إلى</span>
                   <Select className="w-36" wide value={g.to} onChange={to => setSeg(i, { ...g, to, from: Math.min(to, g.from) })} options={g.kind === 'juz' ? juzOpts : hizbOpts} />
                 </>}
-                {cfg.segs.length > 1 && <button onClick={() => update(cfg.segs.filter((_, j) => j !== i))} className="mr-auto px-2 text-muted hover:text-[#e0626f]" aria-label="شيل النطاق">✕</button>}
+                {cfg.segs.length > 1 && <button onClick={() => update(cfg.segs.filter((_, j) => j !== i))} className="mr-auto grid size-7 place-items-center rounded-full text-muted hover:text-[#e0626f]" aria-label="إزالة النطاق"><CloseIcon /></button>}
               </div>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3.5">
             <button onClick={() => update([...cfg.segs, { kind: 'surah', s: 1, from: 1, to: count(1) }])}
-              className="rounded-lg border border-dashed border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent/50 hover:text-accent">+ نطاق كمان</button>
+              className="rounded-lg border border-dashed border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent/50 hover:text-accent">+ إضافة نطاق</button>
             <span className="mr-auto" />
             <button onClick={() => setPicking(p => !p)} disabled={!poolSize}
               className={`rounded-xl border px-4 py-2 text-sm transition disabled:opacity-40 ${picking ? 'border-accent bg-accent-soft text-accent' : 'border-line hover:border-accent/50'}`}>ابدأ من آية معيّنة</button>
@@ -244,10 +245,10 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         {/* the drill */}
         <section className={`${card} mb-4 p-5`}>
           {note && <p className="mb-3 text-xs text-[#e3a948]">{note}</p>}
-          {!cur ? <p className="text-sm text-muted">{poolSize ? 'اختار النطاق، ودوس «ابدأ».' : 'اختار نطاق فيه آيات.'}</p> : (
+          {!cur ? <p className="text-sm text-muted">{poolSize ? 'اختر النطاق ثم اضغط «ابدأ».' : 'اختر نطاقًا يحتوي على آيات.'}</p> : (
             <>
               <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
-                <span>سورة {sname(cur.verse.s)} – آية {toArabicDigits(cur.verse.a)} · إيه اللي بعدها؟</span>
+                <span>سورة {sname(cur.verse.s)} – آية {toArabicDigits(cur.verse.a)} · ما الآية التي تليها؟</span>
                 <button onClick={() => onOpenVerse(cur.verse.s, cur.verse.a, cur.verse.p)} className="shrink-0 hover:text-accent">في المصحف</button>
               </div>
               <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.1]">{verseText(cur.verse)}</p>
@@ -255,7 +256,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
               <div className="relative mt-3 rounded-xl border border-dashed border-line p-4">
                 {cur.next.s !== cur.verse.s && <p className={`mb-1 text-xs text-muted ${shown ? '' : 'invisible'}`}>بداية سورة {sname(cur.next.s)}</p>}
                 <p className={`font-quran text-2xl leading-[2.1] ${shown ? 'fade-in' : 'invisible'}`} aria-hidden={!shown}>{verseText(cur.next)}</p>
-                {!shown && <button autoFocus onClick={() => setShown(true)} className="absolute inset-0 grid place-items-center rounded-xl text-sm text-muted transition hover:bg-accent-soft/40 hover:text-accent">سمّع الآية اللي بعدها، وبعدين دوس هنا تكشفها</button>}
+                {!shown && <button autoFocus onClick={() => setShown(true)} className="absolute inset-0 grid place-items-center rounded-xl text-sm text-muted transition hover:bg-accent-soft/40 hover:text-accent">سمّع الآية التالية، ثم اضغط هنا لكشفها</button>}
               </div>
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <button onClick={() => step(-1)} disabled={atStart} className="flex items-center justify-center gap-1.5 rounded-xl border border-line py-2.5 text-sm transition hover:border-accent/50 hover:text-accent disabled:opacity-35">
@@ -276,7 +277,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         {hist.length > 0 && (
           <details className={`${card} group`}>
             <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3.5 select-none [&::-webkit-details-marker]:hidden">
-              <span className="font-medium">آخر الآيات اللي سمّعتها <span className="text-xs font-normal text-muted">({toArabicDigits(hist.length)})</span></span>
+              <span className="font-medium">آخر الآيات التي سمّعتها <span className="text-xs font-normal text-muted">({toArabicDigits(hist.length)})</span></span>
               <svg viewBox="0 0 24 24" className="size-4 text-muted transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 9l6 6 6-6" /></svg>
             </summary>
             <div className="divide-y divide-line/70 border-t border-line">
@@ -287,7 +288,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                   <span className="text-[11px] text-muted">ص {toArabicDigits(h.p)}</span>
                 </button>
               ))}
-              <div className="px-5 py-2 text-left"><button onClick={() => setHist([])} className="text-[11px] text-muted hover:text-[#e0626f]">امسح السجل</button></div>
+              <div className="px-5 py-2 text-left"><button onClick={() => setHist([])} className="text-[11px] text-muted hover:text-[#e0626f]">مسح السجل</button></div>
             </div>
           </details>
         )}

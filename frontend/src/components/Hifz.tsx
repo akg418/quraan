@@ -4,6 +4,7 @@ import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -41,7 +42,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-4 pb-16">
+      <div className="mx-auto max-w-5xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -75,7 +76,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
             </div>
           ) : (
             <p className="px-5 py-5 text-sm leading-relaxed text-muted">
-              {cards.length ? 'مفيش مراجعة مستحقة النهارده. ما شاء الله!' : <>لسه ما بدأتش. افتح أي صفحة في المصحف، ودوس على زرار <b className="text-accent">اختبار الحفظ</b> فوق، وسمّع الصفحة، وقيّمها. هنا هيظهرلك إمتى تراجعها تاني.</>}
+              {cards.length ? 'لا توجد مراجعات مستحقة اليوم. بارك الله فيك!' : <>لم تبدأ بعد. افتح أي صفحة في المصحف، واضغط زر <b className="text-accent">اختبار الحفظ</b> في الأعلى، ثم قيّم الصفحة ليظهر موعد مراجعتها هنا.</>}
             </p>
           )}
         </section>
@@ -126,22 +127,22 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                   <span className={`rounded-full px-2 py-0.5 text-[10px] ${m.kind === 'mistake' ? 'bg-[#e0626f]/15 text-[#e0626f]' : 'bg-[#e3a948]/15 text-[#e3a948]'}`}>{m.kind === 'mistake' ? 'خطأ' : 'تردد'}</span>
                   <button onClick={() => onOpenVerse(m.s, m.a, m.page)} className="text-xs text-muted hover:text-accent">سورة {surahs[m.s - 1]?.name} – آية {toArabicDigits(m.a)} · ص {toArabicDigits(m.page)}</button>
                   <span className="mr-auto flex items-center gap-3 text-xs">
-                    <a href={`#/similar?s=${m.s}`} className="text-muted hover:text-accent" title="ممكن يكون الخطأ من آية شبيهة">متشابهات السورة</a>
-                    <button onClick={() => onOpenPage(m.page, true)} className="text-accent hover:underline">سمّع الصفحة</button>
-                    <button onClick={() => clearMark(k)} className="text-muted hover:text-ink" title="شيل العلامة">✕</button>
+                    <a href={`#/similar?s=${m.s}`} className="text-muted hover:text-accent" title="قد يكون الخطأ بسبب آية مشابهة">متشابهات السورة</a>
+                    <button onClick={() => onOpenPage(m.page, true)} className="text-accent hover:underline">تسميع الصفحة</button>
+                    <button onClick={() => clearMark(k)} className="grid size-6 place-items-center rounded-full text-muted hover:text-ink" title="إزالة العلامة" aria-label="إزالة العلامة"><CloseIcon /></button>
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <p className="px-5 py-5 text-sm text-muted">مفيش علامات. وانت بتسمّع، دوس على الكلمة اللي غلطت فيها مرة تتعلّم <span className="text-[#e0626f]">خطأ</span>، ومرتين تتعلّم <span className="text-[#e3a948]">تردد</span>.</p>
+            <p className="px-5 py-5 text-sm text-muted">لا توجد علامات مسجّلة. أثناء التسميع، اضغط على الكلمة التي أخطأت فيها مرة لتحديدها كـ<span className="text-[#e0626f]">خطأ</span>، ومرتين لتحديدها كـ<span className="text-[#e3a948]">تردد</span>.</p>
           )}
         </section>
 
         {cards.length > 0 && (
           <p className="mt-4 text-center text-[11px] text-muted">
-            التقدّم محفوظ في المتصفح ده بس. لتصفير صفحة: افتحها من الخريطة، أو
-            <button className="mx-1 text-accent hover:underline" onClick={() => { if (confirm('تمسح جدول المراجعة لكل الصفحات؟')) cards.forEach(c => forgetPage(c.page)) }}>امسح الجدول كله</button>.
+            التقدّم محفوظ في هذا المتصفح فقط. لتصفير صفحة: افتحها من الخريطة، أو
+            <button className="mx-1 text-accent hover:underline" onClick={() => { if (confirm('هل تريد مسح جدول المراجعة لجميع الصفحات؟')) cards.forEach(c => forgetPage(c.page)) }}>مسح الجدول بالكامل</button>.
           </p>
         )}
         <Credit />

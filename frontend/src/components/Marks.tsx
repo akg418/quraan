@@ -3,6 +3,7 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { Fasil } from '../marks'
 import { COLORS, addColor, deleteFasil, editFasil, removeColor, reorderFasil, resetPalette, setHighlight, useMarks } from '../marks'
+import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
 
 // when a mark was last moved: the time today, the weekday this week, the date before that
 export function when(at: number) {
@@ -60,7 +61,7 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
   if (!fawasil.length)
     return (
       <div className="p-6 text-center text-sm leading-relaxed text-muted">
-        مفيش فواصل لسه.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختار <b className="text-accent">فاصل جديد</b>: سمّيه (ورد، ختمة، مراجعة…) واختار لونه، وانقله كل ما تقرأ. تقدر تعمل عدد غير محدود.
+        لا توجد فواصل بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختر <b className="text-accent">فاصل جديد</b>؛ سمّه (ورد، ختمة، مراجعة…) واختر لونه، وانقله مع تقدّمك في القراءة بعدد غير محدود.
       </div>
     )
   const icon = 'grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink disabled:opacity-25'
@@ -88,8 +89,8 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
                 </button>
               )}
               {edit && <>
-                <button className={icon} disabled={i === 0} onClick={() => reorderFasil(f.id, -1)} aria-label="لفوق">▲</button>
-                <button className={icon} disabled={i === fawasil.length - 1} onClick={() => reorderFasil(f.id, 1)} aria-label="لتحت">▼</button>
+                <button className={icon} disabled={i === 0} onClick={() => reorderFasil(f.id, -1)} aria-label="نقل للأعلى"><ChevronUpIcon className="size-4" /></button>
+                <button className={icon} disabled={i === fawasil.length - 1} onClick={() => reorderFasil(f.id, 1)} aria-label="نقل للأسفل"><ChevronDownIcon className="size-4" /></button>
                 <button className={`${icon} hover:text-[#e5484d]`} onClick={() => { if (confirm(`حذف الفاصل «${f.name}»؟`)) deleteFasil(f.id) }} aria-label="حذف">
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                 </button>
@@ -143,7 +144,7 @@ export function HighlightList({ surahs, onGo, only: given }: { surahs: Surah[]; 
           ))}
         </div>
       ) : (
-        <p className="p-6 text-center text-sm leading-relaxed text-muted">مفيش آيات مميزة لسه.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختار لون من «التمييز». تقدر تلوّن آيات كتير بنفس اللون أو بألوان مختلفة.</p>
+        <p className="p-6 text-center text-sm leading-relaxed text-muted">لا توجد آيات مميزة بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختر لونًا من «التمييز» لتلوين الآيات باللون نفسه أو بألوان مختلفة.</p>
       )}
 
       <div className="mt-4 rounded-2xl border border-line p-3">
@@ -154,8 +155,8 @@ export function HighlightList({ surahs, onGo, only: given }: { surahs: Surah[]; 
         {editPalette ? (
           <div className="flex flex-wrap gap-2">
             {palette.map(c => (
-              <button key={c} onClick={() => removeColor(c)} title="شيل اللون" className="relative size-8 rounded-full" style={{ background: c }}>
-                <span className="absolute -top-1 -left-1 grid size-4 place-items-center rounded-full bg-bg-2 text-[10px] text-ink shadow">✕</span>
+              <button key={c} onClick={() => removeColor(c)} title="إزالة اللون" className="relative size-8 rounded-full" style={{ background: c }}>
+                <span className="absolute -top-1 -left-1 grid size-4 place-items-center rounded-full bg-bg-2 text-ink shadow"><CloseIcon className="size-2.5" /></span>
               </button>
             ))}
             <label className="relative grid size-8 cursor-pointer place-items-center rounded-full border-2 border-dashed border-line text-muted hover:border-accent">+
@@ -195,7 +196,7 @@ export function AllMarks({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, 
         </div>
       )}
       <h3 className={h}>الفواصل</h3>
-      {fawasil.length && !shownF.length ? <p className="px-3 text-xs text-muted">مفيش فواصل باللون ده.</p>
+      {fawasil.length && !shownF.length ? <p className="px-3 text-xs text-muted">لا توجد فواصل بهذا اللون.</p>
         : <FawasilList surahs={surahs} fawasil={shownF} onGo={f => onGo(f.s, f.a, f.page)} />}
       <h3 className={h}>الآيات المميزة بالألوان</h3>
       <HighlightList surahs={surahs} onGo={onGo} only={only} />

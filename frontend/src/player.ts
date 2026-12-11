@@ -114,7 +114,7 @@ async function fetchVerse(v: VRef): Promise<ArrayBuffer> {
     try { return await fetchSoon(url(v), 6000) } catch (e) { if (!MIRROR) throw e; primaryDownUntil = Date.now() + 5 * 60_000 }
   }
   const b = await fetchSoon(`${MIRROR}/${MIRRORED}/${file(v)}`, 15000)
-  if (st.reciter !== MIRRORED) set({ error: 'السيرفر مش بيرد، متاح حالياً صوت الدوسري بس' })
+  if (st.reciter !== MIRRORED) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
   return b
 }
 function clip(v: VRef): Promise<Clip> {
@@ -186,7 +186,7 @@ function start(v: VRef) {
     .catch(e => {
       if (g !== gen) return
       const net = isNetError(e)
-      set({ playing: false, loading: false, error: net ? 'مفيش إنترنت' : 'الملف ده مش متاح للقارئ ده' })
+      set({ playing: false, loading: false, error: net ? 'لا يوجد اتصال بالإنترنت' : 'هذا الملف غير متاح لهذا القارئ' })
       if (net) showOffline('recite')
     })
     .finally(() => { if (g === gen) pending = false })
@@ -295,7 +295,7 @@ const JUZ_NAMES: Record<string, number> = { 'عم': 30, 'تبارك': 29, 'قد 
 
 export type Parsed = { from: VRef; to: VRef; reciter?: string; repeat?: number; loop?: boolean } | { error: string }
 export function parseCommand(text: string): Parsed {
-  if (!surahs.length) return { error: 'لسه بنحمّل أسماء السور، جرّب كمان ثانية' }
+  if (!surahs.length) return { error: 'جارٍ تحميل أسماء السور، يرجى المحاولة بعد قليل' }
   let t = ' ' + numberWords(fold(text).replace(/[،,.؟?!()«»"'']/g, ' ').replace(/\s+/g, ' ').trim()) + ' '
   t = t.replace(/ (ال)?سور[ةهت]? /g, ' سوره ').replace(/ surah? | sura | soorah? /g, ' سوره ').replace(/ رقم | no\.? | number /g, ' ')
   t = t.replace(/(\d+)\s*[:：]\s*(\d+)/g, ' سوره $1 $2 ') // 2:255
@@ -372,11 +372,11 @@ export function parseCommand(text: string): Parsed {
   const ments = toks.map((x, i) => ({ x, i })).filter(o => o.x.k === 'surah') as { x: { s: number }; i: number }[]
   if (!ments.length && juz) {
     const d = juzList[juz - 1]
-    if (!d) return { error: 'لسه بنحمّل الأجزاء، جرّب تاني' }
+    if (!d) return { error: 'جارٍ تحميل الأجزاء، يرجى المحاولة مجددًا' }
     return finish({ from: d.first, to: d.last })
   }
   if (!ments.length && reciter) return finish({ from: st.cur ?? st.from, to: st.to }) // just a voice: keep the current range
-  if (!ments.length) return { error: 'ما لقيتش اسم سورة. أمثلة: «الدوسري البقرة من ١ لـ ٥» · «٢:٢٥٥» · «جزء عم بصوت المنشاوي» · «آخر ١٠ آيات من الكهف» · «الملك كرر ٣ مرات»' }
+  if (!ments.length) return { error: 'لم يُعثر على اسم سورة. أمثلة: «الدوسري البقرة من ١ إلى ٥» · «٢:٢٥٥» · «جزء عم بصوت المنشاوي» · «آخر ١٠ آيات من الكهف» · «الملك كرر ٣ مرات»' }
 
   const numsAfter = (i: number, until: number) => toks.slice(i + 1, until).filter(x => x.k === 'num').map(x => (x as { n: number }).n)
   const fix = (s: number, a: number) => (a === END ? count(s) : a)

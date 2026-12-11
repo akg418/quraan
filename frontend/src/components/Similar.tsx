@@ -4,6 +4,7 @@ import { toArabicDigits } from '../api'
 import Select from './Select'
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { CloseIcon } from './Icons'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean }
@@ -92,12 +93,12 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
 
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
-      <div className="mx-auto max-w-4xl px-4 pb-16">
+      <div className="mx-auto max-w-4xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))]">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className={`${card} mb-4 p-4 text-sm leading-relaxed text-ink/85`}>
-          آيات ألفاظها متقاربة جدًا، وده من أكتر الحاجات اللي بتلخبط الحافظ. الكلمات الملوّنة هي <span className="sim-diff">مواضع الاختلاف</span> في الآية، و<span className="sim-diff-o">المقابل ليها</span> في الآية الشبيهة.
-          {res && <span className="text-muted"> في القرآن كله {toArabicDigits(res.verses)} آية ليها متشابهات ({toArabicDigits(res.pairs)} زوج).</span>}
+          آيات متقاربة في ألفاظها، وهي من أكثر ما يُلتبس على الحافظ. الكلمات الملوّنة تمثّل <span className="sim-diff">مواضع الاختلاف</span> في الآية، و<span className="sim-diff-o">مقابلها</span> في الآية المشابهة.
+          {res && <span className="text-muted"> في القرآن الكريم {toArabicDigits(res.verses)} آية لها متشابهات ({toArabicDigits(res.pairs)} زوجًا).</span>}
         </div>
 
         {marks.length > 0 && (
@@ -109,7 +110,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
             {marks.map(m => (
               <span key={`${m.s}:${m.a}`} className="flex items-center rounded-full border border-accent/40 bg-accent-soft text-xs">
                 <button onClick={() => goMark(m)} className="py-1 pr-3 pl-1.5 text-accent hover:underline"><span className="font-quran text-sm">{name(m.s)}</span> {toArabicDigits(m.a)}</button>
-                <button onClick={() => toggleMark(m)} className="pl-2.5 pr-1 text-muted hover:text-ink" aria-label="شيل العلامة">✕</button>
+                <button onClick={() => toggleMark(m)} className="grid size-6 place-items-center rounded-full pl-1 text-muted hover:text-ink" aria-label="إزالة العلامة"><CloseIcon className="size-3" /></button>
               </span>
             ))}
           </div>
@@ -121,12 +122,12 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
             <button onClick={() => setTab('top')} className={`rounded-lg px-3 py-1.5 ${tab === 'top' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>الأشد تشابهًا</button>
           </div>
           {tab === 'surah' && <Select className="w-56" wide value={surah} onChange={setSurah} options={surahOpts} />}
-          {tab === 'surah' && res && <span className="text-xs text-muted">{toArabicDigits(groups.length)} آية في سورة {name(surah)} ليها متشابهات</span>}
+          {tab === 'surah' && res && <span className="text-xs text-muted">{toArabicDigits(groups.length)} آية في سورة {name(surah)} لها متشابهات</span>}
         </div>
 
         {err && <div className={`${card} p-6 text-center text-sm text-muted`}>{err}</div>}
         {!res && !err && <div className={`${card} p-6 text-center text-sm text-muted`}>جارٍ التحميل…</div>}
-        {res && groups.length === 0 && <div className={`${card} p-6 text-center text-sm text-muted`}>مفيش آيات متشابهة في السورة دي.</div>}
+        {res && groups.length === 0 && <div className={`${card} p-6 text-center text-sm text-muted`}>لا توجد آيات متشابهة في هذه السورة.</div>}
 
         <div className="space-y-4">
           {groups.map(g => (
@@ -135,10 +136,10 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
               <div className="p-4 pb-3">
                 <div className="mb-1.5 flex items-start justify-between gap-2">
                   {ref(g.verse)}
-                  <button onClick={() => toggleMark(g.verse)} title={isMarked(g.verse) ? 'شيل العلامة' : 'علامة: وقفت هنا'} aria-pressed={isMarked(g.verse)}
+                  <button onClick={() => toggleMark(g.verse)} title={isMarked(g.verse) ? 'إزالة العلامة' : 'علامة: توقّفت هنا'} aria-pressed={isMarked(g.verse)}
                     className={`flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[11px] transition ${isMarked(g.verse) ? 'text-accent' : 'text-muted hover:text-ink'}`}>
                     <svg viewBox="0 0 24 24" className="size-4" fill={isMarked(g.verse) ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d="M6 3h12v18l-6-4-6 4z" /></svg>
-                    {isMarked(g.verse) ? 'وقفت هنا' : ''}
+                    {isMarked(g.verse) ? 'توقّفت هنا' : ''}
                   </button>
                 </div>
                 <Text v={g.verse} tone="main" />

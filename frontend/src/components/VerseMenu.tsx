@@ -5,6 +5,7 @@ import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
 import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, Ribbon } from './Marks'
+import { CheckIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { useFeatures } from '../features'
 
@@ -49,7 +50,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
         <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
         <span className="relative text-[10px] font-semibold">١</span>
       </span>
-      <span className="leading-snug"><b className="text-accent">جرّب:</b> دوس على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
+      <span className="leading-snug"><b className="text-accent">تلميح:</b> اضغط على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
@@ -84,7 +85,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const W = 340
   const left = Math.max(8, Math.min(innerWidth - W - 8, m.x - W / 2))
   const up = m.y > innerHeight / 2
-  const pos: React.CSSProperties = sheet ? { left: 8, right: 8, bottom: 8, maxHeight: '78dvh' }
+  const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
     : { left, width: W, ...(up ? { bottom: innerHeight - m.y + 22, maxHeight: m.y - 40 } : { top: m.y + 22, maxHeight: innerHeight - m.y - 40 }) }
 
   const tile = 'flex items-center gap-2 rounded-xl bg-bg/60 px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft'
@@ -93,7 +94,12 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
 
   return (
-    <div role="menu" className="verse-menu fade-in fixed z-[58] overflow-y-auto overscroll-contain rounded-2xl border border-accent/35 bg-bg-2/97 p-3 shadow-2xl backdrop-blur" style={pos}>
+    <>
+      {sheet && <div className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
+      <div role="menu"
+        className={`verse-menu fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
+        style={pos}>
+        {sheet && <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line/90" aria-hidden="true" />}
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium"><span className="font-quran text-base">{name(m.s)}</span>: {toArabicDigits(m.a)}</span>
         <button onClick={close} aria-label="إغلاق" className="grid size-7 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
@@ -128,7 +134,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
                 <span className="block truncate text-sm">{f.name}</span>
                 <span className="block text-[11px] text-muted"><span className="font-quran">{name(f.s)}</span>: {toArabicDigits(f.a)}</span>
               </span>
-              <span className="text-[11px] text-accent">{isHere ? 'هنا ✓' : 'انقله هنا'}</span>
+              <span className="inline-flex items-center gap-1 text-[11px] text-accent">{isHere ? <><CheckIcon className="size-3" />هنا</> : 'انقله هنا'}</span>
             </button>
           )
         })}
@@ -152,6 +158,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       <h3 className={h}>التمييز</h3>
       <ColorChoices value={hc} onPick={c => setHighlight(m.s, m.a, m.page, c === hc ? null : c)} onClear={hc ? () => setHighlight(m.s, m.a, m.page, null) : undefined} />
       </>}
-    </div>
+      </div>
+    </>
   )
 }

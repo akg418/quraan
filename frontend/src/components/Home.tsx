@@ -107,7 +107,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
 
   return (
     <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-16 sm:px-8">
+      <div className="mx-auto max-w-6xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         {/* the index opens straight onto the surahs: a filter box and "continue reading", then the list */}
@@ -118,7 +118,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             </svg>
             <input
               value={q} onChange={e => setQ(e.target.value)}
-              placeholder="روح لسورة أو جزء أو صفحة: الكهف، جزء ٣٠، صفحة ٥٠"
+              placeholder="ابحث عن سورة أو جزء أو صفحة…"
               className="h-full w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-10 text-base outline-none transition placeholder:text-muted focus:border-accent"
             />
             {q && (
@@ -142,7 +142,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {q && canSearch && (
           <button onClick={() => onSearch(q)} className="mb-5 flex items-center gap-2 text-sm text-muted transition hover:text-accent">
             <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /></svg>
-            ابحث عن «<span className="text-ink">{q}</span>» جوه نص القرآن
+            ابحث عن «<span className="text-ink">{q}</span>» في نص القرآن
           </button>
         )}
 
