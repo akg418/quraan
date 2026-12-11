@@ -64,10 +64,13 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
 
   return (
     <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
-      <div className="overflow-hidden rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
+      <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
+        {/* only the progress strip is clipped to the rounded corners: the dropdowns open above the card */}
         {progress > 0 && (
-          <div className="h-[2.5px] w-full bg-line/40" aria-hidden="true">
-            <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden="true">
+            <div className="h-[2.5px] w-full bg-line/40">
+              <div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
+            </div>
           </div>
         )}
         {panel && (
