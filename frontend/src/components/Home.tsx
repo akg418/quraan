@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import SurahRow from './SurahRow'
 import type { Division, ScopeKind, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import Credit from './Credit'
@@ -38,22 +39,6 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Tab>('surah')
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
-
-  const SurahCard = ({ s }: { s: Surah }) => (
-    <button onClick={() => onOpen('surah', s.id)} className={card}>
-      <Star className="size-11 text-sm">{toArabicDigits(s.id)}</Star>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="font-quran text-2xl leading-snug">{s.name}</span>
-          <span className="truncate text-[11px] text-muted" dir="ltr">{s.nameSimple}</span>
-        </span>
-        <span className="mt-0.5 flex justify-between text-xs text-muted">
-          <span className="font-quran text-sm">{s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – {toArabicDigits(s.versesCount)} آية</span>
-          <span>ص {toArabicDigits(s.startPage)}</span>
-        </span>
-      </span>
-    </button>
-  )
 
   const DivCard = ({ d, kind }: { d: Division; kind: 'juz' | 'hizb' }) => (
     <button onClick={() => onOpen(kind, d.number)} className={card}>
@@ -149,7 +134,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
-              {results.s.length > 0 && <Section title="السور"><div className={grid}>{results.s.map(s => <SurahCard key={s.id} s={s} />)}</div></Section>}
+              {results.s.length > 0 && <Section title="السور"><div className="mx-auto max-w-3xl border-t border-line">{results.s.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div></Section>}
               {results.j.length > 0 && <Section title="الأجزاء"><div className={grid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
               {results.h.length > 0 && <Section title="الأحزاب"><div className={grid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
               {results.page && (() => {
@@ -180,7 +165,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 ))}
               </div>
             </div>
-            {tab === 'surah' && <div className={grid}>{surahs.map(s => <SurahCard key={s.id} s={s} />)}</div>}
+            {tab === 'surah' && <div className="mx-auto max-w-3xl border-t border-line">{surahs.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div>}
             {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
             {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
             {tab === 'marks' && showMarks && (bookmarks.length === 0
