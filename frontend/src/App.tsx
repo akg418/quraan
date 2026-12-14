@@ -515,14 +515,10 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-1.5">
-          {/* every reader tool lives in the menu; only the index gets a button of its own */}
-          <button className={`flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 px-3 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 sm:h-10 sm:px-4 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
-            onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} title="القائمة: كل الأدوات والسور والمميزات">
-            <Icon d="M4 6h16M4 12h16M4 18h10" />القائمة
-          </button>
-          <button className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 max-sm:w-9 max-sm:justify-center sm:h-10 sm:px-4"
-            onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
+          {/* every reader tool lives in the menu; the index is in it too */}
+          <button className={`grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg-2/80 transition hover:border-accent/60 hover:text-accent active:scale-95 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
+            onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
+            <Icon d="M4 6h16M4 12h16M4 18h10" />
           </button>
         </div>
 
