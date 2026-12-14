@@ -32,7 +32,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
   return (
-    <nav className="sticky top-0 z-30 -mx-4 mb-5 bg-linear-to-b from-bg from-65% to-transparent px-2 pt-2 pb-1 sm:-mx-8 sm:px-5 sm:pt-3" aria-label="أقسام الموقع">
+    <nav className="sticky top-0 z-30 -mx-4 mb-5 bg-linear-to-b from-bg from-65% to-transparent px-4 pt-2 pb-1 sm:-mx-8 sm:px-8 sm:pt-3" aria-label="أقسام الموقع">
       {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge. Its parts size to
           the bar's own width (container queries), since pages differ in width */}
       <div className="topnav @container rounded-[22px] border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">

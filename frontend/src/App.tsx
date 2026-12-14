@@ -514,14 +514,14 @@ export default function App() {
         <div className="flex items-center gap-1 justify-self-end">
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
           <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
-            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom <= 1}
+            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom <= 1}
               onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
               <span className="font-quran text-sm leading-none">أ−</span>
             </button>
             <button data-display-toggle className={`h-9 min-w-12 px-1 text-xs tabular-nums transition hover:text-accent ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} title="حجم الخط والألوان والمصحف">
               {toArabicDigits(Math.round(zoom * 100))}٪
             </button>
-            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30" disabled={zoom >= ZOOM_MAX}
+            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom >= ZOOM_MAX}
               onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
               <span className="font-quran text-lg leading-none">أ+</span>
             </button>
