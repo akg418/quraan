@@ -52,3 +52,34 @@ export function usePageFont(m: MushafId, page?: number) {
   }, [m, page, fam])
   return m === 'default' || (!!page && ready.has(fam))
 }
+
+// Surah names in Thuluth: the King Fahd Complex surah-name font, from the same CDN as the page fonts (so the
+// Android app keeps it for offline reading). U+E000 is "سورة"; each name is U+E000 plus the surah number
+// written as hex digits (المائدة, 5, is U+E005; الناس, 114, is U+E114). The glyphs are left-to-right
+// characters, so the name comes first in the string to land on the left: "سورة المائدة" read right to left.
+// (The font's "surah005" ligatures draw the words the other way round.) Show it with direction: ltr.
+export const SURAH_FONT = 'qcf-surah-names'
+export const SURAH_FONT_URL = `https://verses.quran.foundation/fonts/quran/surah-names/v1/sura_names.woff2`
+export const surahGlyph = (id: number) =>
+  String.fromCodePoint(0xe000 + parseInt(String(id).padStart(3, '0'), 16)) + String.fromCodePoint(0xe000)
+let surahFont: Promise<void> | null = null
+let surahReady = false
+
+function loadSurahFont() {
+  surahFont ??= new FontFace(SURAH_FONT, `url(${SURAH_FONT_URL}) format('woff2')`, { display: 'block' }).load()
+    .then(f => { document.fonts.add(f); surahReady = true })
+    .catch(() => { surahFont = null }) // offline and not kept yet: try again next time
+  return surahFont
+}
+
+// true once the Thuluth font can draw; until then callers show the name in the text font
+export function useSurahFont() {
+  const [ready, setReady] = useState(surahReady)
+  useEffect(() => {
+    if (surahReady) return
+    let live = true
+    loadSurahFont().then(() => live && setReady(surahReady))
+    return () => { live = false }
+  }, [])
+  return ready
+}

@@ -38,7 +38,7 @@ function migrate(): State {
   if (raw('mode') === '"book"') s.horizontal = true
   try {
     const r = JSON.parse(raw('reader.settings') ?? 'null')
-    if (r && ((r.mushaf && r.mushaf !== 'default') || r.page || r.ink || (r.theme && !['dark', 'light'].includes(r.theme)))) s.display = true
+    if (r && ((r.mushaf && r.mushaf !== 'v2') || r.page || r.ink || (r.theme && !['dark', 'light'].includes(r.theme)))) s.display = true
   } catch { /* ignore */ }
   if (raw('tafsir.source') || raw('gharib.book')) s.tafsir = true
   if (raw('player.reciter') || raw('player.repeat')) s.recitation = true

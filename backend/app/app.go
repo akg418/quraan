@@ -42,6 +42,7 @@ type Page struct {
 	Number int    `json:"number"`
 	Juz    int    `json:"juz"`
 	Hizb   int    `json:"hizb"`
+	Rub    int    `json:"rub"`
 	Lines  []Line `json:"lines"`
 }
 

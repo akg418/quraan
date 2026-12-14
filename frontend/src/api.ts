@@ -7,7 +7,7 @@ export type Line =
   | { type: 'surah'; surah: number }
   | { type: 'bismillah'; surah: number }
   | { type: 'empty' }
-export type PageData = { number: number; juz: number; hizb: number; lines: Line[] }
+export type PageData = { number: number; juz: number; hizb: number; rub: number; lines: Line[] }
 export type Surah = {
   id: number; name: string; nameSimple: string; revelation: string
   versesCount: number; bismillahPre: boolean; startPage: number; endPage: number
@@ -50,7 +50,7 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
   let p = cache.get(k)
   if (!p) {
     // ?v: bump when page data changes, so day-cached copies from older builds are skipped
-    p = fetch(`/api/pages/${n}?v=4${layout === 'v2' ? '&m=v2' : ''}`).then(r => {
+    p = fetch(`/api/pages/${n}?v=5${layout === 'v2' ? '&m=v2' : ''}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()
     }).then((d: PageData) => { got.set(k, d); return d })

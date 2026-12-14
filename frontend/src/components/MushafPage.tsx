@@ -8,6 +8,7 @@ import { usePlayer } from '../player'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
 import { fontFamily, usePageFont } from '../qcf'
+import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
 
@@ -56,6 +57,9 @@ function AyahMark({ n, dim, v, noted, glyph, font, hc: fill, tint, fasil }: Mark
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
+  const dark = baseOf(useSettings()) === 'dark'
+  const markLine = dark ? '#F5EFE6' : '#09172E'
+  const markGold = dark ? '#D4AF37' : '#C8A24A'
   if (glyph)
     return (
       <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark q-gmark relative inline-block shrink-0 transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`}
@@ -63,14 +67,11 @@ function AyahMark({ n, dim, v, noted, glyph, font, hc: fill, tint, fasil }: Mark
     )
   return (
     <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`} style={{ width: '1.15em', height: '1.15em', ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>
-      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full text-accent" aria-hidden>
-        <g fill="none" stroke="currentColor" strokeWidth="1.6">
-          <rect x="9" y="9" width="22" height="22" rx="1.5" />
-          <rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />
-          <circle cx="20" cy="20" r="10.5" strokeWidth="1" opacity=".55" />
-        </g>
+      <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
+        <g transform="rotate(45 50 50)" stroke={markLine}><MarkWeave /></g>
+        <g stroke={markGold}><MarkWeave /></g>
       </svg>
-      <span className="relative font-ui font-semibold text-accent select-none" style={{ fontSize: '0.36em', lineHeight: 1 }}>{n}</span>
+      <span className="relative font-quran text-accent select-none" style={{ fontSize: '0.46em', ...AMIRI_CENTRE }}>{n}</span>
       {badges}
     </span>
   )
@@ -78,18 +79,39 @@ function AyahMark({ n, dim, v, noted, glyph, font, hc: fill, tint, fasil }: Mark
 
 function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
   return (
-    <div className={`relative flex w-full items-center justify-center ${dim ? 'opacity-30' : ''}`} style={{ height: '88%' }}>
-      <div className="absolute inset-x-[2%] inset-y-0 rounded-[0.4em] border border-accent/45 bg-accent-soft" />
-      <div className="absolute inset-x-[3.2%] inset-y-[14%] rounded-[0.3em] border border-accent/25" />
-      <span className="absolute right-[6%] text-accent/70" style={{ fontSize: '0.55em', lineHeight: 1 }}>❁</span>
-      <span className="absolute left-[6%] text-accent/70" style={{ fontSize: '0.55em', lineHeight: 1 }}>❁</span>
-      {/* Amiri Quran sits low in its box; lift it to the optical centre */}
-      <span data-w={`سورة ${surah?.name ?? ''}`} className="relative font-quran text-ink" style={{ fontSize: '0.88em', lineHeight: 1, transform: 'translateY(-0.2em)' }}>
-        سُورَةُ {surah?.name ?? ''}
-      </span>
+    <div className="w-full" style={{ height: '94%' }}>
+      <SurahFrame id={surah?.id} name={surah?.name ?? ''} dim={dim} />
     </div>
   )
 }
+
+// the juz at the top of the page, in words: الجزء الخامس
+// ordinal numbers in words, for the juz (1-30) and the hizb (1-60): الأول، الحادي عشر، الحادي والعشرون...
+const UNITS = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر']
+const TENS = ['', '', 'العشرون', 'الثلاثون', 'الأربعون', 'الخمسون', 'الستون']
+const ordinal = (n: number) => {
+  if (n <= 10) return UNITS[n]
+  const u = n % 10, t = Math.floor(n / 10)
+  const unit = u === 1 ? 'الحادي' : UNITS[u]
+  if (n < 20) return `${unit} عشر`
+  return u ? `${unit} و${TENS[t]}` : TENS[t]
+}
+// where the page starts within its hizb: at its start, or a quarter, half or three quarters in
+const QUARTER = ['', '¼', '½', '¾']
+const hizbLabel = (hizb: number, rub: number) => {
+  const q = rub ? QUARTER[(rub - 1) % 4] : ''
+  return `${q ? `${q} ` : ''}الحزب ${ordinal(hizb)}`
+}
+
+// Amiri Quran's ascent is 1.82em, so at line-height 1 its glyphs sit low: this lifts digits and short words
+// back to the centre of their box (measured from the font: 0.36-0.38em)
+// the verse marker's square: a double frame whose lines break where the other square crosses them (a weave);
+// drawn once upright in gold and once turned 45 degrees in the theme's line colour
+const WEAVE = 'M20 20L52.39 20M64.69 20L80 20M80 20L80 52.39M80 64.69L80 80M80 80L47.61 80M35.31 80L20 80M20 80L20 47.61M20 35.31L20 20'
+const WEAVE_IN = 'M25.5 25.5L57.89 25.5M70.19 25.5L74.5 25.5M74.5 25.5L74.5 57.89M74.5 70.19L74.5 74.5M74.5 74.5L42.11 74.5M29.81 74.5L25.5 74.5M25.5 74.5L25.5 42.11M25.5 29.81L25.5 25.5'
+const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN} strokeWidth="1.5" /></>
+
+const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
 const fitted = new Map<string, number>()
 
@@ -190,9 +212,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[3.2%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[2.5%] pb-[2%]`}>
-        <div className="mb-[1.8%] flex items-center justify-between font-ui text-muted select-none" style={{ fontSize: '2.7cqw' }}>
-          <span className="font-quran text-ink/80" style={{ fontSize: '3.3cqw' }}>{surah?.name}</span>
-          <span>{page ? `الجزء ${toArabicDigits(page.juz)}` : ''}</span>
+        {/* the page's running heads: light and small, so they don't pull the eye from the text */}
+        <div className={`${glyph ? 'mb-[4%]' : 'mb-[1.8%]'} flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
+          <span>{surah ? `سورة ${surah.name}` : ''}</span>
+          <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>
 
         {reflow && page && glyph && !fontReady ? <div className="flex-1" /> : reflow && page ? (
@@ -232,7 +255,9 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
               )
             if (line.type === 'bismillah')
               return (
-                <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h }}>
+                // on the short opening pages lines take their natural height, and the bismillah, set in Amiri (whose
+                // marks reach far above and below the line), would run into the verse under it: give it room
+                <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h ?? '2em' }}>
                   <span data-w={BISMILLAH}>{BISMILLAH}</span>
                 </div>
               )
@@ -252,9 +277,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
             return (
               <div
-                className="inline-flex items-center gap-[0.75em] rounded-full border border-accent/30 bg-accent-soft/60 px-[0.95em] py-[0.22em]"
-                title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · الحزب ${toArabicDigits(page.hizb)}`}
-                aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، الحزب ${page.hizb}`}
+                className="inline-flex items-center gap-[0.75em] rounded-full border border-accent/35 bg-accent-soft/60 px-[0.95em] py-[0.22em] font-quran"
+                style={{ boxShadow: 'inset 0 0 0 0.16em var(--page), inset 0 0 0 0.22em color-mix(in srgb, var(--accent) 22%, transparent)' }}
+                title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · ${hizbLabel(page.hizb, page.rub)}`}
+                aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، ${hizbLabel(page.hizb, page.rub)}`}
               >
                 <span className="inline-flex items-center gap-[0.4em]">
                   <svg viewBox="0 0 52 34" className="shrink-0" style={{ width: '1.65em', height: '1.1em' }} fill="none" aria-hidden="true">
@@ -275,15 +301,16 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span className="font-ui font-semibold leading-none text-ink tabular-nums">
+                  <span className="text-ink" style={{ fontSize: '1.15em', ...AMIRI_CENTRE }}>
                     {toArabicDigits(page.number)}
                   </span>
                 </span>
                 <span className="h-[0.95em] w-px bg-accent/30" aria-hidden="true" />
-                <span className="font-ui leading-none text-muted tabular-nums">
-                  الحزب {toArabicDigits(page.hizb)}
+                <span className="text-muted" style={{ fontSize: '1.05em', ...AMIRI_CENTRE }}>
+                  {hizbLabel(page.hizb, page.rub)}
                 </span>
               </div>
+
             )
           })()}
         </div>

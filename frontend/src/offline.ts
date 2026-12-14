@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { TOTAL_PAGES, fetchSurahs } from './api'
 import { WORD_FIX } from './audio'
 import { TAFASIR } from './meanings'
-import { url as fontUrl } from './qcf'
+import { SURAH_FONT_URL, url as fontUrl } from './qcf'
 import { MUSHAFS } from './settings'
 
 // The Android app's "download everything" (MainActivity.Offline): every page font of the printed mushafs and
@@ -15,7 +15,7 @@ export type OfflineStatus = { running: boolean; done: number; total: number; byt
 
 let job: Promise<string> | null = null
 const getJob = () => job ??= fetchSurahs().then(surahs => JSON.stringify({
-  fonts: MUSHAFS.filter(m => m.id !== 'default').flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1))),
+  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default').flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
   tafsirs: TAFASIR.filter(t => t.id !== 16).map(t => String(t.id)),
   ayahs: surahs.map(s => s.versesCount),
 }))
