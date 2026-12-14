@@ -326,3 +326,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* site top bar (TopNav) */
 .topnav { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -14px rgb(0 0 0 / 0.45), 0 2px 6px -3px rgb(0 0 0 / 0.18); }
 [data-base="light"] .topnav { box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 30px -16px rgb(70 50 20 / 0.28), 0 2px 6px -3px rgb(70 50 20 / 0.12); }
+
+/* the opening intro (components/Intro.tsx): each pen stroke draws itself in, uncovering the logo */
+.intro-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw linear forwards; }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }

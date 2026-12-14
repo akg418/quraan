@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import UpdateNotice from './components/UpdateNotice'
+import Intro from './components/Intro'
 import { ping } from './app'
 
 ping()
@@ -13,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
       <App />
     </Suspense>
     <UpdateNotice />
+    <Intro />
   </StrictMode>,
 )
 
