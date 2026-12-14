@@ -378,8 +378,8 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 onClick={() => onSurah(s.id)}>
                 <span className={`grid size-8 shrink-0 place-items-center rounded-lg border text-xs tabular-nums ${s.id === current.surah ? 'border-accent text-accent' : 'border-line text-muted'}`}>{toArabicDigits(s.id)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-quran text-lg leading-tight">{s.name}</span>
-                  <span className="block text-[11px] text-muted">{s.revelation === 'makkah' ? 'مكية' : 'مدنية'} · {toArabicDigits(s.versesCount)} آية</span>
+                  <span className="block font-quran text-lg leading-[1.8]">{s.name}</span>
+                  <span className="block font-quran text-xs leading-[1.6] text-muted">{s.revelation === 'makkah' ? 'مكية' : 'مدنية'} · {toArabicDigits(s.versesCount)} آية</span>
                 </span>
                 <span className="text-[11px] text-muted tabular-nums">ص {toArabicDigits(s.startPage)}</span>
               </button>

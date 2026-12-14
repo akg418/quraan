@@ -48,7 +48,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           <span className="truncate text-[11px] text-muted" dir="ltr">{s.nameSimple}</span>
         </span>
         <span className="mt-0.5 flex justify-between text-xs text-muted">
-          <span>{s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – {toArabicDigits(s.versesCount)} آية</span>
+          <span className="font-quran text-sm">{s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – {toArabicDigits(s.versesCount)} آية</span>
           <span>ص {toArabicDigits(s.startPage)}</span>
         </span>
       </span>
