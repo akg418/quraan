@@ -498,10 +498,17 @@ export default function App() {
         className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${slim ? 'bar-page' : solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && !slim && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
         {slim ? (<>
-          <button className={`grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95 ${navOpen ? 'text-accent' : ''}`}
-            onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
-            <Icon d="M4 6h16M4 12h16M4 18h10" className="size-6" />
-          </button>
+          <div className="flex items-center gap-0.5">
+            <button className={`grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95 ${navOpen ? 'text-accent' : ''}`}
+              onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
+              <Icon d="M4 6h16M4 12h16M4 18h10" className="size-6" />
+            </button>
+            {/* the index keeps a button of its own beside the menu */}
+            <button className="grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95"
+              onClick={goHome} aria-label="الفهرس" title="الفهرس">
+              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
+            </button>
+          </div>
           {/* text size: + on the right, the font icon (opens the display panel), − on the left */}
           <div className="col-start-3 flex items-center gap-0.5 justify-self-end">
             <button className="grid size-10 place-items-center rounded-full text-xl text-ink transition hover:text-accent active:scale-95 disabled:opacity-35" disabled={zoom >= ZOOM_MAX}
@@ -515,10 +522,14 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-1.5">
-          {/* every reader tool lives in the menu; the index is in it too */}
+          {/* every reader tool lives in the menu; only the index gets a button of its own */}
           <button className={`grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg-2/80 transition hover:border-accent/60 hover:text-accent active:scale-95 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M4 18h10" />
+          </button>
+          <button className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 max-sm:w-10 max-sm:justify-center sm:px-4"
+            onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
           </button>
         </div>
 
