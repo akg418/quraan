@@ -10,6 +10,7 @@ import { RECITERS } from '../player'
 import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
 import { CheckIcon, CloseIcon } from './Icons'
+import { askConfirm } from './ConfirmDialog'
 
 // The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
 // surah, hizb, juz or the whole Quran. Everything downloaded plays and shows without internet.
@@ -111,7 +112,7 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
                   <span className="block truncate text-sm">{reciterName(f)}</span>
                   <span className="block text-[11px] text-muted">{ar(n)} ملف · {size(b)}</span>
                 </span>
-                <button onClick={() => { if (confirm(`هل تريد حذف جميع ملفات «${reciterName(f)}» من الجهاز؟`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
+                <button onClick={async () => { if (await askConfirm('تنبيه: سيتم الحذف', `ستُحذف جميع ملفات «${reciterName(f)}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
                   className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-red-400/60 hover:text-red-400">حذف الكل</button>
               </li>
             ))}
@@ -223,8 +224,8 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
   const est = useMemo(() => estimate(verses), [estimate, verses]) * (missing / Math.max(1, list.length))
 
   const download = () => audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
-  const remove = () => {
-    if (!confirm(`هل تريد حذف «${label} — ${scopeName}» من الجهاز؟`)) return
+  const remove = async () => {
+    if (!await askConfirm('تنبيه: سيتم الحذف', `سيُحذف «${label} — ${scopeName}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) return
     audioBridge?.remove(folder, JSON.stringify(present))
     refresh(folder)
   }
