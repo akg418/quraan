@@ -86,7 +86,7 @@ function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
 }
 
 // the juz at the top of the page, in words: الجزء الخامس
-// ordinal numbers in words, for the juz (1-30) and the hizb (1-60): الأول، الحادي عشر، الحادي والعشرون...
+// ordinal numbers in words, for the juz (1-30): الأول، الحادي عشر، الحادي والعشرون...
 const UNITS = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر']
 const TENS = ['', '', 'العشرون', 'الثلاثون', 'الأربعون', 'الخمسون', 'الستون']
 const ordinal = (n: number) => {
@@ -100,7 +100,7 @@ const ordinal = (n: number) => {
 const QUARTER = ['', '¼', '½', '¾']
 const hizbLabel = (hizb: number, rub: number) => {
   const q = rub ? QUARTER[(rub - 1) % 4] : ''
-  return `${q ? `${q} ` : ''}الحزب ${ordinal(hizb)}`
+  return `${q ? `${q} ` : ''}الحزب ${toArabicDigits(hizb)}`
 }
 
 // Amiri Quran's ascent is 1.82em, so at line-height 1 its glyphs sit low: this lifts digits and short words
