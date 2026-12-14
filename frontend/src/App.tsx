@@ -497,12 +497,23 @@ export default function App() {
         inert={barsHidden || undefined}
         className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${slim ? 'bar-page' : solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && !slim && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
-        {slim ? (
+        {slim ? (<>
           <button className={`grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95 ${navOpen ? 'text-accent' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M4 18h10" className="size-6" />
           </button>
-        ) : <>
+          {/* text size: + on the right, the font icon (opens the display panel), − on the left */}
+          <div className="col-start-3 flex items-center gap-0.5 justify-self-end">
+            <button className="grid size-10 place-items-center rounded-full text-xl text-ink transition hover:text-accent active:scale-95 disabled:opacity-35" disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">+</button>
+            <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف"
+              className={`grid size-10 place-items-center rounded-full transition hover:text-accent active:scale-95 ${zoomOpen ? 'text-accent' : 'text-ink'}`}>
+              <span className="font-quran text-xl leading-none">أ<span className="text-sm">أ</span></span>
+            </button>
+            <button className="grid size-10 place-items-center rounded-full text-xl text-ink transition hover:text-accent active:scale-95 disabled:opacity-35" disabled={zoom <= 1}
+              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">−</button>
+          </div>
+        </>) : <>
         <div className="flex items-center gap-1.5">
           {/* every reader tool lives in the menu; only the index gets a button of its own */}
           <button className={`flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 px-3 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 sm:h-10 sm:px-4 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
