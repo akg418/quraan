@@ -145,8 +145,7 @@ export default function App() {
   const theme = baseOf(settings)
   const feat = useFeatures()
   const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
-  // horizontal paging is an optional feature: while it's off the reader scrolls
-  const mode: Mode = feat.horizontal ? savedMode : 'scroll'
+  const mode: Mode = savedMode
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)

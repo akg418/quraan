@@ -39,44 +39,10 @@ const GROUPS: Group[] = [
         go: { label: 'القراءة', hash: READ },
       },
       {
-        id: 'horizontal',
-        title: 'العرض الرأسي والأفقي',
-        what: 'التمرير الرأسي أو السحب الأفقي بصفحة كاملة على الهاتف وصفحتين متقابلتين على الشاشات الكبيرة.',
-        hint: 'من «العرض والتخصيص» في القائمة الجانبية',
-      },
-      {
         id: 'display',
         title: 'طبعات المصحف والألوان',
         what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع سمات لونية جاهزة وتخصيص الألوان.',
         hint: 'من «لوّن مصحفك» في القائمة الجانبية',
-      },
-      {
-        id: 'marks',
-        title: 'الفواصل وتمييز الآيات بالألوان',
-        what: 'فواصل متعدّدة للورد والختمة والمراجعة تُنقل مع القراءة، وتلوين الآيات مع التصفية حسب اللون.',
-        hint: 'بالنقر على رقم أي آية',
-      },
-      {
-        id: 'bookmark',
-        title: 'علامة حفظ الصفحة',
-        what: 'وضع شريطة مرجعية على الصفحة الحالية للوصول السريع إليها من الصفحة الرئيسية.',
-      },
-    ],
-  },
-  {
-    name: 'الاستماع والتلاوة',
-    d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z',
-    items: [
-      {
-        id: 'recitation',
-        title: 'تلاوة القرآن بصوت ٢٠ رواية وقارئًا',
-        what: 'تلاوة متصلة بلا تقطيع مع تمييز الآية المقروءة وتقليب الصفحات تلقائيًا، وخيارات التكرار والأوامر النصية.',
-        hint: 'من «التلاوات الصوتية» في القائمة الجانبية',
-      },
-      {
-        id: 'wordAudio',
-        title: 'نطق الكلمة منفردة',
-        what: 'الاستماع إلى نطق أي كلمة في المصحف بوضوح بمجرد النقر عليها.',
       },
     ],
   },
@@ -84,12 +50,6 @@ const GROUPS: Group[] = [
     name: 'التفسير والبحث والملاحظات',
     d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5',
     items: [
-      {
-        id: 'tafsir',
-        title: 'التفسير وأسباب النزول وغريب القرآن',
-        what: 'سبعة تفاسير معتمدة (الميسّر، السعدي، ابن كثير، الطبري، القرطبي، البغوي، الوسيط)، مع أسباب النزول وغريب الكلمات.',
-        hint: 'بالنقر على رقم الآية أو من القائمة الجانبية',
-      },
       {
         id: 'find',
         title: 'البحث السريع داخل المصحف',
@@ -179,7 +139,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <header className="mb-6">
-          <h1 className="font-quran text-3xl leading-snug">ميزات قرآني</h1>
+          <h1 className="font-quran text-3xl leading-snug">ميزات بالحق أنزلناه</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             مصحف هادئ يبدأ بالأساسيات، ويضمّ أدوات للقراءة والتلاوة والتدبّر والحفظ يمكنك إظهار ما تحتاجه منها فقط.
           </p>
@@ -261,7 +221,7 @@ export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; 
           <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من صفحة المميزات.</p>
           <div className="mt-5 flex justify-center gap-2">
             <button onClick={() => setFeature(id, true)} className="min-h-10 rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg transition hover:opacity-90">تفعيل الميزة</button>
-            <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">ميزات قرآني</a>
+            <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">ميزات بالحق أنزلناه</a>
           </div>
         </div>
       </div>

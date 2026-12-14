@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { APK_URL, IN_APP, countDownload } from '../app'
 import { useFeatures, type FeatureId } from '../features'
+import Logo from './Logo'
 
 // One top bar for every page outside the reader, so the site's sections are always one tap away.
 // Sections that belong to an optional feature show only while it is switched on.
@@ -38,15 +39,15 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
       <div className="topnav @container rounded-[22px] border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
       <div className="flex h-14 items-center gap-2">
         <a href="#/" className="flex shrink-0 items-center gap-2 ps-1 font-semibold" aria-label="الصفحة الرئيسية">
-          <span className="grid size-9 place-items-center rounded-full bg-linear-to-b from-accent/25 to-accent/5 font-quran text-lg text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]">ق</span>
-          <span className="@max-3xl:hidden">قرآني</span>
+          <Logo className="size-10 shrink-0" />
+          <span className="@max-3xl:hidden">بالحق أنزلناه</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto px-1.5 scroll-px-2 @max-2xl:hidden">
           {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
         {/* Android app download (hidden inside the app itself) */}
         {!IN_APP && (
-          <a href={APK_URL} download="quraan.apk" onClick={countDownload} title="تحميل تطبيق قرآني لأندرويد (APK)"
+          <a href={APK_URL} download="quraan.apk" onClick={countDownload} title="تحميل تطبيق بالحق أنزلناه لأندرويد (APK)"
             className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg @2xl:mr-0">
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
             <span className="@max-4xl:hidden">تحميل التطبيق</span><span className="@4xl:hidden @max-2xl:inline hidden">التطبيق</span>
