@@ -28,7 +28,7 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
 export type MarkStyle = 'fill' | 'badge'
 export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; markStyle: MarkStyle }
 const KEY = 'reader.settings'
-const DEFAULTS: Settings = { mushaf: 'default', theme: 'dark', page: null, ink: null, markStyle: 'fill' }
+const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, markStyle: 'fill' }
 
 function read(): Settings {
   try {

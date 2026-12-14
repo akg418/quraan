@@ -67,7 +67,7 @@ async function build(mushaf, code) {
       if (ns) flushGap(ns, true);
     }
     const v0 = d.verses[0];
-    return { number: i + 1, juz: v0.juz_number, hizb: v0.hizb_number, lines };
+    return { number: i + 1, juz: v0.juz_number, hizb: v0.hizb_number, rub: v0.rub_el_hizb_number, lines };
   });
 }
 

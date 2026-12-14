@@ -5,12 +5,12 @@ import { useSyncExternalStore } from 'react'
 // the features page.
 
 export type FeatureId =
-  | 'horizontal' | 'display' | 'bookmark' | 'marks' | 'notes'
+  | 'display' | 'bookmark' | 'marks' | 'notes'
   | 'wordAudio' | 'recitation' | 'tafsir'
   | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'similar' | 'downloads'
 
 export const FEATURE_IDS: FeatureId[] = [
-  'horizontal', 'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
+  'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
   'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'similar', 'downloads',
 ]
 
@@ -19,6 +19,9 @@ type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
 const DEFAULT_ON: FeatureId[] = ['recite']
+// part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
+const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation', 'wordAudio']
+const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
 const DEFAULTS_KEY = 'features.defaults'
 const DEFAULTS_VER = '2' // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switches it back off
 
@@ -35,10 +38,9 @@ function migrate(): State {
   if (has('notes')) s.notes = true
   if (has('hifz.cards') || has('hifz.marks')) { s.hifzTest = true; s.hifzPage = true }
   if (has('recite.cfg') || has('recite.cfg2')) s.recite = true
-  if (raw('mode') === '"book"') s.horizontal = true
   try {
     const r = JSON.parse(raw('reader.settings') ?? 'null')
-    if (r && ((r.mushaf && r.mushaf !== 'default') || r.page || r.ink || (r.theme && !['dark', 'light'].includes(r.theme)))) s.display = true
+    if (r && ((r.mushaf && r.mushaf !== 'v2') || r.page || r.ink || (r.theme && !['dark', 'light'].includes(r.theme)))) s.display = true
   } catch { /* ignore */ }
   if (raw('tafsir.source') || raw('gharib.book')) s.tafsir = true
   if (raw('player.reciter') || raw('player.repeat')) s.recitation = true
@@ -58,11 +60,12 @@ function read(): State {
         for (const id of DEFAULT_ON) saved[id] = true
         try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
       }
-      save({ ...none(), ...saved })
-      return { ...none(), ...saved }
+      const s = always({ ...none(), ...saved })
+      save(s)
+      return s
     }
   } catch { /* fall through */ }
-  const s = migrate()
+  const s = always(migrate())
   try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
   save(s)
   return s
@@ -76,8 +79,8 @@ const emit = () => { save(st); subs.forEach(f => f()) }
 export const getFeatures = () => st
 export const isOn = (id: FeatureId) => st[id]
 export const useFeatures = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
-export function setFeature(id: FeatureId, on: boolean) { st = { ...st, [id]: on }; emit() }
-export function setAll(on: boolean) { st = Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State; emit() }
+export function setFeature(id: FeatureId, on: boolean) { st = always({ ...st, [id]: on }); emit() }
+export function setAll(on: boolean) { st = always(Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State); emit() }
 export const allOn = (s: State) => FEATURE_IDS.every(id => s[id])
 
 // the verse options menu (tap a verse number, long-press, select) has something to offer

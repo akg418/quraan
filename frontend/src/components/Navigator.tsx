@@ -11,18 +11,13 @@ import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { CloseIcon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
+import Logo from './Logo'
 
 export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
 const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
-  { id: 'horizontal', label: 'العرض الأفقي والرأسي' },
   { id: 'display', label: 'طبعات المصحف والألوان' },
-  { id: 'marks', label: 'الفواصل وتمييز الآيات' },
-  { id: 'bookmark', label: 'علامة حفظ الصفحة' },
   { id: 'notes', label: 'الملاحظات على الآيات' },
-  { id: 'tafsir', label: 'التفسير وأسباب النزول والغريب' },
-  { id: 'recitation', label: 'التلاوة الصوتية للآيات' },
-  { id: 'wordAudio', label: 'نطق الكلمة منفردة' },
   { id: 'find', label: 'البحث السريع داخل المصحف' },
   { id: 'search', label: 'البحث المتقدم والإحصائيات' },
   { id: 'hifzTest', label: 'اختبار الحفظ على الصفحة' },
@@ -33,9 +28,9 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
 ]
 
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
-  { id: 'read', label: 'قراءة هادئة', ids: ['horizontal', 'display', 'bookmark', 'marks'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'recitation', 'wordAudio', 'marks'] },
-  { id: 'study', label: 'تدبّر وبحث', ids: ['tafsir', 'search', 'find', 'notes', 'marks', 'display'] },
+  { id: 'read', label: 'قراءة هادئة', ids: ['display'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'display'] },
 ]
 
 export type NavTab = 'menu' | 'features' | 'surah' | 'juz' | 'notes' | 'marks'
@@ -140,7 +135,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
   const toolItems: MenuEntry[] = menu ? [
-    { label: 'الفهرس (الصفحة الرئيسية)', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
+    { label: 'الصفحة الرئيسية', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
     ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
     ...(showMarksTab ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
@@ -166,9 +161,9 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         {/* Top header: brand on the right, search + close on the left */}
         <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-full bg-linear-to-b from-accent/25 to-accent/5 font-quran text-lg text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_30%,transparent)]">ق</span>
+            <Logo className="size-10 shrink-0" />
             <div>
-              <h2 className="text-sm font-semibold leading-tight">قرآني</h2>
+              <h2 className="text-sm font-semibold leading-tight">بالحق أنزلناه</h2>
               {current.surah && <p className="text-[11px] text-muted">سورة {surahs[current.surah - 1]?.name}</p>}
             </div>
           </div>
@@ -189,7 +184,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         {/* Section switcher tabs */}
         <div className="px-4 pb-3">
           <div className="flex flex-wrap gap-0.5 rounded-xl border border-line bg-bg p-0.5">
-            {menu && tabBtn('menu', 'القائمة')}{menu && tabBtn('features', 'المميزات')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}
+            {menu && tabBtn('menu', 'القائمة')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}{menu && tabBtn('features', 'المميزات')}
           </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
@@ -240,7 +235,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                   </button>
                 )}
 
-                {feat.horizontal && (
+                {(
                   <div className="flex min-h-12 items-center gap-3.5 px-5 py-2.5">
                     <Icon d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" className="size-5 shrink-0 text-muted" />
                     <span className="flex-1 text-[15px]">اتجاه المصحف</span>

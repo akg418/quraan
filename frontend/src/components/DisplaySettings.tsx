@@ -79,7 +79,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         </button>
       </section>}
 
-      {f.horizontal && <section className="mt-5">
+      {<section className="mt-5">
         <h3 className={h}>طريقة العرض</h3>
         <div className="grid grid-cols-2 gap-2">
           {([['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'], ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z']] as const).map(([m, label, d]) => (
@@ -143,9 +143,9 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           <div className="mt-2 grid h-12 place-items-center rounded-lg border border-line font-quran text-xl" style={{ background: s.page ?? t.page, color: s.ink ?? t.ink }}>ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ</div>
         </div>
       </section>}
-      {!(f.horizontal && f.display) && (
+      {!f.display && (
         <a href="#/features" className="mt-4 block rounded-xl border border-dashed border-line py-2 text-center text-xs text-muted transition hover:border-accent hover:text-accent">
-          اختيار المصحف والألوان وطريقة العرض من صفحة المميزات ←
+          اختيار المصحف والألوان من صفحة المميزات ←
         </a>
       )}
     </div>

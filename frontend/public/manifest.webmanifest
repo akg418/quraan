@@ -1,12 +1,12 @@
 {
-  "name": "قرآني",
-  "short_name": "قرآني",
+  "name": "بالحق أنزلناه",
+  "short_name": "بالحق أنزلناه",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0b0d10",
+  "background_color": "#f7f4ec",
   "theme_color": "#0b0d10",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

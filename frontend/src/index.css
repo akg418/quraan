@@ -160,7 +160,9 @@ body {
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 
 /* enlarged text: flowing paragraphs */
-.reflow-p { font-family: var(--font-quran); text-align: justify; line-height: 2.15; margin: 0; }
+/* start-aligned, not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the
+   browser, so justifying spreads the slack as wide gaps between words, which grow with the zoom */
+.reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.15; margin: 0; }
 .reflow-p .q-word { white-space: nowrap; }
 .reflow-p > span > span[data-w^="﴿"] { vertical-align: middle; margin-inline: 0.08em; }
 
@@ -324,3 +326,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* site top bar (TopNav) */
 .topnav { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -14px rgb(0 0 0 / 0.45), 0 2px 6px -3px rgb(0 0 0 / 0.18); }
 [data-base="light"] .topnav { box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 30px -16px rgb(70 50 20 / 0.28), 0 2px 6px -3px rgb(70 50 20 / 0.12); }
+
+/* the opening intro (components/Intro.tsx): each pen stroke draws itself in, uncovering the logo */
+.intro-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw linear forwards; }
+@keyframes intro-draw { to { stroke-dashoffset: 0; } }
