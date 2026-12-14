@@ -147,7 +147,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   const libraryItems: MenuEntry[] = menu ? [
     ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
-    ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢٠ رواية بصوت ١٧ قارئًا', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
+    ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ رواية بصوت ١٨ قارئًا', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
     ...(feat.search ? [{ label: 'البحث المتقدم والإحصائيات', sub: 'الجذور · عدّ الحروف · التوزيع', fn: goHash('#/search'), d: 'M5 20V10M12 20V4M19 20v-7' }] : []),
     ...(CAN_DOWNLOAD && feat.downloads ? [{ label: 'التنزيلات دون اتصال', sub: 'الخطوط والتفاسير والتلاوات', fn: goHash('#/downloads'), d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14' }] : []),
   ] : []

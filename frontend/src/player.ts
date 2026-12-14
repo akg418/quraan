@@ -22,6 +22,7 @@ export const RECITERS: Reciter[] = [
   { id: 'Abu_Bakr_Ash-Shaatree_128kbps', name: 'أبو بكر الشاطري', alias: ['الشاطري', 'شاطري'] },
   { id: 'Hudhaify_128kbps', name: 'علي الحذيفي', alias: ['الحذيفي', 'حذيفي'] },
   { id: 'Muhammad_Ayyoub_128kbps', name: 'محمد أيوب', alias: ['أيوب', 'ايوب'] },
+  { id: 'Mustafa_Ismail_48kbps', name: 'مصطفى إسماعيل', alias: ['مصطفى إسماعيل', 'مصطفى اسماعيل', 'إسماعيل', 'اسماعيل'] },
   { id: 'Nasser_Alqatami_128kbps', name: 'ناصر القطامي', alias: ['القطامي', 'قطامي'] },
   { id: 'Fares_Abbad_64kbps', name: 'فارس عباد', alias: ['عباد', 'فارس'] },
   { id: 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', name: 'أحمد العجمي', alias: ['العجمي', 'عجمي'] },
@@ -407,4 +408,5 @@ const LATIN: Record<string, string[]> = {
   'Minshawy_Murattal_128kbps': ['minshawi', 'minshawy'], 'Abdul_Basit_Murattal_192kbps': ['abdulbasit', 'abdul basit', 'basit'], 'Abdurrahmaan_As-Sudais_192kbps': ['sudais'],
   'Saood_ash-Shuraym_128kbps': ['shuraim', 'shuraym'], 'Maher_AlMuaiqly_64kbps': ['maher', 'muaiqly', 'muaiqli'], 'Ghamadi_40kbps': ['ghamdi', 'ghamadi'], 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net': ['ajamy', 'ajmi'],
   'Abu_Bakr_Ash-Shaatree_128kbps': ['shatri', 'shaatree'], 'Hudhaify_128kbps': ['hudhaify', 'hudaifi'], 'Nasser_Alqatami_128kbps': ['qatami'], 'Fares_Abbad_64kbps': ['abbad'],
+  'Muhammad_Ayyoub_128kbps': ['ayyoub', 'ayoub', 'ayyub'], 'Mustafa_Ismail_48kbps': ['mustafa ismail', 'ismail'],
 }
