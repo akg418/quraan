@@ -330,3 +330,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* the opening intro (components/Intro.tsx): each pen stroke draws itself in, uncovering the logo */
 .intro-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw linear forwards; }
 @keyframes intro-draw { to { stroke-dashoffset: 0; } }
+
+/* phones, in the reader: the page colour runs edge to edge, under the status bar and home indicator too
+   (components/ReaderChrome.tsx) */
+html.reading-phone, html.reading-phone body { background: var(--reading-bg); }

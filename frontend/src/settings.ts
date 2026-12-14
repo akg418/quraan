@@ -28,12 +28,23 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
 export type MarkStyle = 'fill' | 'badge'
 export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; markStyle: MarkStyle }
 const KEY = 'reader.settings'
+const V2_KEY = 'reader.mushaf-v2'
 const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, markStyle: 'fill' }
 
 function read(): Settings {
   try {
     const v = localStorage.getItem(KEY)
-    if (v) return { ...DEFAULTS, ...JSON.parse(v) }
+    if (v) {
+      const saved = { ...DEFAULTS, ...JSON.parse(v) }
+      // v2 became the default after many had already saved the old one: move everyone to it once
+      if (!localStorage.getItem(V2_KEY)) {
+        saved.mushaf = 'v2'
+        localStorage.setItem(V2_KEY, '1')
+        localStorage.setItem(KEY, JSON.stringify(saved))
+      }
+      return saved
+    }
+    localStorage.setItem(V2_KEY, '1')
     const old = JSON.parse(localStorage.getItem('theme') ?? 'null') // before themes: just dark / light
     return { ...DEFAULTS, theme: old === 'light' ? 'light' : 'dark' }
   } catch { return DEFAULTS }
