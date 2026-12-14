@@ -28,6 +28,7 @@ import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as 
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
+import ReaderChrome from './components/ReaderChrome'
 import type { NavTab } from './components/Navigator'
 
 const HEADER = 64
@@ -484,6 +485,7 @@ export default function App() {
 
   return (
     <div className="flex h-full flex-col">
+      <ReaderChrome />
       <header
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
