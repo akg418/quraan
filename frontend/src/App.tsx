@@ -490,10 +490,14 @@ export default function App() {
         className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {solidBars && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
         <div className="flex items-center gap-1.5">
-          {/* every reader tool lives in the menu, the home page included */}
+          {/* every reader tool lives in the menu; only the index gets a button of its own */}
           <button className={`flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 px-3 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 sm:h-10 sm:px-4 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} title="القائمة: كل الأدوات والسور والمميزات">
             <Icon d="M4 6h16M4 12h16M4 18h10" />القائمة
+          </button>
+          <button className="flex h-9 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 max-sm:w-9 max-sm:justify-center sm:h-10 sm:px-4"
+            onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
           </button>
         </div>
 
@@ -511,14 +515,14 @@ export default function App() {
           <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom <= 1}
               onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
-              <span className="font-quran text-sm leading-none">أ−</span>
+              <span className="font-quran text-sm leading-none" style={{ transform: 'translateY(-0.3em)' }}>أ−</span>
             </button>
             <button data-display-toggle className={`h-9 min-w-12 px-1 text-xs tabular-nums transition hover:text-accent ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} title="حجم الخط والألوان والمصحف">
               {toArabicDigits(Math.round(zoom * 100))}٪
             </button>
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom >= ZOOM_MAX}
               onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
-              <span className="font-quran text-lg leading-none">أ+</span>
+              <span className="font-quran text-lg leading-none" style={{ transform: 'translateY(-0.3em)' }}>أ+</span>
             </button>
           </div>
           {/* phones: one clear labeled button; bigger screens: an icon (with a label on large ones) */}
