@@ -334,3 +334,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* phones, in the reader: the page colour runs edge to edge, under the status bar and home indicator too
    (components/ReaderChrome.tsx) */
 html.reading-phone, html.reading-phone body { background: var(--reading-bg); }
+
+/* phone reader bars: they float over the page in its own colour (App.tsx) */
+.bar-page { background: color-mix(in srgb, var(--reading-bg, var(--page)) 94%, transparent); backdrop-filter: blur(12px); }
+header.bar-page { border-bottom: 1px solid var(--line); }
+footer.bar-page { border-top: 1px solid var(--line); }
