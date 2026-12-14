@@ -5,6 +5,7 @@ import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
+import { askConfirm } from './ConfirmDialog'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد', 5: 'ممتاز' }
@@ -142,7 +143,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
         {cards.length > 0 && (
           <p className="mt-4 text-center text-[11px] text-muted">
             التقدّم محفوظ في هذا المتصفح فقط. لتصفير صفحة: افتحها من الخريطة، أو
-            <button className="mx-1 text-accent hover:underline" onClick={() => { if (confirm('هل تريد مسح جدول المراجعة لجميع الصفحات؟')) cards.forEach(c => forgetPage(c.page)) }}>مسح الجدول بالكامل</button>.
+            <button className="mx-1 text-accent hover:underline" onClick={async () => { if (await askConfirm('مسح جدول المراجعة', 'سيُمسح جدول المراجعة لجميع الصفحات. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «امسح».', 'امسح')) cards.forEach(c => forgetPage(c.page)) }}>مسح الجدول بالكامل</button>.
           </p>
         )}
         <Credit />

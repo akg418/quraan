@@ -4,6 +4,7 @@ import { toArabicDigits } from '../api'
 import type { Fasil } from '../marks'
 import { COLORS, addColor, deleteFasil, editFasil, removeColor, reorderFasil, resetPalette, setHighlight, useMarks } from '../marks'
 import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
+import { askConfirm } from './ConfirmDialog'
 
 // when a mark was last moved: the time today, the weekday this week, the date before that
 export function when(at: number) {
@@ -91,7 +92,7 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
               {edit && <>
                 <button className={icon} disabled={i === 0} onClick={() => reorderFasil(f.id, -1)} aria-label="نقل للأعلى"><ChevronUpIcon className="size-4" /></button>
                 <button className={icon} disabled={i === fawasil.length - 1} onClick={() => reorderFasil(f.id, 1)} aria-label="نقل للأسفل"><ChevronDownIcon className="size-4" /></button>
-                <button className={`${icon} hover:text-[#e5484d]`} onClick={() => { if (confirm(`حذف الفاصل «${f.name}»؟`)) deleteFasil(f.id) }} aria-label="حذف">
+                <button className={`${icon} hover:text-[#e5484d]`} onClick={async () => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }} aria-label="حذف">
                   <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
                 </button>
               </>}

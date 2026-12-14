@@ -5,6 +5,7 @@ import App from './App.tsx'
 import UpdateNotice from './components/UpdateNotice'
 import Intro from './components/Intro'
 import { ping } from './app'
+import ConfirmHost from './components/ConfirmDialog'
 
 ping()
 
@@ -15,6 +16,7 @@ createRoot(document.getElementById('root')!).render(
     </Suspense>
     <UpdateNotice />
     <Intro />
+    <ConfirmHost />
   </StrictMode>,
 )
 

@@ -66,6 +66,8 @@ public class MainActivity extends Activity {
     private volatile boolean siteDown;   // the live site failed to load though the phone seemed online
     private volatile boolean keepScreenOn; // reader's "keep screen on" toggle
     private final AtomicInteger wakeLocks = new AtomicInteger(); // active offline/audio downloads
+    private final Offline offlineJobs = new Offline();
+    private final AudioFiles audioJobs = new AudioFiles();
     private File extDir;
     private String ua;
 
@@ -115,8 +117,8 @@ public class MainActivity extends Activity {
         // it with the newest version published from its dashboard and asks to update (apps before 1.8 send none)
         s.setUserAgentString(s.getUserAgentString() + " QuraanApp/1 QuraanBuild/" + versionCode());
         ua = s.getUserAgentString();
-        web.addJavascriptInterface(new Offline(), "QuraanOffline");
-        web.addJavascriptInterface(new AudioFiles(), "QuraanAudio");
+        web.addJavascriptInterface(offlineJobs, "QuraanOffline");
+        web.addJavascriptInterface(audioJobs, "QuraanAudio");
         web.addJavascriptInterface(new Screen(), "QuraanScreen");
         web.setWebChromeClient(new WebChromeClient());
         // the WebView can't save files: hand downloads (an APK update) to the browser
@@ -310,8 +312,12 @@ public class MainActivity extends Activity {
         return respond(200, "application/json", bytes(new JSONObject().put("tafsir", t).toString()), "no-store");
     }
 
-    private JSONObject getJSON(String url) throws Exception {
+    private JSONObject getJSON(String url) throws Exception { return getJSON(url, false); }
+
+    // missingOk: a 404 means there is nothing there, not a failure (null)
+    private JSONObject getJSON(String url, boolean missingOk) throws Exception {
         HttpURLConnection c = open(url);
+        if (missingOk && c.getResponseCode() == 404) return null;
         if (c.getResponseCode() != 200) throw new Exception(url + ": " + c.getResponseCode());
         try (InputStream in = c.getInputStream()) { return new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
     }
@@ -334,7 +340,9 @@ public class MainActivity extends Activity {
         }
         for (int a = 1; a <= ayahs; a++) {
             if (out.has(String.valueOf(a))) continue;
-            JSONObject t = getJSON(api + "/by_ayah/" + surah + ":" + a).getJSONObject("tafsir");
+            JSONObject d = getJSON(api + "/by_ayah/" + surah + ":" + a, true);
+            if (d == null) continue; // quran.com has no text for this verse in this tafsir (the site shows none either)
+            JSONObject t = d.getJSONObject("tafsir");
             JSONArray vs = t.optJSONObject("verses") == null ? new JSONArray() : t.getJSONObject("verses").names();
             JSONArray e = new JSONArray().put(t.optString("text", "")).put(vs == null ? new JSONArray() : vs);
             out.put(String.valueOf(a), e);
@@ -363,6 +371,24 @@ public class MainActivity extends Activity {
             if (keepScreenOn || wakeLocks.get() > 0) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         });
+    }
+
+    // while anything downloads, a foreground service keeps the app running in the background (DownloadService)
+    private void downloadStarted() {
+        if (wakeLocks.incrementAndGet() == 1) runOnUiThread(() -> {
+            if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                requestPermissions(new String[] { "android.permission.POST_NOTIFICATIONS" }, 1);
+            try {
+                Intent i = new Intent(this, DownloadService.class);
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            } catch (Exception ignored) { } // not allowed now (app in the background): downloads run while it is open
+        });
+        syncKeepScreenOn();
+    }
+
+    private void downloadEnded() {
+        if (wakeLocks.decrementAndGet() == 0) runOnUiThread(() -> stopService(new Intent(this, DownloadService.class)));
+        syncKeepScreenOn();
     }
 
     private class Screen {
@@ -418,8 +444,7 @@ public class MainActivity extends Activity {
             try { j = new JSONObject(job); } catch (Exception e) { error = "bad job"; return; }
             if (!online()) { error = "offline"; return; }
             running = true; stop = false; error = ""; failed.set(0); bytes.set(0);
-            wakeLocks.incrementAndGet();
-            syncKeepScreenOn();
+            downloadStarted();
             new Thread(() -> run(j)).start();
         }
 
@@ -445,8 +470,7 @@ public class MainActivity extends Activity {
                 pool.shutdownNow();
             } finally {
                 running = false;
-                wakeLocks.decrementAndGet();
-                syncKeepScreenOn();
+                downloadEnded();
             }
         }
 
@@ -528,6 +552,12 @@ public class MainActivity extends Activity {
             else state.remove(key);
         }
 
+        // the app is closing: drop the queue and stop the running download
+        synchronized void stopAll() {
+            queue.clear();
+            for (JSONObject st : state.values()) if ("running".equals(st.optString("state"))) cancelled = st.optString("key");
+        }
+
         // forget finished/failed entries
         @JavascriptInterface
         public synchronized void clear(String key) {
@@ -584,8 +614,7 @@ public class MainActivity extends Activity {
         }
 
         private void work() {
-            wakeLocks.incrementAndGet();
-            syncKeepScreenOn();
+            downloadStarted();
             try {
                 while (true) {
                     JSONObject j, st;
@@ -599,8 +628,7 @@ public class MainActivity extends Activity {
                     run(j, st);
                 }
             } finally {
-                wakeLocks.decrementAndGet();
-                syncKeepScreenOn();
+                downloadEnded();
             }
         }
 
@@ -748,6 +776,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (api != null) api.destroy();
+        // closed (not just recreated): downloads stop with it; they resume from where they were when started again
+        if (isFinishing()) { offlineJobs.stop(); audioJobs.stopAll(); }
         super.onDestroy();
     }
 
