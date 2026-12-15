@@ -4,14 +4,48 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 
 export type QiraaFace = [text: string, rawiIds: number[], audio?: string]
 export type QiraaWord = [pos: number, len: number, wordText: string, faces: QiraaFace[]]
-export type VerseQiraat = { w: QiraaWord[]; t?: number[] }
+export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; u?: string[] }
+
+export type QiraatSource = { id: number; name: string; author: string; edition: string }
+export type UsulTocItem = { id: string; title: string; summary?: string; sectionCount?: number }
+export type UsulChapter = {
+  source?: QiraatSource
+  id: string
+  title: string
+  sections: { title: string; html: string }[]
+}
 
 export type PageQiraat = {
   tawjihBook: string
+  nuwayriBook?: string
+  sources?: QiraatSource[]
   audioBase: string
   rawis: [rawiName: string, qiraaShort: string][]
   tawjih: Record<string, string>
+  nuwayri?: Record<string, string>
+  usulIndex?: UsulTocItem[]
   v: Record<string, VerseQiraat>
+}
+
+let usulListCache: Promise<{ quranpedia_dump_version?: string; source?: QiraatSource; chapters: UsulTocItem[] }> | null = null
+const usulChapterCache = new Map<string, Promise<UsulChapter>>()
+
+export function loadUsulList() {
+  if (!usulListCache) {
+    usulListCache = fetch('/api/qiraat/usul').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+    usulListCache.catch(() => { usulListCache = null })
+  }
+  return usulListCache
+}
+
+export function loadUsulChapter(id: string) {
+  let p = usulChapterCache.get(id)
+  if (!p) {
+    p = fetch(`/api/qiraat/usul/${encodeURIComponent(id)}`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+    p.catch(() => usulChapterCache.delete(id))
+    usulChapterCache.set(id, p)
+  }
+  return p
 }
 
 const pageCache = new Map<number, Promise<PageQiraat>>()

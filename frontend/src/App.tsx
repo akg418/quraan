@@ -13,6 +13,7 @@ const Similar = lazy(() => import('./components/Similar'))
 const Hifz = lazy(() => import('./components/Hifz'))
 const Recite = lazy(() => import('./components/Recite'))
 const Downloads = lazy(() => import('./components/Downloads'))
+const Usul = lazy(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
@@ -68,8 +69,9 @@ const isHifzHash = () => location.hash.startsWith('#/hifz')
 const isReciteHash = () => location.hash.startsWith('#/recite')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
+const isUsulHash = () => location.hash.startsWith('#/usul')
 const isAdminHash = () => location.hash.startsWith('#/admin')
-const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isAdminHash()
+const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isUsulHash() || isAdminHash()
 
 function defaultRoute(): NonNullable<Route> {
   const l = store.get<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>('last', null)
@@ -148,6 +150,7 @@ export default function App() {
   const [recitePage, setRecitePage] = useState(isReciteHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
+  const [usulPage, setUsulPage] = useState(isUsulHash)
   const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
@@ -269,6 +272,7 @@ export default function App() {
       setRecitePage(isReciteHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
+      setUsulPage(isUsulHash())
       setAdmin(isAdminHash())
       setRoute(r)
       const v = r?.v ? { s: r.id, a: r.v } : null
@@ -477,7 +481,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  useWakeLock(!!route && !admin && !downloads && !features && !hifzPage && !recitePage && !similar && !searching)
+  useWakeLock(!!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
   const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
@@ -488,6 +492,8 @@ export default function App() {
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
+  if (usulPage)
+    return <Usul theme={theme} onToggleTheme={toggleTheme} onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />
   if (features)
     return <Features theme={theme} onToggleTheme={toggleTheme} />
   if (hifzPage)

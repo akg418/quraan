@@ -9,18 +9,43 @@ const normAr = (s: string) =>
     .replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim()
 const skelAr = (s: string) => normAr(s).replace(/[ااء]/g, '').replace(/ي+/g, 'ي').replace(/و+/g, 'و').trim()
 
-function tawjihMentionsWord(htmlList: string[], wordText: string): boolean {
+function tawjihMentionsWord(htmlList: string[], wordText: string, faceTexts: string[] = []): boolean {
   const plain = htmlList.join(' ').replace(/<[^>]+>/g, ' ')
   const tSkel = skelAr(plain)
-  const parts = normAr(wordText).split(' ').map(skelAr).filter(w => w.length >= 3)
+  const candidates = [wordText]
+  for (const ft of faceTexts) {
+    for (const m of ft.matchAll(/\(([^)]+)\)/g)) candidates.push(m[1])
+  }
+  const parts = candidates.flatMap(c => normAr(c).split(' ').map(skelAr)).filter(w => w.length >= 3)
   return parts.some(w => tSkel.includes(w))
 }
+
+const USUL_FACE_RULES: [string, RegExp][] = [
+  ['imalah', /بالإمالة|بالتقليل|بين اللفظين|بالفتح والإمالة|يميل|أمال/],
+  ['imalah-ha', /هاء التأنيث/],
+  ['idgham-kabir', /بالإدغام الكبير|إدغام .* في .*(?:مع|كبير)/],
+  ['idgham-saghir', /بإدغام|بالإدغام|بإظهار|بالإظهار/],
+  ['ha-kinayah', /هاء الكناية|بصلة الهاء|بكسر الهاء|بضم الهاء|بإسكان الهاء|باختلاس/],
+  ['fatiha-usul', /ميم الجمع|بصلة ميم|بضم ميم/],
+  ['madd', /بقصر|بتوسط|بالإشباع|بالمد|توسط البدل|قصر البدل|إشباع/],
+  ['hamzatayn-1', /الهمزتين من كلمة|بإدخال ألف|بتسهيل الثانية|بإبدال الثانية/],
+  ['hamzatayn-2', /الهمزتين من كلمتين|بإسقاط إحدى|بتسهيل الأولى/],
+  ['hamz-mufrad', /بإبدال الهمز|بتسهيل الهمز|بحذف الهمز|بالهمز|بترك الهمز|بالتحقيق/],
+  ['naql', /بنقل حركة|بالنقل/],
+  ['sakt', /بالسكت|بسكت/],
+  ['waqf-hamza', /وقفا|عند الوقف|في الوقف/],
+  ['raa', /بترقيق الراء|بتفخيم الراء/],
+  ['lam', /بتغليظ اللام|بترقيق اللام/],
+  ['yaat-idafah', /بفتح الياء|بإسكان الياء|ياء الإضافة/],
+  ['yaat-zawaid', /بإثبات الياء|بحذف الياء|الياء الزائدة/],
+]
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
   const [data, setData] = useState<PageQiraat | null>(null)
   const [err, setErr] = useState(false)
   const [wordIdx, setWordIdx] = useState(0)
+  const [sourceTab, setSourceTab] = useState<'zanjala' | 'nuwayri'>('zanjala')
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -46,8 +71,11 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
         if (entry) {
           const hit = entry.w.findIndex(([pos, len]) => pos > 0 && target.p >= pos && target.p < pos + Math.max(1, len))
           setWordIdx(hit >= 0 ? hit : 0)
+          // Default to whichever source has Tawjih (prefer Ibn Zanjala if present, else Al-Nuwayri)
+          setSourceTab((entry.t?.length ?? 0) > 0 ? 'zanjala' : 'nuwayri')
         } else {
           setWordIdx(0)
+          setSourceTab('zanjala')
         }
       })
       .catch(() => { if (live) setErr(true) })
@@ -67,7 +95,15 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const entry = data?.v[`${target.s}:${target.a}`]
   const words = entry?.w ?? []
   const currentWord = words[wordIdx] ?? words[0]
-  const tawjihList = (entry?.t ?? []).map(ti => data?.tawjih[String(ti)]).filter(Boolean) as string[]
+  const zanjalaList = (entry?.t ?? []).map(ti => data?.tawjih[String(ti)]).filter(Boolean) as string[]
+  const nuwayriList = (entry?.n ?? []).map(ni => data?.nuwayri?.[String(ni)]).filter(Boolean) as string[]
+  const faceTexts = currentWord ? currentWord[3].map(f => f[0]) : []
+  const faceJoined = faceTexts.join(' ')
+  const matchedUsulIds = new Set<string>()
+  for (const [slug, re] of USUL_FACE_RULES) if (re.test(faceJoined)) matchedUsulIds.add(slug)
+  if (!matchedUsulIds.size && entry?.u) for (const slug of entry.u) matchedUsulIds.add(slug)
+  const usulMap = new Map((data?.usulIndex ?? []).map(x => [x.id, x.title]))
+  const usulLinks = [...matchedUsulIds].filter(id => usulMap.has(id)).map(id => ({ id, title: usulMap.get(id)! }))
 
   const playRiwayah = (path: string) => {
     if (!data) return
@@ -179,38 +215,99 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                 })}
               </div>
 
-              {/* Authentic Classical Tawjih from حجة القراءات — ابن زنجلة */}
-              {tawjihList.length > 0 && (() => {
-                const directMatch = words.length <= 1 || tawjihMentionsWord(tawjihList, currentWord[2])
+              {/* Usul chapter links (شرح طيبة النشر — النويري) */}
+              {usulLinks.length > 0 && (
+                <div className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
+                    <SvgIcon d="M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6" className="size-3.5 text-accent" />
+                    <span>قاعدة أصولية مرتبطة (شرح طيبة النشر — النويري)</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {usulLinks.map(u => (
+                      <button
+                        key={u.id}
+                        onClick={() => { closeQiraat(); location.hash = `#/usul/${u.id}` }}
+                        className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent-soft/35 px-3 py-1 text-xs font-medium text-accent transition hover:bg-accent hover:text-bg"
+                      >
+                        <span>{u.title}</span>
+                        <span aria-hidden="true">←</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Per-source Classical Tawjih tabs (NEVER merged) */}
+              {(() => {
+                const hasZ = zanjalaList.length > 0
+                const hasN = nuwayriList.length > 0
+                if (!hasZ && !hasN) {
+                  return (
+                    <div className="rounded-2xl border border-line/70 bg-bg/35 px-4 py-3 text-xs leading-relaxed text-muted">
+                      لم يرد لهذا الموضع توجيه مفرَد في <b className="text-ink/85">حجة القراءات</b> ولا في فرش <b className="text-ink/85">شرح طيبة النشر</b>
+                      {usulLinks.length > 0 ? ' — ويمكن مراجعة القاعدة الأصولية المرتبطة أعلاه.' : '.'}
+                    </div>
+                  )
+                }
+                const activeTab = (sourceTab === 'zanjala' && hasZ) || !hasN ? 'zanjala' : 'nuwayri'
+                const activeList = activeTab === 'zanjala' ? zanjalaList : nuwayriList
+                const activeBookLabel = activeTab === 'zanjala'
+                  ? (data.tawjihBook || 'حجة القراءات — أبو زرعة ابن زنجلة')
+                  : (data.nuwayriBook || 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)')
+                const directMatch = words.length <= 1 || tawjihMentionsWord(activeList, currentWord[2], faceTexts)
                 const body = (
                   <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
-                    {tawjihList.map((html, idx) => (
+                    {activeList.map((html, idx) => (
                       <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
                     ))}
                   </div>
                 )
-                if (directMatch) {
-                  return (
-                    <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
-                      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
-                        <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
-                        <span>توجيه القراءة · {data.tawjihBook}</span>
-                      </div>
-                      {body}
-                    </div>
-                  )
-                }
                 return (
-                  <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
-                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
-                      <span className="flex items-center gap-1.5">
-                        <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5 text-accent/80" />
-                        <span>توجيه مواضع أخرى في نفس الآية · {data.tawjihBook}</span>
-                      </span>
-                      <span className="text-[11px] text-accent">عرض</span>
-                    </summary>
-                    <div className="mt-3 border-t border-line/60 pt-3">{body}</div>
-                  </details>
+                  <div className="space-y-2.5">
+                    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="مصادر توجيه القراءة">
+                      {hasZ && (
+                        <button
+                          role="tab"
+                          aria-selected={activeTab === 'zanjala'}
+                          onClick={() => setSourceTab('zanjala')}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${activeTab === 'zanjala' ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}
+                        >
+                          حجة القراءات · ابن زنجلة
+                        </button>
+                      )}
+                      {hasN && (
+                        <button
+                          role="tab"
+                          aria-selected={activeTab === 'nuwayri'}
+                          onClick={() => setSourceTab('nuwayri')}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${activeTab === 'nuwayri' ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}
+                        >
+                          شرح طيبة النشر · النويري
+                        </button>
+                      )}
+                    </div>
+
+                    {directMatch ? (
+                      <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
+                        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
+                          <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
+                          <span>{activeBookLabel}</span>
+                        </div>
+                        {body}
+                      </div>
+                    ) : (
+                      <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
+                          <span className="flex items-center gap-1.5">
+                            <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5 text-accent/80" />
+                            <span>توجيه مواضع أخرى في نفس الآية · {activeBookLabel}</span>
+                          </span>
+                          <span className="text-[11px] text-accent">عرض</span>
+                        </summary>
+                        <div className="mt-3 border-t border-line/60 pt-3">{body}</div>
+                      </details>
+                    )}
+                  </div>
                 )
               })()}
             </div>

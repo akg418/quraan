@@ -67,9 +67,9 @@ function cleanHtml(html) {
     .trim()
 }
 
-const [qiraatPath, bookPath] = process.argv.slice(2)
+const [qiraatPath, bookPath, nuwayriPath] = process.argv.slice(2)
 if (!qiraatPath || !bookPath) {
-  console.error('Usage: node scripts/build-qiraat.mjs path/to/qiraat.json.gz path/to/book-99.json')
+  console.error('Usage: node scripts/build-qiraat.mjs path/to/qiraat.json.gz path/to/book-99.json [path/to/book-453.json]')
   process.exit(1)
 }
 
@@ -574,23 +574,332 @@ for (const ch of book.chapters || []) {
   }
 }
 
+// ---- 3. Parse book-453.json (شرح طيبة النشر — أبو القاسم النويري ت 857هـ) ----
+// Strictly strips all editor additions (مقدمات التحقيق, foot-notes divs, _________ footnote tails, (١) footnote markers)
+// while preserving [...] manuscript variants from Al-Nuwayri's own text.
+function cleanNuwayri(html) {
+  if (!html) return ''
+  let s = String(html).replace(/\r/g, '')
+  // 1. Strip editor footnote blocks (<div class="foot-notes">...</div> and any unclosed tail)
+  s = s.replace(/<div[^>]*class=["'][^"']*foot-notes[^"']*["'][^>]*>[\s\S]*?<\/div>/gi, '')
+  s = s.replace(/<div[^>]*class=["'][^"']*foot-notes[^"']*["'][^>]*>[\s\S]*$/gi, '')
+  // 2. Strip everything after the horizontal underscore footnote separator (____+)
+  const uIdx = s.search(/_{4,}/)
+  if (uIdx >= 0) s = s.slice(0, uIdx)
+  // 3. Strip editor page/part markers and red page-number spans
+  s = s.replace(/<span[^>]*class=["'][^"']*text-danger[^"']*["'][^>]*>[\s\S]*?<\/span>/gi, '')
+  s = s.replace(/^\s*الجزء\s+(?:الأول|الثاني|الثالث|الرابع)\s*/g, '')
+  // 4. Convert poem tables into clean semantic poem lines
+  s = s.replace(/<table[^>]*class=["'][^"']*poem[^"']*["'][^>]*>([\s\S]*?)<\/table>/gi, (_, inner) => {
+    const rows = [...inner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)].map(r => {
+      const cells = [...r[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map(c => c[1].replace(/<[^>]+>/g, '').trim()).filter(Boolean)
+      return cells.join('  ···  ')
+    }).filter(Boolean)
+    return rows.length ? `<div class="poem">${rows.join('<br />')}</div>` : ''
+  })
+  // 5. Remove Arabic/Western parenthesized footnote markers like (١), (١٢), (3) — keep [...] untouched!
+  s = s.replace(/\s*\(\s*[٠-٩0-9]+\s*\)/g, '')
+  // 6. Sanitize HTML tags
+  s = s
+    .replace(/\n/g, ' ')
+    .replace(/<span[^>]*class=["'][^"']*book-ayah[^"']*["'][^>]*>/gi, '<span class="tafsir-q">')
+    .replace(/<(?!\/?(?:br|strong|b|span|p|div|h3)\b)[^>]*>/gi, '')
+    .replace(/<span(?! class="tafsir-q")[^>]*>/gi, '<span>')
+    .replace(/<div(?! class="poem")[^>]*>/gi, '<div>')
+    .replace(/<p[^>]*>/gi, '<p>')
+    .replace(/<h3[^>]*>/gi, '<h3>')
+    .replace(/(<br\s*\/?>\s*){3,}/gi, '<br /><br />')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^(?:<br\s*\/?>\s*)+|(?:<br\s*\/?>\s*)+$/gi, '')
+    .trim()
+  return s
+}
+
+const USUL_SLUGS = {
+  360327: 'muqaddimah',
+  360345: 'mutawatir',
+  360346: 'shawadh',
+  360347: 'salah-biha',
+  360407: 'makharij',
+  360451: 'istiadha',
+  360462: 'basmalah',
+  360470: 'fatiha-usul',
+  360492: 'idgham-kabir',
+  360530: 'ha-kinayah',
+  360543: 'madd',
+  360563: 'hamzatayn-1',
+  360583: 'hamzatayn-2',
+  360589: 'hamz-mufrad',
+  360616: 'naql',
+  360626: 'sakt',
+  360633: 'waqf-hamza',
+  360657: 'idgham-saghir',
+  360673: 'huruf-qarubat',
+  360682: 'nun-sakinah',
+  360689: 'imalah',
+  360742: 'imalah-ha',
+  360743: 'raa',
+  360744: 'lam',
+  360745: 'waqf-awakhir',
+  360746: 'waqf-marsum',
+  360747: 'yaat-idafah',
+  360748: 'yaat-zawaid',
+  360749: 'ifrad-jam',
+  360865: 'takbir',
+}
+
+// Detect which Usul chapters apply to a verse's Qira'at faces (deterministic rule mapping)
+const USUL_FACE_RULES = [
+  ['imalah', /بالإمالة|بالتقليل|بين اللفظين|بالفتح والإمالة|يميل|أمال/],
+  ['imalah-ha', /هاء التأنيث/],
+  ['idgham-kabir', /بالإدغام الكبير|إدغام .* في .*(?:مع|كبير)/],
+  ['idgham-saghir', /بإدغام|بالإدغام|بإظهار|بالإظهار/],
+  ['ha-kinayah', /هاء الكناية|بصلة الهاء|بكسر الهاء|بضم الهاء|بإسكان الهاء|باختلاس/],
+  ['fatiha-usul', /ميم الجمع|بصلة ميم|بضم ميم/],
+  ['madd', /بقصر|بتوسط|بالإشباع|بالمد|توسط البدل|قصر البدل|إشباع/],
+  ['hamzatayn-1', /الهمزتين من كلمة|بإدخال ألف|بتسهيل الثانية|بإبدال الثانية/],
+  ['hamzatayn-2', /الهمزتين من كلمتين|بإسقاط إحدى|بتسهيل الأولى/],
+  ['hamz-mufrad', /بإبدال الهمز|بتسهيل الهمز|بحذف الهمز|بالهمز|بترك الهمز|بالتحقيق/],
+  ['naql', /بنقل حركة|بالنقل/],
+  ['sakt', /بالسكت|بسكت/],
+  ['waqf-hamza', /وقفا|عند الوقف|في الوقف/],
+  ['raa', /بترقيق الراء|بتفخيم الراء/],
+  ['lam', /بتغليظ اللام|بترقيق اللام/],
+  ['yaat-idafah', /بفتح الياء|بإسكان الياء|ياء الإضافة/],
+  ['yaat-zawaid', /بإثبات الياء|بحذف الياء|الياء الزائدة/],
+]
+
+const nuwayriTexts = []
+const nuwayriIdx = new Map()
+const addNuwayri = html => {
+  if (nuwayriIdx.has(html)) return nuwayriIdx.get(html)
+  const i = nuwayriTexts.length
+  nuwayriTexts.push(html)
+  nuwayriIdx.set(html, i)
+  return i
+}
+const nuwayriVerses = new Set()
+const attachNuwayri = (surahId, ayahNum, html) => {
+  const svs = surahVerses.get(surahId) || []
+  if (ayahNum < 1 || ayahNum > svs.length) return false
+  const ni = addNuwayri(html)
+  const k = `${surahId}:${ayahNum}`
+  if (!vMap[k]) vMap[k] = { w: [] }
+  vMap[k].n = vMap[k].n || []
+  if (!vMap[k].n.includes(ni)) vMap[k].n.push(ni)
+  nuwayriVerses.add(k)
+  return true
+}
+
+const usulChapters = []
+let nuwayriFarshSectionsTotal = 0
+let nuwayriFarshSectionsMatched = 0
+
+if (nuwayriPath && fs.existsSync(nuwayriPath)) {
+  const book453 = JSON.parse(fs.readFileSync(nuwayriPath, 'utf8'))
+  const byChap453 = new Map()
+  for (const c of book453.contents || []) {
+    const cleaned = cleanNuwayri(c.text)
+    if (!cleaned) continue
+    const arr = byChap453.get(c.chapter_id) || []
+    arr.push(cleaned)
+    byChap453.set(c.chapter_id, arr)
+  }
+
+  // Helper to collect all descendant chapter entries (skipping مقدمات التحقيق 360310 completely)
+  const collectSections = (ch, out = []) => {
+    const blocks = byChap453.get(ch.id) || []
+    if (blocks.length) {
+      out.push({ title: String(ch.name || '').trim(), html: blocks.join('<br /><br />') })
+    }
+    for (const child of ch.children || []) collectSections(child, out)
+    return out
+  }
+
+  // A. Extract all Usul chapters -> backend/app/data/usul.json
+  for (const ch of book453.chapters || []) {
+    if (ch.id === 360310 || ch.id === 360750) continue // skip مقدمات التحقيق & باب فرش الحروف
+    const slug = USUL_SLUGS[ch.id] || `ch-${ch.id}`
+    const sections = collectSections(ch, [])
+    if (!sections.length) continue
+    const firstPlain = sections[0].html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    usulChapters.push({
+      id: slug,
+      bookChapterId: ch.id,
+      title: String(ch.name || '').trim(),
+      summary: firstPlain.slice(0, 140) + (firstPlain.length > 140 ? '…' : ''),
+      sections,
+    })
+  }
+
+  // B. Extract Farsh sections from Al-Fatiha (360470) + باب فرش الحروف (360750 + children 360751..360864)
+  // Helper: map any surah name (from [Surah: Ayah] or chapter title) -> surahId
+  const resolveSurahName = raw => {
+    const id = detectSurahHeading(raw)
+    if (id) return id
+    const n = norm(raw).replace(/^سوره\s+/, '').trim()
+    if (surahNameToId.has(n)) return surahNameToId.get(n)
+    if (n.startsWith('ال') && surahNameToId.has(n.slice(2))) return surahNameToId.get(n.slice(2))
+    return 0
+  }
+
+  // Parse explicit [Surah: Ayah] AND [الآية: Ayah] / [آية: Ayah] / [الآيتان: ...] refs inside a cleaned HTML chunk
+  const CURRENT_SURAH_REF = /^(?:الايه|ايه|الايتان|الايتين|الايات)$/
+  const extractRefsForSurah = (html, surahId) => {
+    const out = new Set()
+    const plain = html.replace(/<[^>]+>/g, ' ')
+    const maxA = surahVerses.get(surahId)?.length || 0
+    for (const m of plain.matchAll(/\[([^\]\[:]{2,30}):\s*([٠-٩0-9]+(?:\s*[-–،,و\s]+\s*[٠-٩0-9]+)*)\]/g)) {
+      const labelNorm = norm(m[1])
+      const refS = CURRENT_SURAH_REF.test(labelNorm) ? surahId : resolveSurahName(m[1])
+      if (refS !== surahId) continue
+      const numStr = arDigits(m[2])
+      for (const part of numStr.split(/[،,و]+/)) {
+        const range = part.split(/[-–]/).map(x => Number(x.trim())).filter(n => n >= 1 && n <= maxA)
+        if (range.length === 2 && range[1] >= range[0] && range[1] - range[0] <= 5) {
+          for (let a = range[0]; a <= range[1]; a++) out.add(a)
+        } else if (range.length >= 1) {
+          out.add(range[0])
+        }
+      }
+    }
+    return [...out]
+  }
+
+  // Match a chunk without explicit [Surah: Ayah] to verses in surahId whose Qira'at words appear in the poem/commentary
+  const matchNuwayriChunkByWords = (html, surahId) => {
+    const plain = html.replace(/<[^>]+>/g, ' ')
+    const headSkels = new Set(norm(plain.slice(0, 650)).split(' ').map(skel).filter(w => w.length >= 4))
+    if (!headSkels.size) return []
+    const hits = new Set()
+    const svs = surahVerses.get(surahId) || []
+    for (const v of svs) {
+      const k = `${surahId}:${v.a}`
+      const entry = vMap[k]
+      if (!entry?.w?.length) continue
+      for (const w of entry.w) {
+        const wSkels = norm(w[2]).split(' ').map(skel).filter(x => x.length >= 4)
+        if (wSkels.some(ws => headSkels.has(ws))) { hits.add(v.a); break }
+      }
+    }
+    return hits.size <= 8 ? [...hits] : []
+  }
+
+  // Process a surah's combined Farsh HTML: split by <strong>ص:</strong> (each poem verse + its commentary)
+  const processFarshSurah = (surahId, rawBlocks) => {
+    if (!surahId || !rawBlocks.length) return
+    const full = rawBlocks.join('<br /><br />')
+    // Split on <strong>ص:</strong> (keeping the delimiter with each section)
+    const parts = full.split(/(?=<strong>\s*ص:\s*<\/strong>)/g).map(x => x.trim()).filter(x => x.length >= 30)
+    for (const sec of parts) {
+      nuwayriFarshSectionsTotal++
+      let ayahs = extractRefsForSurah(sec, surahId)
+      if (!ayahs.length) ayahs = matchNuwayriChunkByWords(sec, surahId)
+      if (ayahs.length) {
+        nuwayriFarshSectionsMatched++
+        for (const a of ayahs) attachNuwayri(surahId, a, sec)
+      }
+    }
+  }
+
+  // 1. Al-Fatiha (360470 + children)
+  const fatihaCh = (book453.chapters || []).find(c => c.id === 360470)
+  if (fatihaCh) {
+    const fBlocks = collectSections(fatihaCh, []).map(s => s.html)
+    processFarshSurah(1, fBlocks)
+  }
+
+  // 2. باب فرش الحروف (360750 has Al-Baqarah blocks directly; children 360751..360864 have Surah 2..114)
+  const farshRoot = (book453.chapters || []).find(c => c.id === 360750)
+  if (farshRoot) {
+    const rootBlocks = byChap453.get(360750) || []
+    if (rootBlocks.length) processFarshSurah(2, rootBlocks)
+    for (const child of farshRoot.children || []) {
+      const sId = resolveSurahName(child.name)
+      const cBlocks = collectSections(child, []).map(s => s.html)
+      if (sId && cBlocks.length) processFarshSurah(sId, cBlocks)
+    }
+  }
+
+  // C. Tag Usul chapter links on every Qira'at verse
+  for (const entry of Object.values(vMap)) {
+    if (!entry.w?.length) continue
+    const faceJoined = entry.w.flatMap(w => w[3].map(f => f[0])).join(' ')
+    const uSet = new Set()
+    for (const [slug, re] of USUL_FACE_RULES) {
+      if (re.test(faceJoined)) uSet.add(slug)
+    }
+    if (uSet.size) entry.u = [...uSet]
+  }
+}
+
+const SOURCES = [
+  {
+    id: 99,
+    name: 'حجة القراءات',
+    author: 'أبو زرعة عبد الرحمن بن محمد بن زنجلة (ت نحو 403هـ)',
+    edition: 'تحقيق سعيد الأفغاني — مؤسسة الرسالة',
+  },
+  ...(nuwayriPath ? [{
+    id: 453,
+    name: 'شرح طيبة النشر في القراءات العشر',
+    author: 'أبو القاسم محمد بن محمد بن محمد النويري (ت 857هـ)',
+    edition: 'دار الكتب العلمية 1423هـ — متن النويري فقط (حُذفت مقدمات التحقيق وهوامش المحقق بالكامل)',
+  }] : []),
+]
+
 const outPath = path.join(root, 'backend/app/data/qiraat.json')
 fs.writeFileSync(
   outPath,
   JSON.stringify({
     source: 'الموسوعة القرآنية (quranpedia.net)',
+    quranpedia_dump_version: '2026-12-12',
     tawjihBook: 'حجة القراءات — أبو زرعة ابن زنجلة',
+    nuwayriBook: 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)',
+    sources: SOURCES,
     audioBase: AUDIO_PREFIX,
     rawis,
     tawjih: tawjihTexts,
+    nuwayri: nuwayriTexts,
+    usulIndex: usulChapters.map(c => ({ id: c.id, title: c.title })),
     v: vMap,
   }),
   'utf8',
 )
+
+if (usulChapters.length) {
+  const usulOutPath = path.join(root, 'backend/app/data/usul.json')
+  fs.writeFileSync(
+    usulOutPath,
+    JSON.stringify({
+      quranpedia_dump_version: '2026-12-12',
+      source: SOURCES[SOURCES.length - 1],
+      chapters: usulChapters,
+    }),
+    'utf8',
+  )
+  const usulKB = Math.round(fs.statSync(usulOutPath).size / 1024)
+  console.log(`Built ${usulOutPath} (${usulKB} KB, ${usulChapters.length} Usul chapters)`)
+}
+
+// Coverage summary: before (Ibn Zanjala only) vs after (Ibn Zanjala + Al-Nuwayri), including Abu Ja'far / Ya'qub / Khalaf
+const THREE_IMAMS_RE = /أبو جعفر|يعقوب|خلف العاشر|ابن وردان|ابن جماز|رويس|روح|إسحاق|إدريس/
+const qiraatKeys = Object.keys(vMap).filter(k => vMap[k].w?.length)
+const beforeTawjih = qiraatKeys.filter(k => vMap[k].t?.length).length
+const afterTawjih = qiraatKeys.filter(k => vMap[k].t?.length || vMap[k].n?.length).length
+const withUsulLink = qiraatKeys.filter(k => vMap[k].u?.length).length
+const threeKeys = qiraatKeys.filter(k =>
+  vMap[k].w.some(w => w[3].some(f => f[1].some(rid => THREE_IMAMS_RE.test((rawis[rid] || []).join(' ')))))
+)
+const threeBefore = threeKeys.filter(k => vMap[k].t?.length).length
+const threeAfter = threeKeys.filter(k => vMap[k].t?.length || vMap[k].n?.length).length
 
 const sizeKB = Math.round(fs.statSync(outPath).size / 1024)
 console.log(`Built ${outPath} (${sizeKB} KB)`)
 console.log(`Rawis: ${rawis.length}`)
 console.log(`Dropped corrupted upstream rows (not in verse neighborhood): ${droppedCorrupted}`)
 console.log(`Qiraat words matched to exact position: ${matchedWords}/${totalWords} (${((matchedWords / totalWords) * 100).toFixed(2)}%)`)
-console.log(`Hujjat al-Qira'at non-empty chapters matched: ${matchedChapters}/${totalNonEmptyChapters} (${((matchedChapters / totalNonEmptyChapters) * 100).toFixed(2)}%), unique verses with tawjih: ${tawjihVerses.size}`)
+console.log(`Hujjat al-Qira'at non-empty chapters matched: ${matchedChapters}/${totalNonEmptyChapters} (${((matchedChapters / totalNonEmptyChapters) * 100).toFixed(2)}%), unique verses: ${tawjihVerses.size}`)
+console.log(`Nuwayri Farsh sections matched: ${nuwayriFarshSectionsMatched}/${nuwayriFarshSectionsTotal} (${nuwayriFarshSectionsTotal ? ((nuwayriFarshSectionsMatched / nuwayriFarshSectionsTotal) * 100).toFixed(1) : 0}%), unique verses: ${nuwayriVerses.size}`)
+console.log(`Coverage on Qira'at verses (${qiraatKeys.length} total): BEFORE=${beforeTawjih} (${((beforeTawjih / qiraatKeys.length) * 100).toFixed(1)}%) -> AFTER=${afterTawjih} (${((afterTawjih / qiraatKeys.length) * 100).toFixed(1)}%), with Usul chapter link=${withUsulLink} (${((withUsulLink / qiraatKeys.length) * 100).toFixed(1)}%)`)
+console.log(`Abu Ja'far / Ya'qub / Khalaf verses (${threeKeys.length} total): BEFORE=${threeBefore} (${((threeBefore / threeKeys.length) * 100).toFixed(1)}%) -> AFTER=${threeAfter} (${((threeAfter / threeKeys.length) * 100).toFixed(1)}%)`)

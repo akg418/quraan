@@ -160,6 +160,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
     ...(feat.recite ? [{ label: 'تسميع الآيات', sub: 'تدريب إكمال الآية التالية', fn: goHash('#/recite'), d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' }] : []),
     ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', sub: 'خريطة الصفحات وجدول التكرار', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
     ...(feat.similar ? [{ label: 'المتشابهات', sub: 'مقارنة الآيات المتشابهة', fn: goHash('#/similar'), d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2' }] : []),
+    ...(feat.qiraat ? [{ label: 'أصول القراءات', sub: 'أبواب الأصول · شرح طيبة النشر', fn: goHash('#/usul'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6' }] : []),
     ...(feat.search ? [{ label: 'البحث المتقدم والإحصائيات', sub: 'الجذور · عدّ الحروف · التوزيع', fn: goHash('#/search'), d: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM19.5 19.5l-4-4M8 10.5h5M10.5 8v5' }] : []),
   ] : []
 
