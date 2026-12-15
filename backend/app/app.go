@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json
+//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json
 var dataFS embed.FS
 
 type Word struct {
@@ -120,6 +120,13 @@ var asbab struct {
 	Books []string            `json:"books"`
 	Texts []string            `json:"texts"`
 	V     map[string][][2]int `json:"v"` // "s:a" → [[book, text index], ...]
+}
+
+// تعريف ومقاصد السور (from quranpedia.net), decoded on first request
+var surahInfo struct {
+	once   sync.Once
+	Source string                     `json:"source"`
+	Surahs map[string]json.RawMessage `json:"surahs"`
 }
 
 func load() {
@@ -270,6 +277,20 @@ func build() http.Handler {
 	})
 	mux.HandleFunc("GET /api/surahs", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, surahs)
+	})
+	mux.HandleFunc("GET /api/surah-info/{id}", func(w http.ResponseWriter, r *http.Request) {
+		id, err := strconv.Atoi(r.PathValue("id"))
+		if err != nil || id < 1 || id > len(surahs) {
+			writeJSON(w, 404, map[string]string{"error": "surah not found"})
+			return
+		}
+		surahInfo.once.Do(func() { mustDecode("data/surah-info.json", &surahInfo) })
+		raw, ok := surahInfo.Surahs[strconv.Itoa(id)]
+		if !ok {
+			writeJSON(w, 404, map[string]string{"error": "surah info not found"})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"source": surahInfo.Source, "info": raw})
 	})
 	// words per verse ([surah-1][ayah-1]): word audio files are numbered 1..n within each verse
 	mux.HandleFunc("GET /api/wordcounts", func(w http.ResponseWriter, r *http.Request) {
