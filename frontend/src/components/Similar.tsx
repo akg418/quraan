@@ -71,7 +71,7 @@ function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; valu
             : hits?.length ? hits.map(x => (
               <button key={`${x.s}:${x.a}`} className={item} onClick={() => pick({ s: x.s, a: x.a })}>
                 {label(x)}
-                <span className="line-clamp-2 block font-quran text-lg leading-[1.9]">{x.words.map((w, i) => <span key={i} className={x.segs?.some(g => g.w === i) ? 'text-accent' : ''}>{w} </span>)}</span>
+                <span className="line-clamp-2 block font-quran text-lg leading-[2.2]">{x.words.map((w, i) => <span key={i} className={x.segs?.some(g => g.w === i) ? 'text-accent' : ''}>{w} </span>)}</span>
               </button>
             )) : <p className="p-3 text-center text-sm text-muted">لا توجد آية بهذا النص.</p>}
         </div>
@@ -96,7 +96,7 @@ const vid = (s: number, a: number) => `sim-${s}-${a}`
 function Text({ v, tone }: { v: SimVerse; tone: 'main' | 'other' }) {
   const diff = new Set(v.diff ?? [])
   return (
-    <p className="font-quran text-xl leading-[2.1] sm:text-2xl">
+    <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
       {v.words.map((w, i) => (
         <span key={i}><span className={diff.has(i) ? (tone === 'main' ? 'sim-diff' : 'sim-diff-o') : ''}>{w}</span>{' '}</span>
       ))}

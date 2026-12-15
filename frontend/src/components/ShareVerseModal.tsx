@@ -114,7 +114,7 @@ function drawCard(
     ctx.font = `400 ${vSize}px "Amiri Quran", serif`
     vLines = wrapText(ctx, fullVerse, maxW)
   }
-  const vLineH = vSize * 2.05
+  const vLineH = vSize * 2.25
 
   // Optional tafsir lines
   let tLines: string[] = []

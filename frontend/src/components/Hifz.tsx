@@ -195,7 +195,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                       افتح في المصحف
                     </button>
                   </div>
-                  <p className="font-quran text-xl leading-[2.1] sm:text-2xl">
+                  <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
                     {quiz.verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(quiz.verse.a)}﴾</span>
                   </p>
                 </div>
@@ -208,7 +208,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                         ص {toArabicDigits(quiz.next.p)}
                       </button>
                     </div>
-                    <p className="font-quran text-xl leading-[2.1] sm:text-2xl">
+                    <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
                       {quiz.next.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(quiz.next.a)}﴾</span>
                     </p>
                   </div>

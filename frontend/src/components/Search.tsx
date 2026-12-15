@@ -121,7 +121,7 @@ function Verse({ words, hl, segs, s, a, p, n, surahs, onOpen, badge }: {
           <svg viewBox="0 0 24 24" className="size-4 opacity-0 transition group-hover:opacity-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
         </span>
       </div>
-      <p className="font-quran text-xl leading-[2.1] text-ink sm:text-2xl">
+      <p className="font-quran text-xl leading-[2.4] text-ink sm:text-2xl">
         {words.map((w, i) => (
           <span key={i}>
             {byWord.size ? <Word w={w} segs={byWord.get(i)} /> : <span className={set.has(i) ? 'text-accent' : ''}>{w}</span>}{' '}

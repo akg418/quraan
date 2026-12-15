@@ -162,7 +162,7 @@ body {
 /* enlarged text: flowing paragraphs */
 /* start-aligned, not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the
    browser, so justifying spreads the slack as wide gaps between words, which grow with the zoom */
-.reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.15; margin: 0; }
+.reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.35; margin: 0; }
 .reflow-p .q-word { white-space: nowrap; }
 .reflow-p > span > span[data-w^="﴿"] { vertical-align: middle; margin-inline: 0.08em; }
 

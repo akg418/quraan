@@ -130,7 +130,7 @@ export default function MicroSession({
             <div className="space-y-4">
               {/* Verses card */}
               <div className="rounded-2xl border border-accent/25 bg-bg/65 p-4 sm:p-5">
-                <p className="font-quran text-xl leading-[2.2] sm:text-2xl">
+                <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
                   {data.verses.map(v => (
                     <span key={`${v.s}:${v.a}`}>
                       {v.words.join(' ')}{' '}
