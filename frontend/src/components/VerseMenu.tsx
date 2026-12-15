@@ -8,13 +8,14 @@ import { ColorChoices, Ribbon } from './Marks'
 import { CheckIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { useFeatures } from '../features'
+import { setSelectedVerse } from '../verseFocus'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note, the فواصل (move one here or
 // add a new one) and highlight colours.
 type M = { s: number; a: number; page: number; x: number; y: number } | null
 let st: M = null
 const subs = new Set<() => void>()
-const set = (m: M) => { st = m; subs.forEach(f => f()) }
+const set = (m: M) => { st = m; setSelectedVerse(m ? `${m.s}:${m.a}` : null); subs.forEach(f => f()) }
 export const openVerseMenu = (m: NonNullable<M>) => { markTried(); set(m) }
 const close = () => set(null)
 

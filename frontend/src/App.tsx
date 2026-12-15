@@ -175,9 +175,8 @@ export default function App() {
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
-  // scroll view: header/footer stay see-through only when there's room beside the pages for the title and surah buttons
+  // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
-  const solidBars = overlay || (mode === 'scroll' && !roomy)
   useQuranCopy()
 
   useEffect(() => { fetchSurahs().then(setSurahs); fetchJuz().then(setJuz); fetchHizb().then(setHizb) }, [])
@@ -485,8 +484,11 @@ export default function App() {
   const hasPrev = currentId > 1
   const hasNext = currentId < MAX[route.kind]
 
+  // reader bar icons: raised round buttons (index.css .icon-raised); is-on = its panel is open, so it sits pressed
+  const iconBtn = 'icon-raised grid place-items-center rounded-full bg-bg-2/60 text-ink transition hover:bg-accent-soft hover:text-accent'
+  const pillBtn = 'grid size-11 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
   const navBtn = slim
-    ? 'group flex max-w-[48%] items-center gap-1.5 px-1 py-2 text-sm transition hover:text-accent disabled:pointer-events-none disabled:opacity-0'
+    ? 'group flex max-w-[48%] items-center gap-1.5 rounded-full icon-raised bg-bg-2/60 px-3 py-1.5 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
     : 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
 
   return (
@@ -495,39 +497,43 @@ export default function App() {
       <header
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} ${slim ? 'bar-page' : solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
-        {solidBars && !slim && <div className="pointer-events-none absolute inset-x-0 top-full h-10 bg-linear-to-b from-bg/85 to-transparent" />}
+        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {slim ? (<>
-          <div className="flex items-center gap-0.5">
-            <button className={`grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95 ${navOpen ? 'text-accent' : ''}`}
+          <div className="flex items-center gap-2">
+            <button className={`${iconBtn} size-11 ${navOpen ? 'is-on' : ''}`}
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
-              <Icon d="M4 6h16M4 12h16M4 18h10" className="size-6" />
+              <Icon d="M4 6h16M4 12h16M10 18h10" className="size-6" />
             </button>
             {/* the index keeps a button of its own beside the menu */}
-            <button className="grid size-10 place-items-center rounded-full text-ink transition hover:text-accent active:scale-95"
-              onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            <button className={`${iconBtn} size-11`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
               <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
             </button>
           </div>
-          {/* text size: + on the right, the font icon (opens the display panel), − on the left */}
-          <div className="col-start-3 flex items-center gap-0.5 justify-self-end">
-            <button className="grid size-10 place-items-center rounded-full text-xl text-ink transition hover:text-accent active:scale-95 disabled:opacity-35" disabled={zoom >= ZOOM_MAX}
-              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">+</button>
-            <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف"
-              className={`grid size-10 place-items-center rounded-full transition hover:text-accent active:scale-95 ${zoomOpen ? 'text-accent' : 'text-ink'}`}>
+          {/* text size, one raised pill: + on the right, the font icon (opens the display panel), − on the left */}
+          <div className="icon-raised col-start-3 flex h-11 items-center justify-self-end rounded-full bg-bg-2/60 px-0.5">
+            <button className={pillBtn} disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
+              <Icon d="M12 6v12M6 12h12" className="size-5" />
+            </button>
+            <span className="h-5 w-px bg-line" aria-hidden />
+            <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف" aria-expanded={zoomOpen}
+              className={`${pillBtn} ${zoomOpen ? 'bg-accent-soft text-accent' : ''}`}>
               <span className="font-quran text-xl leading-none">أ<span className="text-sm">أ</span></span>
             </button>
-            <button className="grid size-10 place-items-center rounded-full text-xl text-ink transition hover:text-accent active:scale-95 disabled:opacity-35" disabled={zoom <= 1}
-              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">−</button>
+            <span className="h-5 w-px bg-line" aria-hidden />
+            <button className={pillBtn} disabled={zoom <= 1}
+              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
+              <Icon d="M6 12h12" className="size-5" />
+            </button>
           </div>
         </>) : <>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {/* every reader tool lives in the menu; only the index gets a button of its own */}
-          <button className={`grid size-10 shrink-0 place-items-center rounded-full border border-line bg-bg-2/80 transition hover:border-accent/60 hover:text-accent active:scale-95 ${navOpen ? 'border-accent bg-accent-soft text-accent' : ''}`}
+          <button className={`${iconBtn} size-10 shrink-0 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
-            <Icon d="M4 6h16M4 12h16M4 18h10" />
+            <Icon d="M4 6h16M4 12h16M10 18h10" />
           </button>
-          <button className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-line bg-bg-2/80 text-sm transition hover:border-accent/60 hover:text-accent active:scale-95 max-sm:w-10 max-sm:justify-center sm:px-4"
+          <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4`}
             onClick={goHome} aria-label="الفهرس" title="الفهرس">
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
           </button>
@@ -544,7 +550,7 @@ export default function App() {
 
         <div className="flex items-center gap-1 justify-self-end">
           {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
-          <div className="flex items-center rounded-full border border-accent/40 bg-bg-2/80 max-sm:hidden">
+          <div className="icon-raised flex items-center rounded-full bg-bg-2/60 max-sm:hidden">
             <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom <= 1}
               onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
               <span className="font-quran text-sm leading-none" style={{ transform: 'translateY(-0.3em)' }}>أ−</span>
@@ -594,8 +600,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} ${slim ? 'bar-page' : solidBars ? 'bg-bg/85 backdrop-blur-md' : ''} items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
-        {solidBars && !slim && <div className="pointer-events-none absolute inset-x-0 bottom-full h-10 bg-linear-to-t from-bg/85 to-transparent" />}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
