@@ -12,6 +12,7 @@ import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
+import { usePageQiraat, wordHasQiraat } from '../qiraat'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
@@ -179,6 +180,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
+  const qiraat = usePageQiraat(page?.number, feat.qiraat)
   const notes = useNotes()
   const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
@@ -214,8 +216,9 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
       if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : dark ? `--${font}-d` : undefined
     }
     if (hc) style['--hc'] = hc
+    const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)}`}>{font ? w.g : w.t}</span>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>{font ? w.g : w.t}</span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={focusOf(w)} />

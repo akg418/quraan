@@ -41,9 +41,11 @@ also used by the colour tajweed print V4). Each word is one glyph in a per-page 
 **Reader** — `ScrollView.tsx` (scroll mode) and `Book.tsx` (two-page spread). On a single page,
 `MushafPage.tsx` + `index.css` (`lift-right`/`lift-left`) draw the page as its side of the open mushaf.
 
-**Tafsir, meanings, أسباب النزول, and surah info** — tafsirs from `api.quran.com` (`meanings.ts`, `TafsirPanel.tsx`); غريب
-القرآن from `meanings.json`, أسباب النزول from `asbab.json`, and تعريف ومقاصد السور from `surah-info.json`
-(`/api/surah-info/{id}`, `SurahInfoModal.tsx`), all built from official [Quranpedia](https://quranpedia.net) (OsoulCenter / مركز أصول) dumps.
+**Tafsir, meanings, أسباب النزول, surah info, and Qira'at** — tafsirs from `api.quran.com` (`meanings.ts`, `TafsirPanel.tsx`); غريب
+القرآن from `meanings.json`, أسباب النزول from `asbab.json`, تعريف ومقاصد السور from `surah-info.json`
+(`/api/surah-info/{id}`, `SurahInfoModal.tsx`), and القراءات المتواترة وتوجيهها from `qiraat.json`
+(`/api/qiraat/{n}`, `QiraatModal.tsx`, pairing the 10 Qira'at with *حجة القراءات* by Abu Zur'ah Ibn Zanjala),
+all built from official [Quranpedia](https://quranpedia.net) (OsoulCenter / مركز أصول) dumps.
 
 **Audio** — word by word from `audio.qurancdn.com/wbw` (`audio.ts`, a tap plays exactly that word);
 verse-by-verse recitation from `everyayah.com` as a queue (`player.ts`, `PlayerBar.tsx`).

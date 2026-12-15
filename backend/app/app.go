@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json
+//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json
 var dataFS embed.FS
 
 type Word struct {
@@ -147,7 +147,19 @@ var index = sync.OnceValue(func() *search.Index {
 	return ix
 })
 
-// word meanings (غريب القرآن, from quranpedia.net), decoded on first request
+// القراءات المتواترة وتوجيهها (from quranpedia.net + حجة القراءات لابن زنجلة), decoded on first request
+var qiraatData struct {
+	once       sync.Once
+	Source     string   `json:"source"`
+	TawjihBook string   `json:"tawjihBook"`
+	AudioBase  string   `json:"audioBase"`
+	Rawis      [][]string `json:"rawis"`
+	Tawjih     []string `json:"tawjih"`
+	V          map[string]struct {
+		W json.RawMessage `json:"w"`
+		T []int           `json:"t,omitempty"`
+	} `json:"v"`
+}
 var meanings struct {
 	once  sync.Once
 	Books []string                   `json:"books"`
@@ -360,6 +372,42 @@ func build() http.Handler {
 			}
 		}
 		writeJSON(w, 200, map[string]any{"books": meanings.Books, "v": v})
+	})
+	// Qira'at and Tawjih (حجة القراءات لابن زنجلة) for all verses on a page
+	mux.HandleFunc("GET /api/qiraat/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 1 || n > len(pages) {
+			writeJSON(w, 404, map[string]string{"error": "page not found"})
+			return
+		}
+		qiraatData.once.Do(func() { mustDecode("data/qiraat.json", &qiraatData) })
+		v := map[string]any{}
+		tawjih := map[string]string{}
+		seen := map[string]bool{}
+		for _, l := range pages[n-1].Lines {
+			for _, wd := range l.Words {
+				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+				if entry, ok := qiraatData.V[k]; ok {
+					v[k] = entry
+					for _, ti := range entry.T {
+						if ti >= 0 && ti < len(qiraatData.Tawjih) {
+							tawjih[strconv.Itoa(ti)] = qiraatData.Tawjih[ti]
+						}
+					}
+				}
+			}
+		}
+		writeJSON(w, 200, map[string]any{
+			"tawjihBook": qiraatData.TawjihBook,
+			"audioBase":  qiraatData.AudioBase,
+			"rawis":      qiraatData.Rawis,
+			"tawjih":     tawjih,
+			"v":          v,
+		})
 	})
 	// revision quiz: a random verse in scope (or on the given pages) and the verse after it
 	mux.HandleFunc("GET /api/quiz", func(w http.ResponseWriter, r *http.Request) {

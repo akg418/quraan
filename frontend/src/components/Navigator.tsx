@@ -27,13 +27,14 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
   { id: 'hifzPage', label: 'جدول المراجعة بالتكرار المتباعد' },
   { id: 'recite', label: 'تسميع الآيات (أكمل الآية)' },
   { id: 'similar', label: 'الآيات المتشابهة' },
+  { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها' },
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', appOnly: true },
 ]
 
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find'] },
   { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find'] },
-  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'display'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'display'] },
 ]
 
 export type NavTab = 'menu' | 'features' | 'surah' | 'juz' | 'notes' | 'marks'

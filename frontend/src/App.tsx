@@ -32,6 +32,8 @@ import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
+import QiraatModal from './components/QiraatModal'
+import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
@@ -378,6 +380,11 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
+      if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
+        const t = target(el)
+        if (t) openQiraat({ ...t, p })
+        return
+      }
       if (!getFeatures().wordAudio) return
       // a recitation in progress pauses for the tapped word, then carries on
       if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
@@ -713,6 +720,7 @@ export default function App() {
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
+      <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
       {wirdToast && (

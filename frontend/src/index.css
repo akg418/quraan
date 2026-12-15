@@ -143,6 +143,15 @@ body {
 .q-line.centered { justify-content: center; gap: 0.32em; }
 .q-word { transition: color .28s ease, text-shadow .28s ease; }
 .q-word:hover { color: var(--accent); }
+/* opt-in Qira'at difference indicator: subtle dotted gold underline, zero layout shift */
+.q-word.q-qiraa {
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.24em;
+}
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 .spine-right::after, .spine-left::after {
