@@ -25,6 +25,32 @@ const norm = s =>
     .replace(/\s+/g, ' ')
     .trim()
 
+// Consonant skeleton: removes dagger-alif / hamza / repeated-yaa differences between Imla'i and Uthmani
+const skel = s =>
+  norm(s)
+    .replace(/[ااء]/g, '')
+    .replace(/ي+/g, 'ي')
+    .replace(/و+/g, 'و')
+    .trim()
+
+function levenshtein(a, b) {
+  if (a === b) return 0
+  if (!a.length) return b.length
+  if (!b.length) return a.length
+  const prev = new Array(b.length + 1)
+  const curr = new Array(b.length + 1)
+  for (let j = 0; j <= b.length; j++) prev[j] = j
+  for (let i = 1; i <= a.length; i++) {
+    curr[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      curr[j] = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+    }
+    for (let j = 0; j <= b.length; j++) prev[j] = curr[j]
+  }
+  return prev[b.length]
+}
+
 const arDigits = s => String(s).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
 function cleanHtml(html) {
@@ -88,7 +114,7 @@ function locateWord(s, a, ayahWord) {
   const needle = norm(ayahWord).split(' ').filter(Boolean)
   if (!needle.length) return [0, 0]
 
-  const tryMatch = arr => {
+  const tryExact = arr => {
     for (let i = 0; i <= arr.length - needle.length; i++) {
       let ok = true
       for (let j = 0; j < needle.length; j++) {
@@ -96,16 +122,69 @@ function locateWord(s, a, ayahWord) {
       }
       if (ok) return [i + 1, needle.length]
     }
-    // Partial substring fallback for single word or prefix/suffix spelling difference
+    return null
+  }
+
+  const needleSkels = needle.map(skel)
+  const needleJoinedSkel = skel(needle.join(''))
+
+  const trySkeleton = arr => {
+    const arrSkels = arr.map(skel)
+    // 1. Exact per-word skeleton match
+    for (let i = 0; i <= arrSkels.length - needleSkels.length; i++) {
+      let ok = true
+      for (let j = 0; j < needleSkels.length; j++) {
+        if (arrSkels[i + j] !== needleSkels[j]) { ok = false; break }
+      }
+      if (ok) return [i + 1, needleSkels.length]
+    }
+    // 2. Joined skeleton window match (handles يا أيها <-> يايها, أن لا <-> ألا)
+    if (needleJoinedSkel.length >= 2) {
+      const minW = Math.max(1, needle.length - 1)
+      const maxW = Math.min(arr.length, needle.length + 1)
+      for (let w = minW; w <= maxW; w++) {
+        for (let i = 0; i <= arrSkels.length - w; i++) {
+          const joined = arrSkels.slice(i, i + w).join('')
+          if (joined === needleJoinedSkel) return [i + 1, w]
+        }
+      }
+    }
+    // 3. Best fuzzy skeleton window within the same verse
+    if (needleJoinedSkel.length >= 2) {
+      const minW = Math.max(1, needle.length - 1)
+      const maxW = Math.min(arr.length, needle.length + 1)
+      const maxDist = Math.max(1, Math.floor(needleJoinedSkel.length * 0.28))
+      let best = null
+      let bestDist = Infinity
+      for (let w = minW; w <= maxW; w++) {
+        for (let i = 0; i <= arrSkels.length - w; i++) {
+          const joined = arrSkels.slice(i, i + w).join('')
+          if (!joined) continue
+          const d = levenshtein(joined, needleJoinedSkel)
+          if (d <= maxDist && d < bestDist) {
+            bestDist = d
+            best = [i + 1, w]
+          }
+        }
+      }
+      if (best) return best
+    }
+    // 4. Single-word substring fallback
     for (let i = 0; i < arr.length; i++) {
-      if (arr[i].includes(needle[0]) || needle[0].includes(arr[i])) {
-        if (needle[0].length >= 3 && arr[i].length >= 3) return [i + 1, Math.min(needle.length, arr.length - i)]
+      if (needle[0].length >= 3 && arr[i].length >= 3) {
+        if (arr[i].includes(needle[0]) || needle[0].includes(arr[i])) {
+          return [i + 1, Math.min(needle.length, arr.length - i)]
+        }
       }
     }
     return null
   }
 
-  return tryMatch(mws) || tryMatch(ws) || [0, 0]
+  // Prefer ws (pages.json) so pos aligns 1:1 with runtime w.p; fall back to mws (clamped to ws.length)
+  const hit = tryExact(ws) || tryExact(mws) || trySkeleton(ws) || trySkeleton(mws)
+  if (!hit) return [0, 0]
+  if (ws.length && hit[0] > ws.length) return [ws.length, 1]
+  return hit
 }
 
 // 1. Parse qiraat.json.gz
@@ -161,25 +240,46 @@ for (const s of surahs) {
   surahNameToId.set(n, s.id)
   if (n.startsWith('ال')) surahNameToId.set(n.slice(2), s.id)
 }
-// Classical book aliases
+// Classical book aliases (including exact titles and typos in book-99.json)
 const EXTRA_SURAH_NAMES = {
   'فاتحه الكتاب': 1, 'الفاتحه': 1, 'ام القران': 1,
   'ال عمران': 3, 'براءه': 9, 'بني اسرائيل': 17, 'سبحان': 17,
-  'المومن': 40, 'حم السجده': 41, 'القتال': 47, 'حجرات': 49,
-  'الدهر': 76, 'عم': 78, 'المطففين': 83, 'تبت': 111, 'المسد': 111, 'اللهب': 111,
+  'المومنين': 23, 'مومنين': 23,
+  'المومن': 40, 'حم المومن': 40, 'حم المومن او سوره غافر': 40,
+  'حم السجده': 41, 'حم السجده او فصلت': 41,
+  'حم عسق الشوري': 42, 'حم عسق': 42,
+  'القتال': 47, 'حجرات': 49, 'الرحمن عز وجل': 55,
+  'النساء القصوي وهي سوره الطلاق': 65, 'النساء القصوي': 65,
+  'ن': 68, 'الدهر': 76,
+  'عم': 78, 'عم يتساءلون النبا': 78, 'عم يتساءلون': 78,
+  'الانقطار': 82, 'انقطار': 82,
+  'المطففين': 83,
+  'انشقت الانشقاق': 84, 'انشقت': 84,
+  'القيمه البينه': 98, 'القيمه': 98,
+  'تبت': 111, 'تبت المسد': 111, 'المسد': 111, 'اللهب': 111,
   'الاخلاص': 112, 'قل هو الله احد': 112,
 }
 for (const [alias, id] of Object.entries(EXTRA_SURAH_NAMES)) surahNameToId.set(alias, id)
 
 function detectSurahHeading(name) {
-  const cleaned = norm(name)
+  // Strip any trailing {verse snippet} so "- سورة المؤمنين {والذين...}" is still detected
+  const head = String(name || '').split('{')[0].trim()
+  if (!head) return 0
+  const cleaned = norm(head)
     .replace(/^سوره\s+/, '')
     .replace(/\s+(عليه|عليها)\s+السلام$/g, '')
     .replace(/\s+صلي\s+الله\s+عليه\s+وسلم$/g, '')
+    .replace(/\s+عز\s+وجل$/g, '')
     .trim()
   if (!cleaned) return 0
   if (surahNameToId.has(cleaned)) return surahNameToId.get(cleaned)
   if (cleaned.startsWith('ال') && surahNameToId.has(cleaned.slice(2))) return surahNameToId.get(cleaned.slice(2))
+  // Check if any token pair/word matches a known surah after "سورة"
+  if (/^-\s*سورة|^سورة/.test(head)) {
+    for (const part of cleaned.split(' ')) {
+      if (part.length >= 3 && surahNameToId.has(part)) return surahNameToId.get(part)
+    }
+  }
   return 0
 }
 
@@ -196,26 +296,32 @@ function matchAyahsInSurah(surahId, snippetText) {
   const svs = surahVerses.get(surahId) || []
   if (!svs.length) return []
   const q = norm(snippetText)
-  if (q.length < 4) return []
+  if (q.length < 3) return []
 
   // Exact substring match first
-  const hits = []
   for (const v of svs) {
-    if (v.modern.includes(q) || v.uthmani.includes(q)) hits.push(v.a)
+    if (v.modern.includes(q) || v.uthmani.includes(q)) return [v.a]
   }
-  if (hits.length) return [hits[0]]
 
-  // Token overlap match (best ayah with >= 60% of snippet words matching)
-  const qWords = q.split(' ').filter(w => w.length >= 2)
+  // Consonant-skeleton substring match (handles Uthmani vs Imla'i in book text)
+  const qSkel = skel(q)
+  if (qSkel.length >= 4) {
+    for (const v of svs) {
+      if (skel(v.modern).includes(qSkel)) return [v.a]
+    }
+  }
+
+  // Token overlap match (using consonant skeletons, >= 55% of snippet words matching)
+  const qWords = q.split(' ').map(skel).filter(w => w.length >= 2)
   if (!qWords.length) return []
   let bestA = 0
   let bestScore = 0
   for (const v of svs) {
-    const vSet = new Set(v.modernWords)
+    const vSet = new Set(v.modernWords.map(skel))
     let hit = 0
     for (const w of qWords) if (vSet.has(w)) hit++
     const score = hit / qWords.length
-    if (score > bestScore && score >= 0.6) {
+    if (score > bestScore && score >= 0.55) {
       bestScore = score
       bestA = v.a
     }
@@ -233,67 +339,76 @@ const addTawjih = html => {
   return i
 }
 
+const attachTawjih = (surahId, ayahNum, html) => {
+  const svs = surahVerses.get(surahId) || []
+  if (ayahNum < 1 || ayahNum > svs.length) return false
+  const ti = addTawjih(html)
+  const k = `${surahId}:${ayahNum}`
+  if (!vMap[k]) vMap[k] = { w: [] }
+  vMap[k].t = vMap[k].t || []
+  if (!vMap[k].t.includes(ti)) vMap[k].t.push(ti)
+  tawjihVerses.add(k)
+  return true
+}
+
 let curSurah = 0
 let matchedChapters = 0
-let totalVerseChapters = 0
+let totalNonEmptyChapters = 0
 const tawjihVerses = new Set()
 
 for (const ch of book.chapters || []) {
   const name = String(ch.name || '').trim()
-  const detected = !name.includes('{') ? detectSurahHeading(name) : 0
-  if (detected) {
-    curSurah = detected
-    // Some surah-heading chapters (like Fatiha 64610) also contain the first verse discussion!
-    const chunks = chapContent.get(ch.id) || []
-    if (chunks.length) {
-      const full = chunks.join('<br /><br />')
-      const ayahMatches = [...full.matchAll(/<span class="tafsir-q">([^<]+)<\/span>\s*([٠-٩0-9]+)/g)]
-      if (ayahMatches.length) {
-        const aNum = Number(arDigits(ayahMatches[0][2]))
-        if (aNum >= 1) {
-          const ti = addTawjih(full)
-          const k = `${curSurah}:${aNum}`
-          if (!vMap[k]) vMap[k] = { w: [] }
-          vMap[k].t = vMap[k].t || []
-          if (!vMap[k].t.includes(ti)) vMap[k].t.push(ti)
-          tawjihVerses.add(k)
-        }
-      }
-    }
-    continue
-  }
-
-  if (!curSurah) continue
-  const braced = [...name.matchAll(/\{([^}]+)\}/g)].map(m => m[1])
-  const snippets = braced.length ? braced : [name]
-  totalVerseChapters++
+  const detected = detectSurahHeading(name)
+  if (detected) curSurah = detected
 
   const chunks = chapContent.get(ch.id) || []
-  if (!chunks.length) continue
+  if (!chunks.length || !curSurah) continue
+  totalNonEmptyChapters++
+
   const fullHtml = chunks.join('<br /><br />')
+  const braced = [...name.matchAll(/\{([^}]+)\}/g)].map(m => m[1])
+  const snippets = braced.length ? braced : (detected ? [] : [name])
 
   const matchedAyahs = new Set()
+
+  // 1. Match verse snippets from heading against curSurah
   for (const sn of snippets) {
     for (const a of matchAyahsInSurah(curSurah, sn)) matchedAyahs.add(a)
   }
-  // Also scan first prominent book-ayah span inside the chapter text if heading didn't match
-  if (matchedAyahs.size === 0) {
-    for (const m of fullHtml.matchAll(/<span class="tafsir-q">([^<]+)<\/span>/g)) {
-      const hits = matchAyahsInSurah(curSurah, m[1])
-      if (hits.length) { matchedAyahs.add(hits[0]); break }
+
+  // 2. If heading didn't match curSurah, check curSurah + 1 (handles omitted surah headings like Surah 4)
+  if (matchedAyahs.size === 0 && snippets.length && !detected && curSurah < 114) {
+    for (const sn of snippets) {
+      for (const a of matchAyahsInSurah(curSurah + 1, sn)) matchedAyahs.add(a)
+    }
+    if (matchedAyahs.size > 0) curSurah = curSurah + 1
+  }
+
+  // 3. Extract ALL explicit <span class="tafsir-q">...</span> ayah markers inside the chapter text
+  //    Each marker with an explicit Arabic ayah number (e.g. "١٣") or matching verse in curSurah is linked!
+  const spanRe = /<span class="tafsir-q">([^<]+)<\/span>(?:\s*([٠-٩0-9]+))?/g
+  const spans = [...fullHtml.matchAll(spanRe)]
+  for (const m of spans) {
+    const qText = m[1]
+    const explicitNum = m[2] ? Number(arDigits(m[2])) : 0
+    const hits = matchAyahsInSurah(curSurah, qText)
+    if (hits.length) {
+      // Only trust spans that actually belong to curSurah (skip cross-reference verses from other surahs)
+      matchedAyahs.add(hits[0])
+    } else if (explicitNum >= 1 && explicitNum <= (surahVerses.get(curSurah)?.length || 0)) {
+      // Verify explicit number loosely matches at least one word in that verse
+      const sv = (surahVerses.get(curSurah) || []).find(v => v.a === explicitNum)
+      const qSkelWords = norm(qText).split(' ').map(skel).filter(w => w.length >= 2)
+      if (sv && qSkelWords.length) {
+        const vSet = new Set(sv.modernWords.map(skel))
+        if (qSkelWords.some(w => vSet.has(w))) matchedAyahs.add(explicitNum)
+      }
     }
   }
 
   if (matchedAyahs.size > 0) {
     matchedChapters++
-    const ti = addTawjih(fullHtml)
-    for (const a of matchedAyahs) {
-      const k = `${curSurah}:${a}`
-      if (!vMap[k]) vMap[k] = { w: [] }
-      vMap[k].t = vMap[k].t || []
-      if (!vMap[k].t.includes(ti)) vMap[k].t.push(ti)
-      tawjihVerses.add(k)
-    }
+    for (const a of matchedAyahs) attachTawjih(curSurah, a, fullHtml)
   }
 }
 
@@ -315,4 +430,4 @@ const sizeKB = Math.round(fs.statSync(outPath).size / 1024)
 console.log(`Built ${outPath} (${sizeKB} KB)`)
 console.log(`Rawis: ${rawis.length}`)
 console.log(`Qiraat words matched to exact position: ${matchedWords}/${totalWords} (${Math.round((matchedWords / totalWords) * 100)}%)`)
-console.log(`Hujjat al-Qira'at chapters matched: ${matchedChapters}/${totalVerseChapters} (${Math.round((matchedChapters / totalVerseChapters) * 100)}%), unique verses with tawjih: ${tawjihVerses.size}`)
+console.log(`Hujjat al-Qira'at non-empty chapters matched: ${matchedChapters}/${totalNonEmptyChapters} (${Math.round((matchedChapters / totalNonEmptyChapters) * 100)}%), unique verses with tawjih: ${tawjihVerses.size}`)

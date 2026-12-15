@@ -150,7 +150,11 @@ body {
   text-decoration-style: dotted;
   text-decoration-color: color-mix(in srgb, var(--accent) 58%, transparent);
   text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.24em;
+  text-underline-offset: 0.42em;
+  text-decoration-skip-ink: none;
+}
+.reflow-p .q-word.q-qiraa {
+  text-underline-offset: 0.52em;
 }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
