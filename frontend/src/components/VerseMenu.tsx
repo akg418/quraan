@@ -72,7 +72,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   useEffect(() => {
     setAdding(false); setNewName('')
     if (!m) return
-    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }
+    const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu')) close() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     // scrolling the page closes the menu, scrolling inside it doesn't
     const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }

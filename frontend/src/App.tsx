@@ -219,10 +219,11 @@ export default function App() {
     setJump(j => ({ page: p, smooth, n: j.n + 1, ...at }))
   }, [])
 
-  // recitation: keep the verse being recited on screen (turn the page when it moves on)
+  // recitation: keep the verse being recited on screen (turn the page when it moves on),
+  // but don't yank the scroll away while the user has a verse menu or modal open
   useEffect(() => {
     const v = player.cur
-    if (!v || !route) return
+    if (!v || !route || document.querySelector('.verse-menu, [role="dialog"]')) return
     const el = document.querySelector(`.mushaf-page .q-word[data-v="${v.s}:${v.a}"]`)
     if (el) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return }
     const ctl = new AbortController()
@@ -444,7 +445,7 @@ export default function App() {
     const up = () => { clearTimeout(timer); start = null }
     document.addEventListener('click', on, true)
     document.addEventListener('pointerover', hover)
-    document.addEventListener('contextmenu', menu)
+    document.addEventListener('contextmenu', menu, true)
     document.addEventListener('pointerdown', down)
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
@@ -453,7 +454,7 @@ export default function App() {
     return () => {
       clearTimeout(selTimer); document.removeEventListener('selectionchange', selected)
       document.removeEventListener('click', on, true); document.removeEventListener('pointerover', hover)
-      document.removeEventListener('contextmenu', menu); document.removeEventListener('pointerdown', down)
+      document.removeEventListener('contextmenu', menu, true); document.removeEventListener('pointerdown', down)
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up)
     }
   }, [])
