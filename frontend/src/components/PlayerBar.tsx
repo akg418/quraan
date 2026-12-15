@@ -3,9 +3,10 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, getPlayer, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, skip, stop, toggle, toggleLoop, usePlayer } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
 import { NumBox } from './NumBox'
 import Select from './Select'
+import Switch from './Switch'
 
 // first verse visible on screen in the reader (default start of the range)
 const firstOnScreen = (): VRef | null => {
@@ -36,7 +37,13 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const count = (s: number) => surahs[s - 1]?.versesCount ?? 1
   const surahOpts = surahs.map(s => ({ value: s.id, label: <span className="font-quran text-lg leading-none">{s.name}</span>, hint: toArabicDigits(s.id), text: `${s.name} ${s.nameSimple} ${s.id}` }))
-  const recOpts = RECITERS.map(r => ({ value: r.id, label: <span className="text-xs">{r.name}</span>, text: `${r.name} ${r.alias.join(' ')}` }))
+  const recOpts = RECITERS.map(r => ({
+    value: r.id,
+    label: <span className="text-xs">{r.name}</span>,
+    hint: hasWordSync(r.id) ? 'تتبع الكلمات' : undefined,
+    text: `${r.name} ${r.alias.join(' ')}`,
+  }))
+  const reciterSupportsSync = hasWordSync(p.reciter)
   const runCmd = () => {
     const r = parseCommand(cmd)
     if ('error' in r) { setCmdErr(r.error); return }
@@ -101,6 +108,18 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
               <button onClick={toggleLoop} aria-pressed={p.loopAll} className={`rounded-lg border px-2.5 py-1.5 text-xs transition ${p.loopAll ? 'border-accent/50 bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`} title="إعادة تشغيل النطاق عند انتهائه">إعادة النطاق</button>
               <button onClick={() => { play(p.from, p.to); setPanel(false) }} className="mr-auto rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg hover:opacity-90">تشغيل النطاق</button>
             </div>
+            <button onClick={toggleWordSync} role="switch" aria-checked={p.wordSync}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-line/70 bg-bg/50 px-3 py-2 text-right transition hover:border-accent/40">
+              <span className="min-w-0">
+                <span className="block text-xs font-medium text-ink">تظليل كلمة بكلمة أثناء التلاوة</span>
+                <span className="mt-0.5 block text-[11px] text-muted">
+                  {reciterSupportsSync
+                    ? `متاح لهذا القارئ (و${toArabicDigits(WORD_SYNC_COUNT)} قارئًا مميّزًا في القائمة)`
+                    : `غير متاح لهذا القارئ · اختر قارئًا مميّزًا بـ «تتبع الكلمات» (${toArabicDigits(WORD_SYNC_COUNT)} قارئًا)`}
+                </span>
+              </span>
+              <Switch slim on={p.wordSync} />
+            </button>
           </div>
         )}
 

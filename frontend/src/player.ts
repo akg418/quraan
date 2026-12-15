@@ -37,7 +37,8 @@ type State = {
   from: VRef
   to: VRef
   cur: VRef | null // verse playing (or paused on)
-  curWord: number | null // 1-based word position currently spoken (when segments are available)
+  curWord: number | null // 1-based word position currently spoken (when wordSync is on and segments are available)
+  wordSync: boolean
   playing: boolean
   loading: boolean
   repeat: number // times to play each verse
@@ -50,7 +51,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, curWord: null, playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
+  cur: null, curWord: null, wordSync: load('player.wordSync', false), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -89,12 +90,15 @@ const QURAN_RECITER: Record<string, number> = {
   'Saood_ash-Shuraym_192kbps': 10,
   'Husary_Muallim_128kbps': 12,
 }
+export const hasWordSync = (reciterId: string) => reciterId in QURAN_RECITER
+export const WORD_SYNC_COUNT = Object.keys(QURAN_RECITER).length
+
 type WordSeg = [pos: number, startMs: number, endMs: number]
 const segCache = new Map<string, WordSeg[]>()
 const segPending = new Set<string>()
 
 function prefetchSegments(reciter: string, v: VRef) {
-  if (v.a <= 0) return
+  if (!st.wordSync || v.a <= 0) return
   const qid = QURAN_RECITER[reciter]
   if (!qid) return
   const k = `${qid}:${v.s}:${v.a}`
@@ -123,7 +127,7 @@ function prefetchSegments(reciter: string, v: VRef) {
 }
 
 function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
-  if (v.a <= 0) return null
+  if (!st.wordSync || v.a <= 0) return null
   const qid = QURAN_RECITER[reciter]
   if (!qid) return null
   const segs = segCache.get(`${qid}:${v.s}:${v.a}`)
@@ -279,6 +283,12 @@ export function setReciter(id: string) {
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
 export const toggleLoop = () => set({ loopAll: !st.loopAll })
+export function toggleWordSync() {
+  const next = !st.wordSync
+  persist('player.wordSync', next)
+  set({ wordSync: next, curWord: next ? st.curWord : null })
+  if (next && st.cur) prefetchSegments(st.reciter, st.cur)
+}
 export function play(from?: VRef, to?: VRef) {
   if (from) setRange(from, to ?? st.to)
   start(from ? st.from : st.cur && cmp(st.cur, st.from) >= 0 && cmp(st.cur, st.to) <= 0 ? st.cur : st.from)
