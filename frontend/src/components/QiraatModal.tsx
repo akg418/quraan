@@ -158,10 +158,12 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
             <div className="space-y-4">
               {/* Faces of Qira'at */}
               <div className="space-y-2.5">
-                {currentWord[3].map(([faceText, rawiIds, audio], fi) => {
+                {currentWord[3].map(([faceText, rawiIds, audio, audioRawi], fi) => {
                   const fullUrl = audio ? (audio.startsWith('http') ? audio : `${data.audioBase}${audio}`) : ''
                   const isPlaying = !!fullUrl && playingAudio === fullUrl
                   const readers = formatReaders(rawiIds)
+                  const audioBy = audioRawi != null ? data.rawis[audioRawi]?.[0] : ''
+                  const audioLabel = `استماع للآية كاملة برواية ${audioBy || 'هذا الوجه'}`
                   return (
                     <div key={fi} className="rounded-2xl border border-line/80 bg-bg/55 p-3.5">
                       <div className="flex items-start justify-between gap-2">
@@ -173,7 +175,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                           )}
                         </p>
                         {audio && (
-                          <button onClick={() => playRiwayah(audio)} aria-label={isPlaying ? 'إيقاف' : 'استماع للرواية'} title="استماع للرواية"
+                          <button onClick={() => playRiwayah(audio)} aria-label={isPlaying ? 'إيقاف' : audioLabel} title={audioLabel}
                             className={`grid size-8 shrink-0 place-items-center rounded-full transition ${isPlaying ? 'bg-accent text-bg' : 'bg-accent-soft text-accent hover:bg-accent hover:text-bg'}`}>
                             <SvgIcon d={isPlaying ? 'M7 6h3v12H7zM14 6h3v12h-3z' : 'M8 5v14l11-7z'} className="size-3.5" />
                           </button>

@@ -293,6 +293,7 @@ const vMap = {} // "s:a" -> { w: [...], t?: [...] }
 let matchedWords = 0
 let totalWords = 0
 let droppedCorrupted = 0
+let facesWithoutAudio = 0 // no rawi of the face is unique to it, so no recording can be trusted to match it
 let relocatedNeighbor = 0
 // every row that was dropped or moved to a neighbouring verse goes to scripts/qiraat-review.json for a human to check
 const reviewDropped = []
@@ -330,18 +331,27 @@ for (const item of qRaw.data) {
     }
     totalWords++
     if (pos > 0) matchedWords++
+    // Each rawi's audio is his whole verse from one recorded mushaf, which follows one طريق only. A rawi listed
+    // under two faces of this word (two طرق, e.g. صلة الميم and إسكانها for قالون) plays the same file for both,
+    // so it can match only one of them: a face plays audio only from a rawi who is in no other face of the word.
+    const rawiFaces = new Map()
+    for (const f of qw.qiraat || []) for (const rw of f.rewayat || []) if (rw.rawi) rawiFaces.set(rw.rawi.id, (rawiFaces.get(rw.rawi.id) || 0) + 1)
     const faces = []
     for (const f of qw.qiraat || []) {
       const rIds = []
       let audio = ''
+      let audioRawi = -1
       for (const rw of f.rewayat || []) {
         if (rw.rawi) rIds.push(getRawiIdx(rw.rawi))
-        if (!audio && rw.audio) {
+        if (!audio && rw.audio && rw.rawi && rawiFaces.get(rw.rawi.id) === 1) {
           audio = rw.audio.startsWith(AUDIO_PREFIX) ? rw.audio.slice(AUDIO_PREFIX.length) : rw.audio
+          audioRawi = getRawiIdx(rw.rawi)
         }
       }
       const text = String(f.qiraa_text || '').trim()
-      if (text) faces.push(audio ? [text, rIds, audio] : [text, rIds])
+      if (!audio) facesWithoutAudio++
+      // [text, rawis, audio (the verse, read by audioRawi's mushaf), audioRawi]
+      if (text) faces.push(audio ? [text, rIds, audio, audioRawi] : [text, rIds])
     }
     if (faces.length) {
       const wText = String(qw.ayah_word || '').trim()
@@ -976,6 +986,7 @@ const threeAfter = threeKeys.filter(k => vMap[k].t?.length || vMap[k].n?.length)
 fs.writeFileSync(path.join(root, 'scripts/qiraat-review.json'),
   JSON.stringify({ note: 'Rows the build dropped (word not found in its verse or the next/previous one) or moved to a neighbouring verse. Check each by hand; put real fixes in tawjih-overrides.json.', dropped: reviewDropped, relocated: reviewRelocated }, null, 1))
 console.log(`Review list: ${reviewDropped.length} dropped, ${reviewRelocated.length} relocated -> scripts/qiraat-review.json`)
+console.log(`Faces without audio (every rawi also in another face): ${facesWithoutAudio}`)
 console.log(`Words linked to an Usul chapter (per word): ${wordsWithUsul}`)
 console.log(`Tawjih texts that name one of their verse's words: ${textsNamingWord}/${textsTotal}`)
 const sizeKB = Math.round(fs.statSync(outPath).size / 1024)
