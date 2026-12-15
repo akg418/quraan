@@ -97,8 +97,8 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
 
   const quickItems = [
     ...(f.tafsir ? [
-      { label: 'أسباب النزول', d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM5 19h14', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } },
-      { label: 'غريب القرآن', d: 'M4 7V5h16v2M9 19h6M12 5v14', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
+      { label: 'أسباب النزول', d: 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } },
+      { label: 'غريب القرآن', d: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2.2-2.6 3.5M12 17h.01', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
     ] : []),
     ...(f.similar ? [
       { label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } },
