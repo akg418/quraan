@@ -95,6 +95,22 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
 
+  const quickItems = [
+    ...(f.tafsir ? [
+      { label: 'أسباب النزول', d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM5 19h14', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } },
+      { label: 'غريب القرآن', d: 'M4 7V5h16v2M9 19h6M12 5v14', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
+    ] : []),
+    ...(f.similar ? [
+      { label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } },
+    ] : []),
+    ...(f.notes ? [
+      { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) } },
+    ] : []),
+    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a); close() } },
+  ]
+  const nq = quickItems.length
+  const quickGrid = nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
+
   return (
     <>
       {sheet && <div className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
@@ -111,7 +127,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
 
       {/* Primary actions */}
       {(f.recitation || f.tafsir) && (
-        <div className="mt-2.5 grid grid-cols-2 gap-2">
+        <div className={`mt-2.5 grid gap-2 ${f.recitation && f.tafsir ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {f.recitation && (
             <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
               <I d="M8 5v14l11-7z" />استمع من هنا
@@ -125,30 +141,15 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         </div>
       )}
 
-      {/* Secondary compact quick actions */}
-      <div className="mt-2 flex gap-1.5">
-        {f.tafsir && (
-          <>
-            <button role="menuitem" className={quickTile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}>
-              <I d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM5 19h14" />
-              <span>أسباب النزول</span>
-            </button>
-            <button role="menuitem" className={quickTile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}>
-              <I d="M4 7V5h16v2M9 19h6M12 5v14" />
-              <span>غريب القرآن</span>
-            </button>
-          </>
-        )}
-        {f.notes && (
-          <button role="menuitem" className={quickTile} onClick={() => { close(); openNote(here) }}>
-            <I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
-            <span>ملاحظة</span>
+      {/* Secondary compact quick actions (adapts cleanly from 1 to 5+ enabled features on mobile and PC) */}
+      <div className={`mt-2 grid gap-1.5 ${quickGrid}`}>
+        {quickItems.map((item, i) => (
+          <button key={item.label} role="menuitem" onClick={item.fn}
+            className={`${quickTile} ${nq === 5 ? (i < 3 ? 'col-span-2' : 'col-span-3') : ''}`}>
+            <I d={item.d} />
+            <span className="whitespace-nowrap">{item.label}</span>
           </button>
-        )}
-        <button role="menuitem" className={quickTile} onClick={() => { copyVerse(m.s, m.a); close() }}>
-          <I d="M8 8h11v13H8zM5 16V3h11" />
-          <span>نسخ</span>
-        </button>
+        ))}
       </div>
 
       {f.marks && <>
