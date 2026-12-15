@@ -57,9 +57,9 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{surah.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{toArabicDigits(surah.versesCount)} آية</span>
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{pagesLabel}</span>
-              <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">الترتيب {toArabicDigits(surah.id)}</span>
+              <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">ترتيب المصحف {toArabicDigits(surah.id)}</span>
               {info && info.descent > 0 && (
-                <span className="rounded-full bg-accent-soft/70 px-2.5 py-0.5 text-accent">النزول {toArabicDigits(info.descent)}</span>
+                <span className="rounded-full bg-accent-soft/70 px-2.5 py-0.5 text-accent">ترتيب النزول {toArabicDigits(info.descent)}</span>
               )}
             </div>
           </div>
@@ -101,9 +101,6 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
                 className="space-y-3 [&_h3]:mt-4 [&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:text-accent [&_li]:mr-4 [&_li]:list-disc [&_p]:leading-[2] [&_strong]:font-semibold [&_strong]:text-ink"
                 dangerouslySetInnerHTML={{ __html: currentSection.html }}
               />
-              {info.source && (
-                <p className="border-t border-line/60 pt-3 text-xs text-muted">المصدر: {info.source}</p>
-              )}
             </div>
           )}
         </div>
