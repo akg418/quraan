@@ -176,8 +176,12 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
   const hifz = useHifz()
-  const rec = usePlayer().cur
-  const recite = (w: Word) => (rec && w.s === rec.s && w.a === rec.a ? 'q-recite' : '')
+  const { cur: rec, curWord } = usePlayer()
+  const recite = (w: Word) => {
+    if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
+    if (curWord != null) return w.p === curWord ? 'q-recite-word' : 'q-recite-verse'
+    return 'q-recite'
+  }
   // test mode: hidden unless uncovered; mistake marks show while testing
   const hz = (w: Word) => {
     if (!hifz.test) return ''

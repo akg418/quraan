@@ -7,6 +7,7 @@ import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../ma
 import { ColorChoices, Ribbon } from './Marks'
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
+import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
 import { setSelectedVerse } from '../verseFocus'
 
@@ -19,13 +20,15 @@ const set = (m: M) => { st = m; setSelectedVerse(m ? `${m.s}:${m.a}` : null); su
 export const openVerseMenu = (m: NonNullable<M>) => { markTried(); set(m) }
 const close = () => set(null)
 
-// the verse's words as shown on the page (each word once, even where the page repeats it), then its number
-function copyVerse(s: number, a: number) {
+// the verse's words as shown on the page (each word once, even where the page repeats it)
+function verseTextOnPage(s: number, a: number) {
   const seen = new Set<string>()
-  const words = [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
+  return [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
     .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })
-    .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w)
-  navigator.clipboard?.writeText(`${words.join(' ')} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
+    .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w).join(' ')
+}
+function copyVerse(s: number, a: number) {
+  navigator.clipboard?.writeText(`${verseTextOnPage(s, a)} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
 }
 
 // First-visit hint: "tap a verse number". Gone for good once the reader has opened the menu (or closed the hint).
@@ -106,10 +109,11 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     ...(f.notes ? [
       { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) } },
     ] : []),
+    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
     { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a); close() } },
   ]
   const nq = quickItems.length
-  const quickGrid = nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
+  const quickGrid = nq >= 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
 
   return (
     <>
