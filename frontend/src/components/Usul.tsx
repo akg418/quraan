@@ -102,7 +102,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
                 type="search"
                 value={query}
                 onChange={e => setQuery(e.target.value)}
-                placeholder="ابحث في أبواب الأصول (مثل: الإمالة، الإدغام، هاء الكناية، المد)…"
+                placeholder="ابحث في أبواب الأصول (الإمالة، الإدغام، المد)…"
                 className="w-full rounded-2xl border border-line bg-bg-2 px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent/60 focus:outline-none"
               />
             </div>

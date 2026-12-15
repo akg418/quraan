@@ -64,16 +64,16 @@ export function loadPageQiraat(page: number): Promise<PageQiraat> {
 }
 
 export function usePageQiraat(page?: number, enabled = false): PageQiraat | null {
-  const [data, setData] = useState<PageQiraat | null>(() => (page && enabled ? pageData.get(page) ?? null : null))
+  const cached = page && enabled ? pageData.get(page) ?? null : null
+  const [loaded, setLoaded] = useState<{ page: number; data: PageQiraat } | null>(null)
   useEffect(() => {
-    if (!page || !enabled) { setData(null); return }
-    const cached = pageData.get(page)
-    if (cached) { setData(cached); return }
+    if (!page || !enabled || pageData.has(page)) return
     let live = true
-    loadPageQiraat(page).then(d => { if (live) setData(d) }).catch(() => {})
+    loadPageQiraat(page).then(d => { if (live) setLoaded({ page, data: d }) }).catch(() => {})
     return () => { live = false }
   }, [page, enabled])
-  return enabled ? data : null
+  if (!page || !enabled) return null
+  return cached ?? (loaded?.page === page ? loaded.data : null)
 }
 
 export function wordHasQiraat(data: PageQiraat | null, s: number, a: number, p?: number): boolean {
