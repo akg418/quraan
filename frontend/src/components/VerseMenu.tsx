@@ -92,8 +92,8 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
     : { left, width: W, ...(up ? { bottom: innerHeight - m.y + 22, maxHeight: m.y - 40 } : { top: m.y + 22, maxHeight: innerHeight - m.y - 40 }) }
 
-  const primaryTile = 'flex items-center justify-center gap-2 rounded-xl bg-accent/12 px-3 py-2.5 text-sm font-medium text-accent transition hover:bg-accent/20'
-  const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] text-ink/90 transition hover:bg-accent-soft hover:text-accent'
+  const primaryTile = 'flex items-center justify-center gap-2 rounded-xl bg-accent/12 px-3 py-2.5 text-sm leading-relaxed font-medium text-accent whitespace-nowrap transition hover:bg-accent/20'
+  const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] leading-normal text-ink/90 transition hover:bg-accent-soft hover:text-accent'
   const I = ({ d, className = 'size-4' }: { d: string; className?: string }) => <SvgIcon d={d} className={`${className} text-accent`} />
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
