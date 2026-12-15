@@ -18,12 +18,14 @@ const KEY = 'features'
 type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
-const DEFAULT_ON: FeatureId[] = ['recite']
+const DEFAULT_ON: FeatureId[] = ['recite', 'find', 'search']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
 const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation', 'wordAudio']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
 const DEFAULTS_KEY = 'features.defaults'
-const DEFAULTS_VER = '2' // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switches it back off
+// v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switched it back off.
+// v3 (15 Dec 2026): quick find (its button sits beside the menu) and advanced search are on by default.
+const DEFAULTS_VER = '3'
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }

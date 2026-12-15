@@ -11,6 +11,7 @@ import { fontFamily, usePageFont } from '../qcf'
 import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
+import { useVerseFocus } from '../verseFocus'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
@@ -48,11 +49,10 @@ export function pageSurahId(page?: PageData) {
 
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
-type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; tint?: string; fasil?: string[] }
-function AyahMark({ n, dim, v, noted, glyph, font, hc: fill, tint, fasil }: MarkProps) {
-  // 'fill' style colours the marker like the verse; 'badge' style colours only the marker (a disc behind it)
-  const hc = fill ?? tint
-  const cls = fill ? 'q-hc' : tint ? 'q-tint' : ''
+type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
+function AyahMark({ n, dim, v, noted, glyph, font, hc, fasil, focus = '' }: MarkProps) {
+  // a highlighted verse's marker is coloured with it
+  const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
@@ -186,11 +186,13 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     return `${hifz.revealed.has(k) || beforeFrom(w.s, w.a) ? '' : hifz.hint ? 'q-hidden q-hint' : 'q-hidden'} ${m ? (m.kind === 'mistake' ? 'q-err' : 'q-stuck') : ''}`
   }
   const marks = useMarks()
+  // the verse under the mouse (its number) or open in the verse menu: shaded as a whole
+  const vf = useVerseFocus()
+  const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return k === vf.sel ? 'q-sel' : k === vf.hov ? 'q-hov' : '' }
   const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
   // a verse's colour: its highlight, else the colour of a فاصل sitting on it
   const markColor = (w: Word) => (feat.marks ? marks.hl[vkey(w.s, w.a)]?.color : undefined) ?? fasilOf(w)?.[0]
-  const fillStyle = settings.markStyle !== 'badge'
-  const hcOf = (w: Word) => (fillStyle ? markColor(w) : undefined)
+  const hcOf = markColor
   // one word: its glyph in the page font (printed mushaf) or its text; highlight colour as --hc
   const word = (w: Word, key: number) => {
     const hc = hcOf(w)
@@ -202,10 +204,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     }
     if (hc) style['--hc'] = hc
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)}`}>{font ? w.g : w.t}</span>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)}`}>{font ? w.g : w.t}</span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
-    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} tint={fillStyle ? undefined : markColor(w)} fasil={fasilOf(w)} />
+    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={focusOf(w)} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
@@ -258,7 +260,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
                 // on the short opening pages lines take their natural height, and the bismillah, set in Amiri (whose
                 // marks reach far above and below the line), would run into the verse under it: give it room
                 <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h ?? '2em' }}>
-                  <span data-w={BISMILLAH}>{BISMILLAH}</span>
+                  <span data-w={BISMILLAH} className="q-bsm">{BISMILLAH}</span>
                 </div>
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />

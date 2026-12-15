@@ -15,11 +15,17 @@ export const rotationSupported = !!bridge || (standalone && typeof so?.lock === 
 
 const KEY = 'rotation'
 const valid = (v: unknown): v is Rotation => v === 'auto' || v === 'portrait' || v === 'landscape'
+// Default: portrait. Every choice made in the menu is also saved here (setRotation), so no saved value means
+// the reader never picked one, even when the Android app reports its own default ('auto').
+const DEFAULT: Rotation = 'portrait'
+let picked = false
 function read(): Rotation {
   try {
+    picked = valid(localStorage.getItem(KEY))
+    if (!picked) return DEFAULT
     const v = bridge ? bridge.get() : localStorage.getItem(KEY)
-    return valid(v) ? v : 'auto'
-  } catch { return 'auto' }
+    return valid(v) ? v : DEFAULT
+  } catch { return DEFAULT }
 }
 
 function apply(m: Rotation) {
@@ -30,7 +36,8 @@ function apply(m: Rotation) {
 }
 
 let cur: Rotation = read()
-if (!bridge && rotationSupported && cur !== 'auto') apply(cur) // the app applies its own choice on launch
+// the app applies its own saved choice on launch; the default (never picked) has to be applied here
+if (rotationSupported && cur !== 'auto' && (!bridge || !picked)) apply(cur)
 const subs = new Set<() => void>()
 
 export const useRotation = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => cur)

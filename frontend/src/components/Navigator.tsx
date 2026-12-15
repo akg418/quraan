@@ -113,13 +113,20 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const shownNotes = !nq ? notes : notes.filter(n => normalizeArabic(n.text).includes(nq) || normalizeArabic(surahs[n.s - 1]?.name ?? '').includes(nq))
 
   const tabBtn = (t: Tab, label: string, count?: number) => (
-    <button onClick={() => setTab(t)} className={`flex-1 shrink-0 rounded-lg px-1.5 py-1.5 text-xs max-[479px]:basis-[30%] font-medium whitespace-nowrap transition ${tab === t ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+    <button onClick={() => setTab(t)} key={t} className={`flex-1 rounded-full border px-1.5 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === t ? 'border-transparent bg-accent text-bg shadow-sm' : 'border-transparent text-muted hover:bg-accent-soft/50 hover:text-ink'}`}>
       {label}{count ? <span className="mr-1 text-[11px] tabular-nums opacity-70">({toArabicDigits(count)})</span> : null}
     </button>
   )
   const navRow = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right transition hover:bg-accent-soft'
-  const menuRow = 'flex min-h-12 w-full items-center gap-3.5 px-5 py-3 text-right transition hover:bg-accent-soft/60 active:bg-accent-soft'
-  const secBand = 'border-y border-line/60 bg-bg/55 px-5 py-2 text-xs font-medium text-muted'
+  const menuRow = 'flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-right transition hover:bg-accent-soft/50 active:bg-accent-soft'
+  const secBand = 'flex items-center gap-2 px-3 pb-1.5 text-[11px] font-semibold text-accent/85 after:h-px after:flex-1 after:bg-accent/12'
+  const secCard = 'mx-2 mt-6 first:mt-2'
+  // (5) each row's icon sits on a small tinted tile; accent when that tool is on
+  const tile = (d: string, on?: boolean) => (
+    <span className={`grid size-8 shrink-0 place-items-center rounded-full transition ${on ? 'bg-accent text-bg' : 'text-accent/70'}`}>
+      <Icon d={d} className="size-[18px]" />
+    </span>
+  )
   const run = (fn: () => void) => () => { onClose(); fn() }
   const goHash = (hash: string) => () => { onClose(); location.hash = hash }
 
@@ -136,7 +143,6 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
   const toolItems: MenuEntry[] = menu ? [
-    { label: 'الصفحة الرئيسية', fn: run(menu.onHome), d: 'M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z' },
     ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
     ...(showMarksTab ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
@@ -155,28 +161,28 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   return (
     <div className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="fade-in absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
       <aside role="dialog" aria-label={tab === 'menu' ? 'القائمة' : 'انتقال سريع'}
-        className="nav-panel absolute inset-y-0 right-0 flex w-[min(380px,92vw)] flex-col border-l border-line bg-bg-2/98 shadow-2xl backdrop-blur">
+        className="nav-panel absolute inset-y-2 right-2 flex w-[min(380px,92vw)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-r-none max-sm:border-r-0">
 
-        {/* Top header: brand on the right, search + close on the left */}
-        <div className="flex items-center justify-between gap-2 px-4 pt-4 pb-3">
-          <div className="flex items-center gap-2.5">
-            <Logo className="size-10 shrink-0" />
+        {/* Top header: brand on the right, index + close on the left */}
+        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+          <div className="flex items-center gap-3">
+            <Logo className="size-12 shrink-0" />
             <div>
-              <h2 className="text-sm font-semibold leading-tight">بالحق أنزلناه</h2>
-              {current.surah && <p className="text-[11px] text-muted">سورة {surahs[current.surah - 1]?.name}</p>}
+              <h2 className="text-base font-semibold leading-tight">بالحق أنزلناه</h2>
+              {current.surah && <p className="mt-0.5 font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>}
             </div>
           </div>
           <div className="flex items-center gap-1.5">
-            {menu && feat.find && (
-              <button onClick={run(menu.onToggleFind)} aria-label="بحث في المصحف" title="بحث في المصحف"
-                className="grid size-9 place-items-center rounded-full bg-bg/70 text-muted transition hover:bg-accent-soft hover:text-accent">
-                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-4.5" />
+            {menu && (
+              <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس"
+                className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-accent">
+                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-4" />
               </button>
             )}
             <button onClick={onClose} aria-label="إغلاق"
-              className="grid size-9 place-items-center rounded-full bg-bg/70 text-muted transition hover:bg-accent-soft hover:text-ink">
+              className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
               <CloseIcon className="size-4" />
             </button>
           </div>
@@ -184,24 +190,34 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
         {/* Section switcher tabs */}
         <div className="px-4 pb-3">
-          <div className="flex flex-wrap gap-0.5 rounded-xl border border-line bg-bg p-0.5">
-            {menu && tabBtn('menu', 'القائمة')}{tabBtn('surah', 'السور')}{tabBtn('juz', 'الأجزاء')}{showMarksTab && tabBtn('marks', 'العلامات')}{tabs.notes && tabBtn('notes', 'الملاحظات')}{menu && tabBtn('features', 'المميزات')}
-          </div>
+          {(() => {
+            const all = [menu && tabBtn('menu', 'القائمة'), tabBtn('surah', 'السور'), tabBtn('juz', 'الأجزاء'), showMarksTab && tabBtn('marks', 'العلامات'), tabs.notes && tabBtn('notes', 'الملاحظات'), menu && tabBtn('features', 'المميزات')].filter(Boolean)
+            const rows = [all.slice(0, 3), all.slice(3)].filter(r => r.length)
+            return (
+              <div className="px-0.5">
+                {rows.map((r, i) => (
+                  <div key={i} className={`flex gap-1.5 ${i ? 'mt-1.5 border-t border-line/20 pt-1.5' : ''}`}>{r}</div>
+                ))}
+              </div>
+            )
+          })()}
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
               className="mt-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-accent" />
           )}
         </div>
 
-        <div ref={list} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6">
+        {/* ends above the panel's rounded bottom corners, so the scrollbar isn't cut by them */}
+        <div ref={list} className="mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
           {tab === 'menu' && menu && (
             <div>
               {/* Section 1: الأدوات والخواص */}
+              <div className={secCard}>
               <div className={secBand}>الأدوات والخواص</div>
-              <div className="py-1">
+              <div className="space-y-0.5">
                 {toolItems.map(item => (
                   <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                    <Icon d={item.d} className={`size-5 shrink-0 ${item.on ? 'text-accent' : 'text-muted'}`} />
+                    {tile(item.d, item.on)}
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] leading-snug">{item.label}</span>
                       {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
@@ -209,41 +225,42 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                     {item.on && <span className="size-2 shrink-0 rounded-full bg-accent" />}
                   </button>
                 ))}
-              </div>
+              </div></div>
 
               {/* Section 2: العرض والتخصيص */}
+              <div className={secCard}>
               <div className={secBand}>العرض والتخصيص</div>
-              <div className="py-1">
+              <div className="space-y-0.5">
                 <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={menuRow}>
-                  <Icon d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" className={`size-5 shrink-0 ${menu.theme === 'dark' ? 'text-accent' : 'text-muted'}`} />
+                  {tile("M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z", menu.theme === 'dark')}
                   <span className="flex-1 text-[15px]">القراءة الليلية</span>
-                  <Switch on={menu.theme === 'dark'} />
+                  <Switch slim on={menu.theme === 'dark'} />
                 </button>
 
                 {feat.hifzTest && (
                   <button onClick={run(menu.onToggleHifzTest)} role="switch" aria-checked={menu.hifzTest} className={menuRow}>
-                    <Icon d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" className={`size-5 shrink-0 ${menu.hifzTest ? 'text-accent' : 'text-muted'}`} />
+                    {tile("M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1", menu.hifzTest)}
                     <span className="flex-1 text-[15px]">إخفاء الآيات للتسميع</span>
-                    <Switch on={menu.hifzTest} />
+                    <Switch slim on={menu.hifzTest} />
                   </button>
                 )}
 
                 {keepAwakeSupported && (
                   <button onClick={() => setKeepAwake(!keepAwake)} role="switch" aria-checked={keepAwake} className={menuRow}>
-                    <Icon d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" className={`size-5 shrink-0 ${keepAwake ? 'text-accent' : 'text-muted'}`} />
+                    {tile("M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83", keepAwake)}
                     <span className="flex-1 text-[15px]">عدم إطفاء الشاشة</span>
-                    <Switch on={keepAwake} />
+                    <Switch slim on={keepAwake} />
                   </button>
                 )}
 
                 {(
-                  <div className="flex min-h-12 items-center gap-3.5 px-5 py-2.5">
-                    <Icon d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3" className="size-5 shrink-0 text-muted" />
+                  <div className="flex min-h-12 items-center gap-3 px-3.5 py-2.5">
+                    {tile("M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3")}
                     <span className="flex-1 text-[15px]">اتجاه المصحف</span>
-                    <div className="inline-flex rounded-full border border-line bg-bg p-0.5 text-xs">
+                    <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
                       {([['book', 'أفقي'], ['scroll', 'رأسي']] as const).map(([m, label]) => (
                         <button key={m} onClick={() => { onClose(); menu.onMode(m) }} aria-pressed={menu.mode === m}
-                          className={`rounded-full px-3 py-1 font-medium transition ${menu.mode === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
+                          className={`rounded-full px-2.5 py-0.5 font-medium transition ${menu.mode === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
                           {label}
                         </button>
                       ))}
@@ -252,13 +269,13 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 )}
 
                 {rotationSupported && (
-                  <div className="flex min-h-12 items-center gap-3.5 px-5 py-2.5">
-                    <Icon d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4" className="size-5 shrink-0 text-muted" />
+                  <div className="flex min-h-12 items-center gap-3 px-3.5 py-2.5">
+                    {tile("M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4")}
                     <span className="flex-1 text-[15px]">دوران الشاشة</span>
-                    <div className="inline-flex rounded-full border border-line bg-bg p-0.5 text-[11px]">
+                    <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
                       {ROTATIONS.map(([m, label]) => (
                         <button key={m} onClick={() => setRotation(m)} aria-pressed={rotation === m}
-                          className={`rounded-full px-2.5 py-1 font-medium transition ${rotation === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
+                          className={`rounded-full px-2.5 py-0.5 font-medium transition ${rotation === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
                           {label}
                         </button>
                       ))}
@@ -267,13 +284,13 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 )}
 
                 {feat.display && (
-                  <div className="px-5 py-3">
-                    <button onClick={run(menu.onOpenDisplay)} className="flex w-full items-center gap-3.5 text-right transition hover:text-accent">
-                      <Icon d="M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z" className="size-5 shrink-0 text-muted" />
+                  <div className="rounded-2xl px-3 py-2.5">
+                    <button onClick={run(menu.onOpenDisplay)} className="flex w-full items-center gap-3 text-right transition hover:text-accent">
+                      {tile("M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z")}
                       <span className="flex-1 text-[15px]">لوّن مصحفك</span>
                       <span className="text-xs text-accent">المزيد</span>
                     </button>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 ps-11">
                       {THEMES.map(t => {
                         const active = settings.theme === t.id && !customColors
                         return (
@@ -283,10 +300,10 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                             title={t.name}
                             aria-label={`سمة ${t.name}`}
                             aria-pressed={active}
-                            className={`grid size-8 place-items-center rounded-full border transition ${active ? 'scale-110 border-accent ring-2 ring-accent/45' : 'border-line/80 hover:scale-105'}`}
+                            className={`grid size-7 place-items-center rounded-full border transition ${active ? 'border-transparent ring-2 ring-accent ring-offset-2 ring-offset-bg-2' : 'border-line/50 hover:scale-110'}`}
                             style={{ background: t.page, color: t.ink }}
                           >
-                            <span className="font-quran text-[11px] leading-none">ق</span>
+                            <span className="font-quran text-[10px] leading-none">ق</span>
                           </button>
                         )
                       })}
@@ -296,35 +313,37 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
                 {!feat.display && (
                   <button onClick={run(menu.onOpenDisplay)} className={menuRow}>
-                    <Icon d="M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z" className="size-5 shrink-0 text-muted" />
+                    {tile("M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z")}
                     <span className="flex-1 text-[15px]">حجم الخط والعرض</span>
                   </button>
                 )}
-              </div>
+              </div></div>
 
               {/* Section 3: مكتبات */}
               {libraryItems.length > 0 && (
                 <>
+                  <div className={secCard}>
                   <div className={secBand}>مكتبات</div>
-                  <div className="py-1">
+                  <div className="space-y-0.5">
                     {libraryItems.map(item => (
                       <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                        <Icon d={item.d} className={`size-5 shrink-0 ${item.on ? 'text-accent' : 'text-muted'}`} />
+                        {tile(item.d, item.on)}
                         <span className="min-w-0 flex-1">
                           <span className="block text-[15px] leading-snug">{item.label}</span>
                           {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
                         </span>
                       </button>
                     ))}
-                  </div>
+                  </div></div>
                 </>
               )}
 
               {/* Section 4: أخرى */}
+              <div className={secCard}>
               <div className={secBand}>أخرى</div>
-              <div className="py-1">
+              <div className="space-y-0.5">
                 <button onClick={() => setTab('features')} className={menuRow}>
-                  <Icon d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z" className="size-5 shrink-0 text-muted" />
+                  {tile("M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z")}
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] leading-snug">تفعيل المميزات وقفلها</span>
                     <span className="mt-0.5 block text-[11px] text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)} ميزة</span>
@@ -332,13 +351,13 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 </button>
 
                 <button onClick={goHash('#/features')} className={menuRow}>
-                  <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="size-5 shrink-0 text-muted" />
+                  {tile("M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01")}
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] leading-snug">دليل الميزات</span>
                     <span className="mt-0.5 block text-[11px] text-muted">التعرّف على جميع إمكانيات التطبيق</span>
                   </span>
                 </button>
-              </div>
+              </div></div>
             </div>
           )}
 
@@ -366,7 +385,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                   <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
                     className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-right text-sm transition hover:text-accent">
                     <span className={feat[f.id] ? 'text-ink' : 'text-muted'}>{f.label}</span>
-                    <Switch on={feat[f.id]} />
+                    <Switch slim on={feat[f.id]} />
                   </button>
                 ))}
               </div>

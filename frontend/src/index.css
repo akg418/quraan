@@ -296,6 +296,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .mushaf-print .q-line { gap: 0.06em; }
 .mushaf-print .q-line.centered { gap: 0.2em; }
 .q-gmark { color: var(--ink); line-height: 1; }
+/* the bismillah has no page-font glyph, so it is set in Amiri, whose letters sit low in a line-height-1 box and
+   reached down into the first verse: lift it to the middle of its own line, a touch smaller than the glyphs */
+.mushaf-print .q-bsm { display: inline-block; font-size: 0.9em; transform: translateY(-0.3em); }
+
 
 /* تمييز: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
    it reaches down past the box because Arabic glyphs sit low, and spans the gap to the next word. */
@@ -306,11 +310,6 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .mushaf-print .q-hc::after { inset: -0.1em -0.4em -0.1em; }
 .reflow-p .q-hc::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-hc::after { inset: -0.05em -0.2em; }
-
-/* 'badge' mark style: the verse stays plain, a coloured disc sits behind its number */
-.q-tint::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em; border-radius: 999px;
-  background: color-mix(in srgb, var(--hc) 55%, var(--page)); box-shadow: 0 0 0 0.05em var(--hc); }
-.mushaf-print .q-tint::after { inset: 0.02em -0.04em; }
 
 /* فاصل on a verse: a small coloured ribbon over its number */
 .fasil-badge { position: absolute; top: -0.32em; width: 0.2em; height: 0.42em; pointer-events: none;
@@ -335,11 +334,38 @@ input[type="range"].page-range { accent-color: var(--accent); }
    (components/ReaderChrome.tsx) */
 html.reading-phone, html.reading-phone body { background: var(--reading-bg); }
 
-/* phone reader bars: they float over the page in its own colour (App.tsx) */
-.bar-page { background: color-mix(in srgb, var(--reading-bg, var(--page)) 94%, transparent); backdrop-filter: blur(12px); }
+/* reader bars (App.tsx): solid, in the page's own colour, so they read as part of the page in every theme */
+.bar-page { background: var(--reading-bg, var(--page)); }
 /* no hard line: each bar fades into the page */
 .bar-page { transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms ease-out !important; }
 .bar-page::after { content: ''; position: absolute; inset-inline: 0; height: 18px; pointer-events: none; }
-header.bar-page::after { top: 100%; background: linear-gradient(to bottom, color-mix(in srgb, var(--reading-bg, var(--page)) 94%, transparent), transparent); }
-footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, color-mix(in srgb, var(--reading-bg, var(--page)) 94%, transparent), transparent); }
+header.bar-page::after { top: 100%; background: linear-gradient(to bottom, var(--reading-bg, var(--page)), transparent); }
+footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(--reading-bg, var(--page)), transparent); }
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
+
+/* the verse being pointed at (mouse over its number) or opened in the verse menu: the whole verse is shaded,
+   not just its number. Same stroke as a highlight (::after), in the theme's accent.
+   Last in the file so it shows over a highlight colour too. */
+.q-hov, .q-sel { position: relative; }
+:is(.q-word, .q-mark).q-hov::after, :is(.q-word, .q-mark).q-sel::after { content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: 0.02em -0.4em -0.3em; border-radius: 0; box-shadow: none; background: color-mix(in srgb, var(--accent) 22%, var(--page)); }
+:is(.q-word, .q-mark).q-sel::after { background: color-mix(in srgb, var(--accent) 30%, var(--page)); }
+.mushaf-print .q-hov::after, .mushaf-print .q-sel::after { inset: -0.1em -0.4em -0.1em; }
+.reflow-p .q-hov::after, .reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
+.q-mark.q-hov::after, .q-mark.q-sel::after { inset: -0.05em -0.2em; }
+
+/* reader bar icons: raised a little off the bar by a soft shadow under it; pressing
+   pushes it back down */
+.icon-raised { box-shadow: 0 2px 4px -1px rgb(0 0 0 / 0.35), 0 4px 10px -4px rgb(0 0 0 / 0.3);
+  transition: transform .15s, box-shadow .15s, background-color .15s, border-color .15s, color .15s; }
+.icon-raised:hover { transform: translateY(-1px); box-shadow: 0 4px 8px -2px rgb(0 0 0 / 0.4), 0 8px 16px -6px rgb(0 0 0 / 0.3); }
+.icon-raised:active { transform: translateY(1px) scale(.96); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.3); }
+[data-base="light"] .icon-raised { box-shadow: 0 2px 4px -1px rgb(70 50 20 / 0.22), 0 4px 10px -4px rgb(70 50 20 / 0.2); }
+[data-base="light"] .icon-raised:hover { box-shadow: 0 4px 8px -2px rgb(70 50 20 / 0.25), 0 8px 16px -6px rgb(70 50 20 / 0.2); }
+/* open panel: the button sits pressed in, in the accent */
+.icon-raised.is-on { transform: translateY(1px); background: var(--accent-soft); color: var(--accent);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.3) !important; }
+/* can't be pressed (− at 100%): flat, no lift */
+.icon-raised:disabled { box-shadow: none !important; transform: none !important; }
+/* the text-size pill lifts as one piece, not on hover of each of its buttons */
+div.icon-raised:hover { transform: none; }

@@ -1,3 +1,4 @@
+import { setSystemBars } from './systemBars'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -23,19 +24,17 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#13301f', bg: '#d7e7d9' },
 ]
 
-// markStyle: how a فاصل or highlight shows on its verse — 'fill' colours the verse, 'badge' keeps the verse
-// plain and colours only its number
-export type MarkStyle = 'fill' | 'badge'
-export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; markStyle: MarkStyle }
+export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
-const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, markStyle: 'fill' }
+const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null }
 
 function read(): Settings {
   try {
     const v = localStorage.getItem(KEY)
     if (v) {
-      const saved = { ...DEFAULTS, ...JSON.parse(v) }
+      const { markStyle: _gone, ...rest } = JSON.parse(v) // markStyle: the number-only highlight was removed
+      const saved: Settings = { ...DEFAULTS, ...rest }
       // v2 became the default after many had already saved the old one: move everyone to it once
       if (!localStorage.getItem(V2_KEY)) {
         saved.mushaf = 'v2'
@@ -93,6 +92,6 @@ export function apply() {
   let el = document.getElementById('custom-colors')
   if (!el) { el = document.createElement('style'); el.id = 'custom-colors'; document.head.appendChild(el) }
   el.textContent = css ? `.mushaf-page{${css}}` : ''
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg)
+  setSystemBars(t.bg)
 }
 apply()
