@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toArabicDigits } from '../api'
+import { LETTERS } from '../introArt'
+import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
 import { CloseIcon, SvgIcon } from './Icons'
 
@@ -11,13 +13,33 @@ export const openShareVerse = (t: NonNullable<ShareTarget>) => { target = t; emi
 const closeShare = () => { target = null; emit() }
 
 type Aspect = 'square' | 'story'
-type CardTheme = { id: string; name: string; bg: string; bg2: string; ink: string; muted: string; accent: string; border: string }
+type CardTheme = { id: string; name: string; bg: string; bg2: string; ink: string; muted: string; accent: string; border: string; logoInk: string; logoMark: string }
 
 const CARD_THEMES: CardTheme[] = [
-  { id: 'paper', name: 'مصحف', bg: '#f7f4ec', bg2: '#efe9da', ink: '#1d1a16', muted: '#6b6254', accent: '#9e7528', border: 'rgba(158,117,40,0.32)' },
-  { id: 'dark', name: 'ليلي', bg: '#131519', bg2: '#1b1e24', ink: '#f2ede2', muted: '#9c9484', accent: '#d4af5a', border: 'rgba(212,175,90,0.34)' },
-  { id: 'emerald', name: 'زمردي', bg: '#0e221e', bg2: '#15312b', ink: '#f4f0e6', muted: '#9cb3aa', accent: '#d6b25e', border: 'rgba(214,178,94,0.34)' },
+  { id: 'paper', name: 'مصحف', bg: '#f7f4ec', bg2: '#efe9da', ink: '#1d1a16', muted: '#6b6254', accent: '#9e7528', border: 'rgba(158,117,40,0.32)', logoInk: '#0c1b34', logoMark: '#c8a24a' },
+  { id: 'dark', name: 'ليلي', bg: '#131519', bg2: '#1b1e24', ink: '#f2ede2', muted: '#9c9484', accent: '#d4af5a', border: 'rgba(212,175,90,0.34)', logoInk: '#e6c25e', logoMark: '#f5efe6' },
+  { id: 'emerald', name: 'زمردي', bg: '#0e221e', bg2: '#15312b', ink: '#f4f0e6', muted: '#9cb3aa', accent: '#d6b25e', border: 'rgba(214,178,94,0.34)', logoInk: '#e6c25e', logoMark: '#f5efe6' },
 ]
+
+const logoImgCache = new Map<string, Promise<HTMLImageElement>>()
+function loadLogoImage(ink: string, mark: string): Promise<HTMLImageElement> {
+  const key = `${ink}:${mark}`
+  let p = logoImgCache.get(key)
+  if (!p) {
+    const marksSvg = MARKS.map(([d, t]) => `<path d="${d}" transform="${t}"/>`).join('')
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="250 230 1500 1500"><path d="${LETTERS}" fill-rule="evenodd" fill="${ink}"/><g fill="${mark}">${marksSvg}</g></svg>`
+    p = new Promise((resolve, reject) => {
+      const img = new Image()
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
+      img.onerror = e => { URL.revokeObjectURL(url); reject(e) }
+      img.src = url
+    })
+    p.catch(() => logoImgCache.delete(key))
+    logoImgCache.set(key, p)
+  }
+  return p
+}
 
 function stripHtml(html: string): string {
   const d = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html')
@@ -49,6 +71,7 @@ function drawCard(
   tafsirText: string,
   aspect: Aspect,
   theme: CardTheme,
+  logoImg: HTMLImageElement | null,
 ) {
   const W = 1080
   const H = aspect === 'story' ? 1920 : 1080
@@ -57,41 +80,20 @@ function drawCard(
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
-  // Soft radial gradient background
+  // Clean soft radial gradient background (no frame)
   const grad = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H / 2, Math.max(W, H) * 0.72)
   grad.addColorStop(0, theme.bg)
   grad.addColorStop(1, theme.bg2)
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, W, H)
 
-  // Outer double ornamental border
-  const pad = 56
-  ctx.strokeStyle = theme.border
-  ctx.lineWidth = 2.5
-  ctx.beginPath()
-  ctx.roundRect(pad, pad, W - pad * 2, H - pad * 2, 36)
-  ctx.stroke()
-
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.roundRect(pad + 14, pad + 14, W - (pad + 14) * 2, H - (pad + 14) * 2, 26)
-  ctx.stroke()
-
-  // Corner diamonds
-  const drawDiamond = (cx: number, cy: number, r: number) => {
-    ctx.fillStyle = theme.accent
-    ctx.beginPath()
-    ctx.moveTo(cx, cy - r)
-    ctx.lineTo(cx + r, cy)
-    ctx.lineTo(cx, cy + r)
-    ctx.lineTo(cx - r, cy)
-    ctx.closePath()
-    ctx.fill()
+  // App logo in the top-right corner
+  if (logoImg) {
+    const logoSize = aspect === 'story' ? 150 : 132
+    ctx.drawImage(logoImg, W - 68 - logoSize, 60, logoSize, logoSize)
   }
-  drawDiamond(W / 2, pad, 7)
-  drawDiamond(W / 2, H - pad, 7)
 
-  const maxW = W - 210
+  const maxW = W - 180
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -166,13 +168,6 @@ function drawCard(
       y += tLineH
     }
   }
-
-  // Subtle app brand at bottom
-  ctx.fillStyle = theme.muted
-  ctx.globalAlpha = 0.7
-  ctx.font = `500 24px "IBM Plex Sans Arabic", sans-serif`
-  ctx.fillText('بالحق أنزلناه', W / 2, H - pad - 44)
-  ctx.globalAlpha = 1
 }
 
 export default function ShareVerseModal() {
@@ -201,12 +196,14 @@ export default function ShareVerseModal() {
   useEffect(() => {
     if (!t || !canvasRef.current) return
     let live = true
+    let logoImg: HTMLImageElement | null = null
     const render = () => {
       if (live && canvasRef.current) {
-        drawCard(canvasRef.current, t.text, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme)
+        drawCard(canvasRef.current, t.text, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme, logoImg)
       }
     }
     render()
+    loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false }
   }, [t, aspect, theme, withTafsir, tafsir])

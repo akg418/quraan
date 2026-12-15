@@ -237,11 +237,18 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .reflow-p .q-word[data-p]::before { inset: -0.58em -0.14em; }
 
 /* verse marker: opens the verse note */
-.q-mark { cursor: pointer; transition: transform 0.15s; }
+.q-mark { cursor: pointer; transition: transform 0.18s ease, color 0.18s ease, filter 0.18s ease; }
 /* Its hit area sits above the neighbouring words' (which reach over it), and is finger-sized on touch screens. */
 .q-mark::before { content: ''; position: absolute; z-index: 2; inset: -0.2em -0.12em; }
 @media (pointer: coarse) { .q-mark::before { inset: auto; top: 50%; left: 50%; width: max(1.4em, 32px); height: max(1.6em, 36px); transform: translate(-50%, -50%); } }
-@media (hover: hover) { .q-mark:hover { transform: scale(1.12); z-index: 1; } }
+@media (hover: hover) {
+  .q-mark:hover {
+    transform: scale(1.06);
+    color: var(--accent);
+    filter: drop-shadow(0 0 0.22em color-mix(in srgb, var(--accent) 55%, transparent));
+    z-index: 1;
+  }
+}
 .note-badge { position: absolute; top: -0.06em; left: -0.06em; width: 0.34em; height: 0.34em; border-radius: 999px;
   background: var(--accent); box-shadow: 0 0 0 0.05em var(--bg-2), 0 0 0.3em color-mix(in srgb, var(--accent) 70%, transparent); }
 /* quick-navigation panel slides in from the right */
@@ -355,16 +362,14 @@ header.bar-page::after { top: 100%; background: linear-gradient(to bottom, var(-
 footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(--reading-bg, var(--page)), transparent); }
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
 
-/* the verse being pointed at (mouse over its number) or opened in the verse menu: the whole verse is shaded,
-   not just its number. Same stroke as a highlight (::after), in the theme's accent.
-   Last in the file so it shows over a highlight colour too. */
-.q-hov, .q-sel { position: relative; }
-:is(.q-word, .q-mark).q-hov::after, :is(.q-word, .q-mark).q-sel::after { content: ''; position: absolute; z-index: -1; pointer-events: none;
+/* the verse opened in the verse menu: softly shaded so it's clear which verse the menu belongs to.
+   Hovering a verse number (.q-mark:hover) illuminates only the marker itself to preserve page dignity. */
+.q-sel { position: relative; }
+:is(.q-word, .q-mark).q-sel::after { content: ''; position: absolute; z-index: -1; pointer-events: none;
   inset: 0.02em -0.4em -0.3em; border-radius: 0; box-shadow: none; background: color-mix(in srgb, var(--accent) 22%, var(--page)); }
-:is(.q-word, .q-mark).q-sel::after { background: color-mix(in srgb, var(--accent) 30%, var(--page)); }
-.mushaf-print .q-hov::after, .mushaf-print .q-sel::after { inset: -0.1em -0.4em -0.1em; }
-.reflow-p .q-hov::after, .reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
-.q-mark.q-hov::after, .q-mark.q-sel::after { inset: -0.05em -0.2em; }
+.mushaf-print .q-sel::after { inset: -0.1em -0.4em -0.1em; }
+.reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
+.q-mark.q-sel::after { inset: -0.05em -0.2em; }
 
 /* reader bar icons: raised a little off the bar by a soft shadow under it; pressing
    pushes it back down */
