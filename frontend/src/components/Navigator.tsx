@@ -148,7 +148,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const readingItems: MenuEntry[] = menu ? [
     ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ قارئًا · استماع متواصل', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
     ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
-    ...(menu.onOpenSurahInfo && current.surah ? [{ label: 'تعريف ومقاصد السورة', sub: `سورة ${surahs[current.surah - 1]?.name ?? ''} · نبذة ومحاور السورة`, fn: run(menu.onOpenSurahInfo), d: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01' }] : []),
+    ...(menu.onOpenSurahInfo && current.surah ? [{ label: 'تعريف ومقاصد السورة', sub: 'محاور السورة وهدي النبي ﷺ المتعلق بها', fn: run(menu.onOpenSurahInfo), d: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01' }] : []),
     ...(menu.onOpenMicroSession ? [{ label: 'دقيقة مع القرآن', sub: '٣ آيات · استماع وتفسير ميسّر', fn: run(menu.onOpenMicroSession), d: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
   ] : []
