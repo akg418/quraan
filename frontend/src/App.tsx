@@ -384,10 +384,12 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
-      // a word with readings opens them, and is still said aloud below (word audio is on for everyone)
+      // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
+      // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
         const t = target(el)
         if (t) openQiraat({ ...t, p })
+        return
       }
       if (!getFeatures().wordAudio) return
       // a recitation in progress pauses for the tapped word, then carries on
