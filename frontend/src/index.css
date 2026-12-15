@@ -370,6 +370,7 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 .mushaf-print .q-sel::after { inset: -0.1em -0.4em -0.1em; }
 .reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-sel::after { inset: -0.05em -0.2em; }
+.mushaf-print .q-mark.q-sel::after { inset: -0.1em -0.2em -0.1em; }
 
 /* reader bar icons: raised a little off the bar by a soft shadow under it; pressing
    pushes it back down */
