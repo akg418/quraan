@@ -150,11 +150,11 @@ var index = sync.OnceValue(func() *search.Index {
 // القراءات المتواترة وتوجيهها (from quranpedia.net + حجة القراءات لابن زنجلة), decoded on first request
 var qiraatData struct {
 	once       sync.Once
-	Source     string   `json:"source"`
-	TawjihBook string   `json:"tawjihBook"`
-	AudioBase  string   `json:"audioBase"`
+	Source     string     `json:"source"`
+	TawjihBook string     `json:"tawjihBook"`
+	AudioBase  string     `json:"audioBase"`
 	Rawis      [][]string `json:"rawis"`
-	Tawjih     []string `json:"tawjih"`
+	Tawjih     []string   `json:"tawjih"`
 	V          map[string]struct {
 		W json.RawMessage `json:"w"`
 		T []int           `json:"t,omitempty"`
