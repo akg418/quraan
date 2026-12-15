@@ -156,13 +156,13 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         const basePx = parseFloat(getComputedStyle(box).fontSize)
         let px = basePx / (ratio * 1.02)
         if (isShort) px = Math.min(px, basePx)
-        else px = Math.min(px, (box.clientHeight / 15) * 0.60)
+        else px = Math.min(px, (box.clientHeight / 15) * 0.54)
         size = (base * px) / basePx
       } else {
         if (ratio > 1.001) size = base / (ratio * 1.01)
         if (!isShort) {
           const basePx = parseFloat(getComputedStyle(box).fontSize)
-          const maxPx = (box.clientHeight / 15) * 0.56
+          const maxPx = (box.clientHeight / 15) * 0.48
           size = Math.min(size, (base * maxPx) / basePx)
         }
       }
