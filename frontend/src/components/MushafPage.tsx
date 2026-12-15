@@ -115,7 +115,7 @@ const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN}
 
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
-const fitted = new Map<string, { size: number; wPct: number }>()
+const fitted = new Map<string, number>()
 
 function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
@@ -139,16 +139,9 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
     const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}`
     const hit = fitted.get(key)
-    if (hit) {
-      box.style.fontSize = `${hit.size}cqw`
-      box.style.width = hit.wPct < 99.5 ? `${hit.wPct}%` : ''
-      box.style.marginInline = hit.wPct < 99.5 ? 'auto' : ''
-      return
-    }
+    if (hit) { box.style.fontSize = `${hit}cqw`; return }
     const fit = () => {
       if (cancelled) return
-      box.style.width = ''
-      box.style.marginInline = ''
       box.style.fontSize = `${base}cqw`
       const lines = box.querySelectorAll<HTMLElement>('.q-line')
       let ratio = glyph ? 0 : 1
@@ -159,33 +152,23 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         ratio = Math.max(ratio, w / el.clientWidth)
       })
       let size = base
-      let wPct = 100
       if (glyph) {
         if (!ratio) return
         const basePx = parseFloat(getComputedStyle(box).fontSize)
-        const naturalPx = basePx / (ratio * 1.02)
-        const maxPx = isShort ? basePx : (box.clientHeight / 15) * 0.62
-        const px = Math.min(naturalPx, maxPx)
-        // If vertical cap shrank the font below natural width-fit, narrow the text block by the exact same ratio
-        // so horizontal word spacing stays 100% identical to the original v2 render (zero stretched gaps).
-        if (!isShort && px < naturalPx) wPct = Math.max(70, (px / naturalPx) * 100)
+        let px = basePx / (ratio * 1.02)
+        if (isShort) px = Math.min(px, basePx)
+        else px = Math.min(px, (box.clientHeight / 15) * 0.60)
         size = (base * px) / basePx
       } else {
         if (ratio > 1.001) size = base / (ratio * 1.01)
         if (!isShort) {
           const basePx = parseFloat(getComputedStyle(box).fontSize)
-          const naturalPx = (size / base) * basePx
-          const maxPx = (box.clientHeight / 15) * 0.52
-          if (maxPx < naturalPx) {
-            wPct = Math.max(72, (maxPx / naturalPx) * 100)
-            size = (base * maxPx) / basePx
-          }
+          const maxPx = (box.clientHeight / 15) * 0.56
+          size = Math.min(size, (base * maxPx) / basePx)
         }
       }
       box.style.fontSize = `${size}cqw`
-      box.style.width = wPct < 99.5 ? `${wPct}%` : ''
-      box.style.marginInline = wPct < 99.5 ? 'auto' : ''
-      if (document.fonts?.status !== 'loading') fitted.set(key, { size, wPct }) // only once the real font measured it
+      if (document.fonts?.status !== 'loading') fitted.set(key, size) // only once the real font measured it
     }
     fit()
     if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
@@ -246,9 +229,9 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   return (
     <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
-      <div className={`${autoHeight && reflow ? 'relative min-h-full px-[4.5%] pt-[1.8%] pb-[1.5%]' : 'absolute inset-y-[1.5%] inset-x-[2.4%] px-[4.5%] pt-[0.9%] pb-[0.8%]'} flex flex-col rounded-[10px]`}>
+      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
-        <div className={`${glyph ? 'mb-[1.2%]' : 'mb-[0.9%]'} flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.5cqw', lineHeight: 1.5 }}>
+        <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
           <span>{surah ? `سورة ${surah.name}` : ''}</span>
           <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>
@@ -306,7 +289,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         </div>
         )}
 
-        <div className="mt-[1%] flex items-center justify-center text-muted select-none" style={{ fontSize: '2.6cqw' }}>
+        <div className="mt-[1.8%] flex items-center justify-center text-muted select-none" style={{ fontSize: '2.7cqw' }}>
           {page && (() => {
             const isRight = page.number % 2 === 1
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
