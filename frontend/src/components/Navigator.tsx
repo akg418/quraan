@@ -172,15 +172,15 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             <div className="min-w-0">
               <h2 className="text-base font-semibold leading-tight">بالحق أنزلناه</h2>
               {current.surah && (
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <p className="truncate font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>
-                  {menu?.onOpenSurahInfo && (
-                    <button onClick={run(menu.onOpenSurahInfo)}
-                      className="shrink-0 rounded-full bg-accent-soft/70 px-2 py-0.5 text-[10px] font-medium text-accent transition hover:bg-accent-soft">
-                      عن السورة
-                    </button>
-                  )}
-                </div>
+                menu?.onOpenSurahInfo ? (
+                  <button onClick={run(menu.onOpenSurahInfo)} title="تعريف ومقاصد السورة"
+                    className="mt-0.5 inline-flex max-w-full items-center gap-1 text-accent/90 transition hover:text-accent">
+                    <span className="truncate font-quran text-sm leading-normal">سورة {surahs[current.surah - 1]?.name}</span>
+                    <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="size-3.5 shrink-0 opacity-75" />
+                  </button>
+                ) : (
+                  <p className="mt-0.5 truncate font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>
+                )
               )}
             </div>
           </div>

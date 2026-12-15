@@ -71,8 +71,13 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
             </div>
           )}
 
-          {info && (
-            <div className="space-y-4 text-sm leading-[1.95] text-ink/90">
+          {info && (() => {
+            const sample = `${info.shortText} ${info.text}`
+            const isArabic = /[\u0600-\u06FF]{10}/.test(sample)
+            const dir = isArabic ? 'rtl' : 'ltr'
+            const align = isArabic ? 'text-right' : 'text-left'
+            return (
+            <div className={`space-y-4 text-sm leading-[1.95] text-ink/90 ${align}`} dir={dir}>
               {info.shortText && (
                 <div className="rounded-2xl border border-accent/25 bg-accent-soft/30 px-4 py-3 text-sm leading-relaxed">
                   {info.shortText}
@@ -81,18 +86,21 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
 
               {info.text ? (
                 <div
-                  className="space-y-3 [&_h3]:mt-4 [&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:text-accent [&_li]:mr-4 [&_li]:list-disc [&_p]:leading-[1.95] [&_strong]:font-semibold [&_strong]:text-ink"
+                  className={`space-y-3 [&_h3]:mt-4 [&_h3]:text-[15px] [&_h3]:font-semibold [&_h3]:text-accent [&_li]:list-disc [&_p]:leading-[1.95] [&_strong]:font-semibold [&_strong]:text-ink ${isArabic ? '[&_li]:mr-4' : '[&_li]:ml-4'}`}
                   dangerouslySetInnerHTML={{ __html: info.text }}
                 />
               ) : (
-                !info.shortText && <p className="text-center text-muted">لا يتوفر تعريف مفصّل لهذه السورة حاليًا.</p>
+                !info.shortText && <p className="text-center text-muted" dir="rtl">لا يتوفر تعريف مفصّل لهذه السورة حاليًا.</p>
               )}
 
               {info.source && (
-                <p className="border-t border-line/60 pt-3 text-xs text-muted">المصدر: {info.source}</p>
+                <p className="border-t border-line/60 pt-3 text-xs text-muted">
+                  {isArabic ? `المصدر: ${info.source}` : `Source: ${info.source}`}
+                </p>
               )}
             </div>
-          )}
+            )
+          })()}
         </div>
       </section>
     </div>

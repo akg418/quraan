@@ -385,10 +385,26 @@ export default function App() {
       const t = target(el)
       if (t && !getHifz().test && verseMenuOn(getFeatures())) openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 })
     }
-    // right-click a word → the verse's options
+    // right-click a word, verse marker, or gap between words on a verse line → the verse's options
     const menu = (e: MouseEvent) => {
-      const el = (e.target as Element).closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
-      if (!el || !target(el) || !verseMenuOn(getFeatures()) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
+      const base = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null
+      let el = base?.closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
+      if (!el) {
+        const line = base?.closest?.('.q-line') ?? base?.closest?.('.mushaf-page')
+        if (line) {
+          let best: HTMLElement | null = null
+          let bestDist = Infinity
+          for (const w of line.querySelectorAll<HTMLElement>('.q-word[data-v], [data-mark]')) {
+            const r = w.getBoundingClientRect()
+            const dx = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0
+            const dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0
+            const d = Math.hypot(dx, dy)
+            if (d < bestDist) { bestDist = d; best = w }
+          }
+          if (best && bestDist <= 36) el = best
+        }
+      }
+      if (!el || !target(el) || getHifz().test || !verseMenuOn(getFeatures()) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
       e.preventDefault()
       menuAt(el)
     }
