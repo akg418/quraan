@@ -243,7 +243,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                   <div className="flex shrink-0 items-center gap-1.5">
                     {wird.streak > 0 && (
                       <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium tabular-nums text-accent">
-                        {toArabicDigits(wird.streak)} {wird.streak === 1 ? 'يوم' : wird.streak === 2 ? 'يومان' : wird.streak <= 10 ? 'أيام' : 'يومًا'}
+                        {wird.streak === 1 ? 'يوم واحد' : wird.streak === 2 ? 'يومان' : `${toArabicDigits(wird.streak)} ${wird.streak <= 10 ? 'أيام' : 'يومًا'}`}
                       </span>
                     )}
                     {wird.doneToday ? (
