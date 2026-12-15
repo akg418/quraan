@@ -9,6 +9,7 @@ import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
+import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note, the فواصل (move one here or
@@ -54,7 +55,11 @@ export function VerseHint({ bottom }: { bottom: number }) {
         <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
         <span className="relative text-[10px] font-semibold">١</span>
       </span>
-      <span className="leading-snug"><b className="text-accent">تلميح:</b> اضغط على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
+      <span className="leading-snug">
+        <b className="text-accent">تلميح:</b>{' '}
+        <span className="max-sm:hidden">اضغط على <b>أي كلمة</b> لنطقها · وعلى <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل</span>
+        <span className="sm:hidden">المس <b>أي كلمة</b> لنطقها · و<b>رقم الآية</b> للتفسير والمشاركة والفواصل</span>
+      </span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
@@ -96,7 +101,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] leading-normal text-ink/90 transition hover:bg-accent-soft hover:text-accent'
   const I = ({ d, className = 'size-4' }: { d: string; className?: string }) => <SvgIcon d={d} className={`${className} text-accent`} />
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
-  const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
+  const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); hapticConfirm(); setAdding(false); setNewName('') }
 
   const quickItems = [
     ...(f.tafsir ? [
@@ -165,7 +170,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         {marks.fawasil.map(f => {
           const isHere = f.s === m.s && f.a === m.a
           return (
-            <button key={f.id} onClick={() => !isHere && moveFasil(f.id, here)} title={isHere ? 'الفاصل هنا' : 'انقل الفاصل لهذه الآية'}
+            <button key={f.id} onClick={() => { if (!isHere) { moveFasil(f.id, here); hapticConfirm() } }} title={isHere ? 'الفاصل هنا' : 'انقل الفاصل لهذه الآية'}
               className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right transition ${isHere ? 'bg-accent-soft' : 'bg-bg/60 hover:bg-accent-soft'}`}>
               <Ribbon color={f.color} />
               <span className="min-w-0 flex-1">

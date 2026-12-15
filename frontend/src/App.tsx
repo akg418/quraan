@@ -33,6 +33,7 @@ import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
 import { recordPageRead } from './wird'
+import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 
 const HEADER = 64
@@ -293,8 +294,8 @@ export default function App() {
   const step = spread ? 2 : 1
   const atStart = !scope || unitOf(page) <= unitOf(scope.start)
   const atEnd = !scope || unitOf(page) >= unitOf(scope.end)
-  const next = useCallback(() => { if (!atEnd && scope) go(Math.min(scope.end, page + step), true) }, [atEnd, scope, go, page, step])
-  const prev = useCallback(() => { if (!atStart && scope) go(Math.max(scope.start, page - step), true) }, [atStart, scope, go, page, step])
+  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(Math.min(scope.end, page + step), true) } }, [atEnd, scope, go, page, step])
+  const prev = useCallback(() => { if (!atStart && scope) { hapticTick(); go(Math.max(scope.start, page - step), true) } }, [atStart, scope, go, page, step])
 
   const onMainPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) { tapRef.current = null; return }
@@ -511,6 +512,7 @@ export default function App() {
   const markPage = mode === 'scroll' && posRef.current ? posRef.current.page : displayPage
   const marked = bookmarks.some(b => b.page === markPage)
   const toggleMark = () => {
+    hapticConfirm()
     if (marked) return saveMarks(bookmarks.filter(b => b.page !== markPage))
     const frac = mode === 'scroll' && posRef.current ? posRef.current.frac : undefined
     saveMarks([...bookmarks, { page: markPage, frac, kind: route.kind, id: currentId }].sort((a, b) => a.page - b.page))

@@ -7,9 +7,10 @@ import { useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
-import { THEMES, setSettings, useSettings } from '../settings'
+import { THEMES, setAutoTheme, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, completeTodayWird, setWirdGoal, useWird } from '../wird'
+import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
@@ -253,7 +254,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                       </span>
                     ) : (
                       <button
-                        onClick={() => { completeTodayWird(); onClose(); menu.onWirdDone?.() }}
+                        onClick={() => { completeTodayWird(); hapticConfirm(); onClose(); menu.onWirdDone?.() }}
                         className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-bg transition hover:opacity-90 active:scale-95">
                         تم الورد
                       </button>
@@ -327,6 +328,15 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                   {tile("M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z", menu.theme === 'dark')}
                   <span className="flex-1 text-[15px]">القراءة الليلية</span>
                   <Switch slim on={menu.theme === 'dark'} />
+                </button>
+
+                <button onClick={() => setAutoTheme(!settings.autoTheme)} role="switch" aria-checked={!!settings.autoTheme} className={menuRow}>
+                  {tile("M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18", !!settings.autoTheme)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] leading-snug">تلقائي حسب الجهاز</span>
+                    <span className="mt-0.5 block text-[11px] text-muted">يتبع وضع النظام الليلي والنهاري</span>
+                  </span>
+                  <Switch slim on={!!settings.autoTheme} />
                 </button>
 
                 {feat.hifzTest && (

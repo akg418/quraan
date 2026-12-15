@@ -87,13 +87,14 @@ function drawCard(
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, W, H)
 
-  // App logo in the top-right corner
+  // App logo in the top-right corner (slightly more compact for long verses to maximize breathing room)
+  const isLong = verseText.length > 180
   if (logoImg) {
-    const logoSize = aspect === 'story' ? 150 : 132
-    ctx.drawImage(logoImg, W - 68 - logoSize, 60, logoSize, logoSize)
+    const logoSize = aspect === 'story' ? (isLong ? 124 : 150) : (isLong ? 104 : 132)
+    ctx.drawImage(logoImg, W - (isLong ? 54 : 68) - logoSize, isLong ? 48 : 60, logoSize, logoSize)
   }
 
-  const maxW = W - 180
+  const maxW = isLong ? W - 136 : W - 180
   ctx.direction = 'rtl'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
@@ -101,20 +102,21 @@ function drawCard(
   // Choose verse font size adaptively based on verse length and aspect
   const fullVerse = `﴿ ${verseText} ﴾`
   let vSize = aspect === 'story' ? 66 : 58
-  if (verseText.length > 260) vSize = aspect === 'story' ? 46 : 38
+  if (verseText.length > 340) vSize = aspect === 'story' ? 42 : 34
+  else if (verseText.length > 240) vSize = aspect === 'story' ? 48 : 38
   else if (verseText.length > 160) vSize = aspect === 'story' ? 54 : 44
   else if (verseText.length > 90) vSize = aspect === 'story' ? 60 : 50
 
   ctx.font = `400 ${vSize}px "Amiri Quran", serif`
   let vLines = wrapText(ctx, fullVerse, maxW)
   // Shrink once more if lines would overflow card vertically
-  const maxVerseLines = aspect === 'story' ? 13 : tafsirText ? 6 : 9
-  while (vLines.length > maxVerseLines && vSize > 28) {
-    vSize -= 4
+  const maxVerseLines = aspect === 'story' ? 16 : tafsirText ? 7 : 11
+  while (vLines.length > maxVerseLines && vSize > 24) {
+    vSize -= 3
     ctx.font = `400 ${vSize}px "Amiri Quran", serif`
     vLines = wrapText(ctx, fullVerse, maxW)
   }
-  const vLineH = vSize * 2.25
+  const vLineH = vSize * (isLong ? 2.1 : 2.25)
 
   // Optional tafsir lines
   let tLines: string[] = []
@@ -176,11 +178,20 @@ export default function ShareVerseModal() {
   const [themeId, setThemeId] = useState<string>('paper')
   const [withTafsir, setWithTafsir] = useState(false)
   const [tafsir, setTafsir] = useState('')
+  const [customText, setCustomText] = useState('')
+  const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   const theme = CARD_THEMES.find(x => x.id === themeId) ?? CARD_THEMES[0]
+
+  useEffect(() => {
+    setCustomText(t?.text ?? '')
+    setEditOpen(!!t && t.text.length > 220)
+  }, [t])
+
+  const shownText = customText.trim() || t?.text || ''
 
   useEffect(() => {
     setTafsir('')
@@ -199,14 +210,14 @@ export default function ShareVerseModal() {
     let logoImg: HTMLImageElement | null = null
     const render = () => {
       if (live && canvasRef.current) {
-        drawCard(canvasRef.current, t.text, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme, logoImg)
+        drawCard(canvasRef.current, shownText, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme, logoImg)
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false }
-  }, [t, aspect, theme, withTafsir, tafsir])
+  }, [t, shownText, aspect, theme, withTafsir, tafsir])
 
   useEffect(() => {
     if (!t) return
@@ -320,6 +331,29 @@ export default function ShareVerseModal() {
               <input type="checkbox" checked={withTafsir} onChange={e => setWithTafsir(e.target.checked)}
                 className="size-4 accent-[var(--accent)]" />
             </label>
+
+            <div className="rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button onClick={() => setEditOpen(o => !o)} className="font-medium text-ink transition hover:text-accent">
+                  {editOpen ? 'إخفاء تعديل المقطع' : 'اختيار مقطع من الآية (للآيات الطويلة)'}
+                </button>
+                {customText.trim() !== t.text.trim() && (
+                  <button onClick={() => setCustomText(t.text)} className="text-[11px] text-accent hover:underline">
+                    استعادة النص كاملًا
+                  </button>
+                )}
+              </div>
+              {editOpen && (
+                <textarea
+                  value={customText}
+                  onChange={e => setCustomText(e.target.value)}
+                  rows={3}
+                  dir="rtl"
+                  placeholder="احذف الأجزاء غير المطلوبة للإبقاء على المقطع المراد مشاركته…"
+                  className="mt-2 w-full rounded-lg border border-line bg-bg px-3 py-2 font-quran text-base leading-relaxed outline-none focus:border-accent"
+                />
+              )}
+            </div>
 
             {status && <p className="text-center text-xs text-accent">{status}</p>}
           </div>
