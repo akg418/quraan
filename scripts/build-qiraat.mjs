@@ -205,29 +205,45 @@ function locateWord(s, a, ayahWord) {
     const prevSkels = prevWs.map(skel)
     const nextSkels = nextWs.map(skel)
 
-    // Case A: prefix of needle ends s:a-1, suffix of needle starts s:a
+    // Case A: prefix of needle ends s:a-1, suffix of needle starts s:a (supports joined Uthmani tokens like يا أبت <-> يأبت)
     for (let split = 1; split < needle.length; split++) {
       const pre = needleSkels.slice(0, split)
       const suf = needleSkels.slice(split)
-      const sufMatchesStart = suf.length <= wsSkels.length && suf.every((x, i) => x === wsSkels[i] || levenshtein(x, wsSkels[i]) <= 1)
-      const preMatchesPrevEnd = pre.length <= prevSkels.length && pre.every((x, i) => {
-        const idx = prevSkels.length - pre.length + i
-        return x === prevSkels[idx] || levenshtein(x, prevSkels[idx]) <= 1
-      })
-      if (sufMatchesStart && preMatchesPrevEnd) return [1, suf.length]
+      const preJoined = pre.join('')
+      const sufJoined = suf.join('')
+      let preOk = false
+      for (let pw = 1; pw <= Math.min(pre.length, prevSkels.length); pw++) {
+        const tail = prevSkels.slice(prevSkels.length - pw).join('')
+        if (tail === preJoined || levenshtein(tail, preJoined) <= 1) { preOk = true; break }
+      }
+      if (!preOk) continue
+      for (let sw = 1; sw <= Math.min(suf.length, wsSkels.length); sw++) {
+        const head = wsSkels.slice(0, sw).join('')
+        if (head === sufJoined || levenshtein(head, sufJoined) <= 1) return [1, sw]
+      }
     }
 
     // Case B: prefix of needle ends s:a, suffix of needle starts s:a+1 (or "بسم الله" of next surah)
     for (let split = 1; split < needle.length; split++) {
       const pre = needleSkels.slice(0, split)
       const suf = needleSkels.slice(split)
-      const preMatchesEnd = pre.length <= wsSkels.length && pre.every((x, i) => {
-        const idx = wsSkels.length - pre.length + i
-        return x === wsSkels[idx] || levenshtein(x, wsSkels[idx]) <= 1
-      })
+      const preJoined = pre.join('')
+      const sufJoined = suf.join('')
+      let preW = 0
+      for (let pw = 1; pw <= Math.min(pre.length, wsSkels.length); pw++) {
+        const tail = wsSkels.slice(wsSkels.length - pw).join('')
+        if (tail === preJoined || levenshtein(tail, preJoined) <= 1) { preW = pw; break }
+      }
+      if (!preW) continue
       const sufIsBasmala = suf[0] === skel('بسم')
-      const sufMatchesNextStart = sufIsBasmala || (suf.length <= nextSkels.length && suf.every((x, i) => x === nextSkels[i] || levenshtein(x, nextSkels[i]) <= 1))
-      if (preMatchesEnd && sufMatchesNextStart) return [ws.length - pre.length + 1, pre.length]
+      let sufOk = sufIsBasmala
+      if (!sufOk) {
+        for (let sw = 1; sw <= Math.min(suf.length, nextSkels.length); sw++) {
+          const head = nextSkels.slice(0, sw).join('')
+          if (head === sufJoined || levenshtein(head, sufJoined) <= 1) { sufOk = true; break }
+        }
+      }
+      if (sufOk) return [ws.length - preW + 1, preW]
     }
   }
 
