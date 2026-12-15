@@ -1,24 +1,28 @@
 import { useSyncExternalStore } from 'react'
+import { layoutOf } from './api'
+import { getSettings } from './settings'
 
 // Word meanings (غريب القرآن, from quranpedia.net) fetched per mushaf page, and the tafsir panel's state.
 
 export type MeaningRow = [pos: number, len: number, book: number, text: string, meaning: string]
 type PageMeanings = { books: string[]; v: Record<string, MeaningRow[]> }
 
-const pages = new Map<number, Promise<PageMeanings>>()
+const pages = new Map<string, Promise<PageMeanings>>() // "layout:page": the v1 and v2 prints break pages at different verses
 const verses = new Map<string, MeaningRow[]>() // "s:a" → rows, filled as pages load
 let books: string[] = []
 
 export function loadPageMeanings(page: number): Promise<PageMeanings> {
-  let p = pages.get(page)
+  const layout = layoutOf(getSettings().mushaf)
+  const k = `${layout}:${page}`
+  let p = pages.get(k)
   if (!p) {
-    p = fetch(`/api/meanings/${page}`).then(r => r.json()).then((d: PageMeanings) => {
+    p = fetch(`/api/meanings/${page}${layout === 'v2' ? '?m=v2' : ''}`).then(r => r.json()).then((d: PageMeanings) => {
       books = d.books
       for (const [k, rows] of Object.entries(d.v)) verses.set(k, rows)
       return d
     })
-    p.catch(() => pages.delete(page))
-    pages.set(page, p)
+    p.catch(() => pages.delete(k))
+    pages.set(k, p)
   }
   return p
 }

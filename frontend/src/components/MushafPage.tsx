@@ -56,7 +56,7 @@ function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus =
   const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
-    {qiraaMark && <span className="note-badge" style={{ top: 'auto', bottom: '-0.06em', left: '-0.06em' }} aria-label="قراءة في هذه الآية" title="قراءة في هذه الآية — اضغط على رقم الآية" />}
+    {qiraaMark && <span className="qiraa-badge" aria-label="في هذه الآية قراءة" title="في هذه الآية قراءة — اضغط على رقم الآية" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
   const dark = baseOf(useSettings()) === 'dark'

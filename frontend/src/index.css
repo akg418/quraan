@@ -265,6 +265,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 }
 .note-badge { position: absolute; top: -0.06em; left: -0.06em; width: 0.34em; height: 0.34em; border-radius: 999px;
   background: var(--accent); box-shadow: 0 0 0 0.05em var(--bg-2), 0 0 0.3em color-mix(in srgb, var(--accent) 70%, transparent); }
+/* a verse with a reading that has no underlined word: a hollow ring, so it isn't taken for the note dot */
+.qiraa-badge { position: absolute; bottom: -0.04em; left: -0.04em; width: 0.32em; height: 0.32em; border-radius: 999px;
+  border: 0.06em solid var(--accent); background: var(--bg-2); }
 /* quick-navigation panel slides in from the right */
 .nav-panel { animation: nav-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }

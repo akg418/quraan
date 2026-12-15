@@ -294,12 +294,16 @@ let matchedWords = 0
 let totalWords = 0
 let droppedCorrupted = 0
 let relocatedNeighbor = 0
+// every row that was dropped or moved to a neighbouring verse goes to scripts/qiraat-review.json for a human to check
+const reviewDropped = []
+const reviewRelocated = []
 
 for (const item of qRaw.data) {
   for (const qw of item.qiraat || []) {
     let targetS = item.surah
     let targetA = item.ayah
     let [pos, len, nextSpan] = locateWord(targetS, targetA, qw.ayah_word)
+    const faceTextsOf = () => (qw.qiraat || []).map(f => String(f.qiraa_text || '').trim()).filter(Boolean)
     // If not in s:a, check adjacent ayah (handles Kufi vs Madani 1-ayah numbering offset in upstream dump)
     if (pos === 0) {
       const nextHit = locateWord(targetS, targetA + 1, qw.ayah_word)
@@ -316,8 +320,12 @@ for (const item of qRaw.data) {
         }
       }
     }
+    if (targetA !== item.ayah) {
+      reviewRelocated.push({ from: `${item.surah}:${item.ayah}`, to: `${targetS}:${targetA}`, word: String(qw.ayah_word || '').trim(), faces: faceTextsOf() })
+    }
     if (pos === 0 && !belongsToVerseNeighborhood(targetS, targetA, qw.ayah_word)) {
       droppedCorrupted++
+      reviewDropped.push({ at: `${item.surah}:${item.ayah}`, word: String(qw.ayah_word || '').trim(), faces: faceTextsOf() })
       continue
     }
     totalWords++
@@ -661,27 +669,6 @@ const USUL_SLUGS = {
   360865: 'takbir',
 }
 
-// Detect which Usul chapters apply to a verse's Qira'at faces (deterministic rule mapping)
-const USUL_FACE_RULES = [
-  ['imalah', /بالإمالة|بالتقليل|بين اللفظين|بالفتح والإمالة|يميل|أمال/],
-  ['imalah-ha', /هاء التأنيث/],
-  ['idgham-kabir', /بالإدغام الكبير|إدغام .* في .*(?:مع|كبير)/],
-  ['idgham-saghir', /بإدغام|بالإدغام|بإظهار|بالإظهار/],
-  ['ha-kinayah', /هاء الكناية|بصلة الهاء|بكسر الهاء|بضم الهاء|بإسكان الهاء|باختلاس/],
-  ['fatiha-usul', /ميم الجمع|بصلة ميم|بضم ميم/],
-  ['madd', /بقصر|بتوسط|بالإشباع|بالمد|توسط البدل|قصر البدل|إشباع/],
-  ['hamzatayn-1', /الهمزتين من كلمة|بإدخال ألف|بتسهيل الثانية|بإبدال الثانية/],
-  ['hamzatayn-2', /الهمزتين من كلمتين|بإسقاط إحدى|بتسهيل الأولى/],
-  ['hamz-mufrad', /بإبدال الهمز|بتسهيل الهمز|بحذف الهمز|بالهمز|بترك الهمز|بالتحقيق/],
-  ['naql', /بنقل حركة|بالنقل/],
-  ['sakt', /بالسكت|بسكت/],
-  ['waqf-hamza', /وقفا|عند الوقف|في الوقف/],
-  ['raa', /بترقيق الراء|بتفخيم الراء/],
-  ['lam', /بتغليظ اللام|بترقيق اللام/],
-  ['yaat-idafah', /بفتح الياء|بإسكان الياء|ياء الإضافة/],
-  ['yaat-zawaid', /بإثبات الياء|بحذف الياء|الياء الزائدة/],
-]
-
 const nuwayriTexts = []
 const nuwayriIdx = new Map()
 const addNuwayri = html => {
@@ -834,16 +821,96 @@ if (nuwayriPath && fs.existsSync(nuwayriPath)) {
     }
   }
 
-  // C. Tag Usul chapter links on every Qira'at verse
-  for (const entry of Object.values(vMap)) {
-    if (!entry.w?.length) continue
-    const faceJoined = entry.w.flatMap(w => w[3].map(f => f[0])).join(' ')
-    const uSet = new Set()
-    for (const [slug, re] of USUL_FACE_RULES) {
-      if (re.test(faceJoined)) uSet.add(slug)
+}
+
+// ---- 4. Usul chapter of each word (from its own reading faces, not the whole verse's) ----
+// The faces are short descriptions («بقصر البدل وإدغام التاء في الجيم», «(تُنظِرُوني) ... وإثبات الياء وصلاً ووقفاً»).
+// Each rule needs the term itself, and some also need the word's shape, so a phrase like «وصلاً ووقفاً» or
+// «دون سكت» no longer links to the wrong chapter.
+const MOVING = /مرفوع|مضموم|مكسور|مفتوح|منصوب|مجرور|ورفعها|وضمها|وكسرها|وفتحها/
+function usulOfWord(wordText, faces) {
+  const tokens = norm(wordText).split(' ').filter(Boolean)
+  // the word as printed, without diacritics: keeps ة apart from ه (norm() folds them together)
+  const raw = String(wordText).replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').split(/\s+/).filter(Boolean)
+  const multi = tokens.length > 1
+  const out = new Set()
+  for (const [text, rIds] of faces) {
+    const t = text.replace(/\([^)]*\)/g, ' ') // the quoted reading itself is Quran text, not a description
+    if (/هاء التأنيث/.test(t)) out.add('imalah-ha')
+    else if (/إمالة|امالة|أمال|يميل|التقليل|بالتقليل|بين اللفظين|بين بين/.test(t)) out.add('imalah')
+    if (/البدل|المتصل|المنفصل|مد اللين|الإشباع|بالإشباع|حركتين|\d+\s*(?:أو\s*\d+\s*)?حركات/.test(t)) out.add('madd')
+    const hamzatayn = /الهمزتين|الهمزة الثانية|الهمزة الأولى|إدخال ألف|ادخال ألف|دون إدخال|دون ادخال|إسقاط/.test(t)
+    if (hamzatayn) out.add(multi ? 'hamzatayn-2' : 'hamzatayn-1')
+    else if (/إبدال الهمز|ابدال الهمز|بإبدال الهمزة|ترك الهمز|حذف الهمز|تسهيل الهمز/.test(t)) out.add('hamz-mufrad')
+    if (/نقل حركة|بالنقل/.test(t)) out.add('naql')
+    if (/(?<!دون |بدون |بلا |وعدم |عدم )(?:بالسكت|بسكت|السكت على|سكتة)/.test(t)) out.add('sakt')
+    if (/(?:الوقف|وقفا|وقفاً|يقف)[^،.]{0,25}(?:الهمز|همز)/.test(t)) out.add('waqf-hamza')
+    if (/(?:الوقف|وقفا|وقفاً|يقف)[^،.]{0,15}(?:بالهاء|بالتاء)/.test(t)) out.add('waqf-marsum')
+    if (/(?:ترقيق|تفخيم) الراء/.test(t)) out.add('raa')
+    if (/(?:تغليظ|ترقيق|تفخيم) اللام/.test(t)) out.add('lam')
+    if (/(?:إثبات|اثبات|حذف) الياء/.test(t) && (/بعد النون|وصلا|وقفا|في الحالين/.test(t) || raw.some(x => /ن$/.test(x)))) out.add('yaat-zawaid')
+    else if (/(?:فتح|إسكان|اسكان|سكون) الياء/.test(t) && /ي$/.test(tokens[0] || '')) out.add('yaat-idafah')
+    // ميم الجمع (in Nuwayri: سورة أم القرآن): هم / كم / تم ending a token
+    // ميم الجمع and the هاء before it (عليهم، إليهم، فيهم): both are in Nuwayri's «سورة أم القرآن»
+    if ((/صلة الميم|ميم الجمع|(?:إسكان|اسكان|ضم|كسر) (?:ال)?ميم|الهاء والميم/.test(t) && tokens.some(x => /(?:هم|كم|تم)$/.test(x))) ||
+        (/(?:كسر|ضم) الهاء/.test(t) && tokens.some(x => /هما?$/.test(x)))) out.add('fatiha-usul')
+    // هاء الكناية: a single هاء ending the word, not هم/هما
+    else if (/هاء الكناية|صلة الهاء|اختلاس|(?:كسر|ضم|إسكان|اسكان) الهاء/.test(t) && raw.some(x => /ه$/.test(x) && !/^[وف]?[ل]?له$|^[وف]?الله$/.test(x))) out.add('ha-kinayah')
+    // إدغام / إظهار
+    const idg = t.match(/(?:إدغام|ادغام|إظهار|اظهار|إخفاء|اخفاء|إقلاب)\s+(\S+)(?:\s+(\S+))?/)
+    if (idg) {
+      const what = `${idg[1]} ${idg[2] || ''}`
+      const same = t.match(/(?:إدغام|ادغام)\s+(\S+)\s+في\s+(\S+)/)
+      if (/الإدغام الكبير|[إا]دغاما?ً?\s+كبير/.test(t)) out.add('idgham-kabir')
+      else if (/التنوين|تنوين|النون الساكنة|نون التنوين/.test(what) || (/^النون/.test(idg[1]) && !MOVING.test(what))) out.add('nun-sakinah')
+      // a moving letter merged into the next word (shown by its vowel, or the same letter twice): الإدغام الكبير
+      else if (((same && same[1] === same[2]) || (multi && MOVING.test(t))) && !/ساكن/.test(what)) out.add('idgham-kabir')
+      else out.add('idgham-saghir')
     }
-    if (uSet.size) entry.u = [...uSet]
   }
+  // faces given only as the word itself (عليهُمْ ؛ عليهِمُ ؛ عليهِمْ): a هاء and ميم الجمع after a ياء
+  if (faces.every(f => f[0].replace(/[()]/g, '').trim().split(/\s+/).length <= 2) && tokens.some(x => /يهم$/.test(x))) out.add('fatiha-usul')
+  // the other face of a الإدغام الكبير word (its إظهار) is not الإدغام الصغير
+  if (out.has('idgham-kabir')) out.delete('idgham-saghir')
+  return [...out]
+}
+let wordsWithUsul = 0
+for (const entry of Object.values(vMap)) {
+  if (!entry.w?.length) continue
+  const uSet = new Set()
+  for (const w of entry.w) {
+    const u = usulOfWord(w[2], w[3])
+    if (u.length) { w[4] = u; wordsWithUsul++; u.forEach(x => uSet.add(x)) }
+  }
+  if (uSet.size) entry.u = [...uSet]
+}
+
+// ---- 5. Which words each tawjih text is about ----
+// The books are attached per verse. For each text, list the indexes of the verse's words it names (by the word
+// itself or one of its readings), so the app shows it as that word's tawjih only when the text really names it.
+function mentionedWords(html, words) {
+  // A text opens by quoting its verse(s), so only look where a word is actually discussed:
+  // the words right after «قرأ» (who read it how), and the words right before a verse reference like «[٤]».
+  const plain = html.replace(/<[^>]+>/g, ' ').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/\s+/g, ' ')
+  const spots = []
+  for (const m of plain.matchAll(/قر[أاءإ]/g)) spots.push(plain.slice(m.index, m.index + 120))
+  for (const m of plain.matchAll(/\[[^\]]{0,20}[0-9٠-٩]+\]/g)) spots.push(plain.slice(Math.max(0, m.index - 45), m.index))
+  const zone = skel(spots.join(' '))
+  const hit = []
+  words.forEach((w, i) => {
+    const cands = [w[2], ...w[3].flatMap(f => [...f[0].matchAll(/\(([^)]+)\)/g)].map(m => m[1]))]
+    const parts = cands.flatMap(c => norm(c).split(' ').map(skel)).filter(x => x.length >= 3)
+    if (parts.some(x => zone.includes(x))) hit.push(i)
+  })
+  return hit
+}
+let textsNamingWord = 0
+let textsTotal = 0
+for (const entry of Object.values(vMap)) {
+  if (!entry.w?.length) continue
+  if (entry.t?.length) entry.tm = entry.t.map(ti => mentionedWords(tawjihTexts[ti], entry.w))
+  if (entry.n?.length) entry.nm = entry.n.map(ni => mentionedWords(nuwayriTexts[ni], entry.w))
+  for (const m of [...(entry.tm || []), ...(entry.nm || [])]) { textsTotal++; if (m.length) textsNamingWord++ }
 }
 
 const SOURCES = [
@@ -874,7 +941,6 @@ fs.writeFileSync(
     rawis,
     tawjih: tawjihTexts,
     nuwayri: nuwayriTexts,
-    usulIndex: usulChapters.map(c => ({ id: c.id, title: c.title })),
     v: vMap,
   }),
   'utf8',
@@ -907,6 +973,11 @@ const threeKeys = qiraatKeys.filter(k =>
 const threeBefore = threeKeys.filter(k => vMap[k].t?.length).length
 const threeAfter = threeKeys.filter(k => vMap[k].t?.length || vMap[k].n?.length).length
 
+fs.writeFileSync(path.join(root, 'scripts/qiraat-review.json'),
+  JSON.stringify({ note: 'Rows the build dropped (word not found in its verse or the next/previous one) or moved to a neighbouring verse. Check each by hand; put real fixes in tawjih-overrides.json.', dropped: reviewDropped, relocated: reviewRelocated }, null, 1))
+console.log(`Review list: ${reviewDropped.length} dropped, ${reviewRelocated.length} relocated -> scripts/qiraat-review.json`)
+console.log(`Words linked to an Usul chapter (per word): ${wordsWithUsul}`)
+console.log(`Tawjih texts that name one of their verse's words: ${textsNamingWord}/${textsTotal}`)
 const sizeKB = Math.round(fs.statSync(outPath).size / 1024)
 console.log(`Built ${outPath} (${sizeKB} KB)`)
 console.log(`Rawis: ${rawis.length}`)

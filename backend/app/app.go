@@ -159,15 +159,13 @@ var qiraatData struct {
 	Rawis       [][]string      `json:"rawis"`
 	Tawjih      []string        `json:"tawjih"`
 	Nuwayri     []string        `json:"nuwayri"`
-	UsulIndex   []struct {
-		ID    string `json:"id"`
-		Title string `json:"title"`
-	} `json:"usulIndex"`
-	V map[string]struct {
-		W json.RawMessage `json:"w"`
-		T []int           `json:"t,omitempty"`
-		N []int           `json:"n,omitempty"`
-		U []string        `json:"u,omitempty"`
+	V           map[string]struct {
+		W  json.RawMessage `json:"w"`
+		T  []int           `json:"t,omitempty"`
+		N  []int           `json:"n,omitempty"`
+		TM [][]int         `json:"tm,omitempty"` // per tawjih text: the verse's words it discusses
+		NM [][]int         `json:"nm,omitempty"`
+		U  []string        `json:"u,omitempty"`
 	} `json:"v"`
 }
 
@@ -367,7 +365,7 @@ func build() http.Handler {
 		asbab.once.Do(func() { mustDecode("data/asbab.json", &asbab) })
 		keys := []string{}
 		seen := map[string]bool{}
-		for _, l := range pages[n-1].Lines {
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
 				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
 				if _, ok := asbab.V[k]; ok && !seen[k] {
@@ -388,7 +386,7 @@ func build() http.Handler {
 		}
 		meanings.once.Do(func() { mustDecode("data/meanings.json", &meanings) })
 		v := map[string]json.RawMessage{}
-		for _, l := range pages[n-1].Lines {
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
 				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
 				if m, ok := meanings.V[k]; ok {
@@ -444,7 +442,7 @@ func build() http.Handler {
 		tawjih := map[string]string{}
 		nuwayri := map[string]string{}
 		seen := map[string]bool{}
-		for _, l := range pages[n-1].Lines {
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
 				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
 				if seen[k] {
@@ -474,7 +472,6 @@ func build() http.Handler {
 			"rawis":       qiraatData.Rawis,
 			"tawjih":      tawjih,
 			"nuwayri":     nuwayri,
-			"usulIndex":   qiraatData.UsulIndex,
 			"v":           v,
 		})
 	})

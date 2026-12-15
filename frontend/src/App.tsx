@@ -384,10 +384,10 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
+      // a word with readings opens them, and is still said aloud below (word audio is on for everyone)
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
         const t = target(el)
         if (t) openQiraat({ ...t, p })
-        return
       }
       if (!getFeatures().wordAudio) return
       // a recitation in progress pauses for the tapped word, then carries on
@@ -492,6 +492,7 @@ export default function App() {
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
+  if (usulPage && !feat.qiraat) return off('qiraat', 'أصول القراءات')
   if (usulPage)
     return <Usul theme={theme} onToggleTheme={toggleTheme} onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />
   if (features)

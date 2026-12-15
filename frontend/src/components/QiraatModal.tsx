@@ -1,44 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
-import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
+import { closeQiraat, loadPageQiraat, loadUsulList, useQiraatModal, type PageQiraat, type UsulTocItem } from '../qiraat'
 import { CloseIcon, SvgIcon } from './Icons'
-
-const normAr = (s: string) =>
-  s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-    .replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim()
-const skelAr = (s: string) => normAr(s).replace(/[ااء]/g, '').replace(/ي+/g, 'ي').replace(/و+/g, 'و').trim()
-
-function tawjihMentionsWord(htmlList: string[], wordText: string, faceTexts: string[] = []): boolean {
-  const plain = htmlList.join(' ').replace(/<[^>]+>/g, ' ')
-  const tSkel = skelAr(plain)
-  const candidates = [wordText]
-  for (const ft of faceTexts) {
-    for (const m of ft.matchAll(/\(([^)]+)\)/g)) candidates.push(m[1])
-  }
-  const parts = candidates.flatMap(c => normAr(c).split(' ').map(skelAr)).filter(w => w.length >= 3)
-  return parts.some(w => tSkel.includes(w))
-}
-
-const USUL_FACE_RULES: [string, RegExp][] = [
-  ['imalah', /بالإمالة|بالتقليل|بين اللفظين|بالفتح والإمالة|يميل|أمال/],
-  ['imalah-ha', /هاء التأنيث/],
-  ['idgham-kabir', /بالإدغام الكبير|إدغام .* في .*(?:مع|كبير)/],
-  ['idgham-saghir', /بإدغام|بالإدغام|بإظهار|بالإظهار/],
-  ['ha-kinayah', /هاء الكناية|بصلة الهاء|بكسر الهاء|بضم الهاء|بإسكان الهاء|باختلاس/],
-  ['fatiha-usul', /ميم الجمع|بصلة ميم|بضم ميم/],
-  ['madd', /بقصر|بتوسط|بالإشباع|بالمد|توسط البدل|قصر البدل|إشباع/],
-  ['hamzatayn-1', /الهمزتين من كلمة|بإدخال ألف|بتسهيل الثانية|بإبدال الثانية/],
-  ['hamzatayn-2', /الهمزتين من كلمتين|بإسقاط إحدى|بتسهيل الأولى/],
-  ['hamz-mufrad', /بإبدال الهمز|بتسهيل الهمز|بحذف الهمز|بالهمز|بترك الهمز|بالتحقيق/],
-  ['naql', /بنقل حركة|بالنقل/],
-  ['sakt', /بالسكت|بسكت/],
-  ['waqf-hamza', /وقفا|عند الوقف|في الوقف/],
-  ['raa', /بترقيق الراء|بتفخيم الراء/],
-  ['lam', /بتغليظ اللام|بترقيق اللام/],
-  ['yaat-idafah', /بفتح الياء|بإسكان الياء|ياء الإضافة/],
-  ['yaat-zawaid', /بإثبات الياء|بحذف الياء|الياء الزائدة/],
-]
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
@@ -47,6 +10,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const [wordIdx, setWordIdx] = useState(0)
   const [sourceTab, setSourceTab] = useState<'zanjala' | 'nuwayri'>('zanjala')
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
+  const [usulToc, setUsulToc] = useState<UsulTocItem[]>([])
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const stopAudio = () => {
@@ -71,7 +35,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
         if (entry) {
           const hit = entry.w.findIndex(([pos, len]) => pos > 0 && target.p >= pos && target.p < pos + Math.max(1, len))
           setWordIdx(hit >= 0 ? hit : 0)
-          // Default to whichever source has Tawjih (prefer Ibn Zanjala if present, else Al-Nuwayri)
+          // open on Ibn Zanjala when he has a text for the verse, else Al-Nuwayri
           setSourceTab((entry.t?.length ?? 0) > 0 ? 'zanjala' : 'nuwayri')
         } else {
           setWordIdx(0)
@@ -81,6 +45,12 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
       .catch(() => { if (live) setErr(true) })
     return () => { live = false; stopAudio() }
   }, [target])
+
+  // the usul chapter titles, fetched once (not repeated in every page's response)
+  useEffect(() => {
+    if (!target || usulToc.length) return
+    loadUsulList().then(d => setUsulToc(d.chapters)).catch(() => {})
+  }, [target, usulToc.length])
 
   useEffect(() => {
     if (!target) return
@@ -95,15 +65,23 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const entry = data?.v[`${target.s}:${target.a}`]
   const words = entry?.w ?? []
   const currentWord = words[wordIdx] ?? words[0]
-  const zanjalaList = (entry?.t ?? []).map(ti => data?.tawjih[String(ti)]).filter(Boolean) as string[]
-  const nuwayriList = (entry?.n ?? []).map(ni => data?.nuwayri?.[String(ni)]).filter(Boolean) as string[]
-  const faceTexts = currentWord ? currentWord[3].map(f => f[0]) : []
-  const faceJoined = faceTexts.join(' ')
-  const matchedUsulIds = new Set<string>()
-  for (const [slug, re] of USUL_FACE_RULES) if (re.test(faceJoined)) matchedUsulIds.add(slug)
-  if (!matchedUsulIds.size && entry?.u) for (const slug of entry.u) matchedUsulIds.add(slug)
-  const usulMap = new Map((data?.usulIndex ?? []).map(x => [x.id, x.title]))
-  const usulLinks = [...matchedUsulIds].filter(id => usulMap.has(id)).map(id => ({ id, title: usulMap.get(id)! }))
+  // each source's texts split into the ones that discuss this word and the ones about other words of the verse
+  const curIdx = currentWord ? words.indexOf(currentWord) : -1
+  const split = (ids: number[] | undefined, map: number[][] | undefined, texts: Record<string, string> | undefined) => {
+    const own: string[] = []
+    const other: string[] = []
+    ;(ids ?? []).forEach((id, j) => {
+      const html = texts?.[String(id)]
+      if (!html) return
+      if (map?.[j]?.includes(curIdx)) own.push(html)
+      else other.push(html)
+    })
+    return { own, other }
+  }
+  const zanjala = split(entry?.t, entry?.tm, data?.tawjih)
+  const nuwayri = split(entry?.n, entry?.nm, data?.nuwayri)
+  const usulMap = new Map(usulToc.map(x => [x.id, x.title]))
+  const usulLinks = (currentWord?.[4] ?? []).filter(id => usulMap.has(id)).map(id => ({ id, title: usulMap.get(id)! }))
 
   const playRiwayah = (path: string) => {
     if (!data) return
@@ -239,8 +217,8 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
 
               {/* Per-source Classical Tawjih tabs (NEVER merged) */}
               {(() => {
-                const hasZ = zanjalaList.length > 0
-                const hasN = nuwayriList.length > 0
+                const hasZ = zanjala.own.length + zanjala.other.length > 0
+                const hasN = nuwayri.own.length + nuwayri.other.length > 0
                 if (!hasZ && !hasN) {
                   return (
                     <div className="rounded-2xl border border-line/70 bg-bg/35 px-4 py-3 text-xs leading-relaxed text-muted">
@@ -250,14 +228,13 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                   )
                 }
                 const activeTab = (sourceTab === 'zanjala' && hasZ) || !hasN ? 'zanjala' : 'nuwayri'
-                const activeList = activeTab === 'zanjala' ? zanjalaList : nuwayriList
+                const active = activeTab === 'zanjala' ? zanjala : nuwayri
                 const activeBookLabel = activeTab === 'zanjala'
                   ? (data.tawjihBook || 'حجة القراءات — أبو زرعة ابن زنجلة')
                   : (data.nuwayriBook || 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)')
-                const directMatch = words.length <= 1 || tawjihMentionsWord(activeList, currentWord[2], faceTexts)
-                const body = (
+                const body = (list: string[]) => (
                   <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
-                    {activeList.map((html, idx) => (
+                    {list.map((html, idx) => (
                       <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
                     ))}
                   </div>
@@ -287,15 +264,19 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                       )}
                     </div>
 
-                    {directMatch ? (
+                    {active.own.length > 0 && (
                       <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
                         <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
                           <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
                           <span>{activeBookLabel}</span>
                         </div>
-                        {body}
+                        {body(active.own)}
                       </div>
-                    ) : (
+                    )}
+                    {active.own.length === 0 && (
+                      <p className="px-1 text-xs leading-relaxed text-muted">لم يُذكر لفظ هذه الكلمة صراحةً في توجيه هذا الكتاب لهذه الآية.</p>
+                    )}
+                    {active.other.length > 0 && (
                       <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
                         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
                           <span className="flex items-center gap-1.5">
@@ -304,7 +285,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                           </span>
                           <span className="text-[11px] text-accent">عرض</span>
                         </summary>
-                        <div className="mt-3 border-t border-line/60 pt-3">{body}</div>
+                        <div className="mt-3 border-t border-line/60 pt-3">{body(active.other)}</div>
                       </details>
                     )}
                   </div>
