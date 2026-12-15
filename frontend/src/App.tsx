@@ -504,10 +504,12 @@ export default function App() {
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
               <Icon d="M4 6h16M4 12h16M10 18h10" className="size-6" />
             </button>
-            {/* the index keeps a button of its own beside the menu */}
-            <button className={`${iconBtn} size-11`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
-              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
-            </button>
+            {/* search in the mushaf sits beside the menu (the index lives in the menu) */}
+            {feat.find && (
+              <button className={`${iconBtn} size-11 ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
+                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-5" />
+              </button>
+            )}
           </div>
           {/* text size, one raised pill: + on the right, the font icon (opens the display panel), − on the left */}
           <div className="icon-raised col-start-3 flex h-11 items-center justify-self-end rounded-full bg-bg-2/60 px-0.5">
@@ -528,15 +530,17 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-2">
-          {/* every reader tool lives in the menu; only the index gets a button of its own */}
+          {/* every reader tool lives in the menu; only search in the mushaf gets a button of its own */}
           <button className={`${iconBtn} size-10 shrink-0 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
           </button>
-          <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4`}
-            onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
-          </button>
+          {feat.find && (
+            <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4 ${findOpen ? 'is-on' : ''}`}
+              onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
+              <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /><span className="max-sm:hidden">بحث</span>
+            </button>
+          )}
         </div>
 
         <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
