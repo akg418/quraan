@@ -1,0 +1,9 @@
+{
+  "_comment": "Manual overrides for chapters in book-99.json (حجة القراءات — ابن زنجلة) whose heading/page boundary crosses a surah, spans two consecutive verses, or uses a non-standard Uthmani split.",
+  "64613": ["2:2"],
+  "64767": ["5:31"],
+  "65077": ["19:90"],
+  "65332": ["39:73"],
+  "65493": ["96:6", "96:7"],
+  "65500": ["106:1", "106:2"]
+}

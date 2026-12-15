@@ -12,7 +12,7 @@ import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
-import { usePageQiraat, wordHasQiraat } from '../qiraat'
+import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
@@ -50,12 +50,13 @@ export function pageSurahId(page?: PageData) {
 
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
-type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
-function AyahMark({ n, dim, v, noted, glyph, font, hc, fasil, focus = '' }: MarkProps) {
+type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; qiraaMark?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
+function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus = '' }: MarkProps) {
   // a highlighted verse's marker is coloured with it
   const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
+    {qiraaMark && <span className="note-badge" style={{ top: 'auto', bottom: '-0.06em', left: '-0.06em' }} aria-label="قراءة في هذه الآية" title="قراءة في هذه الآية — اضغط على رقم الآية" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
   const dark = baseOf(useSettings()) === 'dark'
@@ -221,6 +222,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
       className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>{font ? w.g : w.t}</span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+    qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={focusOf(w)} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 

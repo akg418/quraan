@@ -49,6 +49,19 @@ export function wordHasQiraat(data: PageQiraat | null, s: number, a: number, p?:
   return entry.w.some(([pos, len]) => pos > 0 && p >= pos && p < pos + Math.max(1, len))
 }
 
+export function verseHasUnmatchedQiraat(data: PageQiraat | null, s: number, a: number): boolean {
+  if (!data) return false
+  const entry = data.v[`${s}:${a}`]
+  if (!entry) return false
+  return entry.w.some(([pos]) => pos === 0)
+}
+
+export function verseHasAnyQiraat(data: PageQiraat | null, s: number, a: number): boolean {
+  if (!data) return false
+  const entry = data.v[`${s}:${a}`]
+  return !!entry && (entry.w.length > 0 || (entry.t?.length ?? 0) > 0)
+}
+
 export function cachedPageQiraat(page: number): PageQiraat | null {
   return pageData.get(page) ?? null
 }

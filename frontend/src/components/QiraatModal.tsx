@@ -3,6 +3,19 @@ import { toArabicDigits, type Surah } from '../api'
 import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
 import { CloseIcon, SvgIcon } from './Icons'
 
+const normAr = (s: string) =>
+  s.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[^\u0621-\u064A\s]/g, ' ').replace(/\s+/g, ' ').trim()
+const skelAr = (s: string) => normAr(s).replace(/[ااء]/g, '').replace(/ي+/g, 'ي').replace(/و+/g, 'و').trim()
+
+function tawjihMentionsWord(htmlList: string[], wordText: string): boolean {
+  const plain = htmlList.join(' ').replace(/<[^>]+>/g, ' ')
+  const tSkel = skelAr(plain)
+  const parts = normAr(wordText).split(' ').map(skelAr).filter(w => w.length >= 3)
+  return parts.some(w => tSkel.includes(w))
+}
+
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
   const [data, setData] = useState<PageQiraat | null>(null)
@@ -167,19 +180,39 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
               </div>
 
               {/* Authentic Classical Tawjih from حجة القراءات — ابن زنجلة */}
-              {tawjihList.length > 0 && (
-                <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
-                    <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
-                    <span>توجيه القراءة · {data.tawjihBook}</span>
-                  </div>
-                  <div className="tafsir-text space-y-3 text-sm leading-[2] text-ink/90" dir="rtl">
+              {tawjihList.length > 0 && (() => {
+                const directMatch = words.length <= 1 || tawjihMentionsWord(tawjihList, currentWord[2])
+                const body = (
+                  <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
                     {tawjihList.map((html, idx) => (
                       <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
                     ))}
                   </div>
-                </div>
-              )}
+                )
+                if (directMatch) {
+                  return (
+                    <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
+                      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
+                        <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
+                        <span>توجيه القراءة · {data.tawjihBook}</span>
+                      </div>
+                      {body}
+                    </div>
+                  )
+                }
+                return (
+                  <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
+                      <span className="flex items-center gap-1.5">
+                        <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5 text-accent/80" />
+                        <span>توجيه مواضع أخرى في نفس الآية · {data.tawjihBook}</span>
+                      </span>
+                      <span className="text-[11px] text-accent">عرض</span>
+                    </summary>
+                    <div className="mt-3 border-t border-line/60 pt-3">{body}</div>
+                  </details>
+                )
+              })()}
             </div>
           )}
         </div>

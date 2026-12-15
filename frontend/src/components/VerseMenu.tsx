@@ -9,6 +9,7 @@ import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
+import { openQiraat, usePageQiraat, verseHasAnyQiraat } from '../qiraat'
 import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
 
@@ -71,6 +72,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
   const f = useFeatures() // only the switched-on features' options
+  const pageQiraat = usePageQiraat(m?.page, f.qiraat)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(COLORS[5])
@@ -110,6 +112,9 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     ] : []),
     ...(f.similar ? [
       { label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } },
+    ] : []),
+    ...(f.qiraat && verseHasAnyQiraat(pageQiraat, m.s, m.a) ? [
+      { label: 'القراءات', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6', fn: () => { close(); openQiraat({ s: m.s, a: m.a, p: 0, page: m.page }) } },
     ] : []),
     ...(f.notes ? [
       { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) } },

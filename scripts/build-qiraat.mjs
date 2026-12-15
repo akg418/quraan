@@ -182,9 +182,78 @@ function locateWord(s, a, ayahWord) {
 
   // Prefer ws (pages.json) so pos aligns 1:1 with runtime w.p; fall back to mws (clamped to ws.length)
   const hit = tryExact(ws) || tryExact(mws) || trySkeleton(ws) || trySkeleton(mws)
-  if (!hit) return [0, 0]
-  if (ws.length && hit[0] > ws.length) return [ws.length, 1]
-  return hit
+  if (hit) {
+    if (ws.length && hit[0] > ws.length) return [ws.length, 1]
+    return hit
+  }
+
+  // 5. Handle "_" multi-spot notation (e.g. "التوراة _ بالتوراة" in 3:93)
+  if (String(ayahWord || '').includes('_')) {
+    const firstPart = String(ayahWord).split('_')[0].trim()
+    if (firstPart) {
+      const sub = locateWord(s, a, firstPart)
+      if (sub[0] > 0) return sub
+    }
+  }
+
+  // 6. Cross-verse (وصل بين آيتين) matching:
+  //    e.g. "عِوَجاً قَيِّماً" (end of s:a-1 + start of s:a) or "الرَّحِيمِ مَالِكِ" (end of s:a + start of s:a+1)
+  if (needle.length >= 2 && ws.length) {
+    const prevWs = pageWords.get(`${s}:${a - 1}`) || []
+    const nextWs = pageWords.get(`${s}:${a + 1}`) || []
+    const wsSkels = ws.map(skel)
+    const prevSkels = prevWs.map(skel)
+    const nextSkels = nextWs.map(skel)
+
+    // Case A: prefix of needle ends s:a-1, suffix of needle starts s:a
+    for (let split = 1; split < needle.length; split++) {
+      const pre = needleSkels.slice(0, split)
+      const suf = needleSkels.slice(split)
+      const sufMatchesStart = suf.length <= wsSkels.length && suf.every((x, i) => x === wsSkels[i] || levenshtein(x, wsSkels[i]) <= 1)
+      const preMatchesPrevEnd = pre.length <= prevSkels.length && pre.every((x, i) => {
+        const idx = prevSkels.length - pre.length + i
+        return x === prevSkels[idx] || levenshtein(x, prevSkels[idx]) <= 1
+      })
+      if (sufMatchesStart && preMatchesPrevEnd) return [1, suf.length]
+    }
+
+    // Case B: prefix of needle ends s:a, suffix of needle starts s:a+1 (or "بسم الله" of next surah)
+    for (let split = 1; split < needle.length; split++) {
+      const pre = needleSkels.slice(0, split)
+      const suf = needleSkels.slice(split)
+      const preMatchesEnd = pre.length <= wsSkels.length && pre.every((x, i) => {
+        const idx = wsSkels.length - pre.length + i
+        return x === wsSkels[idx] || levenshtein(x, wsSkels[idx]) <= 1
+      })
+      const sufIsBasmala = suf[0] === skel('بسم')
+      const sufMatchesNextStart = sufIsBasmala || (suf.length <= nextSkels.length && suf.every((x, i) => x === nextSkels[i] || levenshtein(x, nextSkels[i]) <= 1))
+      if (preMatchesEnd && sufMatchesNextStart) return [ws.length - pre.length + 1, pre.length]
+    }
+  }
+
+  return [0, 0]
+}
+
+// Verify whether an unmatched (pos === 0) entry actually belongs to s:a (or adjacent boundary)
+// vs. being a confirmed corrupted/mis-tagged row in upstream qiraat.json.gz (e.g. Fatiha/Baqarah rows pasted onto 101:6, 102:3, 37:134).
+function belongsToVerseNeighborhood(s, a, ayahWord) {
+  const nSkels = norm(ayahWord).split(' ').map(skel).filter(w => w.length >= 2)
+  if (!nSkels.length) return false
+  const bag = new Set()
+  for (const aa of [a - 1, a, a + 1]) {
+    for (const w of pageWords.get(`${s}:${aa}`) || []) bag.add(skel(w))
+    const sv = (surahVerses.get(s) || []).find(x => x.a === aa)
+    for (const w of sv?.modernWords || []) bag.add(skel(w))
+  }
+  for (const nw of nSkels) {
+    if (bag.has(nw)) return true
+    for (const bw of bag) {
+      if (nw.length >= 3 && bw.length >= 3 && (bw.includes(nw) || nw.includes(bw) || levenshtein(nw, bw) <= 1)) {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 // 1. Parse qiraat.json.gz
@@ -204,13 +273,35 @@ const getRawiIdx = r => {
 const vMap = {} // "s:a" -> { w: [...], t?: [...] }
 let matchedWords = 0
 let totalWords = 0
+let droppedCorrupted = 0
+let relocatedNeighbor = 0
 
 for (const item of qRaw.data) {
-  const k = `${item.surah}:${item.ayah}`
-  const wEntries = []
   for (const qw of item.qiraat || []) {
+    let targetS = item.surah
+    let targetA = item.ayah
+    let [pos, len] = locateWord(targetS, targetA, qw.ayah_word)
+    // If not in s:a, check adjacent ayah (handles Kufi vs Madani 1-ayah numbering offset in upstream dump)
+    if (pos === 0) {
+      const nextHit = locateWord(targetS, targetA + 1, qw.ayah_word)
+      if (nextHit[0] > 0) {
+        targetA = targetA + 1
+        ;[pos, len] = nextHit
+        relocatedNeighbor++
+      } else if (targetA > 1) {
+        const prevHit = locateWord(targetS, targetA - 1, qw.ayah_word)
+        if (prevHit[0] > 0) {
+          targetA = targetA - 1
+          ;[pos, len] = prevHit
+          relocatedNeighbor++
+        }
+      }
+    }
+    if (pos === 0 && !belongsToVerseNeighborhood(targetS, targetA, qw.ayah_word)) {
+      droppedCorrupted++
+      continue
+    }
     totalWords++
-    const [pos, len] = locateWord(item.surah, item.ayah, qw.ayah_word)
     if (pos > 0) matchedWords++
     const faces = []
     for (const f of qw.qiraat || []) {
@@ -225,9 +316,12 @@ for (const item of qRaw.data) {
       const text = String(f.qiraa_text || '').trim()
       if (text) faces.push(audio ? [text, rIds, audio] : [text, rIds])
     }
-    if (faces.length) wEntries.push([pos, len, String(qw.ayah_word || '').trim(), faces])
+    if (faces.length) {
+      const k = `${targetS}:${targetA}`
+      if (!vMap[k]) vMap[k] = { w: [] }
+      vMap[k].w.push([pos, len, String(qw.ayah_word || '').trim(), faces])
+    }
   }
-  if (wEntries.length) vMap[k] = { w: wEntries }
 }
 
 // 2. Parse book-99.json (حجة القراءات — ابن زنجلة) and attach to vMap
@@ -351,6 +445,64 @@ const attachTawjih = (surahId, ayahNum, html) => {
   return true
 }
 
+// Manual overrides for the 3 chapters whose heading/page boundary crosses a surah or Uthmani split
+const overridesPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tawjih-overrides.json')
+const overrides = fs.existsSync(overridesPath) ? JSON.parse(fs.readFileSync(overridesPath, 'utf8')) : {}
+
+// Split a multi-verse chapter HTML into per-verse sections at <span class="tafsir-q">...</span> markers
+// that start a new verse discussion (followed by an explicit ayah number or at a paragraph break).
+function splitChapterByVerse(curSurah, fullHtml, headingAyahs) {
+  const spanRe = /<span class="tafsir-q">([^<]+)<\/span>(?:\s*([٠-٩0-9]+))?/g
+  const anchors = []
+  for (const m of fullHtml.matchAll(spanRe)) {
+    const qText = m[1]
+    const explicitNum = m[2] ? Number(arDigits(m[2])) : 0
+    const idx = m.index ?? 0
+    // Determine which verse of curSurah this span belongs to
+    let ayah = 0
+    const hits = matchAyahsInSurah(curSurah, qText)
+    if (hits.length) {
+      ayah = hits[0]
+    } else if (explicitNum >= 1 && explicitNum <= (surahVerses.get(curSurah)?.length || 0)) {
+      const sv = (surahVerses.get(curSurah) || []).find(v => v.a === explicitNum)
+      const qSkelWords = norm(qText).split(' ').map(skel).filter(w => w.length >= 2)
+      if (sv && qSkelWords.length) {
+        const vSet = new Set(sv.modernWords.map(skel))
+        if (qSkelWords.some(w => vSet.has(w))) ayah = explicitNum
+      }
+    }
+    if (!ayah) continue
+
+    // Check if this span is a section header (has explicit ayah number, or sits at start / right after <br />)
+    const before = fullHtml.slice(Math.max(0, idx - 32), idx)
+    const isHeader = !!explicitNum || idx < 25 || /<br\s*\/?>\s*$/.test(before)
+    if (isHeader) {
+      // Avoid duplicate consecutive anchors for the same verse
+      if (!anchors.length || anchors[anchors.length - 1].ayah !== ayah) {
+        anchors.push({ ayah, idx })
+      }
+    }
+  }
+
+  // If 2+ distinct verse headers exist inside this chapter, slice cleanly per verse
+  const distinctAnchors = new Set(anchors.map(a => a.ayah))
+  if (distinctAnchors.size >= 2) {
+    const segments = []
+    for (let i = 0; i < anchors.length; i++) {
+      const start = anchors[i].idx
+      const end = i + 1 < anchors.length ? anchors[i + 1].idx : fullHtml.length
+      const slice = fullHtml.slice(start, end).replace(/^(?:<br\s*\/?>\s*)+|(?:<br\s*\/?>\s*)+$/g, '').trim()
+      if (slice.length >= 25) segments.push({ ayah: anchors[i].ayah, html: slice })
+    }
+    if (segments.length) return segments
+  }
+
+  // Fallback: single-verse chapter (or no clean split headers) — attach to heading/span verses
+  const all = new Set(headingAyahs)
+  for (const a of anchors) all.add(a.ayah)
+  return [...all].map(ayah => ({ ayah, html: fullHtml }))
+}
+
 let curSurah = 0
 let matchedChapters = 0
 let totalNonEmptyChapters = 0
@@ -366,49 +518,43 @@ for (const ch of book.chapters || []) {
   totalNonEmptyChapters++
 
   const fullHtml = chunks.join('<br /><br />')
+
+  // 0. Explicit manual overrides (for the 3 cross-surah/Uthmani edge chapters)
+  const ov = overrides[String(ch.id)]
+  if (Array.isArray(ov) && ov.length) {
+    let ok = false
+    for (const ref of ov) {
+      const [sStr, aStr] = String(ref).split(':')
+      if (attachTawjih(Number(sStr), Number(aStr), fullHtml)) ok = true
+    }
+    if (ok) { matchedChapters++; continue }
+  }
+
   const braced = [...name.matchAll(/\{([^}]+)\}/g)].map(m => m[1])
   const snippets = braced.length ? braced : (detected ? [] : [name])
 
-  const matchedAyahs = new Set()
+  const headingAyahs = new Set()
 
   // 1. Match verse snippets from heading against curSurah
   for (const sn of snippets) {
-    for (const a of matchAyahsInSurah(curSurah, sn)) matchedAyahs.add(a)
+    for (const a of matchAyahsInSurah(curSurah, sn)) headingAyahs.add(a)
   }
 
   // 2. If heading didn't match curSurah, check curSurah + 1 (handles omitted surah headings like Surah 4)
-  if (matchedAyahs.size === 0 && snippets.length && !detected && curSurah < 114) {
+  if (headingAyahs.size === 0 && snippets.length && !detected && curSurah < 114) {
     for (const sn of snippets) {
-      for (const a of matchAyahsInSurah(curSurah + 1, sn)) matchedAyahs.add(a)
+      for (const a of matchAyahsInSurah(curSurah + 1, sn)) headingAyahs.add(a)
     }
-    if (matchedAyahs.size > 0) curSurah = curSurah + 1
+    if (headingAyahs.size > 0) curSurah = curSurah + 1
   }
 
-  // 3. Extract ALL explicit <span class="tafsir-q">...</span> ayah markers inside the chapter text
-  //    Each marker with an explicit Arabic ayah number (e.g. "١٣") or matching verse in curSurah is linked!
-  const spanRe = /<span class="tafsir-q">([^<]+)<\/span>(?:\s*([٠-٩0-9]+))?/g
-  const spans = [...fullHtml.matchAll(spanRe)]
-  for (const m of spans) {
-    const qText = m[1]
-    const explicitNum = m[2] ? Number(arDigits(m[2])) : 0
-    const hits = matchAyahsInSurah(curSurah, qText)
-    if (hits.length) {
-      // Only trust spans that actually belong to curSurah (skip cross-reference verses from other surahs)
-      matchedAyahs.add(hits[0])
-    } else if (explicitNum >= 1 && explicitNum <= (surahVerses.get(curSurah)?.length || 0)) {
-      // Verify explicit number loosely matches at least one word in that verse
-      const sv = (surahVerses.get(curSurah) || []).find(v => v.a === explicitNum)
-      const qSkelWords = norm(qText).split(' ').map(skel).filter(w => w.length >= 2)
-      if (sv && qSkelWords.length) {
-        const vSet = new Set(sv.modernWords.map(skel))
-        if (qSkelWords.some(w => vSet.has(w))) matchedAyahs.add(explicitNum)
-      }
-    }
-  }
-
-  if (matchedAyahs.size > 0) {
+  // 3. Split multi-verse chapters cleanly per verse so each verse gets its own Tawjih
+  const segments = splitChapterByVerse(curSurah, fullHtml, headingAyahs)
+  if (segments.length > 0) {
     matchedChapters++
-    for (const a of matchedAyahs) attachTawjih(curSurah, a, fullHtml)
+    for (const seg of segments) attachTawjih(curSurah, seg.ayah, seg.html)
+  } else {
+    console.log(`  [unmatched chapter] id=${ch.id} curSurah=${curSurah} name=${name}`)
   }
 }
 
@@ -429,5 +575,6 @@ fs.writeFileSync(
 const sizeKB = Math.round(fs.statSync(outPath).size / 1024)
 console.log(`Built ${outPath} (${sizeKB} KB)`)
 console.log(`Rawis: ${rawis.length}`)
-console.log(`Qiraat words matched to exact position: ${matchedWords}/${totalWords} (${Math.round((matchedWords / totalWords) * 100)}%)`)
-console.log(`Hujjat al-Qira'at non-empty chapters matched: ${matchedChapters}/${totalNonEmptyChapters} (${Math.round((matchedChapters / totalNonEmptyChapters) * 100)}%), unique verses with tawjih: ${tawjihVerses.size}`)
+console.log(`Dropped corrupted upstream rows (not in verse neighborhood): ${droppedCorrupted}`)
+console.log(`Qiraat words matched to exact position: ${matchedWords}/${totalWords} (${((matchedWords / totalWords) * 100).toFixed(2)}%)`)
+console.log(`Hujjat al-Qira'at non-empty chapters matched: ${matchedChapters}/${totalNonEmptyChapters} (${((matchedChapters / totalNonEmptyChapters) * 100).toFixed(2)}%), unique verses with tawjih: ${tawjihVerses.size}`)
