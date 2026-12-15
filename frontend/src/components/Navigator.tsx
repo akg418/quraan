@@ -189,9 +189,8 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
           <div className="flex items-center gap-1.5">
             {menu && (
               <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس"
-                className="flex h-9 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3 text-xs font-medium text-muted transition hover:bg-accent-soft hover:text-accent">
-                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-3.5" />
-                <span>الفهرس</span>
+                className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-accent">
+                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-4" />
               </button>
             )}
             <button onClick={onClose} aria-label="إغلاق"

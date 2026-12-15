@@ -575,14 +575,14 @@ export default function App() {
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
           </button>
-          <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm max-sm:w-10 max-sm:justify-center sm:px-4`}
+          <button className={`${iconBtn} size-10 shrink-0`}
             onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           </button>
           {feat.find && (
-            <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4 ${findOpen ? 'is-on' : ''}`}
+            <button className={`${iconBtn} size-10 shrink-0 ${findOpen ? 'is-on' : ''}`}
               onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
-              <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /><span className="max-sm:hidden">بحث</span>
+              <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
             </button>
           )}
         </div>
