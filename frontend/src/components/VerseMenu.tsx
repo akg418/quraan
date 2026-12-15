@@ -5,7 +5,7 @@ import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
 import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, Ribbon } from './Marks'
-import { CheckIcon } from './Icons'
+import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { useFeatures } from '../features'
 import { setSelectedVerse } from '../verseFocus'
@@ -89,8 +89,9 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
     : { left, width: W, ...(up ? { bottom: innerHeight - m.y + 22, maxHeight: m.y - 40 } : { top: m.y + 22, maxHeight: innerHeight - m.y - 40 }) }
 
-  const tile = 'flex items-center gap-2 rounded-xl bg-bg/60 px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft'
-  const I = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  const primaryTile = 'flex items-center justify-center gap-2 rounded-xl bg-accent/12 px-3 py-2.5 text-sm font-medium text-accent transition hover:bg-accent/20'
+  const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] text-ink/90 transition hover:bg-accent-soft hover:text-accent'
+  const I = ({ d, className = 'size-4' }: { d: string; className?: string }) => <SvgIcon d={d} className={`${className} text-accent`} />
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
 
@@ -104,19 +105,50 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium"><span className="font-quran text-base">{name(m.s)}</span>: {toArabicDigits(m.a)}</span>
         <button onClick={close} aria-label="إغلاق" className="grid size-7 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <CloseIcon className="size-4" />
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
-        {f.tafsir && <>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}><I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير</button>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}><I d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" />أسباب النزول</button>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}><I d="M4 7V5h16v2M9 19h6M12 5v14" />غريب الكلمات</button>
-        </>}
-        {f.recitation && <button role="menuitem" className={tile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}><I d="M8 5v14l11-7z" />استمع من هنا</button>}
-        {f.notes && <button role="menuitem" className={tile} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>}
-        <button role="menuitem" className={tile} onClick={() => { copyVerse(m.s, m.a); close() }}><I d="M8 8h11v13H8zM5 16V3h11" />نسخ الآية</button>
+      {/* Primary actions */}
+      {(f.recitation || f.tafsir) && (
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          {f.recitation && (
+            <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
+              <I d="M8 5v14l11-7z" />استمع من هنا
+            </button>
+          )}
+          {f.tafsir && (
+            <button role="menuitem" className={primaryTile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}>
+              <I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Secondary compact quick actions */}
+      <div className="mt-2 flex gap-1.5">
+        {f.tafsir && (
+          <>
+            <button role="menuitem" className={quickTile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}>
+              <I d="M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM5 19h14" />
+              <span>أسباب النزول</span>
+            </button>
+            <button role="menuitem" className={quickTile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}>
+              <I d="M4 7V5h16v2M9 19h6M12 5v14" />
+              <span>غريب القرآن</span>
+            </button>
+          </>
+        )}
+        {f.notes && (
+          <button role="menuitem" className={quickTile} onClick={() => { close(); openNote(here) }}>
+            <I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />
+            <span>ملاحظة</span>
+          </button>
+        )}
+        <button role="menuitem" className={quickTile} onClick={() => { copyVerse(m.s, m.a); close() }}>
+          <I d="M8 8h11v13H8zM5 16V3h11" />
+          <span>نسخ</span>
+        </button>
       </div>
 
       {f.marks && <>

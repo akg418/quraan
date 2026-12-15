@@ -5,6 +5,7 @@ import { APK_URL, IN_APP, countDownload } from '../app'
 import { CAN_DOWNLOAD } from '../offline'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import Switch from './Switch'
+import { SvgIcon as Icon } from './Icons'
 
 // Calm editorial overview of the app's capabilities, each with its on/off switch (also in the reader's menu).
 type F = {
@@ -39,6 +40,16 @@ const GROUPS: Group[] = [
         go: { label: 'القراءة', hash: READ },
       },
       {
+        basic: true,
+        title: 'التلاوات الصوتية ونطق الكلمات',
+        what: 'الاستماع المتواصل لـ ٢١ قارئًا مع تكرار الآيات، ونطق أي كلمة منفردة بمجرد لمسها في المصحف.',
+      },
+      {
+        basic: true,
+        title: 'الفواصل والتمييز وعلامات الصفحات',
+        what: 'حفظ فواصل متعددة لختماتك ووردك، وتمييز الآيات بالألوان، والرجوع إليها من تبويب «العلامات».',
+      },
+      {
         id: 'display',
         title: 'طبعات المصحف والألوان',
         what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع سمات لونية جاهزة وتخصيص الألوان.',
@@ -50,6 +61,11 @@ const GROUPS: Group[] = [
     name: 'التفسير والبحث والملاحظات',
     d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5',
     items: [
+      {
+        basic: true,
+        title: 'التفاسير وأسباب النزول وغريب القرآن',
+        what: '٧ تفاسير عربية موثوقة، مع أسباب النزول ومعاني الكلمات الغريبة لكل آية مباشرة من رقم الآية.',
+      },
       {
         id: 'find',
         title: 'البحث السريع داخل المصحف',
@@ -118,12 +134,6 @@ const GROUPS: Group[] = [
     ],
   },
 ]
-
-const Icon = ({ d, className = 'size-4 shrink-0' }: { d: string; className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-)
 
 const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnly && IN_APP)
 

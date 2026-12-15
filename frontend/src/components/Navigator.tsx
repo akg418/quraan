@@ -9,7 +9,7 @@ import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
-import { CloseIcon } from './Icons'
+import { CloseIcon, SvgIcon as Icon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
 import Logo from './Logo'
@@ -29,8 +29,8 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
 ]
 
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
-  { id: 'read', label: 'قراءة هادئة', ids: ['display'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar'] },
+  { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find'] },
   { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'display'] },
 ]
 
@@ -56,10 +56,6 @@ export type DrawerMenu = {
   onOpenDisplay: () => void
   onHome: () => void
 }
-
-const Icon = ({ d, className = 'size-5 shrink-0' }: { d: string; className?: string }) => (
-  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-)
 
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
 export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
@@ -142,21 +138,19 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   }
 
   type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
-  const toolItems: MenuEntry[] = menu ? [
-    ...(feat.find ? [{ label: 'البحث داخل المصحف', on: menu.findOpen, fn: run(menu.onToggleFind), d: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5' }] : []),
+  // Section 1: Reading & listening (highest daily frequency)
+  const readingItems: MenuEntry[] = menu ? [
+    ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ قارئًا · استماع متواصل', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
+    ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
-    ...(showMarksTab ? [{ label: 'العلامات والفواصل', sub: marksCount ? `${toArabicDigits(marksCount)} علامة محفوظة` : undefined, fn: () => setTab('marks'), d: 'M6 3h12v18l-6-4.5L6 21z' }] : []),
-    ...(feat.notes ? [{ label: 'الملاحظات والفوائد', sub: notes.length ? `${toArabicDigits(notes.length)} ملاحظة` : undefined, fn: () => setTab('notes'), d: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4' }] : []),
-    ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
-    ...(feat.recite ? [{ label: 'تسميع الآيات', fn: goHash('#/recite'), d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' }] : []),
-    ...(feat.similar ? [{ label: 'المتشابهات', fn: goHash('#/similar'), d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2' }] : []),
   ] : []
 
-  const libraryItems: MenuEntry[] = menu ? [
-    ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
-    ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ رواية بصوت ١٨ قارئًا', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
-    ...(feat.search ? [{ label: 'البحث المتقدم والإحصائيات', sub: 'الجذور · عدّ الحروف · التوزيع', fn: goHash('#/search'), d: 'M5 20V10M12 20V4M19 20v-7' }] : []),
-    ...(CAN_DOWNLOAD && feat.downloads ? [{ label: 'التنزيلات دون اتصال', sub: 'الخطوط والتفاسير والتلاوات', fn: goHash('#/downloads'), d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14' }] : []),
+  // Section 2: Memorization & study
+  const studyItems: MenuEntry[] = menu ? [
+    ...(feat.recite ? [{ label: 'تسميع الآيات', sub: 'تدريب إكمال الآية التالية', fn: goHash('#/recite'), d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' }] : []),
+    ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', sub: 'خريطة الصفحات وجدول التكرار', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
+    ...(feat.similar ? [{ label: 'المتشابهات', sub: 'مقارنة الآيات المتشابهة', fn: goHash('#/similar'), d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2' }] : []),
+    ...(feat.search ? [{ label: 'البحث المتقدم والإحصائيات', sub: 'الجذور · عدّ الحروف · التوزيع', fn: goHash('#/search'), d: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM19.5 19.5l-4-4M8 10.5h5M10.5 8v5' }] : []),
   ] : []
 
   return (
@@ -177,8 +171,9 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
           <div className="flex items-center gap-1.5">
             {menu && (
               <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس"
-                className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-accent">
-                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-4" />
+                className="flex h-9 items-center gap-1.5 rounded-full bg-ink/[0.05] px-3 text-xs font-medium text-muted transition hover:bg-accent-soft hover:text-accent">
+                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-3.5" />
+                <span>الفهرس</span>
               </button>
             )}
             <button onClick={onClose} aria-label="إغلاق"
@@ -188,19 +183,25 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
           </div>
         </div>
 
-        {/* Section switcher tabs */}
+        {/* Single-row section switcher tabs (notes live inside marks; features open from the menu) */}
         <div className="px-4 pb-3">
-          {(() => {
-            const all = [menu && tabBtn('menu', 'القائمة'), tabBtn('surah', 'السور'), tabBtn('juz', 'الأجزاء'), showMarksTab && tabBtn('marks', 'العلامات'), tabs.notes && tabBtn('notes', 'الملاحظات'), menu && tabBtn('features', 'المميزات')].filter(Boolean)
-            const rows = [all.slice(0, 3), all.slice(3)].filter(r => r.length)
-            return (
-              <div className="px-0.5">
-                {rows.map((r, i) => (
-                  <div key={i} className={`flex gap-1.5 ${i ? 'mt-1.5 border-t border-line/20 pt-1.5' : ''}`}>{r}</div>
-                ))}
-              </div>
-            )
-          })()}
+          <div className="flex gap-1.5 rounded-full bg-ink/[0.04] p-1">
+            {menu && (
+              <button onClick={() => setTab('menu')} className={`flex-1 rounded-full px-2 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === 'menu' || tab === 'features' ? 'bg-accent text-bg shadow-sm' : 'text-muted hover:bg-accent-soft/50 hover:text-ink'}`}>
+                القائمة
+              </button>
+            )}
+            {tabBtn('surah', 'السور')}
+            {tabBtn('juz', 'الأجزاء')}
+            {(showMarksTab || tabs.notes) && (
+              <button onClick={() => setTab(showMarksTab ? 'marks' : 'notes')} className={`flex-1 rounded-full px-2 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === 'marks' || tab === 'notes' ? 'bg-accent text-bg shadow-sm' : 'text-muted hover:bg-accent-soft/50 hover:text-ink'}`}>
+                العلامات
+                {(marksCount + (tabs.notes ? notes.length : 0)) > 0 && (
+                  <span className="mr-1 text-[11px] tabular-nums opacity-75">({toArabicDigits(marksCount + (tabs.notes ? notes.length : 0))})</span>
+                )}
+              </button>
+            )}
+          </div>
           {(tab === 'surah' || tab === 'notes') && (
             <input ref={input} value={q} onChange={e => setQ(e.target.value)} placeholder={tab === 'surah' ? 'ابحث باسم السورة أو رقمها' : 'ابحث في الملاحظات'}
               className="mt-3 w-full rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none placeholder:text-muted/70 focus:border-accent" />
@@ -211,23 +212,44 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         <div ref={list} className="mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
           {tab === 'menu' && menu && (
             <div>
-              {/* Section 1: الأدوات والخواص */}
-              <div className={secCard}>
-              <div className={secBand}>الأدوات والخواص</div>
-              <div className="space-y-0.5">
-                {toolItems.map(item => (
-                  <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                    {tile(item.d, item.on)}
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] leading-snug">{item.label}</span>
-                      {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
-                    </span>
-                    {item.on && <span className="size-2 shrink-0 rounded-full bg-accent" />}
-                  </button>
-                ))}
-              </div></div>
+              {/* Section 1: القراءة والاستماع */}
+              {readingItems.length > 0 && (
+                <div className={secCard}>
+                  <div className={secBand}>القراءة والاستماع</div>
+                  <div className="space-y-0.5">
+                    {readingItems.map(item => (
+                      <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
+                        {tile(item.d, item.on)}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] leading-snug">{item.label}</span>
+                          {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
+                        </span>
+                        {item.on && <span className="size-2 shrink-0 rounded-full bg-accent" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-              {/* Section 2: العرض والتخصيص */}
+              {/* Section 2: الحفظ والبحث */}
+              {studyItems.length > 0 && (
+                <div className={secCard}>
+                  <div className={secBand}>الحفظ والبحث</div>
+                  <div className="space-y-0.5">
+                    {studyItems.map(item => (
+                      <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
+                        {tile(item.d, item.on)}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] leading-snug">{item.label}</span>
+                          {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Section 3: العرض والتخصيص */}
               <div className={secCard}>
               <div className={secBand}>العرض والتخصيص</div>
               <div className="space-y-0.5">
@@ -253,23 +275,21 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                   </button>
                 )}
 
-                {(
-                  <div className="flex min-h-12 items-center gap-3 px-3.5 py-2.5">
-                    {tile("M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3")}
-                    <span className="flex-1 text-[15px]">اتجاه المصحف</span>
-                    <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
-                      {([['book', 'أفقي'], ['scroll', 'رأسي']] as const).map(([m, label]) => (
-                        <button key={m} onClick={() => { onClose(); menu.onMode(m) }} aria-pressed={menu.mode === m}
-                          className={`rounded-full px-2.5 py-0.5 font-medium transition ${menu.mode === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
+                  {tile("M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3")}
+                  <span className="flex-1 text-[15px]">اتجاه المصحف</span>
+                  <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
+                    {([['book', 'أفقي'], ['scroll', 'رأسي']] as const).map(([m, label]) => (
+                      <button key={m} onClick={() => { onClose(); menu.onMode(m) }} aria-pressed={menu.mode === m}
+                        className={`rounded-full px-2.5 py-0.5 font-medium transition ${menu.mode === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                )}
+                </div>
 
                 {rotationSupported && (
-                  <div className="flex min-h-12 items-center gap-3 px-3.5 py-2.5">
+                  <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
                     {tile("M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4")}
                     <span className="flex-1 text-[15px]">دوران الشاشة</span>
                     <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
@@ -319,28 +339,9 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 )}
               </div></div>
 
-              {/* Section 3: مكتبات */}
-              {libraryItems.length > 0 && (
-                <>
-                  <div className={secCard}>
-                  <div className={secBand}>مكتبات</div>
-                  <div className="space-y-0.5">
-                    {libraryItems.map(item => (
-                      <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                        {tile(item.d, item.on)}
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] leading-snug">{item.label}</span>
-                          {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
-                        </span>
-                      </button>
-                    ))}
-                  </div></div>
-                </>
-              )}
-
-              {/* Section 4: أخرى */}
+              {/* Section 4: التطبيق */}
               <div className={secCard}>
-              <div className={secBand}>أخرى</div>
+              <div className={secBand}>التطبيق</div>
               <div className="space-y-0.5">
                 <button onClick={() => setTab('features')} className={menuRow}>
                   {tile("M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z")}
@@ -349,6 +350,16 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                     <span className="mt-0.5 block text-[11px] text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)} ميزة</span>
                   </span>
                 </button>
+
+                {CAN_DOWNLOAD && feat.downloads && (
+                  <button onClick={goHash('#/downloads')} className={menuRow}>
+                    {tile("M12 4v11m0 0l-4-4m4 4l4-4M5 20h14")}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[15px] leading-snug">التنزيلات دون اتصال</span>
+                      <span className="mt-0.5 block text-[11px] text-muted">الخطوط والتفاسير والتلاوات</span>
+                    </span>
+                  </button>
+                )}
 
                 <button onClick={goHash('#/features')} className={menuRow}>
                   {tile("M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01")}
@@ -363,6 +374,12 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
           {tab === 'features' && (
             <div className="px-5 pt-1">
+              {menu && (
+                <button onClick={() => setTab('menu')} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
+                  <Icon d="M9 6l6 6-6 6" className="size-3.5" />
+                  <span>العودة للقائمة</span>
+                </button>
+              )}
               <div className="flex items-center justify-between gap-2 pb-2.5">
                 <span className="text-xs text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)}</span>
                 <button onClick={() => setAll(!allEnabled)} className="text-xs font-medium text-accent hover:underline">
@@ -433,56 +450,73 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             </div>
           )}
 
-          {tab === 'marks' && showMarksTab && (
+          {(tab === 'marks' || tab === 'notes') && (showMarksTab || tabs.notes) && (
             <div className="px-2">
-              {tabs.bookmark && (
-                <div className="mb-2">
-                  <h3 className="mb-1.5 mt-3 px-3 text-xs font-medium text-muted">علامات الصفحات</h3>
-                  {bookmarks.length > 0 ? (
-                    <div className="mx-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg/40">
-                      {bookmarks.map(b => {
-                        const s = surahAtPage(surahs, b.page)
-                        return (
-                          <div key={b.page} className="flex items-center gap-3 px-3 py-2.5">
-                            <button onClick={() => onOpenBookmark?.(b)} className="min-w-0 flex-1 text-right">
-                              <span className="block font-quran text-base leading-tight">{s ? `سورة ${s.name}` : `صفحة ${toArabicDigits(b.page)}`}</span>
-                              <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(b.page)}</span>
-                            </button>
-                            {onRemoveBookmark && (
-                              <button onClick={() => onRemoveBookmark(b.page)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف العلامة">
-                                <CloseIcon className="size-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        )
-                      })}
+              {showMarksTab && tabs.notes && (
+                <div className="mx-2 mb-3 mt-1 grid grid-cols-2 rounded-xl border border-line bg-bg p-0.5 text-xs">
+                  <button onClick={() => setTab('marks')} aria-pressed={tab === 'marks'}
+                    className={`rounded-lg py-1.5 font-medium transition ${tab === 'marks' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+                    العلامات{marksCount ? ` (${toArabicDigits(marksCount)})` : ''}
+                  </button>
+                  <button onClick={() => setTab('notes')} aria-pressed={tab === 'notes'}
+                    className={`rounded-lg py-1.5 font-medium transition ${tab === 'notes' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>
+                    الملاحظات{notes.length ? ` (${toArabicDigits(notes.length)})` : ''}
+                  </button>
+                </div>
+              )}
+              {tab === 'marks' && showMarksTab && (
+                <>
+                  {tabs.bookmark && (
+                    <div className="mb-2">
+                      <h3 className="mb-1.5 mt-2 px-3 text-xs font-medium text-muted">علامات الصفحات</h3>
+                      {bookmarks.length > 0 ? (
+                        <div className="mx-2 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg/40">
+                          {bookmarks.map(b => {
+                            const s = surahAtPage(surahs, b.page)
+                            return (
+                              <div key={b.page} className="flex items-center gap-3 px-3 py-2.5">
+                                <button onClick={() => onOpenBookmark?.(b)} className="min-w-0 flex-1 text-right">
+                                  <span className="block font-quran text-base leading-tight">{s ? `سورة ${s.name}` : `صفحة ${toArabicDigits(b.page)}`}</span>
+                                  <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(b.page)}</span>
+                                </button>
+                                {onRemoveBookmark && (
+                                  <button onClick={() => onRemoveBookmark(b.page)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف العلامة">
+                                    <CloseIcon className="size-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اختر «حفظ علامة للصفحة» من القائمة.</p>
+                      )}
                     </div>
-                  ) : (
-                    <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اختر «حفظ علامة للصفحة» من القائمة.</p>
+                  )}
+                  {tabs.marks && <AllMarks surahs={surahs} onGo={onVerse} />}
+                </>
+              )}
+              {tab === 'notes' && tabs.notes && (
+                <div className="pt-1">
+                  {shownNotes.length ? shownNotes.map(n => (
+                    <button key={`${n.s}:${n.a}`} className={`${navRow} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>
+                      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-accent/40 text-accent">
+                        <Icon d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" className="size-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs text-muted"><span className="font-quran text-base text-ink">سورة {surahs[n.s - 1]?.name}</span> – آية {toArabicDigits(n.a)} · ص {toArabicDigits(n.page)}</span>
+                        <span className="mt-0.5 line-clamp-2 block text-sm leading-relaxed" dir="auto">{n.text}</span>
+                      </span>
+                    </button>
+                  )) : (
+                    <div className="p-6 text-center text-sm leading-relaxed text-muted">
+                      {notes.length ? 'لا توجد ملاحظات مطابقة' : <>لا توجد ملاحظات بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> أو بالزر الأيمن على أي كلمة (أو ضغطة مطوّلة على الهاتف) لإضافة ملاحظة.</>}
+                    </div>
                   )}
                 </div>
               )}
-              {tabs.marks && <AllMarks surahs={surahs} onGo={onVerse} />}
             </div>
           )}
-
-          {tab === 'notes' && tabs.notes && <div className="px-2 pt-1">
-            {shownNotes.length ? shownNotes.map(n => (
-              <button key={`${n.s}:${n.a}`} className={`${navRow} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>
-                <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-accent/40 text-accent">
-                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></svg>
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs text-muted"><span className="font-quran text-base text-ink">سورة {surahs[n.s - 1]?.name}</span> – آية {toArabicDigits(n.a)} · ص {toArabicDigits(n.page)}</span>
-                  <span className="mt-0.5 line-clamp-2 block text-sm leading-relaxed" dir="auto">{n.text}</span>
-                </span>
-              </button>
-            )) : (
-              <div className="p-6 text-center text-sm leading-relaxed text-muted">
-                {notes.length ? 'لا توجد ملاحظات مطابقة' : <>لا توجد ملاحظات بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> أو بالزر الأيمن على أي كلمة (أو ضغطة مطوّلة على الهاتف) لإضافة ملاحظة.</>}
-              </div>
-            )}
-          </div>}
         </div>
       </aside>
     </div>
