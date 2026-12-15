@@ -1,3 +1,4 @@
+import { setSystemBars } from './systemBars'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -91,6 +92,6 @@ export function apply() {
   let el = document.getElementById('custom-colors')
   if (!el) { el = document.createElement('style'); el.id = 'custom-colors'; document.head.appendChild(el) }
   el.textContent = css ? `.mushaf-page{${css}}` : ''
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg)
+  setSystemBars(t.bg)
 }
 apply()

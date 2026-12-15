@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsetsController;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -81,14 +82,15 @@ public class MainActivity extends Activity {
         extDir.mkdirs();
         applyRotation(getSharedPreferences("screen", MODE_PRIVATE).getString("rotation", "auto"));
 
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0B0D10"));
+        root = new FrameLayout(this);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
         offline = offlineView();
         offline.setVisibility(View.GONE);
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // the bars take the colour the site last asked for (its page colour), so a light page opens with light bars
+        applyBars(getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#0B0D10")));
         // Android 15+ draws apps edge to edge: keep the site clear of the status bar, the navigation bar and
         // camera cutouts (in both orientations), with the bars' area painted in the page background
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -391,7 +393,39 @@ public class MainActivity extends Activity {
         syncKeepScreenOn();
     }
 
+    private FrameLayout root;
+
+    // Status bar and navigation bar in one colour: edge to edge (Android 15+) they show the root view's background
+    // through its padding; older versions colour them through the window. Their icons turn dark on a light colour.
+    @SuppressWarnings("deprecation")
+    private void applyBars(int c) {
+        if (root != null) root.setBackgroundColor(c);
+        getWindow().setStatusBarColor(c);
+        getWindow().setNavigationBarColor(c);
+        boolean light = Color.luminance(c) > 0.5f;
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController w = getWindow().getInsetsController();
+            if (w != null) {
+                int bits = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                w.setSystemBarsAppearance(light ? bits : 0, bits);
+            }
+        } else {
+            View d = getWindow().getDecorView();
+            int f = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | (android.os.Build.VERSION.SDK_INT >= 26 ? View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : 0);
+            d.setSystemUiVisibility(light ? d.getSystemUiVisibility() | f : d.getSystemUiVisibility() & ~f);
+        }
+    }
+
     private class Screen {
+        // the site's colour for the system bars (#rrggbb): the page colour in the reader, the theme background elsewhere
+        @JavascriptInterface
+        public void setBars(String color) {
+            final int c;
+            try { c = Color.parseColor(color); } catch (Exception e) { return; }
+            getSharedPreferences("screen", MODE_PRIVATE).edit().putInt("bars", c).apply();
+            runOnUiThread(() -> applyBars(c));
+        }
+
         @JavascriptInterface
         public String get() { return getSharedPreferences("screen", MODE_PRIVATE).getString("rotation", "auto"); }
 
