@@ -138,7 +138,13 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                   return (
                     <div key={fi} className="rounded-2xl border border-line/80 bg-bg/55 p-3.5">
                       <div className="flex items-start justify-between gap-2">
-                        <p className="text-sm leading-relaxed font-medium text-ink">{faceText}</p>
+                        <p className="text-[15px] leading-[1.9] font-normal text-ink">
+                          {faceText.split(/(\([^)]+\))/).map((part, pi) =>
+                            part.startsWith('(') && part.endsWith(')')
+                              ? <span key={pi} className="font-quran text-lg text-accent">{part}</span>
+                              : <span key={pi}>{part}</span>,
+                          )}
+                        </p>
                         {audio && (
                           <button onClick={() => playRiwayah(audio)} aria-label={isPlaying ? 'إيقاف' : 'استماع للرواية'} title="استماع للرواية"
                             className={`grid size-8 shrink-0 place-items-center rounded-full transition ${isPlaying ? 'bg-accent text-bg' : 'bg-accent-soft text-accent hover:bg-accent hover:text-bg'}`}>
