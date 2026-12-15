@@ -143,20 +143,19 @@ body {
 .q-line.centered { justify-content: center; gap: 0.32em; }
 .q-word { transition: color .28s ease, text-shadow .28s ease; }
 .q-word:hover { color: var(--accent); }
-/* opt-in Qira'at difference indicator: traditional coloured-ink marking (like printed مصحف القراءات),
-   never crossing Arabic descenders (ج، ع، ي) or diacritics on any of the 604 pages */
+/* opt-in Qira'at difference indicator: subtle dotted gold underline (keeps word ink untouched for future Tajweed colouring).
+   text-decoration-skip-ink: auto carves a clean gap around deep descenders (ج، ع، ي) so the line never cuts across strokes. */
 .q-word.q-qiraa {
   cursor: pointer;
-  color: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  text-decoration-thickness: 1.4px;
+  text-underline-offset: 0.44em;
+  text-decoration-skip-ink: auto;
 }
-[data-base="light"] .q-word.q-qiraa {
-  color: color-mix(in srgb, var(--accent) 82%, var(--ink));
-}
-@media (hover: hover) {
-  .q-word.q-qiraa:hover {
-    color: var(--accent);
-    text-shadow: 0 0 0.28em color-mix(in srgb, var(--accent) 40%, transparent);
-  }
+.reflow-p .q-word.q-qiraa {
+  text-underline-offset: 0.52em;
 }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
