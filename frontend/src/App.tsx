@@ -504,7 +504,10 @@ export default function App() {
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
               <Icon d="M4 6h16M4 12h16M10 18h10" className="size-6" />
             </button>
-            {/* search in the mushaf sits beside the menu (the index lives in the menu) */}
+            {/* the index and search in the mushaf keep buttons of their own beside the menu */}
+            <button className={`${iconBtn} size-11`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
+              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
+            </button>
             {feat.find && (
               <button className={`${iconBtn} size-11 ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
                 <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-5" />
@@ -530,10 +533,14 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-2">
-          {/* every reader tool lives in the menu; only search in the mushaf gets a button of its own */}
+          {/* every reader tool lives in the menu; only the index and search in the mushaf get buttons of their own */}
           <button className={`${iconBtn} size-10 shrink-0 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
+          </button>
+          <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm max-sm:w-10 max-sm:justify-center sm:px-4`}
+            onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
           </button>
           {feat.find && (
             <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4 ${findOpen ? 'is-on' : ''}`}
@@ -543,7 +550,7 @@ export default function App() {
           )}
         </div>
 
-        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
+        <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute z-10 top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
           <span className="q-trunc block max-w-full font-quran text-lg leading-[1.5] whitespace-nowrap max-[359px]:text-base sm:text-2xl">{route.kind === 'surah' ? (curSurah ? <><span className="max-[399px]:hidden">سورة </span>{curSurah.name}</> : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>{/* tiny phones: drop the word سورة so the name fits */}
           <span className="max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:text-xs">
             {route.kind === 'surah'
