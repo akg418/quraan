@@ -9,8 +9,8 @@ import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
-import { WIRD_GOALS, setWirdGoal, useWird } from '../wird'
-import { ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
+import { WIRD_GOALS, completeTodayWird, setWirdGoal, useWird } from '../wird'
+import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
 import Logo from './Logo'
@@ -58,6 +58,7 @@ export type DrawerMenu = {
   onHome: () => void
   onOpenSurahInfo?: () => void
   onOpenMicroSession?: () => void
+  onWirdDone?: () => void
 }
 
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
@@ -147,6 +148,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const readingItems: MenuEntry[] = menu ? [
     ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ قارئًا · استماع متواصل', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
     ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
+    ...(menu.onOpenSurahInfo && current.surah ? [{ label: 'تعريف ومقاصد السورة', sub: `سورة ${surahs[current.surah - 1]?.name ?? ''} · نبذة ومحاور السورة`, fn: run(menu.onOpenSurahInfo), d: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01' }] : []),
     ...(menu.onOpenMicroSession ? [{ label: 'دقيقة مع القرآن', sub: '٣ آيات · استماع وتفسير ميسّر', fn: run(menu.onOpenMicroSession), d: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
   ] : []
@@ -230,28 +232,35 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             <div>
               {/* Daily Wird & dignified streak */}
               <div className="mx-4 mt-1 mb-2 rounded-2xl border border-accent/20 bg-bg/50 px-3.5 py-2.5">
-                <button onClick={() => setWirdOpen(o => !o)} aria-expanded={wirdOpen}
-                  className="flex w-full items-center justify-between gap-2 text-right">
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-2 text-xs font-medium text-ink">
-                      <span>الورد اليومي</span>
-                      <span className="tabular-nums text-accent">
-                        {toArabicDigits(wird.todayCount)} / {toArabicDigits(wird.goalPages)} ص
-                      </span>
+                <div className="flex items-center justify-between gap-2">
+                  <button onClick={() => setWirdOpen(o => !o)} aria-expanded={wirdOpen}
+                    className="flex min-w-0 flex-1 items-center gap-1.5 text-right">
+                    <span className="text-xs font-medium text-ink">الورد اليومي</span>
+                    <span className="text-xs tabular-nums text-accent">
+                      {toArabicDigits(wird.todayCount)} / {toArabicDigits(wird.goalPages)} ص
                     </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
+                    <ChevronDownIcon className={`size-3.5 text-muted transition ${wirdOpen ? 'rotate-180' : ''}`} />
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
                     {wird.streak > 0 && (
                       <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium tabular-nums text-accent">
                         {toArabicDigits(wird.streak)} {wird.streak === 1 ? 'يوم' : wird.streak === 2 ? 'يومان' : wird.streak <= 10 ? 'أيام' : 'يومًا'}
                       </span>
                     )}
-                    {wird.doneToday && wird.streak === 0 && (
-                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">تم الورد</span>
+                    {wird.doneToday ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-2.5 py-1 text-[11px] font-medium text-accent">
+                        <CheckIcon className="size-3" />
+                        تم الورد
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => { completeTodayWird(); onClose(); menu.onWirdDone?.() }}
+                        className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-medium text-bg transition hover:opacity-90 active:scale-95">
+                        تم الورد
+                      </button>
                     )}
-                    <ChevronDownIcon className={`size-3.5 text-muted transition ${wirdOpen ? 'rotate-180' : ''}`} />
-                  </span>
-                </button>
+                  </div>
+                </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink/10">
                   <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.round(wird.progress * 100)}%` }} />
                 </div>

@@ -159,6 +159,14 @@ export default function App() {
   const [findOpen, setFindOpen] = useState(false)
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
   const [microOpen, setMicroOpen] = useState(false)
+  const [wirdToast, setWirdToast] = useState(false)
+  const wirdToastTimer = useRef<number>(0)
+  const showWirdToast = useCallback(() => {
+    setWirdToast(true)
+    clearTimeout(wirdToastTimer.current)
+    wirdToastTimer.current = window.setTimeout(() => setWirdToast(false), 7500)
+  }, [])
+  useEffect(() => () => clearTimeout(wirdToastTimer.current), [])
   const [barsHiddenRaw, setBarsHidden] = useState(() => isOverlay(window.innerWidth, window.innerHeight))
   const tapRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const hifz = useHifz()
@@ -673,6 +681,7 @@ export default function App() {
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),
             onOpenMicroSession: () => setMicroOpen(true),
+            onWirdDone: showWirdToast,
           }}
           surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
           current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
@@ -701,6 +710,21 @@ export default function App() {
       <NoteEditor surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
+      {wirdToast && (
+        <div role="status" aria-live="polite"
+          className="fade-in fixed inset-x-0 bottom-6 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          <div className="min-w-0 text-right">
+            <p className="font-quran text-base leading-relaxed text-ink">
+              «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»
+            </p>
+            <p className="mt-0.5 text-xs text-muted">رواه البخاري ومسلم · تقبّل الله منك وثبّتك على وِردك</p>
+          </div>
+          <button onClick={() => setWirdToast(false)} aria-label="إغلاق"
+            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
+            <Icon d="M6 6l12 12M18 6L6 18" className="size-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
