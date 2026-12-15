@@ -169,14 +169,6 @@ function locateWord(s, a, ayahWord) {
       }
       if (best) return best
     }
-    // 4. Single-word substring fallback
-    for (let i = 0; i < arr.length; i++) {
-      if (needle[0].length >= 3 && arr[i].length >= 3) {
-        if (arr[i].includes(needle[0]) || needle[0].includes(arr[i])) {
-          return [i + 1, Math.min(needle.length, arr.length - i)]
-        }
-      }
-    }
     return null
   }
 
@@ -236,14 +228,25 @@ function locateWord(s, a, ayahWord) {
       }
       if (!preW) continue
       const sufIsBasmala = suf[0] === skel('بسم')
-      let sufOk = sufIsBasmala
-      if (!sufOk) {
+      let sufW = 0
+      if (!sufIsBasmala) {
         for (let sw = 1; sw <= Math.min(suf.length, nextSkels.length); sw++) {
           const head = nextSkels.slice(0, sw).join('')
-          if (head === sufJoined || levenshtein(head, sufJoined) <= 1) { sufOk = true; break }
+          if (head === sufJoined || levenshtein(head, sufJoined) <= 1) { sufW = sw; break }
         }
       }
-      if (sufOk) return [ws.length - preW + 1, preW]
+      if (sufIsBasmala || sufW > 0) return [ws.length - preW + 1, preW, sufW]
+    }
+  }
+
+  // 7. Single-word substring fallback (only after cross-verse check, so "الرحيم مالك" doesn't swallow "مالك")
+  for (const arr of [ws, mws]) {
+    for (let i = 0; i < arr.length; i++) {
+      if (needle[0].length >= 3 && arr[i].length >= 3) {
+        if (arr[i].includes(needle[0]) || needle[0].includes(arr[i])) {
+          return [Math.min(i + 1, ws.length || i + 1), Math.min(needle.length, arr.length - i)]
+        }
+      }
     }
   }
 
@@ -296,19 +299,19 @@ for (const item of qRaw.data) {
   for (const qw of item.qiraat || []) {
     let targetS = item.surah
     let targetA = item.ayah
-    let [pos, len] = locateWord(targetS, targetA, qw.ayah_word)
+    let [pos, len, nextSpan] = locateWord(targetS, targetA, qw.ayah_word)
     // If not in s:a, check adjacent ayah (handles Kufi vs Madani 1-ayah numbering offset in upstream dump)
     if (pos === 0) {
       const nextHit = locateWord(targetS, targetA + 1, qw.ayah_word)
       if (nextHit[0] > 0) {
         targetA = targetA + 1
-        ;[pos, len] = nextHit
+        ;[pos, len, nextSpan] = nextHit
         relocatedNeighbor++
       } else if (targetA > 1) {
         const prevHit = locateWord(targetS, targetA - 1, qw.ayah_word)
         if (prevHit[0] > 0) {
           targetA = targetA - 1
-          ;[pos, len] = prevHit
+          ;[pos, len, nextSpan] = prevHit
           relocatedNeighbor++
         }
       }
@@ -333,9 +336,19 @@ for (const item of qRaw.data) {
       if (text) faces.push(audio ? [text, rIds, audio] : [text, rIds])
     }
     if (faces.length) {
+      const wText = String(qw.ayah_word || '').trim()
       const k = `${targetS}:${targetA}`
       if (!vMap[k]) vMap[k] = { w: [] }
-      vMap[k].w.push([pos, len, String(qw.ayah_word || '').trim(), faces])
+      vMap[k].w.push([pos, len, wText, faces])
+      // If cross-verse (Case B: end of s:a + start of s:a+1, e.g. "الرحيم مالك" 1:3 -> 1:4),
+      // also attach to the start word(s) of s:a+1 so both verses are underlined and link to s:a+1's Tawjih!
+      if (nextSpan && nextSpan > 0) {
+        const kNext = `${targetS}:${targetA + 1}`
+        if (!vMap[kNext]) vMap[kNext] = { w: [] }
+        if (!vMap[kNext].w.some(e => e[0] === 1 && e[2] === wText)) {
+          vMap[kNext].w.push([1, nextSpan, wText, faces])
+        }
+      }
     }
   }
 }
