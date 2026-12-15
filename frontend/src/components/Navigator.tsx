@@ -9,7 +9,8 @@ import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
-import { CloseIcon, SvgIcon as Icon } from './Icons'
+import { WIRD_GOALS, setWirdGoal, useWird } from '../wird'
+import { ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
 import Logo from './Logo'
@@ -55,6 +56,8 @@ export type DrawerMenu = {
   onToggleMark: () => void
   onOpenDisplay: () => void
   onHome: () => void
+  onOpenSurahInfo?: () => void
+  onOpenMicroSession?: () => void
 }
 
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
@@ -78,6 +81,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const [tab, setTab] = useState<Tab>(initial)
   useEffect(() => setTab(initial), [initial])
   const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
+  const [wirdOpen, setWirdOpen] = useState(false)
   const [q, setQ] = useState('')
   const notes = useNotes()
   const marks = useMarks()
@@ -85,6 +89,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const settings = useSettings()
   const rotation = useRotation()
   const keepAwake = useKeepAwake()
+  const wird = useWird()
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -142,6 +147,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   const readingItems: MenuEntry[] = menu ? [
     ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ قارئًا · استماع متواصل', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
     ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
+    ...(menu.onOpenMicroSession ? [{ label: 'دقيقة مع القرآن', sub: '٣ آيات · استماع وتفسير ميسّر', fn: run(menu.onOpenMicroSession), d: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z' }] : []),
     ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
   ] : []
 
@@ -163,9 +169,19 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
           <div className="flex items-center gap-3">
             <Logo className="size-12 shrink-0" />
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-semibold leading-tight">بالحق أنزلناه</h2>
-              {current.surah && <p className="mt-0.5 font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>}
+              {current.surah && (
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  <p className="truncate font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>
+                  {menu?.onOpenSurahInfo && (
+                    <button onClick={run(menu.onOpenSurahInfo)}
+                      className="shrink-0 rounded-full bg-accent-soft/70 px-2 py-0.5 text-[10px] font-medium text-accent transition hover:bg-accent-soft">
+                      عن السورة
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1.5">
@@ -212,6 +228,52 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         <div ref={list} className="mb-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
           {tab === 'menu' && menu && (
             <div>
+              {/* Daily Wird & dignified streak */}
+              <div className="mx-4 mt-1 mb-2 rounded-2xl border border-accent/20 bg-bg/50 px-3.5 py-2.5">
+                <button onClick={() => setWirdOpen(o => !o)} aria-expanded={wirdOpen}
+                  className="flex w-full items-center justify-between gap-2 text-right">
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2 text-xs font-medium text-ink">
+                      <span>الورد اليومي</span>
+                      <span className="tabular-nums text-accent">
+                        {toArabicDigits(wird.todayCount)} / {toArabicDigits(wird.goalPages)} ص
+                      </span>
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5">
+                    {wird.streak > 0 && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium tabular-nums text-accent">
+                        {toArabicDigits(wird.streak)} {wird.streak === 1 ? 'يوم' : wird.streak === 2 ? 'يومان' : wird.streak <= 10 ? 'أيام' : 'يومًا'}
+                      </span>
+                    )}
+                    {wird.doneToday && wird.streak === 0 && (
+                      <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">تم الورد</span>
+                    )}
+                    <ChevronDownIcon className={`size-3.5 text-muted transition ${wirdOpen ? 'rotate-180' : ''}`} />
+                  </span>
+                </button>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink/10">
+                  <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${Math.round(wird.progress * 100)}%` }} />
+                </div>
+                {wirdOpen && (
+                  <div className="mt-3 border-t border-line/60 pt-2.5">
+                    <div className="mb-1.5 text-[11px] text-muted">الهدف اليومي</div>
+                    <div className="grid grid-cols-4 gap-1">
+                      {WIRD_GOALS.map(g => (
+                        <button key={g.id} onClick={() => setWirdGoal(g.pages)} aria-pressed={wird.goalPages === g.pages}
+                          className={`rounded-lg border px-1 py-1.5 text-center text-[11px] font-medium transition ${wird.goalPages === g.pages ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                          {g.label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[10px] text-muted">
+                      <span>{wird.freezeUsedRecently ? 'تم حفظ السلسلة ليوم واحد هذا الأسبوع' : 'حفظ السلسلة ليوم واحد متاح أسبوعيًا'}</span>
+                      {wird.bestStreak > 1 && <span className="tabular-nums">الأطول: {toArabicDigits(wird.bestStreak)}</span>}
+                    </div>
+                  </div>
+                )}
+              </div>
+
               {/* Section 1: القراءة والاستماع */}
               {readingItems.length > 0 && (
                 <div className={secCard}>

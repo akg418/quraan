@@ -29,6 +29,9 @@ import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
+import SurahInfoModal from './components/SurahInfoModal'
+import MicroSession from './components/MicroSession'
+import { recordPageRead } from './wird'
 import type { NavTab } from './components/Navigator'
 
 const HEADER = 64
@@ -154,6 +157,8 @@ export default function App() {
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [surahInfoOpen, setSurahInfoOpen] = useState(false)
+  const [microOpen, setMicroOpen] = useState(false)
   const [barsHiddenRaw, setBarsHidden] = useState(() => isOverlay(window.innerWidth, window.innerHeight))
   const tapRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const hifz = useHifz()
@@ -234,6 +239,13 @@ export default function App() {
     setLast(l)
     history.replaceState(null, '', `#/${route.kind}/${currentId}/${page}`)
   }, [page, route, currentId])
+
+  // Record a page in the daily wird once the reader stays on it briefly
+  useEffect(() => {
+    if (!route || page < 1 || page > TOTAL_PAGES) return
+    const t = setTimeout(() => recordPageRead(page), 3000)
+    return () => clearTimeout(t)
+  }, [route, page])
 
   useEffect(() => {
     const on = () => {
@@ -643,6 +655,8 @@ export default function App() {
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+            onOpenSurahInfo: () => setSurahInfoOpen(true),
+            onOpenMicroSession: () => setMicroOpen(true),
           }}
           surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
           current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
@@ -669,6 +683,8 @@ export default function App() {
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
+      {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
+      {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
     </div>
   )
 }
