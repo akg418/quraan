@@ -6,11 +6,10 @@ import { getSettings } from './settings'
 
 // audio: the whole verse from the recorded mushaf of audioRawi, a rawi who reads only this face of the word
 export type QiraaFace = [text: string, rawiIds: number[], audio?: string, audioRawi?: number]
-// usul: the أصول chapters this word's readings fall under (worked out when the data is built)
-export type QiraaWord = [pos: number, len: number, wordText: string, faces: QiraaFace[], usul?: string[]]
+export type QiraaWord = [pos: number, len: number, wordText: string, faces: QiraaFace[]]
 // t / n: tawjih texts (ابن زنجلة / النويري) attached to the verse; tm / nm: for each of them, the indexes of the
 // verse's words it actually discusses (empty: it names none of them)
-export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; tm?: number[][]; nm?: number[][]; u?: string[] }
+export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; tm?: number[][]; nm?: number[][] }
 
 export type QiraatSource = { id: number; name: string; author: string; edition: string }
 export type UsulTocItem = { id: string; title: string; summary?: string; sectionCount?: number }
@@ -103,7 +102,7 @@ export function verseHasUnmatchedQiraat(data: PageQiraat | null, s: number, a: n
 export function verseHasAnyQiraat(data: PageQiraat | null, s: number, a: number): boolean {
   if (!data) return false
   const entry = data.v[`${s}:${a}`]
-  return !!entry && (entry.w.length > 0 || !!entry.t?.length || !!entry.n?.length || !!entry.u?.length)
+  return !!entry && (entry.w.length > 0 || !!entry.t?.length || !!entry.n?.length)
 }
 
 export function cachedPageQiraat(page: number): PageQiraat | null {

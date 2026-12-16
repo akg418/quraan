@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
-import { closeQiraat, loadPageQiraat, loadUsulList, useQiraatModal, type PageQiraat, type UsulTocItem } from '../qiraat'
+import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
 import { CloseIcon, SvgIcon } from './Icons'
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
@@ -10,7 +10,6 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const [wordIdx, setWordIdx] = useState(0)
   const [sourceTab, setSourceTab] = useState<'zanjala' | 'nuwayri'>('zanjala')
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
-  const [usulToc, setUsulToc] = useState<UsulTocItem[]>([])
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
   const stopAudio = () => {
@@ -46,12 +45,6 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
     return () => { live = false; stopAudio() }
   }, [target])
 
-  // the usul chapter titles, fetched once (not repeated in every page's response)
-  useEffect(() => {
-    if (!target || usulToc.length) return
-    loadUsulList().then(d => setUsulToc(d.chapters)).catch(() => {})
-  }, [target, usulToc.length])
-
   useEffect(() => {
     if (!target) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeQiraat() }
@@ -80,8 +73,6 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   }
   const zanjala = split(entry?.t, entry?.tm, data?.tawjih)
   const nuwayri = split(entry?.n, entry?.nm, data?.nuwayri)
-  const usulMap = new Map(usulToc.map(x => [x.id, x.title]))
-  const usulLinks = (currentWord?.[4] ?? []).filter(id => usulMap.has(id)).map(id => ({ id, title: usulMap.get(id)! }))
 
   const playRiwayah = (path: string) => {
     if (!data) return
@@ -194,28 +185,6 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                   )
                 })}
               </div>
-
-              {/* Usul chapter links (شرح طيبة النشر — النويري) */}
-              {usulLinks.length > 0 && (
-                <div className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
-                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted">
-                    <SvgIcon d="M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6" className="size-3.5 text-accent" />
-                    <span>قاعدة أصولية مرتبطة (شرح طيبة النشر — النويري)</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {usulLinks.map(u => (
-                      <button
-                        key={u.id}
-                        onClick={() => { closeQiraat(); location.hash = `#/usul/${u.id}` }}
-                        className="inline-flex items-center gap-1 rounded-full border border-accent/35 bg-accent-soft/35 px-3 py-1 text-xs font-medium text-accent transition hover:bg-accent hover:text-bg"
-                      >
-                        <span>{u.title}</span>
-                        <span aria-hidden="true">←</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
 
               {/* Per-source Classical Tawjih tabs (NEVER merged) */}
               {(() => {
