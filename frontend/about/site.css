@@ -163,8 +163,8 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 /* ---- qira'at sample ---- */
 .sample .hint { margin: 0; text-align: center; font-size: .85rem; color: #9a9385; }
 .sample .word { text-decoration: none; }
-.sample .w { display: inline-block; color: var(--gold); text-decoration: underline dotted color-mix(in srgb, var(--gold) 70%, transparent);
-  text-underline-offset: .45em; text-decoration-thickness: 2px; }
+.sample .w { display: inline-block; color: var(--gold); line-height: normal; padding-bottom: .1em;
+  border-bottom: 2px dotted color-mix(in srgb, var(--gold) 70%, transparent); } /* a border under the whole box, so kasras never touch it */
 .faces { display: grid; gap: .6rem; }
 .face { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   min-height: 56px; padding: .7rem 1rem; border-radius: 12px; background: var(--night-2); border: 1px solid transparent;
@@ -228,3 +228,9 @@ footer a { transition: color .25s; }
   .f-items { grid-column: 1 / -1; }
   .f-lead { display: none; }
 }
+
+/* hover tints sit inside the rule lines as soft rounded panels, not full-bleed slabs */
+.device { border-radius: 14px; padding-inline: 1rem; }
+.devices { gap: 2px; }
+.fihris a { border-radius: 14px; }
+.fihris a::before { border-radius: 14px; }
