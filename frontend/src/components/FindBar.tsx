@@ -46,7 +46,7 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
               if (e.key === 'Enter') { e.preventDefault(); if (q !== f.q) runFind(q, here).then(o => o && onGo(o)); else step(e.shiftKey ? -1 : 1) }
               if (e.key === 'Escape') close()
             }}
-            className="min-w-0 flex-1 bg-transparent px-1 py-1.5 font-quran text-lg outline-none placeholder:font-ui placeholder:text-sm placeholder:text-muted/70" />
+            className="min-w-0 flex-1 bg-transparent px-1 py-0.5 font-quran text-lg leading-[2.2] outline-none placeholder:font-ui placeholder:text-sm placeholder:text-muted/70" />
           <span className="shrink-0 px-1 text-xs tabular-nums text-muted">
             {f.loading ? '…' : f.q && (n ? <><b className="text-ink">{toArabicDigits(f.idx + 1)}</b> من {toArabicDigits(n)}</> : 'لا نتائج')}
           </span>
