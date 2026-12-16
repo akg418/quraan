@@ -171,14 +171,18 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         }
       }
       box.style.fontSize = `${size}cqw`
+      // measured against the page's fullest line, not the page width: when the font is capped by the line
+      // height (wide screens) even full lines leave room, and on a phone a short line fills more of the width
       const loose: number[] = []
-      box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => {
+      const widths = [...box.querySelectorAll<HTMLElement>('.q-line')].map(el => {
         el.classList.remove('loose')
-        if (el.classList.contains('centered') || el.children.length < 2) return
+        if (el.classList.contains('centered') || el.children.length < 2) return -1
         let w = 0
         for (const c of el.children) w += (c as HTMLElement).getBoundingClientRect().width
-        if (w / el.clientWidth < 0.72) loose.push(i)
+        return w
       })
+      const full = Math.max(...widths)
+      widths.forEach((w, i) => { if (w > 0 && w < full * 0.7) loose.push(i) })
       loosen(loose)
       if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose }) // only once the real font measured it
     }

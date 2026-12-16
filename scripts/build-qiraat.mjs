@@ -485,10 +485,29 @@ const addTawjih = html => {
   return i
 }
 
+// Some of Ibn Zanjala's chapters run over a surah heading («… فليعبدوا أي<br /> سُورَة تبت المسد …»): the end of
+// one surah and the start of the next in one text. A verse gets only the part of its own surah.
+const HEADING_ALIASES = { 17: ['سبحان'], 23: ['المؤمنين'], 40: ['المؤمن'], 42: ['عسق'], 82: ['الانقطار'], 84: ['انشقت'] }
+const stripMarks = x => x.replace(/[\u064B-\u065F\u0670]/g, '')
+function partForSurah(surahId, html) {
+  const heads = [...stripMarks(html).matchAll(/<br \/>\s*سورة ([^<]{1,40})/g)]
+  if (!heads.length) return html
+  // cut points in the original html: the n-th «<br />» that a heading follows
+  const brs = [...html.matchAll(/<br \/>/g)].map(m => m.index)
+  const plainBrs = [...stripMarks(html).matchAll(/<br \/>/g)].map(m => m.index)
+  const cuts = heads.map(h => brs[plainBrs.indexOf(h.index)])
+  const sName = stripMarks(surahs.find(x => x.id === surahId)?.name || '').replace(/^ال/, '')
+  const names = [sName, ...(HEADING_ALIASES[surahId] || [])].filter(Boolean)
+  const parts = [html.slice(0, cuts[0]), ...cuts.map((c, i) => html.slice(c, cuts[i + 1] ?? html.length))]
+  // the part under a heading naming this surah; with none, this surah is the one before the first heading
+  const i = heads.findIndex(h => names.some(n => h[1].includes(n)))
+  return (i >= 0 ? parts[i + 1] : parts[0]).replace(/^(?:<br \/>\s*)+/, '').trim() || html
+}
+
 const attachTawjih = (surahId, ayahNum, html) => {
   const svs = surahVerses.get(surahId) || []
   if (ayahNum < 1 || ayahNum > svs.length) return false
-  const ti = addTawjih(html)
+  const ti = addTawjih(partForSurah(surahId, html))
   const k = `${surahId}:${ayahNum}`
   if (!vMap[k]) vMap[k] = { w: [] }
   vMap[k].t = vMap[k].t || []
