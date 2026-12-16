@@ -208,10 +208,6 @@ footer a { transition: color .25s; }
   p.ink, div.ink { display: block; }
   .actions.ink { display: flex; }
   @keyframes ink { from { opacity: 0; filter: blur(10px); transform: translateY(.25em); } to { opacity: 1; filter: none; transform: none; } }
-  .hero h1::after { content: ''; display: block; height: 1px; margin-top: .1em; max-width: 4.5em;
-    background: linear-gradient(to left, var(--gold), transparent); transform-origin: right;
-    animation: rule 1.4s cubic-bezier(.16, 1, .3, 1) .5s both; }
-  @keyframes rule { from { transform: scaleX(0); } }
 
   /* headings are written right to left, the way the line runs */
   .js .write { clip-path: inset(0 0 0 100%); transition: clip-path 1.1s cubic-bezier(.16, 1, .3, 1); }
