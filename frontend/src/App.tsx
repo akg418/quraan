@@ -463,7 +463,8 @@ export default function App() {
 
   if (!route)
     return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} theme={theme}
-      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
+      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
