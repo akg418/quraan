@@ -318,7 +318,7 @@ footer a { transition: color .25s; }
 
 /* hero melts into the section below it instead of ending on a hard edge */
 .hero { position: relative; }
-.hero::after { content: ''; position: absolute; inset: auto 0 0; height: 70px; pointer-events: none;
+.hero::after { content: ''; position: absolute; inset: auto 0 0; height: 110px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--paper)); }
 .hero .wrap { position: relative; z-index: 1; }
 
@@ -348,7 +348,7 @@ footer a { transition: color .25s; }
 }
 
 /* light mode: the hero is the parchment counterpart of the night one, so it can melt into the paper below */
-:root:not([data-theme="dark"]) .hero { background: radial-gradient(60% 90% at 85% 40%, #faf4e8 0%, #e3d7bf 72%); color: var(--ink); }
+:root:not([data-theme="dark"]) .hero { background: radial-gradient(55% 85% at 85% 40%, #f2e4c4 0%, #d9c39a 55%, #c7ad7f 100%); color: var(--ink); }
 :root:not([data-theme="dark"]) .hero h1 { color: #2a2418; }
 :root:not([data-theme="dark"]) .hero .verse { color: var(--gold-deep); }
 :root:not([data-theme="dark"]) .hero .verse small { color: var(--muted); }
