@@ -126,10 +126,10 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
               <SvgIcon d="M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6" className="size-4" />
               <span>القراءات المتواترة وتوجيهها</span>
             </div>
-            <h2 className="mt-1 font-quran text-2xl leading-snug">
+            <h2 className="mt-1 font-quran text-2xl leading-[2]">
               {currentWord ? currentWord[2] : `سورة ${surahName}`}
             </h2>
-            <p className="mt-0.5 text-xs text-muted">
+            <p className="mt-1 text-xs text-muted">
               سورة {surahName} – آية {toArabicDigits(target.a)} · ص {toArabicDigits(target.page)}
             </p>
           </div>
@@ -143,7 +143,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
           <div className="flex flex-wrap gap-1.5 border-b border-line/60 bg-bg/35 px-5 py-2">
             {words.map((w, i) => (
               <button key={i} onClick={() => setWordIdx(i)} aria-pressed={i === wordIdx}
-                className={`rounded-full px-3 py-1 font-quran text-sm transition ${i === wordIdx ? 'bg-accent text-bg shadow-sm' : 'bg-ink/[0.05] text-muted hover:bg-accent-soft hover:text-accent'}`}>
+                className={`rounded-full px-3.5 pt-1.5 pb-2 font-quran text-base leading-[1.9] transition ${i === wordIdx ? 'bg-accent text-bg shadow-sm' : 'bg-ink/[0.05] text-muted hover:bg-accent-soft hover:text-accent'}`}>
                 {w[2]}
               </button>
             ))}
