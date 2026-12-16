@@ -57,7 +57,7 @@ a { color: inherit; }
 .hero { background: radial-gradient(60% 90% at 85% 40%, #1b2a44 0%, var(--night) 70%); color: #e6dfcf; overflow: hidden; }
 .hero .wrap { padding-block: 5.5rem 6rem; }
 .hero h1 { font-family: var(--quran); font-weight: 400; font-size: clamp(3.2rem, 7.5vw, 6rem); line-height: 1.35; margin: 0; color: #f3ead6; }
-.hero .verse { font-family: var(--quran); font-size: 1.35rem; color: var(--gold); margin: 1.2rem 0 1.4rem; }
+.hero .verse { font-family: var(--quran); font-size: 1.35rem; color: var(--gold); margin: 1.6rem 0 1.4rem; line-height: 2; }
 .hero .verse small { font-family: var(--ui); font-size: .8rem; color: #8b9099; margin-inline-start: .4rem; }
 .hero p.lead { font-size: 1.12rem; max-width: 34em; color: #cfc7b6; margin: 0 0 2rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .8rem; }
