@@ -221,14 +221,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
               {(() => {
                 const hasZ = zanjala.own.length + zanjala.other.length > 0
                 const hasN = nuwayri.own.length + nuwayri.other.length > 0
-                if (!hasZ && !hasN) {
-                  return (
-                    <div className="rounded-2xl border border-line/70 bg-bg/35 px-4 py-3 text-xs leading-relaxed text-muted">
-                      لم يرد لهذا الموضع توجيه مفرَد في <b className="text-ink/85">حجة القراءات</b> ولا في فرش <b className="text-ink/85">شرح طيبة النشر</b>
-                      {usulLinks.length > 0 ? ' — ويمكن مراجعة القاعدة الأصولية المرتبطة أعلاه.' : '.'}
-                    </div>
-                  )
-                }
+                if (!hasZ && !hasN) return null
                 const activeTab = (sourceTab === 'zanjala' && hasZ) || !hasN ? 'zanjala' : 'nuwayri'
                 const active = activeTab === 'zanjala' ? zanjala : nuwayri
                 const activeBookLabel = activeTab === 'zanjala'
