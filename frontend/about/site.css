@@ -11,7 +11,7 @@
   --ink: #2a2418;
   --muted: #6b6253;
   --gold: #c8a565;
-  --gold-deep: #8a6a2e;
+  --gold-deep: #765822;
   --line: #d3c8b1;
   --quran: 'Amiri Quran', serif;
   --ui: 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -145,3 +145,10 @@ body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 /* browser surfaces in the palette */
 ::selection { background: color-mix(in srgb, var(--gold) 45%, transparent); color: inherit; }
 html { scrollbar-color: var(--gold-deep) var(--paper-2); }
+
+/* ui-ux-pro-max pass: 44px targets */
+.bar nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.bar .btn { min-height: 44px; }
+.brand { min-height: 44px; }
+.more { display: inline-flex; align-items: center; min-height: 44px; }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }
