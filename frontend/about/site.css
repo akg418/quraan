@@ -244,14 +244,14 @@ footer a { transition: color .25s; }
 
 /* ---- dark mode: the paper sections go to night; the hero and bars already are ---- */
 :root[data-theme="dark"] {
-  --paper: #0c1422;
-  --paper-2: #131d2e;
+  --paper: #131d2f;
+  --paper-2: #1a263b;
   --ink: #ece4d2;
   --muted: #a29a8a;
   --body: #c9c1b0;
   --gold-deep: #d4b273;
-  --line: #233047;
-  --card: #152034;
+  --line: #2a3850;
+  --card: #1b2840;
   --sheen: rgba(212, 178, 115, .16);
   --sheen-size: 38% 70%;
   --edge: inset -1px -1px 0 rgba(212, 178, 115, .32);
@@ -318,7 +318,7 @@ footer a { transition: color .25s; }
 
 /* hero melts into the section below it instead of ending on a hard edge */
 .hero { position: relative; }
-:root[data-theme="dark"] .hero::after { content: ''; position: absolute; inset: auto 0 0; height: 160px; pointer-events: none;
+:root[data-theme="dark"] .hero::after { content: ''; position: absolute; inset: auto 0 0; height: 70px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--paper)); }
 .hero .wrap { position: relative; z-index: 1; }
 
