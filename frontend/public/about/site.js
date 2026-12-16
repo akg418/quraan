@@ -1,0 +1,31 @@
+// The site pages' only script: the scroll reveals and the qira'at sample on the home page.
+(function () {
+  var root = document.documentElement
+  root.classList.add('js')
+
+  // Headings are "written" in and paragraphs rise once each scrolls into view.
+  var items = document.querySelectorAll('.write, .rise, .fihris li')
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) }
+      })
+    }, { rootMargin: '0px 0px -12% 0px' })
+    items.forEach(function (el) { io.observe(el) })
+  } else {
+    items.forEach(function (el) { el.classList.add('in') })
+  }
+
+  // Qira'at sample: pressing a reading rewrites the word in it.
+  var word = document.querySelector('.sample .w')
+  document.querySelectorAll('.sample .face').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.getAttribute('aria-pressed') === 'true') return
+      document.querySelectorAll('.sample .face').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)) })
+      word.classList.remove('swap')
+      void word.offsetWidth // restart the animation
+      word.textContent = btn.dataset.w
+      word.classList.add('swap')
+    })
+  })
+})()
