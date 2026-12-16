@@ -356,5 +356,6 @@ footer a { transition: color .25s; }
 :root:not([data-theme="dark"]) .hero .btn-line { color: var(--gold-deep); border-color: color-mix(in srgb, var(--gold-deep) 55%, transparent); }
 :root:not([data-theme="dark"]) .hero .btn-line:hover { color: #fff; }
 :root:not([data-theme="dark"]) .hero .btn-line::before { background: var(--gold-deep); }
-:root:not([data-theme="dark"]) .hero .btn-gold::before { background: var(--ink); }
+:root:not([data-theme="dark"]) .hero .btn-gold { background: #2a2418; color: #f3ead6; }
+:root:not([data-theme="dark"]) .hero .btn-gold::before { background: var(--gold-deep); }
 :root:not([data-theme="dark"]) .hero .btn-gold:hover { color: #f3ead6; }
