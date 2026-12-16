@@ -1,16 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { normalizeArabic, toArabicDigits } from '../api'
 import type { Occ } from '../find'
 import { clearFind, runFind, selectFind, useFind } from '../find'
 
 // Find-in-mushaf bar: jumps to the nearest match after the reader, shows how many are before/after,
 // steps through them, and lists them all to jump anywhere.
-export default function FindBar({ surahs, here, top, onGo, onClose }: {
+export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
   surahs: Surah[]
   here: number // current page, to start from the nearest match after it
   top: number
   onGo: (o: Occ) => void
+  onSurah: (s: Surah) => void // a surah whose name matches the query: opens at its first page
   onClose: () => void
 }) {
   const f = useFind()
@@ -30,6 +31,13 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
     if (list) requestAnimationFrame(() => listRef.current?.querySelector('[data-cur]')?.scrollIntoView({ block: 'center' }))
   }, [list, f.idx])
 
+  // the same box finds surahs by name or number: they sit above the verse matches
+  const surahHits = useMemo(() => {
+    const raw = q.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    if (/^\d+$/.test(raw)) return surahs.filter(x => x.id === +raw)
+    const name = normalizeArabic(raw).replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
+    return name.length < 2 ? [] : surahs.filter(x => normalizeArabic(x.name).includes(name)).slice(0, 6)
+  }, [q, surahs])
   const step = (d: number) => { const o = selectFind(f.idx + d); if (o) onGo(o) }
   const close = () => { clearFind(); onClose() }
   const n = f.occ.length
@@ -65,6 +73,20 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
           </button>
         </div>
 
+        {surahHits.length > 0 && (
+          <div className="mt-1.5 border-t border-line pt-1.5">
+            <div className="px-2 pb-1 text-[11px] text-muted">السور</div>
+            {surahHits.map(x => (
+              <button key={x.id} onClick={() => { close(); onSurah(x) }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1 text-right transition hover:bg-accent-soft">
+                <span className="w-8 shrink-0 text-center text-[11px] tabular-nums text-accent">{toArabicDigits(x.id)}</span>
+                <span className="min-w-0 flex-1 font-quran text-lg leading-[2]">سورة {x.name}</span>
+                <span className="shrink-0 text-[11px] text-muted">{x.revelation === 'makkah' ? 'مكية' : 'مدنية'} · ص {toArabicDigits(x.startPage)}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {n > 0 && (
           <div className="mt-1.5 flex items-center justify-between border-t border-line px-2 pt-1.5 text-[11px] text-muted">
             <span>قبلها <b className="tabular-nums text-ink">{toArabicDigits(before)}</b> · بعدها <b className="tabular-nums text-ink">{toArabicDigits(after)}</b></span>
@@ -74,13 +96,14 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
 
         {list && n > 0 && (
           <div ref={listRef} className="mt-1.5 max-h-[55vh] overflow-y-auto overscroll-contain border-t border-line pt-1">
+            <div className="px-2 pb-1 pt-0.5 text-[11px] text-muted">الآيات ({toArabicDigits(n)})</div>
             {f.occ.map((o, i) => (
               <button key={i} data-cur={i === f.idx || undefined} onClick={() => { selectFind(i); onGo(o); setList(false) }}
                 className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-right transition hover:bg-accent-soft ${i === f.idx ? 'bg-accent-soft' : ''}`}>
                 <span className={`mt-1 w-8 shrink-0 text-center text-[10px] tabular-nums ${i === f.idx ? 'text-accent' : 'text-muted'}`}>{toArabicDigits(i + 1)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] text-muted">سورة {surahs[o.s - 1]?.name} – آية {toArabicDigits(o.a)} · ص {toArabicDigits(o.p)}</span>
-                  <span className="block truncate font-quran text-base leading-relaxed text-ink/90">{o.c}</span>
+                  <span className="block truncate font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
                 </span>
               </button>
             ))}

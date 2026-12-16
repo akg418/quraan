@@ -656,7 +656,8 @@ export default function App() {
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEADER + 6} onClose={() => setFindOpen(false)}
           here={mode === 'scroll' && posRef.current ? posRef.current.page : displayPage}
-          onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })} />
+          onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
+          onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
       {hifz.test && feat.hifzTest && ready && (
         <HifzBar bottom={12} surahs={surahs}
