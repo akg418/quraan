@@ -1,4 +1,4 @@
-// The site pages' only script: the scroll reveals and the qira'at sample on the home page.
+// The site pages' only script: scroll reveals, the theme toggle and the qira'at sample on the home page.
 (function () {
   var root = document.documentElement
   root.classList.add('js')
@@ -14,6 +14,24 @@
     items.forEach(function (el) { io.observe(el) })
   } else {
     items.forEach(function (el) { el.classList.add('in') })
+  }
+
+  // Theme toggle. It writes the reader's own setting, so the mushaf opens in the same mode.
+  var toggle = document.querySelector('.theme')
+  if (toggle) {
+    var sync = function () { toggle.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')) }
+    sync()
+    toggle.addEventListener('click', function () {
+      var dark = root.dataset.theme !== 'dark'
+      root.dataset.theme = dark ? 'dark' : 'light'
+      sync()
+      try {
+        var st = JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}
+        st.theme = dark ? 'dark' : 'light'
+        st.autoTheme = false
+        localStorage.setItem('reader.settings', JSON.stringify(st))
+      } catch (e) { /* storage blocked: the switch still works for this page */ }
+    })
   }
 
   // Qira'at sample: pressing a reading rewrites the word in it.
