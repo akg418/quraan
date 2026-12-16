@@ -6,7 +6,12 @@
     <meta name="theme-color" content="#0b0d10" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/icon.svg" />
+    <!-- iPhone/iPad: "Add to Home Screen" from Safari opens the site full screen like an app (no APK on iOS) -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="بالحق أنزلناه" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <!-- the mushaf and UI fonts start downloading with the page, so the text shows in its real font at once -->
     <link rel="preload" href="/fonts/AmiriQuran-400-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/IBMPlexSansArabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin />
