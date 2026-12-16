@@ -1,5 +1,5 @@
 /* The «بالحق أنزلناه» site pages (/about/…): plain HTML and this one sheet, so they load at once and can be
-   indexed. Same fonts and palette as the reader: a night-navy hero where the mushaf page is the light, then
+   indexed. Same fonts and palette as the reader: a night-navy hero, then
    paper-coloured reading sections. */
 @import url('/fonts/fonts.css');
 
@@ -46,24 +46,14 @@ a { color: inherit; }
 .btn-line:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
 .bar .btn { min-height: 40px; padding: .35rem 1rem; font-size: .93rem; }
 
-/* ---- hero: the page is the light in a dark room ---- */
-.hero { background: radial-gradient(60% 70% at 22% 55%, #1b2a44 0%, var(--night) 70%); color: #e6dfcf; overflow: hidden; }
-.hero .wrap { display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: 3rem; padding-block: 4.5rem 5rem; }
+/* ---- hero ---- */
+.hero { background: radial-gradient(60% 90% at 85% 40%, #1b2a44 0%, var(--night) 70%); color: #e6dfcf; overflow: hidden; }
+.hero .wrap { padding-block: 5.5rem 6rem; }
 .hero h1 { font-family: var(--quran); font-weight: 400; font-size: clamp(3.2rem, 7.5vw, 6rem); line-height: 1.35; margin: 0; color: #f3ead6; }
 .hero .verse { font-family: var(--quran); font-size: 1.35rem; color: var(--gold); margin: 1.2rem 0 1.4rem; }
 .hero .verse small { font-family: var(--ui); font-size: .8rem; color: #8b9099; margin-inline-start: .4rem; }
 .hero p.lead { font-size: 1.12rem; max-width: 34em; color: #cfc7b6; margin: 0 0 2rem; }
 .actions { display: flex; flex-wrap: wrap; gap: .8rem; }
-.page { position: relative; justify-self: center; width: min(420px, 100%); }
-.page img { border-radius: 18px; border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
-  box-shadow: 0 0 0 10px color-mix(in srgb, var(--gold) 6%, transparent), 0 40px 90px -30px #c8a56566, 0 30px 60px -20px #000; }
-.page figcaption { margin-top: 1rem; text-align: center; font-size: .85rem; color: #8b9099; }
-
-/* the one orchestrated moment: the page brightens in on load */
-@media (prefers-reduced-motion: no-preference) {
-  .page img { animation: light-up 1.4s ease-out both; }
-  @keyframes light-up { from { opacity: 0; filter: brightness(.4); transform: translateY(12px); } to { opacity: 1; filter: none; transform: none; } }
-}
 
 /* ---- reading sections ---- */
 section.read { padding-block: 4.5rem; }
@@ -120,8 +110,8 @@ footer a { text-decoration: none; color: #b9b2a3; }
 footer a:hover { color: var(--gold); }
 
 @media (max-width: 900px) {
-  .hero .wrap, .qiraa { grid-template-columns: 1fr; }
-  .hero .wrap { padding-block: 3rem 3.5rem; gap: 2.5rem; }
+  .qiraa { grid-template-columns: 1fr; }
+  .hero .wrap { padding-block: 3.5rem 4rem; }
   .groups { grid-template-columns: 1fr 1fr; }
   .platforms, .feature-list { grid-template-columns: 1fr; }
 }
