@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import SearchGuide, { type GuideAction } from './SearchGuide'
 import Select from './Select'
-import type { CountResult, Division, SearchResult, Seg, Stats, Surah, Variant } from '../api'
+import type { CountResult, Division, SearchResult, Stats, Surah, Variant } from '../api'
 import { countText, fetchStats, formatTook, searchText, suggest, toArabicDigits } from '../api'
 import SurahChart from './SurahChart'
 import Credit from './Credit'
