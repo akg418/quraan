@@ -8,7 +8,12 @@
   if ('IntersectionObserver' in window) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) }
+        if (!e.isIntersecting) return
+        var el = e.target
+        el.classList.add('in'); io.unobserve(el)
+        // after its staggered entrance, hand the element back to its normal (undelayed) transitions
+        var d = parseFloat(getComputedStyle(el).getPropertyValue('--d')) || 0
+        setTimeout(function () { el.classList.add('settled') }, 1100 + d * 120 + 100)
       })
     }, { rootMargin: '0px 0px -12% 0px' })
     items.forEach(function (el) { io.observe(el) })

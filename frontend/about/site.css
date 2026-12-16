@@ -345,3 +345,9 @@ footer a { transition: color .25s; }
   }
   .js .write.in, .js .rise.in, .js .fihris li.in { clip-path: none; opacity: 1; transform: none; filter: none; }
 }
+
+/* once a card has finished its entrance (site.js marks it .settled) it goes back to its own hover lift */
+@media (prefers-reduced-motion: no-preference) {
+  .js .rise.in.settled { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .45s; transition-delay: 0s; }
+  .js .rise.in.settled.device:hover, .js .rise.in.settled.platform:hover { transform: translateY(-3px); }
+}
