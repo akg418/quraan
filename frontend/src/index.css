@@ -414,3 +414,5 @@ div.icon-raised:hover { transform: none; }
 .scroll-thin::-webkit-scrollbar { width: 6px; }
 .scroll-thin::-webkit-scrollbar-track { background: transparent; margin-block: 1.25rem; }
 .scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; }
+.q-line.loose { justify-content: center; gap: 0.32em; }
+.mushaf-print .q-line.loose { gap: 0.2em; }

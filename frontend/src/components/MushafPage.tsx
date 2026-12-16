@@ -115,7 +115,7 @@ const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN}
 
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
-const fitted = new Map<string, number>()
+const fitted = new Map<string, { size: number; loose: number[] }>()
 
 function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
@@ -139,7 +139,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
     const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}`
     const hit = fitted.get(key)
-    if (hit) { box.style.fontSize = `${hit}cqw`; return }
+    // a line whose words fill well under its width (the short last line of a surah or verse) is centred with
+    // normal word gaps, instead of being stretched to the edges with wide holes between the words
+    const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
+    if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     const fit = () => {
       if (cancelled) return
       box.style.fontSize = `${base}cqw`
@@ -168,7 +171,16 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         }
       }
       box.style.fontSize = `${size}cqw`
-      if (document.fonts?.status !== 'loading') fitted.set(key, size) // only once the real font measured it
+      const loose: number[] = []
+      box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => {
+        el.classList.remove('loose')
+        if (el.classList.contains('centered') || el.children.length < 2) return
+        let w = 0
+        for (const c of el.children) w += (c as HTMLElement).getBoundingClientRect().width
+        if (w / el.clientWidth < 0.72) loose.push(i)
+      })
+      loosen(loose)
+      if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose }) // only once the real font measured it
     }
     fit()
     if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
