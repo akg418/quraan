@@ -130,3 +130,18 @@ p { text-wrap: pretty; }
 a, button { touch-action: manipulation; -webkit-tap-highlight-color: color-mix(in srgb, var(--gold) 25%, transparent); }
 body { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 .platform { scroll-margin-top: 1.5rem; }
+
+/* home: devices as one list, not a row of equal cards */
+.devices { display: grid; border-block: 1px solid var(--line); }
+.device { display: flex; align-items: center; gap: 1.2rem; padding: 1.2rem .4rem; text-decoration: none; transition: background-color .2s; }
+.device + .device { border-top: 1px solid var(--line); }
+.device:hover { background: var(--paper-2); }
+.device svg { width: 28px; height: 28px; flex: none; color: var(--gold-deep); }
+.device span { flex: 1; min-width: 0; color: #463d2c; }
+.device b { display: block; color: var(--ink); font-size: 1.1rem; }
+.device em { font-style: normal; font-weight: 600; color: var(--gold-deep); white-space: nowrap; }
+.device:hover em { text-decoration: underline; text-underline-offset: 6px; }
+
+/* browser surfaces in the palette */
+::selection { background: color-mix(in srgb, var(--gold) 45%, transparent); color: inherit; }
+html { scrollbar-color: var(--gold-deep) var(--paper-2); }
