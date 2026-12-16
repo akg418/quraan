@@ -856,8 +856,11 @@ function usulOfWord(wordText, faces) {
     if (/البدل|المتصل|المنفصل|مد اللين|الإشباع|بالإشباع|حركتين|\d+\s*(?:أو\s*\d+\s*)?حركات/.test(t)) out.add('madd')
     const hamzatayn = /الهمزتين|الهمزة الثانية|الهمزة الأولى|إدخال ألف|ادخال ألف|دون إدخال|دون ادخال|إسقاط/.test(t)
     if (hamzatayn) out.add(multi ? 'hamzatayn-2' : 'hamzatayn-1')
-    else if (/إبدال الهمز|ابدال الهمز|بإبدال الهمزة|ترك الهمز|حذف الهمز|تسهيل الهمز/.test(t)) out.add('hamz-mufrad')
-    if (/نقل حركة|بالنقل/.test(t)) out.add('naql')
+    // «بفتح الراء وحذف الهمزة» (قرآن، فسل): the hamza's vowel moves to the letter before it, which is النقل
+    // (Al-Nuwayri treats القرآن and سل/فسل in باب نقل الحركة), not a change of the hamza itself
+    const naql = /نقل حركة|بالنقل|(?:بفتح|فتح|بضم|ضم|بكسر|كسر) (?:ال)?\S+ (?:و|مع )حذف الهمز/.test(t)
+    if (!hamzatayn && !naql && /إبدال الهمز|ابدال الهمز|بإبدال الهمزة|ترك الهمز|حذف الهمز|تسهيل الهمز/.test(t)) out.add('hamz-mufrad')
+    if (naql) out.add('naql')
     if (/(?<!دون |بدون |بلا |وعدم |عدم )(?:بالسكت|بسكت|السكت على|سكتة)/.test(t)) out.add('sakt')
     if (/(?:الوقف|وقفا|وقفاً|يقف)[^،.]{0,25}(?:الهمز|همز)/.test(t)) out.add('waqf-hamza')
     if (/(?:الوقف|وقفا|وقفاً|يقف)[^،.]{0,15}(?:بالهاء|بالتاء)/.test(t)) out.add('waqf-marsum')
@@ -908,7 +911,13 @@ function mentionedWords(html, words) {
   // the words right after «قرأ» (who read it how), and the words right before a verse reference like «[٤]».
   const plain = html.replace(/<[^>]+>/g, ' ').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '').replace(/\s+/g, ' ')
   const spots = []
-  for (const m of plain.matchAll(/قر[أاءإ]/g)) spots.push(plain.slice(m.index, m.index + 120))
+  // …up to where the author starts quoting another verse as evidence («وفي التنزيل يصدر الناس»)
+  const cite = /وفي التنزيل|قال الله|قوله تعالى|كقوله|ومنه قوله|ومثله/
+  for (const m of plain.matchAll(/قر[أاءإ]/g)) {
+    const spot = plain.slice(m.index, m.index + 120)
+    const c = spot.slice(3).search(cite)
+    spots.push(c >= 0 ? spot.slice(0, c + 3) : spot)
+  }
   for (const m of plain.matchAll(/\[[^\]]{0,20}[0-9٠-٩]+\]/g)) spots.push(plain.slice(Math.max(0, m.index - 45), m.index))
   const zone = skel(spots.join(' '))
   const hit = []
