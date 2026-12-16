@@ -299,6 +299,9 @@ let relocatedNeighbor = 0
 const reviewDropped = []
 const reviewRelocated = []
 
+// the start of the next verse in a reading that spans two verses (الرحيم مالك → مالك): its Usul link belongs to the
+// first verse's word, since the rule is about where the two words meet (الإدغام الكبير of الرحيم into مالك)
+const continuations = new WeakSet()
 for (const item of qRaw.data) {
   for (const qw of item.qiraat || []) {
     let targetS = item.surah
@@ -364,7 +367,9 @@ for (const item of qRaw.data) {
         const kNext = `${targetS}:${targetA + 1}`
         if (!vMap[kNext]) vMap[kNext] = { w: [] }
         if (!vMap[kNext].w.some(e => e[0] === 1 && e[2] === wText)) {
-          vMap[kNext].w.push([1, nextSpan, wText, faces])
+          const cont = [1, nextSpan, wText, faces]
+          continuations.add(cont)
+          vMap[kNext].w.push(cont)
         }
       }
     }
@@ -889,7 +894,7 @@ for (const entry of Object.values(vMap)) {
   if (!entry.w?.length) continue
   const uSet = new Set()
   for (const w of entry.w) {
-    const u = usulOfWord(w[2], w[3])
+    const u = continuations.has(w) ? [] : usulOfWord(w[2], w[3])
     if (u.length) { w[4] = u; wordsWithUsul++; u.forEach(x => uSet.add(x)) }
   }
   if (uSet.size) entry.u = [...uSet]
