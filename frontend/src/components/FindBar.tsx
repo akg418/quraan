@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { normalizeArabic, toArabicDigits } from '../api'
 import type { Occ } from '../find'
+import SurahRow from './SurahRow'
 import { clearFind, runFind, selectFind, useFind } from '../find'
 
 // Find-in-mushaf bar: jumps to the nearest match after the reader, shows how many are before/after,
@@ -78,14 +79,7 @@ export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
         {surahHits.length > 0 && (
           <div className="mt-1.5 border-t border-line pt-1.5">
             <div className="px-2 pb-1 text-[11px] text-muted">السور</div>
-            {surahHits.map(x => (
-              <button key={x.id} onClick={() => { close(); onSurah(x) }}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-right transition hover:bg-accent-soft">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full border border-accent/40 text-sm font-medium tabular-nums text-accent">{toArabicDigits(x.id)}</span>
-                <span className="min-w-0 flex-1 font-quran text-lg leading-[1.7]">سورة {x.name}</span>
-                <span className="shrink-0 text-[11px] text-muted">{x.revelation === 'makkah' ? 'مكية' : 'مدنية'} · ص {toArabicDigits(x.startPage)}</span>
-              </button>
-            ))}
+            {surahHits.map(x => <SurahRow key={x.id} s={x} onOpen={() => { close(); onSurah(x) }} />)}
           </div>
         )}
 
