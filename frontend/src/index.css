@@ -423,3 +423,7 @@ div.icon-raised:hover { transform: none; }
 .surah-row + .surah-row::before { content: ''; position: absolute; top: 0; inset-inline: 1.25rem; height: 1px; pointer-events: none;
   background: linear-gradient(to right, transparent, var(--line) 20%, var(--line) 80%, transparent); transition: opacity .15s; }
 @media (hover: hover) { .surah-row:hover::before, .surah-row:hover + .surah-row::before { opacity: 0; } }
+
+/* the thin frame round each card in the surah, juz and hizb lists: a touch of the text colour, so neighbouring
+   cards stay apart in every theme (the plain line colour is nearly the page colour) */
+@utility border-frame { border-color: color-mix(in srgb, var(--ink) 18%, transparent); }

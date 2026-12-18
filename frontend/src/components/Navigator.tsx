@@ -504,7 +504,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             <div className="grid grid-cols-2 gap-2">
               {shownSurahs.map(s => (
                 <button key={s.id} data-current={s.id === current.surah || undefined} onClick={() => onSurah(s.id)}
-                  className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${s.id === current.surah ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                  className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${s.id === current.surah ? 'border-accent bg-accent-soft text-accent' : 'border-frame'}`}>
                   <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(s.id)}</span> · {s.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
                   <span className="block truncate text-lg leading-normal">سورة {s.name}</span>
                   <span className="block text-[10px] text-muted">آياتها {toArabicDigits(s.versesCount)} · ص {toArabicDigits(s.startPage)}</span>
@@ -528,7 +528,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 <div className="grid grid-cols-3 gap-2">
                   {juz.map(d => (
                     <button key={d.number} data-current={d.number === current.juz || undefined} onClick={() => onJuz(d.number)}
-                      className={`rounded-xl border px-2 py-3 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.juz ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                      className={`rounded-xl border px-2 py-3 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.juz ? 'border-accent bg-accent-soft text-accent' : 'border-frame'}`}>
                       <span className="block text-[11px] text-muted">الجزء</span>
                       <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
                       <span className="block text-[10px] text-muted">ص {toArabicDigits(d.startPage)}</span>
@@ -539,7 +539,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 <div className="grid grid-cols-3 gap-2">
                   {hizb.map(d => (
                     <button key={d.number} data-current={d.number === current.hizb || undefined} onClick={() => onHizb?.(d.number)}
-                      className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.hizb ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                      className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${d.number === current.hizb ? 'border-accent bg-accent-soft text-accent' : 'border-frame'}`}>
                       <span className="block text-[11px] text-muted">الحزب</span>
                       <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
                       <span className="block text-[10px] text-muted">ج {toArabicDigits(Math.ceil(d.number / 2))} · ص {toArabicDigits(d.startPage)}</span>

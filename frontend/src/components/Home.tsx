@@ -32,6 +32,11 @@ const Num = ({ children, className = '' }: { children: React.ReactNode; classNam
 )
 const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg-2/70 p-3.5 text-right transition hover:-translate-y-0.5 hover:border-accent/60 hover:bg-accent-soft'
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+// surah, juz and hizb cards in the sidebar's design: small and centred, the label and where it starts above and below,
+// a thin frame between neighbours; two surahs or three juz/hizb a row on a phone, more on wider screens
+const tile = 'rounded-xl border border-frame bg-bg-2/50 px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft'
+const surahGrid = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6'
+const divGrid = 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
 export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
@@ -56,32 +61,19 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
 
   const DivCard = ({ d, kind }: { d: Division; kind: 'juz' | 'hizb' }) => (
-    <button onClick={() => onOpen(kind, d.number)} className={card}>
-      <Num>{toArabicDigits(d.number)}</Num>
-      <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="text-xl leading-normal">{kind === 'juz' ? 'الجزء' : 'الحزب'} {toArabicDigits(d.number)}</span>
-          {kind === 'hizb' && <span className="text-[11px] text-muted">الجزء {toArabicDigits(Math.ceil(d.number / 2))}</span>}
-        </span>
-        <span className="mt-1 flex justify-between text-xs text-muted">
-          <span>من سورة {name(d.first.s)} {toArabicDigits(d.first.a)}</span>
-          <span>ص {toArabicDigits(d.startPage)}–{toArabicDigits(d.endPage)}</span>
-        </span>
-      </span>
+    <button onClick={() => onOpen(kind, d.number)} className={tile}>
+      <span className="block text-[11px] text-muted">{kind === 'juz' ? 'الجزء' : 'الحزب'}</span>
+      <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
+      <span className="block text-[10px] text-muted">{kind === 'hizb' && <>ج {toArabicDigits(Math.ceil(d.number / 2))} · </>}ص {toArabicDigits(d.startPage)}</span>
+      <span className="block truncate text-[10px] text-muted">من سورة {name(d.first.s)}</span>
     </button>
   )
 
-  // surahs as cards, the same shape as the juz and hizb cards
   const SurahCard = ({ s: x }: { s: Surah }) => (
-    <button onClick={() => onOpen('surah', x.id)} className={card}>
-      <Num>{toArabicDigits(x.id)}</Num>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-xl leading-normal">سورة {x.name}</span>
-        <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
-          <span>{x.revelation === 'makkah' ? 'مكية' : 'مدنية'} - آياتها {toArabicDigits(x.versesCount)}</span>
-          <span>صفحة {toArabicDigits(x.startPage)}</span>
-        </span>
-      </span>
+    <button onClick={() => onOpen('surah', x.id)} className={tile}>
+      <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(x.id)}</span> · {x.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
+      <span className="block truncate text-lg leading-normal">سورة {x.name}</span>
+      <span className="block text-[10px] text-muted">آياتها {toArabicDigits(x.versesCount)} · ص {toArabicDigits(x.startPage)}</span>
     </button>
   )
 
@@ -157,9 +149,9 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
-              {results.s.length > 0 && <Section title="السور"><div className={grid}>{results.s.map(x => <SurahCard key={x.id} s={x} />)}</div></Section>}
-              {results.j.length > 0 && <Section title="الأجزاء"><div className={grid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
-              {results.h.length > 0 && <Section title="الأحزاب"><div className={grid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
+              {results.s.length > 0 && <Section title="السور"><div className={surahGrid}>{results.s.map(x => <SurahCard key={x.id} s={x} />)}</div></Section>}
+              {results.j.length > 0 && <Section title="الأجزاء"><div className={divGrid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
+              {results.h.length > 0 && <Section title="الأحزاب"><div className={divGrid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
               {results.page && (() => {
                 const s = surahAtPage(surahs, results.page!)
                 return s && (
@@ -202,9 +194,9 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 ))}
               </div>
             </div>
-            {tab === 'surah' && <div className={grid}>{surahs.map(x => <SurahCard key={x.id} s={x} />)}</div>}
-            {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
-            {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
+            {tab === 'surah' && <div className={surahGrid}>{surahs.map(x => <SurahCard key={x.id} s={x} />)}</div>}
+            {tab === 'juz' && <div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
+            {tab === 'hizb' && <div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
             {tab === 'marks' && showMarks && (
               <div className="grid items-start gap-5 lg:grid-cols-2">
                 <section aria-label="علامات الصفحات" className="rounded-3xl bg-bg-2/60 p-3 sm:p-4">
