@@ -26,15 +26,10 @@ type Props = {
 
 type Tab = 'surah' | 'juz' | 'hizb' | 'marks'
 
-const Star = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
-  <span className={`relative grid shrink-0 place-items-center font-semibold text-accent ${className}`}>
-    <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.3" opacity=".75">
-      <rect x="9" y="9" width="22" height="22" rx="2" /><rect x="9" y="9" width="22" height="22" rx="2" transform="rotate(45 20 20)" />
-    </svg>
-    <span className="relative">{children}</span>
-  </span>
+// the number at the start of a card: a plain figure, like the sidebar's juz and hizb cards
+const Num = ({ children, className = '' }: { children: React.ReactNode; className?: string }) => (
+  <span className={`grid min-w-9 shrink-0 place-items-center text-xl tabular-nums text-accent ${className}`}>{children}</span>
 )
-
 const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg-2/70 p-3.5 text-right transition hover:-translate-y-0.5 hover:border-accent/60 hover:bg-accent-soft'
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
@@ -62,7 +57,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
 
   const DivCard = ({ d, kind }: { d: Division; kind: 'juz' | 'hizb' }) => (
     <button onClick={() => onOpen(kind, d.number)} className={card}>
-      <Star className="size-11 text-sm">{toArabicDigits(d.number)}</Star>
+      <Num>{toArabicDigits(d.number)}</Num>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <span className="text-xl leading-normal">{kind === 'juz' ? 'الجزء' : 'الحزب'} {toArabicDigits(d.number)}</span>
@@ -79,7 +74,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   // surahs as cards, the same shape as the juz and hizb cards
   const SurahCard = ({ s: x }: { s: Surah }) => (
     <button onClick={() => onOpen('surah', x.id)} className={card}>
-      <Star className="size-11 text-sm">{toArabicDigits(x.id)}</Star>
+      <Num>{toArabicDigits(x.id)}</Num>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xl leading-normal">سورة {x.name}</span>
         <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
@@ -171,7 +166,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                   <Section title="الصفحات">
                     <div className={grid}>
                       <button onClick={() => onOpen('surah', s.id, results.page!)} className={card}>
-                        <Star className="size-11 text-sm">ص</Star>
+                        <Num>ص</Num>
                         <span><span className="block font-medium">صفحة {toArabicDigits(results.page!)}</span>
                           <span className="block text-xs text-muted">سورة <span className="font-quran text-sm">{s.name}</span></span></span>
                       </button>
@@ -221,7 +216,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                         return s && (
                           <div key={b.page} className={card}>
                             <button onClick={() => onOpenMark(b)} className="flex flex-1 items-center gap-3 text-right">
-                              <Star className="size-11 text-xs">{toArabicDigits(b.page)}</Star>
+                              <Num className="text-base">{toArabicDigits(b.page)}</Num>
                               <span><span className="block font-quran text-xl leading-[1.9]">سورة {s.name}</span><span className="block text-xs text-muted">صفحة {toArabicDigits(b.page)}</span></span>
                             </button>
                             <button onClick={() => onRemoveBookmark(b.page)} className="grid size-8 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف">
