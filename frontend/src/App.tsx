@@ -156,14 +156,15 @@ export default function App() {
   const [usulPage, setUsulPage] = useState(isUsulHash)
   const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
-  // the verse a link or mark opened has its text tinted; removing a mark from it (or moving one away) ends that too,
-  // else the verse still looks marked
+  // the verse a link or mark opened has its text tinted; removing a mark it had when it was opened (or moving one away)
+  // ends that too, else the verse still looks marked. The count is taken when the verse is opened, so a colour added
+  // afterwards and taken off again leaves the tint alone
   const marks = useMarks()
   const hlMarks = hl ? marks.fawasil.filter(f => f.s === hl.s && f.a === hl.a).length + (marks.hl[vkey(hl.s, hl.a)] ? 1 : 0) : 0
-  const hlBefore = useRef({ hl, n: hlMarks })
+  const hlOpened = useRef({ hl, n: hlMarks })
   useEffect(() => {
-    if (hlBefore.current.hl === hl && hlMarks < hlBefore.current.n) setHl(null)
-    hlBefore.current = { hl, n: hlMarks }
+    if (hlOpened.current.hl !== hl) hlOpened.current = { hl, n: hlMarks }
+    else if (hlMarks < hlOpened.current.n) setHl(null)
   }, [hl, hlMarks])
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = resolveRoute(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
