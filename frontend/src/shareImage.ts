@@ -16,7 +16,8 @@ export const PLATFORMS: Platform[] = [
 type Bridge = { shareImage?: (base64: string, app: string) => boolean; saveImage?: (base64: string, name: string) => boolean }
 const bridge = () => (window as unknown as { QuraanScreen?: Bridge }).QuraanScreen
 const PHONE = /Android/i.test(navigator.userAgent) || IS_IOS
-export const PASTE_KEY = /Mac/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V'
+// kept left-to-right inside the Arabic text (else it shows as V⌘)
+export const PASTE_KEY = `\u2066${/Mac/.test(navigator.userAgent) ? '⌘V' : 'Ctrl+V'}\u2069`
 
 // the app before build 22 can neither share nor save a picture: only an update helps
 export const IN_OLD_APP = IN_APP && (APP_BUILD ?? 0) < 22
