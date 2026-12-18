@@ -14,6 +14,7 @@ import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
+import { PageMarkChoice } from './PageMark'
 import Logo from './Logo'
 
 export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
@@ -480,6 +481,10 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                 })}
               </div>
               <div className="divide-y divide-line/60">
+                <div className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm">
+                  <span>علامة الصفحة</span>
+                  <PageMarkChoice />
+                </div>
                 {visibleFeatures.map(f => (
                   <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
                     className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-right text-sm transition hover:text-accent">
@@ -571,7 +576,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
                           })}
                         </div>
                       ) : (
-                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اختر «حفظ علامة للصفحة» من القائمة.</p>
+                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط زر العلامة بجانب الفهرس.</p>
                       )}
                     </div>
                   )}

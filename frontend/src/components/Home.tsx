@@ -195,7 +195,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
             {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
             {tab === 'marks' && showMarks && (bookmarks.length === 0
-              ? <p className="py-16 text-center text-sm text-muted">لا توجد علامات بعد. أثناء القراءة اضغط أيقونة العلامة لحفظ الصفحة.</p>
+              ? <p className="py-16 text-center text-sm text-muted">لا توجد علامات بعد. أثناء القراءة اضغط زر العلامة بجانب الفهرس لحفظ الصفحة.</p>
               : <div className={grid}>{bookmarks.map(({ page: p, frac }) => {
                   const s = surahAtPage(surahs, p)
                   return s && (
