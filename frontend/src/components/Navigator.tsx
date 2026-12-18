@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
-import SurahRow from './SurahRow'
 import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { useMarks } from '../marks'
@@ -500,8 +499,18 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
             </div>
           )}
 
-          {tab === 'surah' && <div className="pt-1">
-            {shownSurahs.map(s => <SurahRow key={s.id} s={s} current={s.id === current.surah} onOpen={() => onSurah(s.id)} />)}
+          {/* surahs as cards, the same style as the juz and hizb cards below: number and where revealed, name, verses and page */}
+          {tab === 'surah' && <div className="p-4 pt-2">
+            <div className="grid grid-cols-2 gap-2">
+              {shownSurahs.map(s => (
+                <button key={s.id} data-current={s.id === current.surah || undefined} onClick={() => onSurah(s.id)}
+                  className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${s.id === current.surah ? 'border-accent bg-accent-soft text-accent' : 'border-line'}`}>
+                  <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(s.id)}</span> · {s.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
+                  <span className="block truncate text-lg leading-normal">سورة {s.name}</span>
+                  <span className="block text-[10px] text-muted">آياتها {toArabicDigits(s.versesCount)} · ص {toArabicDigits(s.startPage)}</span>
+                </button>
+              ))}
+            </div>
             {shownSurahs.length === 0 && <p className="p-6 text-center text-sm text-muted">لا توجد سورة بهذا الاسم</p>}
           </div>}
 
