@@ -94,6 +94,9 @@ public class MainActivity extends Activity {
         offline.setVisibility(View.GONE);
         root.addView(offline, new FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
+        // Android 11+: draw under the bars like 15 does, so the padding below keeps the site clear of them and the reader
+        // can hide them without the page changing size
+        if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         // the bars take the colour the site last asked for (its page colour), so a light page opens with light bars
         applyBars(getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#0B0D10")));
         // Android 15+ draws apps edge to edge: keep the site clear of the status bar, the navigation bar and
@@ -107,7 +110,18 @@ public class MainActivity extends Activity {
                 l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
                 r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
             }
-            v.setPadding(l, t, r, b);
+            if (immersive && android.os.Build.VERSION.SDK_INT >= 30) {
+                // reading on a phone: the page takes the whole screen, and the system bars come and go over it with the
+                // site's own bars (which leave room for them), so showing them never resizes the page. Only the side
+                // insets (landscape cutouts) and the keyboard still push it in.
+                android.graphics.Insets bars = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
+                android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                float d = getResources().getDisplayMetrics().density;
+                barTop = Math.round(Math.max(bars.top, cut.top) / d);
+                barBottom = Math.round(bars.bottom / d);
+                v.setPadding(Math.max(bars.left, cut.left), 0, Math.max(bars.right, cut.right), ime.bottom);
+            } else v.setPadding(l, t, r, b);
             return insets;
         });
 
@@ -399,6 +413,10 @@ public class MainActivity extends Activity {
     }
 
     private FrameLayout root;
+    // reading on a phone: the page fills the screen and the system bars hide and show with the site's bars
+    private volatile boolean immersive;
+    // the system bars' heights in CSS pixels while immersive, measured whether or not they are showing
+    private volatile int barTop, barBottom;
 
     // Status bar and navigation bar in one colour: edge to edge (Android 15+) they show the root view's background
     // through its padding; older versions colour them through the window. Their icons turn dark on a light colour.
@@ -429,6 +447,36 @@ public class MainActivity extends Activity {
             try { c = Color.parseColor(color); } catch (Exception e) { return; }
             getSharedPreferences("screen", MODE_PRIVATE).edit().putInt("bars", c).apply();
             runOnUiThread(() -> applyBars(c));
+        }
+
+        // the reader on a phone (on) asks for the whole screen; hidden says whether its bars, and so the system bars, are
+        // hidden. Returns "top,bottom": the system bars' heights in CSS pixels, the room the site's bars leave for them
+        // (0,0 when off or on Android before 11, where the bars stay as they were)
+        @JavascriptInterface
+        public String setImmersive(boolean on, boolean hidden) {
+            if (android.os.Build.VERSION.SDK_INT < 30) return "0,0";
+            final boolean changed = on != immersive;
+            immersive = on;
+            runOnUiThread(() -> {
+                WindowInsetsController w = getWindow().getInsetsController();
+                if (w == null) return;
+                w.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                if (on && hidden) w.hide(WindowInsets.Type.systemBars());
+                else w.show(WindowInsets.Type.systemBars());
+                if (changed) root.requestApplyInsets();
+            });
+            if (!on) return "0,0";
+            if (barTop == 0 && barBottom == 0) { // first call: measure now rather than wait for the next insets pass
+                WindowInsets i = root.getRootWindowInsets();
+                if (i != null) {
+                    float d = getResources().getDisplayMetrics().density;
+                    android.graphics.Insets bars = i.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
+                    android.graphics.Insets cut = i.getInsets(WindowInsets.Type.displayCutout());
+                    barTop = Math.round(Math.max(bars.top, cut.top) / d);
+                    barBottom = Math.round(bars.bottom / d);
+                }
+            }
+            return barTop + "," + barBottom;
         }
 
         @JavascriptInterface
