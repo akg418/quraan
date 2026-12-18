@@ -77,7 +77,7 @@ export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
         </div>
 
         {surahHits.length > 0 && (
-          <div className="mt-1.5 border-t border-line pt-1.5 [&>button:last-child]:border-b-0">
+          <div className="mt-1.5 border-t border-line pt-1.5">
             <div className="px-2 pb-1 text-[11px] text-muted">السور</div>
             {surahHits.map(x => <SurahRow key={x.id} s={x} onOpen={() => { close(); onSurah(x) }} />)}
           </div>

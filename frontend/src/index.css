@@ -416,3 +416,8 @@ div.icon-raised:hover { transform: none; }
 .scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; }
 .q-line.loose { justify-content: center; gap: 0.32em; }
 .mushaf-print .q-line.loose { gap: 0.2em; }
+
+/* surah index: rows parted by a hairline that fades out at both ends, gone around the row being pointed at */
+.surah-row + .surah-row::before { content: ''; position: absolute; top: 0; inset-inline: 1.25rem; height: 1px; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--line) 20%, var(--line) 80%, transparent); transition: opacity .15s; }
+@media (hover: hover) { .surah-row:hover::before, .surah-row:hover + .surah-row::before { opacity: 0; } }

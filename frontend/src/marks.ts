@@ -4,7 +4,9 @@ import { useSyncExternalStore } from 'react'
 //  - فواصل: named, coloured bookmarks, each sitting on one verse and moved along as you read (ورد، ختمة…)
 //  - تمييز: verses coloured like a highlighter; any colour on as many verses as you like
 
-export type Fasil = { id: string; name: string; color: string; s: number; a: number; page: number; at: number }
+type Spot = { s: number; a: number; page: number; at: number }
+// back: where it sat before its last moves, newest last, so a mistaken move can be undone
+export type Fasil = Spot & { id: string; name: string; color: string; back?: Spot[] }
 export type Highlight = { color: string; page: number; at: number }
 
 export const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#8e4ec6', '#d6409f']
@@ -32,7 +34,9 @@ export function addFasil(name: string, color: string, at: { s: number; a: number
   return f
 }
 export const moveFasil = (id: string, to: { s: number; a: number; page: number }) =>
-  save({ fawasil: st.fawasil.map(f => (f.id === id ? { ...f, ...to, at: Date.now() } : f)) })
+  save({ fawasil: st.fawasil.map(f => (f.id === id ? { ...f, ...to, at: Date.now(), back: [...(f.back ?? []), { s: f.s, a: f.a, page: f.page, at: f.at }].slice(-10) } : f)) })
+export const undoFasil = (id: string) =>
+  save({ fawasil: st.fawasil.map(f => (f.id === id && f.back?.length ? { ...f, ...f.back[f.back.length - 1], back: f.back.slice(0, -1) } : f)) })
 export const editFasil = (id: string, p: Partial<Pick<Fasil, 'name' | 'color'>>) =>
   save({ fawasil: st.fawasil.map(f => (f.id === id ? { ...f, ...p } : f)) })
 export const deleteFasil = (id: string) => save({ fawasil: st.fawasil.filter(f => f.id !== id) })

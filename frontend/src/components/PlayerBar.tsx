@@ -3,7 +3,7 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, showCurrent, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import Switch from './Switch'
@@ -131,7 +131,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           </button>
           <button className={btn} onClick={() => skip(1)} aria-label="الآية التالية" title="الآية التالية"><I d="M11 6l-6 6 6 6M19 6l-6 6 6 6" /></button>
           <div className="min-w-0 flex-1 px-2 leading-tight">
-            <div className="truncate text-sm">{p.cur ? <>سورة {ref(p.cur)}</> : <span className="text-muted">من {ref(p.from)} إلى {ref(p.to)}</span>}</div>
+            <div className="truncate text-sm">{p.cur ? <button onClick={showCurrent} title="اذهب إلى موضع التلاوة" className="max-w-full truncate transition hover:text-accent">سورة {ref(p.cur)}</button> : <span className="text-muted">من {ref(p.from)} إلى {ref(p.to)}</span>}</div>
             <div className="truncate text-[11px] text-muted">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}{p.repeat > 1 ? ` · كل آية ${toArabicDigits(p.repeat)} مرات` : ''}{p.loopAll ? ' · إعادة النطاق' : ''}</div>
           </div>
           <button className={`${btn} ${panel ? 'text-accent' : 'text-muted'}`} onClick={() => setPanel(o => !o)} aria-label="اختيار المدى والقارئ" title="اختيار المدى والقارئ">
