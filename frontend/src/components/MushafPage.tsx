@@ -12,6 +12,7 @@ import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
+import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
@@ -49,12 +50,13 @@ export function pageSurahId(page?: PageData) {
 
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
-type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
-function AyahMark({ n, dim, v, noted, glyph, font, hc, fasil, focus = '' }: MarkProps) {
+type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; qiraaMark?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
+function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus = '' }: MarkProps) {
   // a highlighted verse's marker is coloured with it
   const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>
     {noted && <span className="note-badge" aria-label="عليها ملاحظة" />}
+    {qiraaMark && <span className="qiraa-badge" aria-label="في هذه الآية قراءة" title="في هذه الآية قراءة — اضغط على رقم الآية" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
   const dark = baseOf(useSettings()) === 'dark'
@@ -113,7 +115,7 @@ const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN}
 
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
-const fitted = new Map<string, number>()
+const fitted = new Map<string, { size: number; loose: number[] }>()
 
 function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
@@ -137,7 +139,10 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
     const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}`
     const hit = fitted.get(key)
-    if (hit) { box.style.fontSize = `${hit}cqw`; return }
+    // a line whose words fill well under its width (the short last line of a surah or verse) is centred with
+    // normal word gaps, instead of being stretched to the edges with wide holes between the words
+    const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
+    if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     const fit = () => {
       if (cancelled) return
       box.style.fontSize = `${base}cqw`
@@ -166,7 +171,20 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
         }
       }
       box.style.fontSize = `${size}cqw`
-      if (document.fonts?.status !== 'loading') fitted.set(key, size) // only once the real font measured it
+      // measured against the page's fullest line, not the page width: when the font is capped by the line
+      // height (wide screens) even full lines leave room, and on a phone a short line fills more of the width
+      const loose: number[] = []
+      const widths = [...box.querySelectorAll<HTMLElement>('.q-line')].map(el => {
+        el.classList.remove('loose')
+        if (el.classList.contains('centered') || el.children.length < 2) return -1
+        let w = 0
+        for (const c of el.children) w += (c as HTMLElement).getBoundingClientRect().width
+        return w
+      })
+      const full = Math.max(...widths)
+      widths.forEach((w, i) => { if (w > 0 && w < full * 0.7) loose.push(i) })
+      loosen(loose)
+      if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose }) // only once the real font measured it
     }
     fit()
     if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
@@ -179,6 +197,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
+  const qiraat = usePageQiraat(page?.number, feat.qiraat)
   const notes = useNotes()
   const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
@@ -214,10 +233,12 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
       if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : dark ? `--${font}-d` : undefined
     }
     if (hc) style['--hc'] = hc
+    const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)}`}>{font ? w.g : w.t}</span>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>{font ? w.g : w.t}</span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+    qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={focusOf(w)} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 

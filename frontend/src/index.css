@@ -143,6 +143,20 @@ body {
 .q-line.centered { justify-content: center; gap: 0.32em; }
 .q-word { transition: color .28s ease, text-shadow .28s ease; }
 .q-word:hover { color: var(--accent); }
+/* opt-in Qira'at difference indicator: subtle dotted gold underline (keeps word ink untouched for future Tajweed colouring).
+   text-decoration-skip-ink: auto carves a clean gap around deep descenders (ج، ع، ي) so the line never cuts across strokes. */
+.q-word.q-qiraa {
+  cursor: pointer;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  text-decoration-thickness: 1.4px;
+  text-underline-offset: 0.44em;
+  text-decoration-skip-ink: auto;
+}
+.reflow-p .q-word.q-qiraa {
+  text-underline-offset: 0.52em;
+}
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 .spine-right::after, .spine-left::after {
@@ -251,6 +265,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 }
 .note-badge { position: absolute; top: -0.06em; left: -0.06em; width: 0.34em; height: 0.34em; border-radius: 999px;
   background: var(--accent); box-shadow: 0 0 0 0.05em var(--bg-2), 0 0 0.3em color-mix(in srgb, var(--accent) 70%, transparent); }
+/* a verse with a reading that has no underlined word: a hollow ring, so it isn't taken for the note dot */
+.qiraa-badge { position: absolute; bottom: -0.04em; left: -0.04em; width: 0.32em; height: 0.32em; border-radius: 999px;
+  border: 0.06em solid var(--accent); background: var(--bg-2); }
 /* quick-navigation panel slides in from the right */
 .nav-panel { animation: nav-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
@@ -296,6 +313,17 @@ input[type="range"].page-range { accent-color: var(--accent); }
 @keyframes tafsir-in { from { transform: translateX(-100%); } to { transform: none; } }
 .tafsir-text p { margin-bottom: 0.8em; }
 .tafsir-text .tafsir-q { color: var(--accent); font-family: var(--font-quran, inherit); }
+.tafsir-text .poem {
+  margin: 0.65em 0;
+  padding: 0.55em 0.85em;
+  border-inline-start: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+  border-radius: 0.6rem;
+  font-family: var(--font-quran, inherit);
+  font-size: 1.08em;
+  line-height: 2;
+  color: var(--ink);
+}
 .word-tip { animation: tip-in 0.14s ease-out; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tafsir-panel, .word-tip { animation: none; } }
@@ -380,3 +408,11 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 .icon-raised:disabled { box-shadow: none !important; transform: none !important; }
 /* the text-size pill lifts as one piece, not on hover of each of its buttons */
 div.icon-raised:hover { transform: none; }
+
+/* thin scrollbar that stays clear of the rounded corners of a sheet or dialog */
+@supports not selector(::-webkit-scrollbar) { .scroll-thin { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent; } }
+.scroll-thin::-webkit-scrollbar { width: 6px; }
+.scroll-thin::-webkit-scrollbar-track { background: transparent; margin-block: 1.25rem; }
+.scroll-thin::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; }
+.q-line.loose { justify-content: center; gap: 0.32em; }
+.mushaf-print .q-line.loose { gap: 0.2em; }

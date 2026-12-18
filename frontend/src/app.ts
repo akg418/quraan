@@ -1,6 +1,15 @@
 // The Android app and its update notice, plus one anonymous ping a day for the dashboard's counts.
 
 export const IN_APP = navigator.userAgent.includes('QuraanApp')
+// iPhone and iPad take no APK and install nothing from outside the App Store, but Safari's «إضافة إلى الشاشة
+// الرئيسية» opens the site full screen with its own icon, like an app (index.html's apple-* tags).
+// iPadOS reports itself as a Mac, so a Mac with a touch screen counts as an iPad.
+export const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
+// already opened from the home screen
+export const IOS_INSTALLED = IS_IOS && ((navigator as Navigator & { standalone?: boolean }).standalone === true ||
+  matchMedia('(display-mode: standalone)').matches)
+
 // app 1.8+ adds its versionCode to the user agent; older apps only say "QuraanApp/1" → 0
 export const APP_BUILD: number | null = IN_APP ? Number(navigator.userAgent.match(/QuraanBuild\/(\d+)/)?.[1] ?? 0) : null
 // the site's download button links straight to the file (a redirect through the API was unreliable on

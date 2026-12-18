@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { APK_URL, IN_APP, countDownload } from '../app'
+import { APK_URL, IN_APP, IOS_INSTALLED, IS_IOS, countDownload } from '../app'
 import { useFeatures, type FeatureId } from '../features'
 import Logo from './Logo'
+import { IosInstallButton } from './IosInstall'
 
 // One top bar for every page outside the reader, so the site's sections are always one tap away.
 // Sections that belong to an optional feature show only while it is switched on.
@@ -47,15 +48,19 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto px-1.5 scroll-px-2 @max-2xl:hidden">
           {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
         </div>
-        {/* Android app download (hidden inside the app itself) */}
-        {!IN_APP && (
+        {/* iPhone/iPad: how to add the site to the home screen (gone once it's opened from there) */}
+        {!IN_APP && IS_IOS && !IOS_INSTALLED && (
+          <IosInstallButton className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg @2xl:mr-0" />
+        )}
+        {/* Android app download (hidden inside the app itself, and on iPhone/iPad where an APK can't install) */}
+        {!IN_APP && !IS_IOS && (
           <a href={APK_URL} download="quraan.apk" onClick={countDownload} title="تحميل تطبيق بالحق أنزلناه لأندرويد (APK)"
             className="mr-auto flex shrink-0 items-center gap-1.5 rounded-full border border-accent/50 bg-accent-soft px-3 py-1.5 text-sm text-accent transition hover:bg-accent hover:text-bg @2xl:mr-0">
             <svg viewBox="0 0 24 24" className="size-4" fill="currentColor" aria-hidden><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>
             <span className="@max-4xl:hidden">تحميل التطبيق</span><span className="@4xl:hidden @max-2xl:inline hidden">التطبيق</span>
           </a>
         )}
-        <button onClick={onToggleTheme} aria-label="تبديل الوضع" className={`${IN_APP ? 'mr-auto @2xl:mr-0' : ''} grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink`}>
+        <button onClick={onToggleTheme} aria-label="تبديل الوضع" className={`${IN_APP || IOS_INSTALLED ? 'mr-auto @2xl:mr-0' : ''} grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink`}>
           <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d={theme === 'dark' ? 'M12 4V2m0 20v-2m8-8h2M2 12h2m13.66-5.66l1.41-1.41M4.93 19.07l1.41-1.41m0-11.32L4.93 4.93m14.14 14.14l-1.41-1.41M16 12a4 4 0 11-8 0 4 4 0 018 0z' : 'M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z'} />
           </svg>

@@ -13,6 +13,7 @@ const Similar = lazy(() => import('./components/Similar'))
 const Hifz = lazy(() => import('./components/Hifz'))
 const Recite = lazy(() => import('./components/Recite'))
 const Downloads = lazy(() => import('./components/Downloads'))
+const Usul = lazy(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
@@ -32,6 +33,8 @@ import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
+import QiraatModal from './components/QiraatModal'
+import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
@@ -66,8 +69,9 @@ const isHifzHash = () => location.hash.startsWith('#/hifz')
 const isReciteHash = () => location.hash.startsWith('#/recite')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
+const isUsulHash = () => location.hash.startsWith('#/usul')
 const isAdminHash = () => location.hash.startsWith('#/admin')
-const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isAdminHash()
+const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isUsulHash() || isAdminHash()
 
 function defaultRoute(): NonNullable<Route> {
   const l = store.get<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>('last', null)
@@ -146,6 +150,7 @@ export default function App() {
   const [recitePage, setRecitePage] = useState(isReciteHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
+  const [usulPage, setUsulPage] = useState(isUsulHash)
   const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
@@ -267,6 +272,7 @@ export default function App() {
       setRecitePage(isReciteHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
+      setUsulPage(isUsulHash())
       setAdmin(isAdminHash())
       setRoute(r)
       const v = r?.v ? { s: r.id, a: r.v } : null
@@ -378,6 +384,13 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
+      // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
+      // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
+      if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
+        const t = target(el)
+        if (t) openQiraat({ ...t, p })
+        return
+      }
       if (!getFeatures().wordAudio) return
       // a recitation in progress pauses for the tapped word, then carries on
       if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
@@ -470,7 +483,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  useWakeLock(!!route && !admin && !downloads && !features && !hifzPage && !recitePage && !similar && !searching)
+  useWakeLock(!!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
   const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
@@ -481,6 +494,9 @@ export default function App() {
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
+  if (usulPage && !feat.qiraat) return off('qiraat', 'أصول القراءات')
+  if (usulPage)
+    return <Usul theme={theme} onToggleTheme={toggleTheme} onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />
   if (features)
     return <Features theme={theme} onToggleTheme={toggleTheme} />
   if (hifzPage)
@@ -592,7 +608,7 @@ export default function App() {
 
         <div className={`flex min-w-0 flex-col items-center leading-none md:items-start md:pr-3 ${mode === 'scroll' && roomy ? 'title-halo pointer-events-none absolute z-10 top-[calc(100%-6px)] right-6 !items-start pr-1' : ''}`}>{/* scroll mode: the title sits under the icons at the side, clear of the pages */}
           <span className="q-trunc block max-w-full font-quran text-lg leading-[1.5] whitespace-nowrap max-[359px]:text-base sm:text-2xl">{route.kind === 'surah' ? (curSurah ? <><span className="max-[399px]:hidden">سورة </span>{curSurah.name}</> : '') : `${route.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(currentId)}`}</span>{/* tiny phones: drop the word سورة so the name fits */}
-          <span className="max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:text-xs">
+          <span className="mt-1 max-w-full truncate text-[10px] whitespace-nowrap text-muted sm:mt-1.5 sm:text-xs">
             {route.kind === 'surah'
               ? (curJuz ? `الجزء ${toArabicDigits(curJuz.number)}` : '')
               : (curSurah ? `سورة ${curSurah.name}` : '')} – صفحة {toArabicDigits(displayPage || '')}
@@ -713,6 +729,7 @@ export default function App() {
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
+      <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
       {wirdToast && (

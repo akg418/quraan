@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json
+//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json data/usul.json
 var dataFS embed.FS
 
 type Word struct {
@@ -147,7 +147,42 @@ var index = sync.OnceValue(func() *search.Index {
 	return ix
 })
 
-// word meanings (غريب القرآن, from quranpedia.net), decoded on first request
+// القراءات المتواترة وتوجيهها (حجة القراءات لابن زنجلة + شرح طيبة النشر للنويري), decoded on first request
+var qiraatData struct {
+	once        sync.Once
+	Source      string          `json:"source"`
+	DumpVersion string          `json:"quranpedia_dump_version"`
+	TawjihBook  string          `json:"tawjihBook"`
+	NuwayriBook string          `json:"nuwayriBook"`
+	Sources     json.RawMessage `json:"sources"`
+	AudioBase   string          `json:"audioBase"`
+	Rawis       [][]string      `json:"rawis"`
+	Tawjih      []string        `json:"tawjih"`
+	Nuwayri     []string        `json:"nuwayri"`
+	V           map[string]struct {
+		W  json.RawMessage `json:"w"`
+		T  []int           `json:"t,omitempty"`
+		N  []int           `json:"n,omitempty"`
+		TM [][]int         `json:"tm,omitempty"` // per tawjih text: the verse's words it discusses
+		NM [][]int         `json:"nm,omitempty"`
+		U  []string        `json:"u,omitempty"`
+	} `json:"v"`
+}
+
+var usulData struct {
+	once        sync.Once
+	DumpVersion string          `json:"quranpedia_dump_version"`
+	Source      json.RawMessage `json:"source"`
+	Chapters    []struct {
+		ID       string `json:"id"`
+		Title    string `json:"title"`
+		Summary  string `json:"summary"`
+		Sections []struct {
+			Title string `json:"title"`
+			HTML  string `json:"html"`
+		} `json:"sections"`
+	} `json:"chapters"`
+}
 var meanings struct {
 	once  sync.Once
 	Books []string                   `json:"books"`
@@ -330,7 +365,7 @@ func build() http.Handler {
 		asbab.once.Do(func() { mustDecode("data/asbab.json", &asbab) })
 		keys := []string{}
 		seen := map[string]bool{}
-		for _, l := range pages[n-1].Lines {
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
 				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
 				if _, ok := asbab.V[k]; ok && !seen[k] {
@@ -351,7 +386,7 @@ func build() http.Handler {
 		}
 		meanings.once.Do(func() { mustDecode("data/meanings.json", &meanings) })
 		v := map[string]json.RawMessage{}
-		for _, l := range pages[n-1].Lines {
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
 				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
 				if m, ok := meanings.V[k]; ok {
@@ -360,6 +395,85 @@ func build() http.Handler {
 			}
 		}
 		writeJSON(w, 200, map[string]any{"books": meanings.Books, "v": v})
+	})
+	// أصول القراءات (شرح طيبة النشر — النويري): TOC and per-chapter full text
+	mux.HandleFunc("GET /api/qiraat/usul", func(w http.ResponseWriter, r *http.Request) {
+		usulData.once.Do(func() { mustDecode("data/usul.json", &usulData) })
+		toc := make([]map[string]any, 0, len(usulData.Chapters))
+		for _, ch := range usulData.Chapters {
+			toc = append(toc, map[string]any{
+				"id":           ch.ID,
+				"title":        ch.Title,
+				"summary":      ch.Summary,
+				"sectionCount": len(ch.Sections),
+			})
+		}
+		writeJSON(w, 200, map[string]any{
+			"quranpedia_dump_version": usulData.DumpVersion,
+			"source":                  usulData.Source,
+			"chapters":                toc,
+		})
+	})
+	mux.HandleFunc("GET /api/qiraat/usul/{id}", func(w http.ResponseWriter, r *http.Request) {
+		usulData.once.Do(func() { mustDecode("data/usul.json", &usulData) })
+		id := r.PathValue("id")
+		for _, ch := range usulData.Chapters {
+			if ch.ID == id {
+				writeJSON(w, 200, map[string]any{
+					"source":   usulData.Source,
+					"id":       ch.ID,
+					"title":    ch.Title,
+					"sections": ch.Sections,
+				})
+				return
+			}
+		}
+		writeJSON(w, 404, map[string]string{"error": "chapter not found"})
+	})
+	// Qira'at and Tawjih (حجة القراءات لابن زنجلة + شرح طيبة النشر للنويري) for all verses on a page
+	mux.HandleFunc("GET /api/qiraat/{n}", func(w http.ResponseWriter, r *http.Request) {
+		n, err := strconv.Atoi(r.PathValue("n"))
+		if err != nil || n < 1 || n > len(pages) {
+			writeJSON(w, 404, map[string]string{"error": "page not found"})
+			return
+		}
+		qiraatData.once.Do(func() { mustDecode("data/qiraat.json", &qiraatData) })
+		v := map[string]any{}
+		tawjih := map[string]string{}
+		nuwayri := map[string]string{}
+		seen := map[string]bool{}
+		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
+			for _, wd := range l.Words {
+				k := fmt.Sprintf("%d:%d", wd.S, wd.A)
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+				if entry, ok := qiraatData.V[k]; ok {
+					v[k] = entry
+					for _, ti := range entry.T {
+						if ti >= 0 && ti < len(qiraatData.Tawjih) {
+							tawjih[strconv.Itoa(ti)] = qiraatData.Tawjih[ti]
+						}
+					}
+					for _, ni := range entry.N {
+						if ni >= 0 && ni < len(qiraatData.Nuwayri) {
+							nuwayri[strconv.Itoa(ni)] = qiraatData.Nuwayri[ni]
+						}
+					}
+				}
+			}
+		}
+		writeJSON(w, 200, map[string]any{
+			"tawjihBook":  qiraatData.TawjihBook,
+			"nuwayriBook": qiraatData.NuwayriBook,
+			"sources":     qiraatData.Sources,
+			"audioBase":   qiraatData.AudioBase,
+			"rawis":       qiraatData.Rawis,
+			"tawjih":      tawjih,
+			"nuwayri":     nuwayri,
+			"v":           v,
+		})
 	})
 	// revision quiz: a random verse in scope (or on the given pages) and the verse after it
 	mux.HandleFunc("GET /api/quiz", func(w http.ResponseWriter, r *http.Request) {
