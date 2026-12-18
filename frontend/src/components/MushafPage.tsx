@@ -98,8 +98,8 @@ const ordinal = (n: number) => {
   if (n < 20) return `${unit} عشر`
   return u ? `${unit} و${TENS[t]}` : TENS[t]
 }
-// where the page starts within its hizb: at its start, or a quarter, half or three quarters in
-const QUARTER = ['', '¼', '½', '¾']
+// where the page starts within its hizb, in words: "ربع الحزب ٥٣", "نصف الحزب ٥٣", "ثلاثة أرباع الحزب ٥٣"
+const QUARTER = ['', 'ربع', 'نصف', 'ثلاثة أرباع']
 const hizbLabel = (hizb: number, rub: number) => {
   const q = rub ? QUARTER[(rub - 1) % 4] : ''
   return `${q ? `${q} ` : ''}الحزب ${toArabicDigits(hizb)}`

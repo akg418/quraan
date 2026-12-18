@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import SurahRow, { surahList } from './SurahRow'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, searchText, surahAtPage, toArabicDigits } from '../api'
@@ -66,12 +65,26 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
       <Star className="size-11 text-sm">{toArabicDigits(d.number)}</Star>
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
-          <span className="font-medium">{kind === 'juz' ? 'الجزء' : 'الحزب'} {toArabicDigits(d.number)}</span>
+          <span className="text-xl leading-normal">{kind === 'juz' ? 'الجزء' : 'الحزب'} {toArabicDigits(d.number)}</span>
           {kind === 'hizb' && <span className="text-[11px] text-muted">الجزء {toArabicDigits(Math.ceil(d.number / 2))}</span>}
         </span>
         <span className="mt-1 flex justify-between text-xs text-muted">
-          <span>من <span className="font-quran text-sm text-ink/80">{name(d.first.s)}</span> {toArabicDigits(d.first.a)}</span>
+          <span>من سورة {name(d.first.s)} {toArabicDigits(d.first.a)}</span>
           <span>ص {toArabicDigits(d.startPage)}–{toArabicDigits(d.endPage)}</span>
+        </span>
+      </span>
+    </button>
+  )
+
+  // surahs as cards, the same shape as the juz and hizb cards
+  const SurahCard = ({ s: x }: { s: Surah }) => (
+    <button onClick={() => onOpen('surah', x.id)} className={card}>
+      <Star className="size-11 text-sm">{toArabicDigits(x.id)}</Star>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-xl leading-normal">سورة {x.name}</span>
+        <span className="mt-1 flex justify-between gap-2 text-xs text-muted">
+          <span>{x.revelation === 'makkah' ? 'مكية' : 'مدنية'} - آياتها {toArabicDigits(x.versesCount)}</span>
+          <span>صفحة {toArabicDigits(x.startPage)}</span>
         </span>
       </span>
     </button>
@@ -149,7 +162,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
-              {results.s.length > 0 && <Section title="السور"><div className={`mx-auto max-w-3xl ${surahList}`}>{results.s.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div></Section>}
+              {results.s.length > 0 && <Section title="السور"><div className={grid}>{results.s.map(x => <SurahCard key={x.id} s={x} />)}</div></Section>}
               {results.j.length > 0 && <Section title="الأجزاء"><div className={grid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
               {results.h.length > 0 && <Section title="الأحزاب"><div className={grid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
               {results.page && (() => {
@@ -194,7 +207,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 ))}
               </div>
             </div>
-            {tab === 'surah' && <div className={`mx-auto max-w-3xl ${surahList}`}>{surahs.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div>}
+            {tab === 'surah' && <div className={grid}>{surahs.map(x => <SurahCard key={x.id} s={x} />)}</div>}
             {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
             {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
             {tab === 'marks' && showMarks && (

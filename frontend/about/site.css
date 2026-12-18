@@ -297,10 +297,10 @@ footer a { transition: color .25s; }
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(var(--sheen-size) at 100% 100%, var(--sheen), transparent 60%); opacity: .75; transition: opacity .45s;
 }
-.device:hover, .platform:hover, .fihris a:hover {
+.device:hover, .platform:hover, .fihris a:hover, .feature-list article:hover {
   background: var(--card); transform: translateY(-3px); box-shadow: var(--shadow), var(--edge), 0 22px 40px -22px rgba(0, 0, 0, .45);
 }
-.device:hover::after, .platform:hover::after, .fihris a:hover::after { opacity: 1; }
+.device:hover::after, .platform:hover::after, .fihris a:hover::after, .feature-list article:hover::after { opacity: 1; }
 
 /* fihris rows as cards */
 .fihris { border: 0; display: grid; gap: 1rem; }
@@ -344,7 +344,7 @@ footer a { transition: color .25s; }
 /* once a card has finished its entrance (site.js marks it .settled) it goes back to its own hover lift */
 @media (prefers-reduced-motion: no-preference) {
   .js .rise.in.settled { transition: transform .45s cubic-bezier(.16, 1, .3, 1), box-shadow .45s; transition-delay: 0s; }
-  .js .rise.in.settled.device:hover, .js .rise.in.settled.platform:hover { transform: translateY(-3px); }
+  .js .rise.in.settled.device:hover, .js .rise.in.settled.platform:hover, .js .feature-list .rise.in.settled:hover { transform: translateY(-3px); }
 }
 
 /* light mode: the hero is the parchment counterpart of the night one, so it can melt into the paper below */
@@ -357,5 +357,6 @@ footer a { transition: color .25s; }
 :root:not([data-theme="dark"]) .hero .btn-line:hover { color: #fff; }
 :root:not([data-theme="dark"]) .hero .btn-line::before { background: var(--gold-deep); }
 :root:not([data-theme="dark"]) .hero .btn-gold { background: #2a2418; color: #f3ead6; }
-:root:not([data-theme="dark"]) .hero .btn-gold::before { background: var(--gold-deep); }
-:root:not([data-theme="dark"]) .hero .btn-gold:hover { color: #f3ead6; }
+:root:not([data-theme="dark"]) .hero .btn-gold { transition: background-color .3s, transform .2s; }
+:root:not([data-theme="dark"]) .hero .btn-gold::before { display: none; }
+:root:not([data-theme="dark"]) .hero .btn-gold:hover { background: var(--gold-deep); color: #fff; }
