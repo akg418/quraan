@@ -17,6 +17,7 @@ const Usul = lazy(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
+import { useMarks, vkey } from './marks'
 import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
@@ -155,6 +156,16 @@ export default function App() {
   const [usulPage, setUsulPage] = useState(isUsulHash)
   const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
+  // the verse a link or mark opened has its text tinted; removing a mark it had when it was opened (or moving one away)
+  // ends that too, else the verse still looks marked. The count is taken when the verse is opened, so a colour added
+  // afterwards and taken off again leaves the tint alone
+  const marks = useMarks()
+  const hlMarks = hl ? marks.fawasil.filter(f => f.s === hl.s && f.a === hl.a).length + (marks.hl[vkey(hl.s, hl.a)] ? 1 : 0) : 0
+  const hlOpened = useRef({ hl, n: hlMarks })
+  useEffect(() => {
+    if (hlOpened.current.hl !== hl) hlOpened.current = { hl, n: hlMarks }
+    else if (hlMarks < hlOpened.current.n) setHl(null)
+  }, [hl, hlMarks])
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = resolveRoute(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
   const settings = useSettings()
