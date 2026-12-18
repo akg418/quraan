@@ -33,6 +33,8 @@ import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
+import { PageMarkAsk, PageMarkButton } from './components/PageMark'
+import { usePageMarkMode } from './pageMark'
 import QiraatModal from './components/QiraatModal'
 import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
@@ -164,6 +166,9 @@ export default function App() {
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
+  const markMode = usePageMarkMode()
+  const [markAsk, setMarkAsk] = useState<Mark | null>(null) // a new mark waiting for the one-page-or-several choice
+  const cancelMark = useCallback(() => setMarkAsk(null), [])
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
   const [microOpen, setMicroOpen] = useState(false)
   const [wirdToast, setWirdToast] = useState(false)
@@ -331,7 +336,7 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && getFeatures().find) { e.preventDefault(); setBarsHidden(false); setFindOpen(true); return } // our search, not the browser's
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
-      if (document.querySelector('[role="dialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
@@ -341,8 +346,9 @@ export default function App() {
         goHome()
       }
     }
-    window.addEventListener('keydown', on)
-    return () => window.removeEventListener('keydown', on)
+    // capture: runs while an open dialog is still in the page; after it, Esc would close the dialog and also leave the reader
+    window.addEventListener('keydown', on, true)
+    return () => window.removeEventListener('keydown', on, true)
   }, [next, prev, route, mode, findOpen, barsHidden])
 
   // tap a word → hear it recited (skipped when the click ends a text selection or a page drag)
@@ -525,14 +531,18 @@ export default function App() {
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
   const curSurah = surahAtPage(surahs, viewPage)
   const curJuz = [...juz].reverse().find(j => j.startPage <= displayPage)
-  // in scroll mode the mark keeps the exact scroll spot; in book mode the visible page
-  const markPage = mode === 'scroll' && posRef.current ? posRef.current.page : displayPage
-  const marked = bookmarks.some(b => b.page === markPage)
+  const onScreen = (p: number) => p === displayPage || (spread && p === displayPage + 1)
+  const marked = bookmarks.some(b => onScreen(b.page))
+  const addMark = (m: Mark, keep: boolean) => saveMarks([...(keep ? bookmarks : []), m].sort((a, b) => a.page - b.page))
   const toggleMark = () => {
     hapticConfirm()
-    if (marked) return saveMarks(bookmarks.filter(b => b.page !== markPage))
-    const frac = mode === 'scroll' && posRef.current ? posRef.current.frac : undefined
-    saveMarks([...bookmarks, { page: markPage, frac, kind: route.kind, id: currentId }].sort((a, b) => a.page - b.page))
+    if (marked) return saveMarks(bookmarks.filter(b => !onScreen(b.page)))
+    // in scroll mode the mark also keeps the exact spot on the page
+    const frac = mode === 'scroll' && posRef.current?.page === displayPage ? posRef.current.frac : undefined
+    const m: Mark = { page: displayPage, frac, kind: route.kind, id: currentId }
+    // ask before the first replacement, and before dropping several saved pages at once
+    if (bookmarks.length > 0 && (markMode === null || (markMode === 'one' && bookmarks.length > 1))) return setMarkAsk(m)
+    addMark(m, markMode === 'many')
   }
 
   const label = (kind: ScopeKind, id: number) =>
@@ -543,7 +553,8 @@ export default function App() {
 
   // reader bar icons: raised round buttons (index.css .icon-raised); is-on = its panel is open, so it sits pressed
   const iconBtn = 'icon-raised grid place-items-center rounded-full bg-bg-2/60 text-ink transition hover:bg-accent-soft hover:text-accent'
-  const pillBtn = 'grid size-11 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
+  const barBtn = 'size-11 max-[349px]:size-9' // phones; the narrowest get smaller buttons so the bar fits
+  const pillBtn = 'grid size-11 max-[349px]:size-9 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
   const navBtn = slim
     ? 'group flex max-w-[48%] items-center gap-1.5 rounded-full icon-raised bg-bg-2/60 px-3 py-1.5 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
     : 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
@@ -556,17 +567,18 @@ export default function App() {
         inert={barsHidden || undefined}
         className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
         {slim ? (<>
-          <div className="flex items-center gap-2">
-            <button className={`${iconBtn} size-11 ${navOpen ? 'is-on' : ''}`}
+          <div className="flex items-center gap-2 max-[389px]:gap-1">
+            <button className={`${iconBtn} ${barBtn} ${navOpen ? 'is-on' : ''}`}
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
               <Icon d="M4 6h16M4 12h16M10 18h10" className="size-6" />
             </button>
-            {/* the index and search in the mushaf keep buttons of their own beside the menu */}
-            <button className={`${iconBtn} size-11`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
+            {/* the index, the page mark and search in the mushaf keep buttons of their own beside the menu */}
+            <button className={`${iconBtn} ${barBtn}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
               <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
             </button>
+            {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={`${iconBtn} ${barBtn}`} />}
             {feat.find && (
-              <button className={`${iconBtn} size-11 ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
+              <button className={`${iconBtn} ${barBtn} ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
                 <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-5" />
               </button>
             )}
@@ -590,7 +602,7 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-2">
-          {/* every reader tool lives in the menu; only the index and search in the mushaf get buttons of their own */}
+          {/* every reader tool lives in the menu; only the index, the page mark and search in the mushaf get buttons of their own */}
           <button className={`${iconBtn} size-10 shrink-0 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
@@ -599,6 +611,7 @@ export default function App() {
             onClick={goHome} aria-label="الفهرس" title="الفهرس">
             <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           </button>
+          {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={`${iconBtn} size-10 shrink-0`} />}
           {feat.find && (
             <button className={`${iconBtn} size-10 shrink-0 ${findOpen ? 'is-on' : ''}`}
               onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
@@ -731,6 +744,8 @@ export default function App() {
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
+      {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
+        onChoose={m => { addMark(markAsk, m === 'many'); setMarkAsk(null) }} />}
       <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}

@@ -6,6 +6,7 @@ import { CAN_DOWNLOAD } from '../offline'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
 import Switch from './Switch'
+import { PageMarkChoice } from './PageMark'
 import { SvgIcon as Icon } from './Icons'
 
 const WORD_SYNC_RECITERS = RECITERS.filter(r => hasWordSync(r.id)).map(r => r.name).join(' · ')
@@ -18,6 +19,7 @@ type F = {
   go?: { label: string; hash: string }
   id?: FeatureId
   basic?: boolean
+  pageMark?: boolean // shows the one-page-or-several choice
   appOnly?: boolean
   webOnly?: boolean
 }
@@ -68,7 +70,13 @@ const GROUPS: Group[] = [
       },
       {
         basic: true,
-        title: 'الفواصل والتمييز وعلامات الصفحات',
+        pageMark: true,
+        title: 'علامة الصفحة',
+        what: 'احفظ الصفحة التي وقفت عندها بزر العلامة بجانب الفهرس. مع «صفحة واحدة» تحل كل علامة جديدة محل السابقة، ومع «أكثر من صفحة» تُحفظ كلها.',
+      },
+      {
+        basic: true,
+        title: 'الفواصل والتمييز',
         what: 'حفظ فواصل متعددة لختماتك ووردك، وتمييز الآيات بالألوان، والرجوع إليها من تبويب «العلامات».',
       },
       {
@@ -218,6 +226,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
                         </div>
                         <p className="mt-1 text-sm leading-relaxed text-muted">{f.what}</p>
                         {f.hint && <p className="mt-1 text-xs text-accent/80">{f.hint}</p>}
+                        {f.pageMark && <div className="mt-2.5"><PageMarkChoice /></div>}
                       </div>
                       <div className="flex shrink-0 flex-col items-end gap-2">
                       {f.id && (
