@@ -18,6 +18,12 @@
     <link rel="preconnect" href="https://verses.quran.foundation" crossorigin />
     <link href="/fonts/fonts.css" rel="stylesheet" />
     <script>
+      // the bare address opens the intro site; the site's "open the Mushaf" links use /#/, which resumes where the reader stopped.
+      // the Android app and the installed web app go straight to the Mushaf.
+      if (location.pathname === '/' && !location.hash && navigator.userAgent.indexOf('QuraanApp') < 0
+        && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('/about/')
+    </script>
+    <script>
       // apply the saved theme before first paint (settings.ts owns the full logic)
       try {
         var s = JSON.parse(localStorage.getItem('reader.settings') || 'null'), t = s ? s.theme : JSON.parse(localStorage.getItem('theme') || '"dark"');
