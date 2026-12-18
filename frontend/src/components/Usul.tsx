@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadUsulChapter, loadUsulList, type QiraatSource, type UsulChapter, type UsulTocItem } from '../qiraat'
 import TopNav from './TopNav'
 import { SvgIcon } from './Icons'
@@ -22,6 +22,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(false)
   const [query, setQuery] = useState('')
+  const scroller = useRef<HTMLDivElement>(null) // body doesn't scroll (reader), so the page has its own
 
   useEffect(() => {
     const onHash = () => setSelectedId(currentUsulId())
@@ -48,7 +49,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
     setLoading(true)
     setErr(false)
     loadUsulChapter(selectedId)
-      .then(c => { if (live) { setChapter(c); setLoading(false); scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior }) } })
+      .then(c => { if (live) { setChapter(c); setLoading(false); scroller.current?.scrollTo({ top: 0 }) } })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
     return () => { live = false }
   }, [selectedId])
@@ -62,9 +63,10 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const nextCh = curIdx >= 0 && curIdx < toc.length - 1 ? toc[curIdx + 1] : null
 
   return (
-    <div className="min-h-dvh bg-bg text-ink" dir="rtl">
+    <div ref={scroller} className="scroll-thin h-full overflow-y-auto">
+      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
       <TopNav theme={theme} onToggleTheme={onToggleTheme} />
-      <main className="mx-auto max-w-3xl px-4 pt-6 pb-20 sm:px-6">
+      <main>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-accent">
@@ -162,6 +164,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
           </article>
         )}
       </main>
+      </div>
     </div>
   )
 }
