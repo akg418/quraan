@@ -174,7 +174,11 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         {/* Top header: brand on the right, index + close on the left */}
         <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
           <div className="flex items-center gap-3">
-            <Logo className="size-12 shrink-0" />
+            {menu ? (
+              <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس" className="shrink-0 rounded-xl transition hover:opacity-80">
+                <Logo className="size-12" />
+              </button>
+            ) : <Logo className="size-12 shrink-0" />}
             <div className="min-w-0">
               <h2 className="text-base font-semibold leading-tight">بالحق أنزلناه</h2>
               {current.surah && (
