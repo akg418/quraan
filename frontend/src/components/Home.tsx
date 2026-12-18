@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import SurahRow from './SurahRow'
-import type { Division, ScopeKind, Surah } from '../api'
-import { TOTAL_PAGES, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
+import type { Division, ScopeKind, SearchResult, Surah } from '../api'
+import { TOTAL_PAGES, normalizeArabic, searchText, surahAtPage, toArabicDigits } from '../api'
+import Verse from './VerseHit'
 import Credit from './Credit'
 import TopNav from './TopNav'
 
@@ -16,6 +17,7 @@ type Props = {
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
   onRemoveBookmark: (page: number) => void
   onSearch: (q: string) => void
+  onOpenVerse: (s: number, a: number, p: number) => void
   showMarks: boolean // the bookmarks tab (feature: bookmark)
   canSearch: boolean // the "search inside the Quran text" link (feature: search)
 }
@@ -35,8 +37,24 @@ const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch, showMarks, canSearch }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
+  // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
+  const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null })
+  const textQ = canSearch ? q.trim() : ''
+  const wantsText = /[\u0621-\u064A]{2}/.test(textQ) && !/^(ال)?(سور|جز|حزب|صفح)\S*\s*[\d٠-٩]*$/.test(textQ)
+  useEffect(() => {
+    if (!wantsText) return
+    const ctl = new AbortController()
+    const t = setTimeout(() => {
+      searchText({ q: textQ, limit: 10 }, ctl.signal)
+        .then(res => setVerses({ q: textQ, res }))
+        .catch(() => { if (!ctl.signal.aborted) setVerses({ q: textQ, res: null }) })
+    }, 250)
+    return () => { clearTimeout(t); ctl.abort() }
+  }, [textQ, wantsText])
+  const hits = wantsText && verses.q === textQ ? verses.res : null
+  const versesPending = wantsText && verses.q !== textQ
   const [tab, setTab] = useState<Tab>('surah')
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
 
@@ -81,7 +99,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   }, [q, surahs, juz, hizb])
 
   const lastLabel = last && (last.kind === 'surah' ? `سورة ${name(last.id)}` : `${last.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(last.id)}`)
-  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page
+  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page && !versesPending && !hits?.verses
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section className="mb-8">
@@ -103,7 +121,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             </svg>
             <input
               value={q} onChange={e => setQ(e.target.value)}
-              placeholder="ابحث عن سورة أو جزء أو صفحة…"
+              placeholder={canSearch ? "ابحث عن سورة أو آية أو جزء أو صفحة…" : "ابحث عن سورة أو جزء أو صفحة…"}
               className="h-full w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-10 text-base outline-none transition placeholder:text-muted focus:border-accent"
             />
             {q && (
@@ -124,12 +142,6 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
             </button>
           )}
         </div>
-        {q && canSearch && (
-          <button onClick={() => onSearch(q)} className="mb-5 flex items-center gap-2 text-sm text-muted transition hover:text-accent">
-            <svg viewBox="0 0 24 24" className="size-4 text-accent" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /></svg>
-            ابحث عن «<span className="text-ink">{q}</span>» في نص القرآن
-          </button>
-        )}
 
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
@@ -151,6 +163,20 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                   </Section>
                 )
               })()}
+              {(versesPending || (hits && hits.verses > 0)) && (
+                <Section title={hits ? `الآيات (${toArabicDigits(hits.verses)})` : 'الآيات'}>
+                  {versesPending && !hits ? <p className="py-6 text-center text-sm text-muted">جارٍ البحث في نص القرآن…</p> : hits && (
+                    <div className="mx-auto max-w-3xl space-y-3">
+                      {hits.hits?.map(h => <Verse key={`${h.s}:${h.a}`} {...h} surahs={surahs} onOpen={onOpenVerse} />)}
+                      {hits.verses > (hits.hits?.length ?? 0) && (
+                        <button onClick={() => onSearch(q)} className="w-full rounded-2xl border border-dashed border-line py-3 text-sm text-muted transition hover:border-accent hover:text-accent">
+                          عرض كل النتائج ({toArabicDigits(hits.verses)} آية) في صفحة البحث
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </Section>
+              )}
             </>
           )
         ) : (
