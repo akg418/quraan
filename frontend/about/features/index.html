@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>المميزات — بالحق أنزلناه</title>
+  <meta name="description" content="كل ما في مصحف بالحق أنزلناه: القراءة والتلاوات والتفاسير والقراءات العشر وأدوات الحفظ والمراجعة." />
+  <meta name="theme-color" content="#08101c" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/about/site.css" />
+  <script>
+    // pick the theme before paint: the reader's own choice if there is one, else the system's
+    try {
+      var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
+      var dark = t ? !/^(light|cream|white|green)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="/about/" translate="no"><img src="/icon.svg" alt="" width="38" height="38" />بالحق أنزلناه</a>
+      <nav aria-label="صفحات الموقع">
+        <a href="/about/">الرئيسية</a>
+        <a href="/about/features/" aria-current="page">المميزات</a>
+        <a href="/about/download/">التحميل</a>
+      </nav>
+      <button class="theme" type="button" aria-label="تبديل الوضع الليلي" aria-pressed="false">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>
+      </button>
+      <a class="btn btn-gold" href="/">افتح المصحف</a>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-head">
+      <div class="wrap">
+        <h1>المميزات</h1>
+        <p>الأدوات الأساسية مفعّلة من البداية، والباقي تشغّله أو توقفه من صفحة المميزات داخل المصحف.</p>
+      </div>
+    </div>
+    <section class="read">
+      <div class="wrap">
+        <h2 class="cat">القراءة والعرض</h2>
+        <div class="feature-list">
+          <article class="rise" style="--d:0"><h3>تصفّح السور والأجزاء والصفحات</h3><p>عرض المصحف برسم مصحف المدينة صفحةً بصفحة، مع العودة التلقائية إلى آخر موضع قراءة.</p></article>
+          <article class="rise" style="--d:1"><h3>تكبير الخط والقراءة بلا تشتيت</h3><p>تكبير الآيات حتى ٢٥٠٪ مع إعادة تنسيق السطور، وإخفاء الأشرطة بلمسة على الصفحة، وخيار عدم إطفاء الشاشة.</p></article>
+          <article class="rise" style="--d:1"><h3>التلاوات الصوتية ونطق الكلمات</h3><p>الاستماع المتواصل لـ ٢١ قارئًا مع تكرار الآيات، ونطق أي كلمة منفردة بمجرد لمسها في المصحف، مع خيار تظليل كلمة بكلمة أثناء التلاوة من إعدادات المشغّل.</p></article>
+          <article class="rise" style="--d:2"><h3>الورد اليومي والاستمرارية</h3><p>تحديد هدف ورد يومي (ربع حزب، نصف حزب، حزب، أو جزء) مع احتساب الصفحات تلقائيًا أو بزر «تم الورد»، ومتابعة الأيام المتواصلة مع حفظ السلسلة ليوم واحد أسبوعيًا.</p></article>
+          <article class="rise" style="--d:2"><h3>دقيقة مع القرآن</h3><p>وقفة سريعة مع ٣ آيات متتالية مع الاستماع والتفسير الميسّر، وإمكانية إكمال القراءة مباشرة من نفس الصفحة في المصحف.</p></article>
+          <article class="rise" style="--d:3"><h3>بطاقة مشاركة الآية كصورة</h3><p>توليد بطاقة أنيقة لأي آية بمقاس مربع (١:١) أو ستوري (٩:١٦) وبـ ٣ سمات، مع خيار إضافة التفسير الميسّر ومشاركتها أو حفظها.</p></article>
+          <article class="rise" style="--d:3"><h3>الفواصل والتمييز وعلامات الصفحات</h3><p>حفظ فواصل متعددة لختماتك ووردك، وتمييز الآيات بالألوان، والرجوع إليها من تبويب «العلامات».</p></article>
+          <article class="rise" style="--d:4"><h3>طبعات المصحف والألوان</h3><p>الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع سمات لونية جاهزة وتخصيص الألوان.</p></article>
+        </div>
+        <h2 class="cat">التفسير والبحث والملاحظات</h2>
+        <div class="feature-list">
+          <article class="rise" style="--d:0"><h3>التفاسير وأسباب النزول وغريب القرآن</h3><p>٧ تفاسير عربية موثوقة، مع أسباب النزول ومعاني الكلمات الغريبة لكل آية مباشرة من رقم الآية.</p></article>
+          <article class="rise" style="--d:1"><h3>تعريف ومقاصد السور</h3><p>محاور السورة ومقاصدها وموضوعاتها وأسماؤها وفضلها وما ثبت من هدي النبي ﷺ المتعلق بها، متاحة كاملةً دون اتصال.</p></article>
+          <article class="rise" style="--d:1"><h3>القراءات المتواترة وتوجيهها</h3><p>خط سفلي منقّط خفيف تحت الكلمات التي فيها خلاف بين القراء العشرة؛ بالضغط عليها تُعرض أوجه القراءة والقرّاء والرواة مع استماع للرواية وتوجيه القراءة من «حجة القراءات» لابن زنجلة و«شرح طيبة النشر» للنويري، كلٌّ في تبويب مستقل، مع صفحة «أصول القراءات» (موقوفة افتراضيًا للحفاظ على بساطة المصحف).</p></article>
+          <article class="rise" style="--d:2"><h3>البحث السريع داخل المصحف</h3><p>العثور على أي عبارة أثناء القراءة والانتقال إلى أقرب موضع بعد صفحتك الحالية.</p></article>
+          <article class="rise" style="--d:2"><h3>البحث المتقدم وإحصاء الكلمات</h3><p>البحث بالجذر والصيغ، واجتماع كلمتين في آية، وإحصاء الحروف، وتوزيع النتائج على السور.</p></article>
+          <article class="rise" style="--d:3"><h3>الملاحظات والفوائد</h3><p>تدوين خواطرك على أي آية والرجوع إليها والبحث فيها من تبويب «الملاحظات» في القائمة الجانبية.</p></article>
+        </div>
+        <h2 class="cat">الحفظ والمراجعة والمتشابهات</h2>
+        <div class="feature-list">
+          <article class="rise" style="--d:0"><h3>اختبار الحفظ على الصفحة</h3><p>إخفاء كلمات الصفحة للتسميع وكشفها تدريجيًا، مع تعليم الأخطاء ومواضع التردد وتقييم الصفحة.</p></article>
+          <article class="rise" style="--d:1"><h3>جدول المراجعة والاختبار العشوائي</h3><p>تنظيم مواعيد المراجعة اليومية وخريطة للـ ٦٠٤ صفحات وسجل الأخطاء، مع اختبار مراجعة عشوائي من صفحاتك المحفوظة أو أي جزء أو سورة.</p></article>
+          <article class="rise" style="--d:1"><h3>تسميع الآيات (أكمل الآية)</h3><p>تدريب إكمال الآية التالية ضمن أي نطاق تختاره من الأجزاء أو الأحزاب أو السور.</p></article>
+          <article class="rise" style="--d:2"><h3>الآيات المتشابهة</h3><p>استعراض الآيات المتشابهة في القرآن الكريم مع تمييز كلمات الاختلاف بالألوان والوصول لمتشابهات أي آية مباشرة من قائمة الآية.</p></article>
+        </div>
+        <h2 class="cat">تطبيق أندرويد والعمل دون اتصال</h2>
+        <div class="feature-list">
+          <article class="rise" style="--d:0"><h3>تطبيق أندرويد المستقل</h3><p>يعمل كاملًا دون اتصال بالإنترنت، ويدعم قفل دوران الشاشة وعدم إطفاء الشاشة وتنزيل التلاوات والخطوط.</p></article>
+          <article class="rise" style="--d:1"><h3>التنزيلات دون اتصال</h3><p>تنزيل التلاوات ونطق الكلمات وخطوط المصاحف والتفاسير على الجهاز للعمل دون إنترنت.</p></article>
+        </div>
+        <a class="more" href="/#/features">شغّل المميزات أو أوقفها من داخل المصحف</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>بالحق أنزلناه، مجاني وبلا إعلانات</span>
+      <nav aria-label="روابط">
+        <a href="/">المصحف</a>
+        <a href="/about/features/">المميزات</a>
+        <a href="/about/download/">التحميل</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/about/site.js" defer></script>
+</body>
+</html>

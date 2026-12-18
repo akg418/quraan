@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>بالحق أنزلناه — مصحف المدينة على الشاشة</title>
+  <meta name="description" content="مصحف المدينة صفحةً بصفحة على الكمبيوتر والجوال، مع ٢١ قارئًا و٧ تفاسير والقراءات العشر وأدوات الحفظ والمراجعة. مجاني وبلا إعلانات." />
+  <meta name="theme-color" content="#08101c" />
+  <meta property="og:title" content="بالحق أنزلناه" />
+  <meta property="og:description" content="مصحف المدينة صفحةً بصفحة، مع التلاوات والتفاسير والقراءات العشر وأدوات الحفظ." />
+  <meta property="og:image" content="/icon.svg" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="preload" href="/fonts/AmiriQuran-400-arabic.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/about/site.css" />
+  <script>
+    // pick the theme before paint: the reader's own choice if there is one, else the system's
+    try {
+      var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
+      var dark = t ? !/^(light|cream|white|green)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="/about/" translate="no"><img src="/icon.svg" alt="" width="38" height="38" />بالحق أنزلناه</a>
+      <nav aria-label="صفحات الموقع">
+        <a href="/about/" aria-current="page">الرئيسية</a>
+        <a href="/about/features/">المميزات</a>
+        <a href="/about/download/">التحميل</a>
+      </nav>
+      <button class="theme" type="button" aria-label="تبديل الوضع الليلي" aria-pressed="false">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>
+      </button>
+      <a class="btn btn-gold" href="/">افتح المصحف</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="wrap">
+        <div>
+          <h1 translate="no"><span class="ink" style="--i:0">بالحق</span> <span class="ink" style="--i:1">أنزلناه</span></h1>
+          <p class="verse ink" style="--i:2">﴿وَبِالْحَقِّ أَنْزَلْنَاهُ وَبِالْحَقِّ نَزَلَ﴾<small>الإسراء ١٠٥</small></p>
+          <p class="lead ink" style="--i:3">مصحف المدينة كما طُبع، صفحةً بصفحة على شاشة الكمبيوتر والجوال. استمع لـ ٢١ قارئًا، واقرأ التفسير ومعاني الكلمات، وراجع حفظك، من غير إعلانات ولا حساب.</p>
+          <div class="actions ink" style="--i:4">
+            <a class="btn btn-gold" href="/">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" /></svg>
+              ابدأ القراءة
+            </a>
+            <a class="btn btn-line" href="/about/download/">حمّل التطبيق</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="read">
+      <div class="wrap">
+        <h2 class="write">ما الذي تجده فيه</h2>
+        <p class="intro rise" style="--d:1">يبدأ المصحف بسيطًا، وكل أداة إضافية تُفعَّل من صفحة المميزات عند الحاجة إليها.</p>
+        <ol class="fihris">
+          <li style="--d:2"><a href="/about/features/">
+            <span class="f-name">القراءة</span>
+            <span class="f-items"><span>مصحف المدينة ١٤٠٥هـ و١٤٢٢هـ ومصحف التجويد</span><i aria-hidden="true">۞</i><span>تكبير الخط حتى ٢٥٠٪</span><i aria-hidden="true">۞</i><span>الورد اليومي</span><i aria-hidden="true">۞</i><span>العودة لآخر موضع قراءة</span></span>
+            <span class="f-lead" aria-hidden="true"></span>
+            <span class="f-n" aria-label="4 أدوات">٤</span>
+          </a></li>
+          <li style="--d:3"><a href="/about/features/">
+            <span class="f-name">الاستماع</span>
+            <span class="f-items"><span>٢١ قارئًا مع تكرار الآيات</span><i aria-hidden="true">۞</i><span>نطق أي كلمة بلمسها</span><i aria-hidden="true">۞</i><span>تظليل كلمة بكلمة أثناء التلاوة</span></span>
+            <span class="f-lead" aria-hidden="true"></span>
+            <span class="f-n" aria-label="3 أدوات">٣</span>
+          </a></li>
+          <li style="--d:4"><a href="/about/features/">
+            <span class="f-name">الفهم</span>
+            <span class="f-items"><span>٧ تفاسير عربية</span><i aria-hidden="true">۞</i><span>أسباب النزول وغريب القرآن</span><i aria-hidden="true">۞</i><span>مقاصد السور</span><i aria-hidden="true">۞</i><span>البحث بالجذر وإحصاء الكلمات</span></span>
+            <span class="f-lead" aria-hidden="true"></span>
+            <span class="f-n" aria-label="4 أدوات">٤</span>
+          </a></li>
+          <li style="--d:5"><a href="/about/features/">
+            <span class="f-name">الحفظ</span>
+            <span class="f-items"><span>اختبار الحفظ على الصفحة</span><i aria-hidden="true">۞</i><span>جدول المراجعة وسجل الأخطاء</span><i aria-hidden="true">۞</i><span>تسميع الآيات</span><i aria-hidden="true">۞</i><span>الآيات المتشابهة</span></span>
+            <span class="f-lead" aria-hidden="true"></span>
+            <span class="f-n" aria-label="4 أدوات">٤</span>
+          </a></li>
+        </ol>
+        <a class="more" href="/about/features/">كل المميزات بالتفصيل</a>
+      </div>
+    </section>
+
+    <section class="read">
+      <div class="wrap qiraa">
+        <div>
+          <h2 class="write">القراءات العشر وتوجيهها</h2>
+          <p class="rise" style="--d:1">عند تفعيلها، يظهر خط منقّط خفيف تحت كل كلمة اختلف فيها القرّاء العشرة. اضغط الكلمة لترى أوجه قراءتها ومن قرأ بكل وجه، واستمع للآية برواية القارئ، واقرأ توجيه القراءة كما ورد في كتب العلماء.</p>
+          <p class="sources rise" style="--d:2">المصادر: بيانات القراءات من الموسوعة القرآنية (Quranpedia)، والتوجيه بنصّه من «حجة القراءات» لابن زنجلة و«شرح طيبة النشر» للنويري.</p>
+        </div>
+        <div class="sample rise" style="--d:2">
+          <p class="hint">سورة الفاتحة، الآية ٤. اختر قراءة لترى الكلمة بها.</p>
+          <p class="word" aria-live="polite"><span class="w">مَالِكِ</span> يَوْمِ ٱلدِّينِ</p>
+          <div class="faces" role="group" aria-label="أوجه القراءة">
+            <button type="button" class="face" aria-pressed="true" data-w="مَالِكِ"><b>مَالِكِ</b><span>عاصم، الكسائي، يعقوب، خلف العاشر</span></button>
+            <button type="button" class="face" aria-pressed="false" data-w="مَلِكِ"><b>مَلِكِ</b><span>نافع، ابن كثير، أبو عمرو، ابن عامر، حمزة، أبو جعفر</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="read">
+      <div class="wrap">
+        <h2 class="write">على أي جهاز</h2>
+        <p class="intro rise" style="--d:1">يعمل من المتصفح على أي جهاز، وله تطبيق على الجوال.</p>
+        <div class="devices">
+          <a class="device rise" style="--d:2" href="/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg><span><b>الكمبيوتر</b>افتح الموقع في أي متصفح، بلا تثبيت.</span><em>افتح المصحف</em></a>
+          <a class="device rise" style="--d:3" href="/about/download/#android"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg><span><b>أندرويد</b>تطبيق يعمل كاملًا دون إنترنت.</span><em>طريقة التحميل</em></a>
+          <a class="device rise" style="--d:4" href="/about/download/#iphone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg><span><b>آيفون وآيباد</b>أضفه إلى الشاشة الرئيسية من Safari.</span><em>طريقة الإضافة</em></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>بالحق أنزلناه، مجاني وبلا إعلانات</span>
+      <nav aria-label="روابط">
+        <a href="/">المصحف</a>
+        <a href="/about/features/">المميزات</a>
+        <a href="/about/download/">التحميل</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/about/site.js" defer></script>
+</body>
+</html>

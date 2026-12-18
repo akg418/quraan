@@ -4,6 +4,12 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      // the reader, plus the plain-HTML site pages under /about/
+      input: ['index.html', 'about/index.html', 'about/features/index.html', 'about/download/index.html'],
+    },
+  },
   server: {
     host: true,
     port: 5310,
