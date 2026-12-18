@@ -24,10 +24,11 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#13301f', bg: '#d7e7d9' },
 ]
 
-export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null }
+export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
-const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null }
+const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, autoTheme: false }
+const systemTheme = (): ThemeId => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
 function read(): Settings {
   try {
@@ -41,6 +42,7 @@ function read(): Settings {
         localStorage.setItem(V2_KEY, '1')
         localStorage.setItem(KEY, JSON.stringify(saved))
       }
+      if (saved.autoTheme) saved.theme = systemTheme()
       return saved
     }
     localStorage.setItem(V2_KEY, '1')
@@ -55,12 +57,21 @@ export const getSettings = () => st
 export const useSettings = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export function setSettings(p: Partial<Settings>) {
   const prev = st
-  st = { ...st, ...p }
+  const next: Settings = { ...st, ...p }
+  // Manually choosing a theme turns off auto-theme unless autoTheme is explicitly being turned on
+  if ('theme' in p && p.autoTheme === undefined) next.autoTheme = false
+  if (p.autoTheme === true) {
+    next.theme = systemTheme()
+    next.page = null
+    next.ink = null
+  }
+  st = next
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
   const commit = () => { apply(); subs.forEach(f => f()) }
   if (prev.theme !== st.theme || prev.page !== st.page || prev.ink !== st.ink) recolor(commit)
   else commit()
 }
+export const setAutoTheme = (on: boolean) => setSettings({ autoTheme: on })
 
 // Colour change as one smooth cross-fade of the whole screen. Each element's own CSS transition is
 // switched off meanwhile, otherwise every button, card and border would fade on its own clock.
@@ -75,8 +86,8 @@ function recolor(commit: () => void) {
 }
 export const themeOf = (id: ThemeId) => THEMES.find(t => t.id === id) ?? THEMES[0]
 export const baseOf = (s: Settings) => themeOf(s.theme).base
-// header sun/moon: flip between the default dark and light themes, dropping custom colours
-export const toggleBase = () => setSettings({ theme: baseOf(st) === 'dark' ? 'light' : 'dark', page: null, ink: null })
+// header sun/moon: flip between the default dark and light themes, dropping custom colours and auto-theme
+export const toggleBase = () => setSettings({ theme: baseOf(st) === 'dark' ? 'light' : 'dark', page: null, ink: null, autoTheme: false })
 
 const HEX = /^#[0-9a-f]{6}$/i
 // put the theme on <html>: data-theme picks the palette in index.css; custom colours apply to the mushaf
@@ -95,3 +106,11 @@ export function apply() {
   setSystemBars(t.bg)
 }
 apply()
+
+// Follow OS light/dark changes automatically when autoTheme is enabled
+if (typeof matchMedia !== 'undefined') {
+  const mq = matchMedia('(prefers-color-scheme: dark)')
+  mq.addEventListener('change', () => {
+    if (st.autoTheme) setSettings({ theme: systemTheme(), autoTheme: true })
+  })
+}

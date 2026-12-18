@@ -5,9 +5,11 @@ import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
 import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, Ribbon } from './Marks'
-import { CheckIcon } from './Icons'
+import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
+import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
+import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note, the فواصل (move one here or
@@ -19,13 +21,15 @@ const set = (m: M) => { st = m; setSelectedVerse(m ? `${m.s}:${m.a}` : null); su
 export const openVerseMenu = (m: NonNullable<M>) => { markTried(); set(m) }
 const close = () => set(null)
 
-// the verse's words as shown on the page (each word once, even where the page repeats it), then its number
-function copyVerse(s: number, a: number) {
+// the verse's words as shown on the page (each word once, even where the page repeats it)
+function verseTextOnPage(s: number, a: number) {
   const seen = new Set<string>()
-  const words = [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
+  return [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
     .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })
-    .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w)
-  navigator.clipboard?.writeText(`${words.join(' ')} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
+    .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w).join(' ')
+}
+function copyVerse(s: number, a: number) {
+  navigator.clipboard?.writeText(`${verseTextOnPage(s, a)} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
 }
 
 // First-visit hint: "tap a verse number". Gone for good once the reader has opened the menu (or closed the hint).
@@ -51,7 +55,11 @@ export function VerseHint({ bottom }: { bottom: number }) {
         <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
         <span className="relative text-[10px] font-semibold">١</span>
       </span>
-      <span className="leading-snug"><b className="text-accent">تلميح:</b> اضغط على <b>رقم الآية</b><span className="max-sm:hidden"> للفواصل والتمييز بالألوان والتفسير وأسباب النزول</span><span className="sm:hidden"> للفواصل والتمييز بالألوان</span></span>
+      <span className="leading-snug">
+        <b className="text-accent">تلميح:</b>{' '}
+        <span className="max-sm:hidden">اضغط على <b>أي كلمة</b> لنطقها · وعلى <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل</span>
+        <span className="sm:hidden">المس <b>أي كلمة</b> لنطقها · و<b>رقم الآية</b> للتفسير والمشاركة والفواصل</span>
+      </span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
@@ -69,7 +77,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   useEffect(() => {
     setAdding(false); setNewName('')
     if (!m) return
-    const away = (e: PointerEvent) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }
+    const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu')) close() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
     // scrolling the page closes the menu, scrolling inside it doesn't
     const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }
@@ -89,10 +97,28 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
     : { left, width: W, ...(up ? { bottom: innerHeight - m.y + 22, maxHeight: m.y - 40 } : { top: m.y + 22, maxHeight: innerHeight - m.y - 40 }) }
 
-  const tile = 'flex items-center gap-2 rounded-xl bg-bg/60 px-3 py-2.5 text-right text-sm transition hover:bg-accent-soft'
-  const I = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" className="size-4 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+  const primaryTile = 'flex items-center justify-center gap-2 rounded-xl bg-accent/12 px-3 py-2.5 text-sm leading-relaxed font-medium text-accent whitespace-nowrap transition hover:bg-accent/20'
+  const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] leading-normal text-ink/90 transition hover:bg-accent-soft hover:text-accent'
+  const I = ({ d, className = 'size-4' }: { d: string; className?: string }) => <SvgIcon d={d} className={`${className} text-accent`} />
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
-  const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); setAdding(false); setNewName('') }
+  const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); hapticConfirm(); setAdding(false); setNewName('') }
+
+  const quickItems = [
+    ...(f.tafsir ? [
+      { label: 'أسباب النزول', d: 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } },
+      { label: 'غريب القرآن', d: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2.2-2.6 3.5M12 17h.01', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
+    ] : []),
+    ...(f.similar ? [
+      { label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } },
+    ] : []),
+    ...(f.notes ? [
+      { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) } },
+    ] : []),
+    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
+    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a); close() } },
+  ]
+  const nq = quickItems.length
+  const quickGrid = nq >= 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
 
   return (
     <>
@@ -104,19 +130,35 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium"><span className="font-quran text-base">{name(m.s)}</span>: {toArabicDigits(m.a)}</span>
         <button onClick={close} aria-label="إغلاق" className="grid size-7 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
-          <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          <CloseIcon className="size-4" />
         </button>
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-1.5">
-        {f.tafsir && <>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}><I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير</button>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'asbab') }}><I d="M12 8v4l3 2M12 3a9 9 0 100 18 9 9 0 000-18z" />أسباب النزول</button>
-          <button role="menuitem" className={tile} onClick={() => { close(); openTafsir(m.s, m.a, 'gharib') }}><I d="M4 7V5h16v2M9 19h6M12 5v14" />غريب الكلمات</button>
-        </>}
-        {f.recitation && <button role="menuitem" className={tile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}><I d="M8 5v14l11-7z" />استمع من هنا</button>}
-        {f.notes && <button role="menuitem" className={tile} onClick={() => { close(); openNote(here) }}><I d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4" />ملاحظة</button>}
-        <button role="menuitem" className={tile} onClick={() => { copyVerse(m.s, m.a); close() }}><I d="M8 8h11v13H8zM5 16V3h11" />نسخ الآية</button>
+      {/* Primary actions */}
+      {(f.recitation || f.tafsir) && (
+        <div className={`mt-2.5 grid gap-2 ${f.recitation && f.tafsir ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {f.recitation && (
+            <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
+              <I d="M8 5v14l11-7z" />استمع من هنا
+            </button>
+          )}
+          {f.tafsir && (
+            <button role="menuitem" className={primaryTile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}>
+              <I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Secondary compact quick actions (adapts cleanly from 1 to 5+ enabled features on mobile and PC) */}
+      <div className={`mt-2 grid gap-1.5 ${quickGrid}`}>
+        {quickItems.map((item, i) => (
+          <button key={item.label} role="menuitem" onClick={item.fn}
+            className={`${quickTile} ${nq === 5 ? (i < 3 ? 'col-span-2' : 'col-span-3') : ''}`}>
+            <I d={item.d} />
+            <span className="whitespace-nowrap">{item.label}</span>
+          </button>
+        ))}
       </div>
 
       {f.marks && <>
@@ -128,7 +170,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         {marks.fawasil.map(f => {
           const isHere = f.s === m.s && f.a === m.a
           return (
-            <button key={f.id} onClick={() => !isHere && moveFasil(f.id, here)} title={isHere ? 'الفاصل هنا' : 'انقل الفاصل لهذه الآية'}
+            <button key={f.id} onClick={() => { if (!isHere) { moveFasil(f.id, here); hapticConfirm() } }} title={isHere ? 'الفاصل هنا' : 'انقل الفاصل لهذه الآية'}
               className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right transition ${isHere ? 'bg-accent-soft' : 'bg-bg/60 hover:bg-accent-soft'}`}>
               <Ribbon color={f.color} />
               <span className="min-w-0 flex-1">

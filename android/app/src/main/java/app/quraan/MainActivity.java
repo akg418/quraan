@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.WindowInsetsController;
 import android.view.WindowInsets;
@@ -441,6 +442,14 @@ public class MainActivity extends Activity {
         public void setKeepOn(boolean on) {
             keepScreenOn = on;
             syncKeepScreenOn();
+        }
+
+        @JavascriptInterface
+        public void haptic(String kind) {
+            final int code = "confirm".equals(kind)
+                    ? (android.os.Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP)
+                    : HapticFeedbackConstants.CLOCK_TICK;
+            runOnUiThread(() -> { if (web != null) web.performHapticFeedback(code); });
         }
     }
 

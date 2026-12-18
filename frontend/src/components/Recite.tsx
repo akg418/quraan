@@ -251,11 +251,11 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 <span>سورة {sname(cur.verse.s)} – آية {toArabicDigits(cur.verse.a)} · ما الآية التي تليها؟</span>
                 <button onClick={() => onOpenVerse(cur.verse.s, cur.verse.a, cur.verse.p)} className="shrink-0 hover:text-accent">في المصحف</button>
               </div>
-              <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.1]">{verseText(cur.verse)}</p>
+              <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.4]">{verseText(cur.verse)}</p>
               {/* the answer's space is reserved (rendered invisible) so nothing moves when it appears */}
               <div className="relative mt-3 rounded-xl border border-dashed border-line p-4">
                 {cur.next.s !== cur.verse.s && <p className={`mb-1 text-xs text-muted ${shown ? '' : 'invisible'}`}>بداية سورة {sname(cur.next.s)}</p>}
-                <p className={`font-quran text-2xl leading-[2.1] ${shown ? 'fade-in' : 'invisible'}`} aria-hidden={!shown}>{verseText(cur.next)}</p>
+                <p className={`font-quran text-2xl leading-[2.4] ${shown ? 'fade-in' : 'invisible'}`} aria-hidden={!shown}>{verseText(cur.next)}</p>
                 {!shown && <button autoFocus onClick={() => setShown(true)} className="absolute inset-0 grid place-items-center rounded-xl text-sm text-muted transition hover:bg-accent-soft/40 hover:text-accent">سمّع الآية التالية، ثم اضغط هنا لكشفها</button>}
               </div>
               <div className="mt-4 grid grid-cols-3 gap-2">

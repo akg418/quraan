@@ -112,7 +112,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
           {verse && (
-            <button onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.1] transition hover:border-accent/50" title="افتحها في المصحف">
+            <button onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition hover:border-accent/50" title="افتحها في المصحف">
               {verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
             </button>
           )}

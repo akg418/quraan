@@ -29,6 +29,11 @@ import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
+import SurahInfoModal from './components/SurahInfoModal'
+import MicroSession from './components/MicroSession'
+import ShareVerseModal from './components/ShareVerseModal'
+import { recordPageRead } from './wird'
+import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 
 const HEADER = 64
@@ -154,6 +159,16 @@ export default function App() {
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   const [findOpen, setFindOpen] = useState(false)
+  const [surahInfoOpen, setSurahInfoOpen] = useState(false)
+  const [microOpen, setMicroOpen] = useState(false)
+  const [wirdToast, setWirdToast] = useState(false)
+  const wirdToastTimer = useRef<number>(0)
+  const showWirdToast = useCallback(() => {
+    setWirdToast(true)
+    clearTimeout(wirdToastTimer.current)
+    wirdToastTimer.current = window.setTimeout(() => setWirdToast(false), 7500)
+  }, [])
+  useEffect(() => () => clearTimeout(wirdToastTimer.current), [])
   const [barsHiddenRaw, setBarsHidden] = useState(() => isOverlay(window.innerWidth, window.innerHeight))
   const tapRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const hifz = useHifz()
@@ -205,10 +220,11 @@ export default function App() {
     setJump(j => ({ page: p, smooth, n: j.n + 1, ...at }))
   }, [])
 
-  // recitation: keep the verse being recited on screen (turn the page when it moves on)
+  // recitation: keep the verse being recited on screen (turn the page when it moves on),
+  // but don't yank the scroll away while the user has a verse menu or modal open
   useEffect(() => {
     const v = player.cur
-    if (!v || !route) return
+    if (!v || !route || document.querySelector('.verse-menu, [role="dialog"]')) return
     const el = document.querySelector(`.mushaf-page .q-word[data-v="${v.s}:${v.a}"]`)
     if (el) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return }
     const ctl = new AbortController()
@@ -234,6 +250,13 @@ export default function App() {
     setLast(l)
     history.replaceState(null, '', `#/${route.kind}/${currentId}/${page}`)
   }, [page, route, currentId])
+
+  // Record a page in the daily wird once the reader stays on it briefly
+  useEffect(() => {
+    if (!route || page < 1 || page > TOTAL_PAGES) return
+    const t = setTimeout(() => recordPageRead(page), 3000)
+    return () => clearTimeout(t)
+  }, [route, page])
 
   useEffect(() => {
     const on = () => {
@@ -271,8 +294,8 @@ export default function App() {
   const step = spread ? 2 : 1
   const atStart = !scope || unitOf(page) <= unitOf(scope.start)
   const atEnd = !scope || unitOf(page) >= unitOf(scope.end)
-  const next = useCallback(() => { if (!atEnd && scope) go(Math.min(scope.end, page + step), true) }, [atEnd, scope, go, page, step])
-  const prev = useCallback(() => { if (!atStart && scope) go(Math.max(scope.start, page - step), true) }, [atStart, scope, go, page, step])
+  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(Math.min(scope.end, page + step), true) } }, [atEnd, scope, go, page, step])
+  const prev = useCallback(() => { if (!atStart && scope) { hapticTick(); go(Math.max(scope.start, page - step), true) } }, [atStart, scope, go, page, step])
 
   const onMainPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) { tapRef.current = null; return }
@@ -373,10 +396,26 @@ export default function App() {
       const t = target(el)
       if (t && !getHifz().test && verseMenuOn(getFeatures())) openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 })
     }
-    // right-click a word → the verse's options
+    // right-click a word, verse marker, or gap between words on a verse line → the verse's options
     const menu = (e: MouseEvent) => {
-      const el = (e.target as Element).closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
-      if (!el || !target(el) || !verseMenuOn(getFeatures()) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
+      const base = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null
+      let el = base?.closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
+      if (!el) {
+        const line = base?.closest?.('.q-line') ?? base?.closest?.('.mushaf-page')
+        if (line) {
+          let best: HTMLElement | null = null
+          let bestDist = Infinity
+          for (const w of line.querySelectorAll<HTMLElement>('.q-word[data-v], [data-mark]')) {
+            const r = w.getBoundingClientRect()
+            const dx = e.clientX < r.left ? r.left - e.clientX : e.clientX > r.right ? e.clientX - r.right : 0
+            const dy = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0
+            const d = Math.hypot(dx, dy)
+            if (d < bestDist) { bestDist = d; best = w }
+          }
+          if (best && bestDist <= 36) el = best
+        }
+      }
+      if (!el || !target(el) || getHifz().test || !verseMenuOn(getFeatures()) || window.getSelection()?.toString().trim()) return // keep the native menu for copying a selection
       e.preventDefault()
       menuAt(el)
     }
@@ -407,7 +446,7 @@ export default function App() {
     const up = () => { clearTimeout(timer); start = null }
     document.addEventListener('click', on, true)
     document.addEventListener('pointerover', hover)
-    document.addEventListener('contextmenu', menu)
+    document.addEventListener('contextmenu', menu, true)
     document.addEventListener('pointerdown', down)
     document.addEventListener('pointermove', move)
     document.addEventListener('pointerup', up)
@@ -416,7 +455,7 @@ export default function App() {
     return () => {
       clearTimeout(selTimer); document.removeEventListener('selectionchange', selected)
       document.removeEventListener('click', on, true); document.removeEventListener('pointerover', hover)
-      document.removeEventListener('contextmenu', menu); document.removeEventListener('pointerdown', down)
+      document.removeEventListener('contextmenu', menu, true); document.removeEventListener('pointerdown', down)
       document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up)
     }
   }, [])
@@ -473,6 +512,7 @@ export default function App() {
   const markPage = mode === 'scroll' && posRef.current ? posRef.current.page : displayPage
   const marked = bookmarks.some(b => b.page === markPage)
   const toggleMark = () => {
+    hapticConfirm()
     if (marked) return saveMarks(bookmarks.filter(b => b.page !== markPage))
     const frac = mode === 'scroll' && posRef.current ? posRef.current.frac : undefined
     saveMarks([...bookmarks, { page: markPage, frac, kind: route.kind, id: currentId }].sort((a, b) => a.page - b.page))
@@ -538,14 +578,14 @@ export default function App() {
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
           </button>
-          <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm max-sm:w-10 max-sm:justify-center sm:px-4`}
+          <button className={`${iconBtn} size-10 shrink-0`}
             onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" /><span className="max-sm:hidden">الفهرس</span>
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           </button>
           {feat.find && (
-            <button className={`${iconBtn.replace('grid place-items-center', 'flex items-center')} h-10 shrink-0 gap-2 text-sm sm:px-4 ${findOpen ? 'is-on' : ''}`}
+            <button className={`${iconBtn} size-10 shrink-0 ${findOpen ? 'is-on' : ''}`}
               onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
-              <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" /><span className="max-sm:hidden">بحث</span>
+              <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" />
             </button>
           )}
         </div>
@@ -560,18 +600,20 @@ export default function App() {
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          {/* text size: always in sight as a −/+ pill; the middle opens the full display panel */}
-          <div className="icon-raised flex items-center rounded-full bg-bg-2/60 max-sm:hidden">
-            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom <= 1}
-              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
-              <span className="font-quran text-sm leading-none" style={{ transform: 'translateY(-0.3em)' }}>أ−</span>
+          {/* text size: unified + / % / − pill matching mobile's direction and SVG icons */}
+          <div className="icon-raised flex items-center rounded-full bg-bg-2/60 px-0.5 max-sm:hidden">
+            <button className="grid size-9 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink" disabled={zoom >= ZOOM_MAX}
+              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
+              <Icon d="M12 6v12M6 12h12" className="size-4" />
             </button>
-            <button data-display-toggle className={`h-9 min-w-12 px-1 text-xs tabular-nums transition hover:text-accent ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} title="حجم الخط والألوان والمصحف">
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <button data-display-toggle className={`h-9 min-w-12 px-1.5 text-xs tabular-nums transition hover:text-accent ${zoomOpen ? 'text-accent' : ''}`} onClick={() => setZoomOpen(o => !o)} title="حجم الخط والألوان والمصحف">
               {toArabicDigits(Math.round(zoom * 100))}٪
             </button>
-            <button className="grid h-9 w-9 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-45" disabled={zoom >= ZOOM_MAX}
-              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
-              <span className="font-quran text-lg leading-none" style={{ transform: 'translateY(-0.3em)' }}>أ+</span>
+            <span className="h-4 w-px bg-line" aria-hidden />
+            <button className="grid size-9 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink" disabled={zoom <= 1}
+              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
+              <Icon d="M6 12h12" className="size-4" />
             </button>
           </div>
           {/* phones: one clear labeled button; bigger screens: an icon (with a label on large ones) */}
@@ -641,6 +683,9 @@ export default function App() {
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+            onOpenSurahInfo: () => setSurahInfoOpen(true),
+            onOpenMicroSession: () => setMicroOpen(true),
+            onWirdDone: showWirdToast,
           }}
           surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
           current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
@@ -667,6 +712,24 @@ export default function App() {
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
       <NoteEditor surahs={surahs} />
+      <ShareVerseModal />
+      {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
+      {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
+      {wirdToast && (
+        <div role="status" aria-live="polite"
+          className="fade-in fixed inset-x-0 bottom-6 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          <div className="min-w-0 text-right">
+            <p className="font-quran text-base leading-relaxed text-ink">
+              «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»
+            </p>
+            <p className="mt-0.5 text-xs text-muted">رواه البخاري ومسلم · تقبّل الله منك وثبّتك على وِردك</p>
+          </div>
+          <button onClick={() => setWirdToast(false)} aria-label="إغلاق"
+            className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
+            <Icon d="M6 6l12 12M18 6L6 18" className="size-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   )
 }
