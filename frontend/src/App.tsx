@@ -18,6 +18,7 @@ import Features, { FeatureOff } from './components/Features'
 const Admin = lazy(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
+import { setImmersive } from './systemBars'
 import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
@@ -212,6 +213,11 @@ export default function App() {
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
+  // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The side menu,
+  // search and the other panels lay themselves out for the plain screen, so they bring the bars back for good
+  const immersive = !!route && overlay && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
+  useEffect(() => () => setImmersive(false, false), [])
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
@@ -604,7 +610,7 @@ export default function App() {
       <header
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: HEADER }}>
+        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: `calc(${HEADER}px + var(--sys-top, 0px))`, paddingTop: 'var(--sys-top, 0px)' }}>
         {slim ? (<>
           <div className="flex items-center gap-2 max-[389px]:gap-1">
             <button className={`${iconBtn} ${barBtn} ${navOpen ? 'is-on' : ''}`}
@@ -699,7 +705,7 @@ export default function App() {
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: -HEADER, marginBottom: -FOOTER, marginLeft: dock }}>
+        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, marginLeft: dock }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
@@ -722,7 +728,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: FOOTER }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)' }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
