@@ -1,11 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toArabicDigits } from '../api'
 import { openTafsir } from '../meanings'
 import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
-import { COLORS, addFasil, moveFasil, setHighlight, useMarks, vkey } from '../marks'
-import { ColorChoices, Ribbon } from './Marks'
-import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
+import { COLORS, addFasil, setHighlight, useMarks, vkey } from '../marks'
+import { ColorChoices, FasilRow } from './Marks'
+import { CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
@@ -76,11 +76,19 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(COLORS[5])
+  const listRef = useRef<HTMLDivElement>(null)
+  // open the list on the فاصل of this verse; a new one is added on this verse, so it comes into view too
+  useEffect(() => {
+    const box = listRef.current, row = m && marks.fawasil.find(x => x.s === m.s && x.a === m.a)
+    const el = row && box?.querySelector<HTMLElement>(`[data-fasil="${row.id}"]`)
+    if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top
+  }, [m, marks.fawasil.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setAdding(false); setNewName('')
     if (!m) return
-    const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu')) close() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close() }
+    const confirming = () => !!document.querySelector('[role="alertdialog"]') // deleting a فاصل asks first, above this menu
+    const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu') && !confirming()) close() }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirming()) close() }
     // scrolling the page closes the menu, scrolling inside it doesn't
     const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }
     document.addEventListener('pointerdown', away, true)
@@ -93,7 +101,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const here = { s: m.s, a: m.a, page: m.page }
   const hc = marks.hl[vkey(m.s, m.a)]?.color
   const sheet = innerWidth < 640 // phones: a bottom sheet
-  const W = 340
+  const W = 360
   const left = Math.max(8, Math.min(innerWidth - W - 8, m.x - W / 2))
   const up = m.y > innerHeight / 2
   const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
@@ -172,20 +180,12 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         {marks.fawasil.length > 0 && <button onClick={() => { close(); openNavigator('marks') }} className="mt-2 text-xs text-accent hover:underline">الكل ‹</button>}
       </div>
       <div className="space-y-1.5">
-        {marks.fawasil.map(f => {
-          const isHere = f.s === m.s && f.a === m.a
-          return (
-            <button key={f.id} onClick={() => { if (!isHere) { moveFasil(f.id, here); hapticConfirm() } }} title={isHere ? 'الفاصل هنا' : 'انقل الفاصل لهذه الآية'}
-              className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-right transition ${isHere ? 'bg-accent-soft' : 'bg-bg/60 hover:bg-accent-soft'}`}>
-              <Ribbon color={f.color} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm">{f.name}</span>
-                <span className="block text-[11px] text-muted"><span className="font-quran">{name(f.s)}</span>: {toArabicDigits(f.a)}</span>
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] text-accent">{isHere ? <><CheckIcon className="size-3" />هنا</> : 'انقله هنا'}</span>
-            </button>
-          )
-        })}
+        {/* a box of one fixed height, however many there are: the list scrolls inside it */}
+        {marks.fawasil.length > 0 && (
+          <div ref={listRef} className={`scroll-thin divide-y divide-line overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg/60 ${marks.fawasil.length > 3 ? 'h-44' : ''}`}>
+            {marks.fawasil.map((f, i) => <FasilRow key={f.id} f={f} name={name} index={i} count={marks.fawasil.length} here={here} />)}
+          </div>
+        )}
         {adding ? (
           <div className="rounded-xl border border-line p-2.5">
             <input autoFocus value={newName} onChange={e => setNewName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') saveNew() }} placeholder="اسم الفاصل (ورد، ختمة، مراجعة…)"

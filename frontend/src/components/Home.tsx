@@ -1,20 +1,23 @@
 import { useEffect, useMemo, useState } from 'react'
-import SurahRow from './SurahRow'
+import SurahRow, { surahList } from './SurahRow'
+import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, searchText, surahAtPage, toArabicDigits } from '../api'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import TopNav from './TopNav'
 
+type PageMark = { page: number; frac?: number; kind: ScopeKind; id: number }
 type Props = {
   surahs: Surah[]
   juz: Division[]
   hizb: Division[]
-  bookmarks: { page: number; frac?: number; kind: ScopeKind; id: number }[]
+  bookmarks: PageMark[]
   last: { kind: ScopeKind; id: number; page: number; frac?: number } | null
   theme: 'dark' | 'light'
   onToggleTheme: () => void
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
+  onOpenMark: (m: PageMark) => void // reading from a page mark
   onRemoveBookmark: (page: number) => void
   onSearch: (q: string) => void
   onOpenVerse: (s: number, a: number, p: number) => void
@@ -37,7 +40,7 @@ const card = 'group flex items-center gap-3 rounded-2xl border border-line bg-bg
 const grid = 'grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
   const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null })
@@ -146,7 +149,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
-              {results.s.length > 0 && <Section title="السور"><div className="mx-auto max-w-3xl border-t border-line">{results.s.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div></Section>}
+              {results.s.length > 0 && <Section title="السور"><div className={`mx-auto max-w-3xl ${surahList}`}>{results.s.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div></Section>}
               {results.j.length > 0 && <Section title="الأجزاء"><div className={grid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
               {results.h.length > 0 && <Section title="الأحزاب"><div className={grid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
               {results.page && (() => {
@@ -191,25 +194,36 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 ))}
               </div>
             </div>
-            {tab === 'surah' && <div className="mx-auto max-w-3xl border-t border-line">{surahs.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div>}
+            {tab === 'surah' && <div className={`mx-auto max-w-3xl ${surahList}`}>{surahs.map(s => <SurahRow key={s.id} s={s} onOpen={() => onOpen('surah', s.id)} />)}</div>}
             {tab === 'juz' && <div className={grid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
             {tab === 'hizb' && <div className={grid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
-            {tab === 'marks' && showMarks && (bookmarks.length === 0
-              ? <p className="py-16 text-center text-sm text-muted">لا توجد علامات بعد. أثناء القراءة اضغط زر العلامة بجانب الفهرس لحفظ الصفحة.</p>
-              : <div className={grid}>{bookmarks.map(({ page: p, frac }) => {
-                  const s = surahAtPage(surahs, p)
-                  return s && (
-                    <div key={p} className={card}>
-                      <button onClick={() => onOpen('surah', s.id, p, frac)} className="flex flex-1 items-center gap-3 text-right">
-                        <Star className="size-11 text-xs">{toArabicDigits(p)}</Star>
-                        <span><span className="block font-quran text-xl">سورة {s.name}</span><span className="block text-xs text-muted">صفحة {toArabicDigits(p)}</span></span>
-                      </button>
-                      <button onClick={() => onRemoveBookmark(p)} className="grid size-8 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف">
-                        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                      </button>
-                    </div>
-                  )
-                })}</div>)}
+            {tab === 'marks' && showMarks && (
+              <div className="grid items-start gap-5 lg:grid-cols-2">
+                <section aria-label="علامات الصفحات" className="rounded-3xl bg-bg-2/60 p-3 sm:p-4">
+                  <h2 className="px-2 pb-3 font-medium">علامات الصفحات</h2>
+                  {bookmarks.length === 0
+                    ? <p className="px-3 py-6 text-center text-sm leading-relaxed text-muted">لا توجد علامات صفحات بعد. أثناء القراءة اضغط زر العلامة بجانب الفهرس لحفظ الصفحة.</p>
+                    : <div className="space-y-2">{bookmarks.map(b => {
+                        const s = surahAtPage(surahs, b.page)
+                        return s && (
+                          <div key={b.page} className={card}>
+                            <button onClick={() => onOpenMark(b)} className="flex flex-1 items-center gap-3 text-right">
+                              <Star className="size-11 text-xs">{toArabicDigits(b.page)}</Star>
+                              <span><span className="block font-quran text-xl leading-[1.9]">سورة {s.name}</span><span className="block text-xs text-muted">صفحة {toArabicDigits(b.page)}</span></span>
+                            </button>
+                            <button onClick={() => onRemoveBookmark(b.page)} className="grid size-8 place-items-center rounded-full text-muted hover:text-ink" aria-label="حذف">
+                              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                          </div>
+                        )
+                      })}</div>}
+                </section>
+                <section aria-label="علامات الآيات" className="rounded-3xl bg-bg-2/60 p-3 sm:p-4">
+                  <h2 className="px-2 font-medium">علامات الآيات</h2>
+                  <AllMarks surahs={surahs} onGo={onOpenVerse} />
+                </section>
+              </div>
+            )}
           </>
         )}
         <Credit />

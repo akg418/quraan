@@ -37,6 +37,7 @@ type State = {
   from: VRef
   to: VRef
   cur: VRef | null // verse playing (or paused on)
+  seek: number // goes up when the reader starts, resumes or skips: the page then goes to the verse
   curWord: number | null // 1-based word position currently spoken (when wordSync is on and segments are available)
   wordSync: boolean
   playing: boolean
@@ -51,7 +52,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, curWord: null, wordSync: load('player.wordSync', false), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
+  cur: null, seek: 0, curWord: null, wordSync: load('player.wordSync', false), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -254,7 +255,7 @@ function halt() {
 function start(v: VRef) {
   halt()
   const g = gen
-  set({ cur: v, curWord: null, playing: true, loading: true, error: '' })
+  set({ cur: v, seek: st.seek + 1, curWord: null, playing: true, loading: true, error: '' })
   const x = ac()
   x.resume()
   clearInterval(ticker)
@@ -295,9 +296,11 @@ export function play(from?: VRef, to?: VRef) {
 }
 export function toggle() {
   if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) }
-  else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true }) } // resume exactly where it paused
+  else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, seek: st.seek + 1 }) } // resume exactly where it paused
   else play()
 }
+// bring the verse being recited back on screen
+export const showCurrent = () => set({ seek: st.seek + 1 })
 export function stop() { halt(); clearInterval(ticker); set({ playing: false, loading: false, cur: null, curWord: null }) }
 export function skip(dir: 1 | -1) {
   const base = st.cur ?? st.from

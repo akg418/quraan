@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { Fasil } from '../marks'
-import { COLORS, addColor, deleteFasil, editFasil, removeColor, reorderFasil, resetPalette, setHighlight, useMarks } from '../marks'
-import { ChevronDownIcon, ChevronUpIcon, CloseIcon } from './Icons'
+import { COLORS, addColor, deleteFasil, editFasil, moveFasil, removeColor, reorderFasil, resetPalette, setHighlight, undoFasil, useMarks } from '../marks'
+import { hapticConfirm } from '../haptics'
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, SvgIcon } from './Icons'
 import { askConfirm } from './ConfirmDialog'
 
 // when a mark was last moved: the time today, the weekday this week, the date before that
@@ -55,53 +56,71 @@ export function ColorChoices({ value, onPick, onClear, size = 'size-8' }: { valu
   )
 }
 
-// فواصل: tap to go; "تحرير" to rename, recolour, reorder or delete.
-export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasil: Fasil[]; onGo: (f: Fasil) => void }) {
+const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-25'
+const PENCIL = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'
+const TRASH = 'M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
+const UNDO = 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3'
+
+// One فاصل: its name and verse, then edit (name, colour, order) and delete. With `here` (the verse menu) it can also
+// be moved to that verse, and put back where it was; with onGo, tapping it opens its verse.
+export function FasilRow({ f, name, index, count, here, onGo }: {
+  f: Fasil; name: (s: number) => string; index: number; count: number; here?: { s: number; a: number; page: number }; onGo?: (f: Fasil) => void
+}) {
   const [edit, setEdit] = useState(false)
-  const [colorFor, setColorFor] = useState<string | null>(null)
+  const isHere = !!here && f.s === here.s && f.a === here.a
+  const back = f.back?.[f.back.length - 1]
+  const del = async () => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }
+  const text = <>
+    <span className="block truncate text-sm font-medium">{f.name}</span>
+    <span className="block truncate text-[11px] text-muted"><span className="font-quran text-sm">{name(f.s)}</span>: {toArabicDigits(f.a)}{!here && <> – الصفحة {toArabicDigits(f.page)} · {when(f.at)}</>}</span>
+  </>
+  if (edit) return (
+    <div data-fasil={f.id} className="space-y-2.5 px-3 py-3">
+      <div className="flex items-center gap-2">
+        <Ribbon color={f.color} className="size-6 shrink-0" />
+        <input autoFocus defaultValue={f.name} onBlur={e => editFasil(f.id, { name: e.target.value.trim() || f.name })} onKeyDown={e => { if (e.key === 'Enter') { (e.target as HTMLInputElement).blur(); setEdit(false) } }}
+          className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-2 py-1.5 text-sm outline-none focus:border-accent" aria-label="اسم الفاصل" />
+        <button onClick={() => setEdit(false)} className="shrink-0 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-bg">تم</button>
+      </div>
+      <ColorChoices value={f.color} onPick={c => editFasil(f.id, { color: c })} size="size-7" />
+      {count > 1 && (
+        <div className="flex items-center gap-1 text-xs text-muted">الترتيب
+          <button className={iconBtn} disabled={index === 0} onClick={() => reorderFasil(f.id, -1)} aria-label="نقل للأعلى"><ChevronUpIcon className="size-4" /></button>
+          <button className={iconBtn} disabled={index === count - 1} onClick={() => reorderFasil(f.id, 1)} aria-label="نقل للأسفل"><ChevronDownIcon className="size-4" /></button>
+        </div>
+      )}
+    </div>
+  )
+  return (
+    <div data-fasil={f.id} className={`flex items-center gap-0.5 py-2 pr-3 pl-1.5 ${isHere ? 'bg-accent-soft' : ''}`}>
+      <Ribbon color={f.color} className="size-5 shrink-0" />
+      {onGo ? <button onClick={() => onGo(f)} className="min-w-0 flex-1 px-2 text-right">{text}</button> : <div className="min-w-0 flex-1 px-2">{text}</div>}
+      {here && (isHere
+        ? <span className="inline-flex shrink-0 items-center gap-1 px-1.5 text-xs text-accent"><CheckIcon className="size-3" />هنا</span>
+        : <button onClick={() => { moveFasil(f.id, here); hapticConfirm() }} title="انقل الفاصل إلى هذه الآية" className="shrink-0 rounded-lg bg-accent/12 px-2 py-1.5 text-xs font-medium text-accent transition hover:bg-accent/20">انقله هنا</button>)}
+      {here && back && (
+        <button className={iconBtn} onClick={() => { undoFasil(f.id); hapticConfirm() }} aria-label="إرجاع الفاصل" title={`إرجاعه إلى ${name(back.s)}: ${toArabicDigits(back.a)}`}><SvgIcon d={UNDO} className="size-4" /></button>
+      )}
+      <button className={iconBtn} onClick={() => setEdit(true)} aria-label="تعديل الفاصل" title="تعديل"><SvgIcon d={PENCIL} className="size-4" /></button>
+      <button className={`${iconBtn} hover:text-[#e5484d]`} onClick={del} aria-label="حذف الفاصل" title="حذف"><SvgIcon d={TRASH} className="size-4" /></button>
+    </div>
+  )
+}
+
+// فواصل: tap to go; the pencil renames, recolours and reorders.
+export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasil: Fasil[]; onGo: (f: Fasil) => void }) {
+  const all = useMarks().fawasil
   if (!fawasil.length)
     return (
       <div className="p-6 text-center text-sm leading-relaxed text-muted">
         لا توجد فواصل بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختر <b className="text-accent">فاصل جديد</b>؛ سمّه (ورد، ختمة، مراجعة…) واختر لونه، وانقله مع تقدّمك في القراءة بعدد غير محدود.
       </div>
     )
-  const icon = 'grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink disabled:opacity-25'
   return (
     <div className="px-2 pt-1">
-      <div className="mb-1 flex justify-end px-1">
-        <button onClick={() => { setEdit(e => !e); setColorFor(null) }} className="text-sm text-accent hover:underline">{edit ? 'تم' : 'تحرير'}</button>
-      </div>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg/40">
-        {fawasil.map((f, i) => (
-          <div key={f.id}>
-            <div className="flex items-center gap-3 px-3 py-2.5">
-              <button onClick={() => edit && setColorFor(c => (c === f.id ? null : f.id))} className={edit ? 'cursor-pointer' : 'cursor-default'} aria-label="لون الفاصل" tabIndex={edit ? 0 : -1}>
-                <Ribbon color={f.color} className="size-6" />
-              </button>
-              {edit ? (
-                <input defaultValue={f.name} onBlur={e => editFasil(f.id, { name: e.target.value.trim() || f.name })} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }}
-                  className="min-w-0 flex-1 rounded-lg border border-line bg-bg px-2 py-1 text-sm outline-none focus:border-accent" aria-label="اسم الفاصل" />
-              ) : (
-                <button onClick={() => onGo(f)} className="min-w-0 flex-1 text-right">
-                  <span className="block truncate font-medium">{f.name}</span>
-                  <span className="block text-xs text-muted">
-                    <span className="font-quran text-sm">{surahs[f.s - 1]?.name}</span>: {toArabicDigits(f.a)} – الصفحة {toArabicDigits(f.page)} · {when(f.at)}
-                  </span>
-                </button>
-              )}
-              {edit && <>
-                <button className={icon} disabled={i === 0} onClick={() => reorderFasil(f.id, -1)} aria-label="نقل للأعلى"><ChevronUpIcon className="size-4" /></button>
-                <button className={icon} disabled={i === fawasil.length - 1} onClick={() => reorderFasil(f.id, 1)} aria-label="نقل للأسفل"><ChevronDownIcon className="size-4" /></button>
-                <button className={`${icon} hover:text-[#e5484d]`} onClick={async () => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }} aria-label="حذف">
-                  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round"><path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
-                </button>
-              </>}
-            </div>
-            {edit && colorFor === f.id && <div className="px-3 pb-3"><ColorChoices value={f.color} onPick={c => editFasil(f.id, { color: c })} size="size-7" /></div>}
-          </div>
-        ))}
+        {fawasil.map(f => <FasilRow key={f.id} f={f} name={s => surahs[s - 1]?.name ?? ''} index={all.findIndex(x => x.id === f.id)} count={all.length} onGo={onGo} />)}
       </div>
-      {edit && <p className="mt-2 px-2 text-[11px] text-muted">اضغط على شريطة الفاصل لتغيير لونه.</p>}
     </div>
   )
 }

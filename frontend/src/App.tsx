@@ -33,8 +33,8 @@ import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
-import { PageMarkAsk, PageMarkButton } from './components/PageMark'
-import { usePageMarkMode } from './pageMark'
+import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageMark'
+import { getMarkFrom, setMarkFrom, useFromMark, usePageMarkMode } from './pageMark'
 import QiraatModal from './components/QiraatModal'
 import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
@@ -168,7 +168,9 @@ export default function App() {
   const [findOpen, setFindOpen] = useState(false)
   const markMode = usePageMarkMode()
   const [markAsk, setMarkAsk] = useState<Mark | null>(null) // a new mark waiting for the one-page-or-several choice
-  const cancelMark = useCallback(() => setMarkAsk(null), [])
+  const fromMark = useFromMark()
+  const [fromAsk, setFromAsk] = useState<Mark | null>(null) // reading from a saved mark: move it here, or add another?
+  const cancelMark = useCallback(() => { setMarkAsk(null); setFromAsk(null) }, [])
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
   const [microOpen, setMicroOpen] = useState(false)
   const [wirdToast, setWirdToast] = useState(false)
@@ -230,17 +232,27 @@ export default function App() {
     setJump(j => ({ page: p, smooth, n: j.n + 1, ...at }))
   }, [])
 
-  // recitation: keep the verse being recited on screen (turn the page when it moves on),
-  // but don't yank the scroll away while the user has a verse menu or modal open
+  // recitation: keep the verse being recited on screen (turn the page when it moves on). Whoever moves to another
+  // page or surah meanwhile is left there: the page follows again once the recited verse is back on screen, or when
+  // they press play, skip or the verse's name in the player. An open verse menu or modal isn't scrolled away either.
+  const follow = useRef<{ on: boolean; prev: VerseRef | null; seek: number; at: number }>({ on: true, prev: null, seek: 0, at: 0 })
+  const reading = useRef(!!route)
+  reading.current = !!route
   useEffect(() => {
-    const v = player.cur
-    if (!v || !route || document.querySelector('.verse-menu, [role="dialog"]')) return
+    const v = player.cur, fw = follow.current
+    const onScreen = (x: VerseRef) => [...document.querySelectorAll(`.mushaf-page .q-word[data-v="${x.s}:${x.a}"]`)]
+      .some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
+    if (player.seek !== fw.seek) fw.on = true
+    else if (fw.prev && fw.prev.a > 0) fw.on = Date.now() - fw.at < 1200 || onScreen(fw.prev) // 1200: our own scroll to it may still be running
+    fw.seek = player.seek
+    fw.prev = v
+    if (!v || !fw.on || !reading.current || document.querySelector('.verse-menu, [role="dialog"]')) return
     const el = document.querySelector(`.mushaf-page .q-word[data-v="${v.s}:${v.a}"]`)
     if (el) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return }
     const ctl = new AbortController()
-    fetch(`/api/verse?s=${v.s}&a=${v.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => d?.verse && go(d.verse.p, true, { verse: v })).catch(() => {})
+    fetch(`/api/verse?s=${v.s}&a=${v.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => { if (d?.verse) { fw.at = Date.now(); go(d.verse.p, true, { verse: v }) } }).catch(() => {})
     return () => ctl.abort()
-  }, [player.cur, route, go])
+  }, [player.cur, player.seek, go])
 
   // opened without a page → start of the chosen surah/juz/hizb
   useEffect(() => {
@@ -292,8 +304,13 @@ export default function App() {
     setBarsHidden(overlay)
     location.hash = `#/${kind}/${id}${p ? `/${p}` : ''}${p && frac != null ? `?y=${frac.toFixed(4)}` : ''}`
   }
+  const openMark = (b: Mark) => {
+    setMarkFrom(b.page)
+    open(b.id ? b.kind : 'surah', b.id || (surahAtPage(surahs, b.page)?.id ?? 1), b.page, b.frac)
+  }
   const goHome = () => {
     setBarsHidden(false)
+    setMarkFrom(0)
     // remember the exact scroll spot for "continue reading"
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
     location.hash = '#/home'
@@ -524,8 +541,8 @@ export default function App() {
 
   if (!route)
     return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} theme={theme}
-      onToggleTheme={toggleTheme} onOpen={open} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
+      onToggleTheme={toggleTheme} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
+      onOpenVerse={(s, a, p) => { setMarkFrom(0); location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
@@ -534,6 +551,12 @@ export default function App() {
   const onScreen = (p: number) => p === displayPage || (spread && p === displayPage + 1)
   const marked = bookmarks.some(b => onScreen(b.page))
   const addMark = (m: Mark, keep: boolean) => saveMarks([...(keep ? bookmarks : []), m].sort((a, b) => a.page - b.page))
+  // the mark reading started from moves to this page, or stays and this page gets a mark of its own
+  const markFromHere = (m: Mark, how: 'move' | 'new') => {
+    const from = getMarkFrom()
+    saveMarks([...bookmarks.filter(b => how === 'new' || b.page !== from), m].sort((a, b) => a.page - b.page))
+    setMarkFrom(m.page)
+  }
   const toggleMark = () => {
     hapticConfirm()
     if (marked) return saveMarks(bookmarks.filter(b => !onScreen(b.page)))
@@ -542,6 +565,11 @@ export default function App() {
     const m: Mark = { page: displayPage, frac, kind: route.kind, id: currentId }
     // ask before the first replacement, and before dropping several saved pages at once
     if (bookmarks.length > 0 && (markMode === null || (markMode === 'one' && bookmarks.length > 1))) return setMarkAsk(m)
+    const from = getMarkFrom()
+    if (markMode === 'many' && bookmarks.some(b => b.page === from)) {
+      if (fromMark === 'ask') return setFromAsk(m)
+      return markFromHere(m, fromMark)
+    }
     addMark(m, markMode === 'many')
   }
 
@@ -723,7 +751,7 @@ export default function App() {
           onSurah={id => { setNavOpen(false); open('surah', id) }}
           onJuz={n => { setNavOpen(false); open('juz', n) }}
           onHizb={n => { setNavOpen(false); open('hizb', n) }}
-          onOpenBookmark={b => { setNavOpen(false); open(b.id ? b.kind : 'surah', b.id || (surahAtPage(surahs, b.page)?.id ?? 1), b.page, b.frac) }}
+          onOpenBookmark={b => { setNavOpen(false); openMark(b) }}
           onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       )}
@@ -746,6 +774,8 @@ export default function App() {
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
         onChoose={m => { addMark(markAsk, m === 'many'); setMarkAsk(null) }} />}
+      {fromAsk && <PageMarkFromAsk page={fromAsk.page} from={getMarkFrom()} onCancel={cancelMark}
+        onChoose={how => { markFromHere(fromAsk, how); setFromAsk(null) }} />}
       <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}

@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { toArabicDigits } from '../api'
-import { setPageMarkMode, usePageMarkMode } from '../pageMark'
+import { setFromMark, setPageMarkMode, useFromMark, usePageMarkMode, type FromMark } from '../pageMark'
 import { SvgIcon } from './Icons'
 
 const RIBBON = 'M6 3h12v18l-6-4-6 4z'
@@ -15,15 +15,31 @@ export function PageMarkButton({ marked, onToggle, className, iconClass = 'size-
   )
 }
 
+function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T | null; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex shrink-0 rounded-xl border border-line bg-bg p-0.5 text-xs">
+      {options.map(([id, name]) => (
+        <button key={id} onClick={() => onPick(id)} aria-pressed={value === id}
+          className={`rounded-lg px-2.5 py-1.5 font-medium whitespace-nowrap transition ${value === id ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>{name}</button>
+      ))}
+    </div>
+  )
+}
+
 // One page or several: on the features page and in the menu's features tab.
 export function PageMarkChoice() {
+  return <Segments label="علامة الصفحة" value={usePageMarkMode()} options={[['one', 'صفحة واحدة'], ['many', 'أكثر من صفحة']]} onPick={setPageMarkMode} />
+}
+
+// Several pages only: what marking another page does after opening a saved mark.
+export function FromMarkChoice() {
   const mode = usePageMarkMode()
+  const value = useFromMark()
+  if (mode !== 'many') return null
   return (
-    <div role="group" aria-label="علامة الصفحة" className="inline-flex shrink-0 rounded-xl border border-line bg-bg p-0.5 text-xs">
-      {([['one', 'صفحة واحدة'], ['many', 'أكثر من صفحة']] as const).map(([id, name]) => (
-        <button key={id} onClick={() => setPageMarkMode(id)} aria-pressed={mode === id}
-          className={`rounded-lg px-2.5 py-1.5 font-medium whitespace-nowrap transition ${mode === id ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>{name}</button>
-      ))}
+    <div className="mt-2.5">
+      <p className="mb-1.5 text-xs text-muted">عند القراءة من علامة محفوظة ثم وضع علامة على صفحة أخرى:</p>
+      <Segments<FromMark> label="عند القراءة من علامة" value={value} options={[['ask', 'اسألني'], ['move', 'انقل العلامة'], ['new', 'علامة جديدة']]} onPick={setFromMark} />
     </div>
   )
 }
@@ -51,6 +67,38 @@ export function PageMarkAsk({ page, old, onChoose, onCancel }: { page: number; o
           <button onClick={onCancel} className="w-full py-1.5 text-sm text-muted hover:text-ink">إلغاء</button>
         </div>
         <p className="mt-2 text-xs text-muted">يمكنك تغيير ذلك لاحقًا من صفحة المميزات.</p>
+      </div>
+    </div>
+  )
+}
+
+// Reading was opened from a saved mark and another page is being marked: move that mark here, or add a new one?
+export function PageMarkFromAsk({ page, from, onChoose, onCancel }: { page: number; from: number; onChoose: (how: 'move' | 'new') => void; onCancel: () => void }) {
+  const [remember, setRemember] = useState(false)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [onCancel])
+  const choose = (how: 'move' | 'new') => { if (remember) setFromMark(how); onChoose(how) }
+  return (
+    <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
+      <div role="alertdialog" aria-modal aria-labelledby="from-title" aria-describedby="from-text" onClick={e => e.stopPropagation()}
+        className="w-full max-w-sm rounded-2xl border border-accent/40 bg-bg-2 p-5 text-center shadow-2xl">
+        <SvgIcon d={RIBBON} className="mx-auto mb-2 size-9 text-accent" />
+        <h2 id="from-title" className="text-lg font-semibold">تقرأ من علامة محفوظة</h2>
+        <p id="from-text" className="mt-2 text-sm leading-relaxed text-muted">
+          بدأت القراءة من علامة الصفحة {toArabicDigits(from)}. هل تنقلها إلى الصفحة {toArabicDigits(page)}، أم تضيف علامة جديدة هنا؟
+        </p>
+        <div className="mt-5 space-y-2">
+          <button autoFocus onClick={() => choose('move')} className="w-full rounded-xl bg-accent py-2.5 text-sm font-medium text-bg transition hover:opacity-90">انقل العلامة إلى هنا</button>
+          <button onClick={() => choose('new')} className="w-full rounded-xl border border-accent/50 py-2.5 text-sm font-medium text-accent transition hover:bg-accent-soft">علامة جديدة</button>
+          <button onClick={onCancel} className="w-full py-1.5 text-sm text-muted hover:text-ink">إلغاء</button>
+        </div>
+        <label className="mt-2 flex cursor-pointer items-center justify-center gap-2 text-xs text-muted">
+          <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} className="size-4 accent-[var(--accent)]" />
+          لا تسألني مرة أخرى، وكرّر اختياري دائمًا
+        </label>
       </div>
     </div>
   )

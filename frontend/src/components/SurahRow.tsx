@@ -1,10 +1,13 @@
 import { toArabicDigits, type Surah } from '../api'
 
+// the list around the rows: one soft panel, the rows parted by lines that fade out at both ends
+export const surahList = 'rounded-3xl bg-bg-2/45 p-1.5 sm:p-2'
+
 // one line of the surah index: "١ - سورة الفاتحة", then where it was revealed and its verse count; its page and an arrow on the left
 export default function SurahRow({ s, current, onOpen }: { s: Surah; current?: boolean; onOpen: () => void }) {
   return (
     <button onClick={onOpen} data-current={current || undefined}
-      className={`flex w-full items-center gap-3 border-b border-line px-3 py-3.5 text-right transition hover:bg-accent-soft ${current ? 'bg-accent-soft/70' : ''}`}>
+      className={`surah-row relative flex w-full items-center gap-3 rounded-2xl px-3 py-3.5 text-right transition hover:bg-accent-soft sm:px-4 ${current ? 'bg-accent-soft/70' : ''}`}>
       <span className="min-w-0 flex-1">
         <span className={`block truncate text-xl leading-normal ${current ? 'text-accent' : ''}`}>{toArabicDigits(s.id)} - سورة {s.name}</span>
         <span className="mt-1 flex items-center gap-1.5 text-sm text-muted">

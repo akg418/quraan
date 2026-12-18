@@ -4,6 +4,8 @@ import { LETTERS } from '../introArt'
 import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
 import { CloseIcon, SvgIcon } from './Icons'
+import { fetchLatest, updateLink } from '../app'
+import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, hasSystemSheet, saveImage, shareInApp, shareOnSheet, type Platform } from '../shareImage'
 
 type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
 let target: ShareTarget = null
@@ -178,6 +180,8 @@ export default function ShareVerseModal() {
   const [themeId, setThemeId] = useState<string>('paper')
   const [withTafsir, setWithTafsir] = useState(false)
   const [tafsir, setTafsir] = useState('')
+  const [tafsirWait, setTafsirWait] = useState(false) // the card isn't complete until the tafsir is on it
+  const [picking, setPicking] = useState(false) // the "share to" popup
   const [customText, setCustomText] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -196,11 +200,14 @@ export default function ShareVerseModal() {
   useEffect(() => {
     setTafsir('')
     setStatus('')
+    setPicking(false)
+    setTafsirWait(!!t && withTafsir)
     if (!t || !withTafsir) return
     let live = true
     fetchTafsir(16, t.s, t.a)
       .then(d => { if (live) setTafsir(stripHtml(d.html)) })
-      .catch(() => { if (live) setTafsir('') })
+      .catch(() => { if (live) setStatus('تعذّر تحميل التفسير، فالبطاقة من دونه') })
+      .finally(() => { if (live) setTafsirWait(false) })
     return () => { live = false }
   }, [t, withTafsir])
 
@@ -221,56 +228,53 @@ export default function ShareVerseModal() {
 
   useEffect(() => {
     if (!t) return
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeShare() }
+    const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (picking) setPicking(false); else closeShare() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [t])
+  }, [t, picking])
 
   if (!t) return null
 
   const exportBlob = () =>
     new Promise<Blob | null>(resolve => canvasRef.current?.toBlob(resolve, 'image/png', 1))
 
-  const downloadPng = async () => {
+  const fileName = `quraan-${t.s}-${t.a}-${aspect}.png`
+
+  const run = async (fn: (blob: Blob) => Promise<string>) => {
     setBusy(true)
     setStatus('')
     try {
       const blob = await exportBlob()
-      if (!blob) return
-      const u = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = u
-      a.download = `quraan-${t.s}-${t.a}-${aspect}.png`
-      a.click()
-      setTimeout(() => URL.revokeObjectURL(u), 2000)
-      setStatus('تم حفظ الصورة')
+      setStatus(blob ? await fn(blob) : 'تعذّر تجهيز الصورة')
+    } catch {
+      setStatus('تعذّرت المشاركة، يمكنك تنزيل الصورة')
     } finally {
       setBusy(false)
     }
   }
 
-  const sharePng = async () => {
-    setBusy(true)
+  const downloadPng = () => run(async blob => ((await saveImage(blob, fileName)) ? 'تم حفظ الصورة' : 'تعذّر حفظ الصورة'))
+
+  // phone browsers go to the system's own list of apps; elsewhere the popup lists them
+  const share = () => {
+    if (!hasSystemSheet()) { setStatus(''); setPicking(true); return }
     setStatus('')
-    try {
-      const blob = await exportBlob()
-      if (!blob) return
-      const file = new File([blob], `quraan-${t.s}-${t.a}.png`, { type: 'image/png' })
-      if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: `سورة ${t.surahName} – آية ${toArabicDigits(t.a)}`,
-        })
-        setStatus('تمت المشاركة')
-      } else {
-        await downloadPng()
-      }
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setStatus('تعذّرت المشاركة، يمكنك حفظ الصورة')
-    } finally {
-      setBusy(false)
-    }
+    exportBlob().then(blob => blob && shareOnSheet(blob, fileName)).catch(e => { if ((e as Error).name !== 'AbortError') setPicking(true) })
   }
+
+  const shareTo = (pf: Platform | null) => run(async blob => {
+    if (appShares()) {
+      if (!(await shareInApp(blob, pf?.id ?? ''))) return 'تعذّرت المشاركة، يمكنك تنزيل الصورة'
+      setPicking(false)
+      return ''
+    }
+    const copied = await copyImage(blob)
+    if (!pf) return copied ? `نُسخت الصورة، الصقها حيث تريد بـ ${PASTE_KEY}` : 'تعذّر النسخ، يمكنك تنزيل الصورة'
+    if (!copied) await saveImage(blob, fileName)
+    const w = window.open(pf.url, '_blank')
+    if (w) w.opener = null
+    return `${copied ? `نُسخت الصورة، الصقها في ${pf.name} بـ ${PASTE_KEY}` : `حُفظت الصورة، أرفقها في ${pf.name}`}${w ? '' : `. افتح ${pf.name} بنفسك، فقد منع المتصفح فتحه`}`
+  })
 
   return (
     <div className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
@@ -355,22 +359,51 @@ export default function ShareVerseModal() {
               )}
             </div>
 
-            {status && <p className="text-center text-xs text-accent">{status}</p>}
+            {status && !picking && <p className="text-center text-xs text-accent">{status}</p>}
           </div>
         </div>
 
         <footer className="flex items-center gap-2 border-t border-line/70 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <button onClick={sharePng} disabled={busy}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-50">
-            <SvgIcon d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" className="size-4" />
-            <span>مشاركة الصورة</span>
-          </button>
-          <button onClick={downloadPng} disabled={busy}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-line px-4 py-2.5 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:opacity-50">
-            <SvgIcon d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" className="size-4" />
-            <span>حفظ</span>
-          </button>
+          {IN_OLD_APP ? (
+            <button onClick={async () => { location.href = updateLink((await fetchLatest()) ?? { version: 0, name: '', message: '', url: '' }) }}
+              className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90">حدّث التطبيق لمشاركة الصور وتنزيلها</button>
+          ) : <>
+            <button onClick={share} disabled={tafsirWait}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-50">
+              <SvgIcon d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" className="size-4" />
+              <span>مشاركة</span>
+            </button>
+            <button onClick={downloadPng} disabled={busy || tafsirWait}
+              className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:opacity-50">
+              <SvgIcon d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" className="size-4" />
+              <span>تنزيل</span>
+            </button>
+          </>}
         </footer>
+
+        {picking && (
+          <div className="fade-in absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setPicking(false)}>
+            <div role="dialog" aria-modal="true" aria-label="مشاركة عبر" onClick={e => e.stopPropagation()}
+              className="sheet-up w-full rounded-t-3xl border-t border-accent/35 bg-bg-2 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">مشاركة عبر</h3>
+                <button onClick={() => setPicking(false)} aria-label="إغلاق المشاركة" className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink"><CloseIcon className="size-4" /></button>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {PLATFORMS.map(pf => (
+                  <button key={pf.id} onClick={() => shareTo(pf)} disabled={busy} className="flex flex-col items-center gap-2 rounded-2xl py-3 text-xs transition hover:bg-accent-soft disabled:opacity-50">
+                    <span className="grid size-11 place-items-center rounded-full bg-ink/[0.07]" style={{ color: pf.color }}><SvgIcon d={pf.d} className="size-6" /></span>{pf.name}
+                  </button>
+                ))}
+                <button onClick={() => shareTo(null)} disabled={busy} className="flex flex-col items-center gap-2 rounded-2xl py-3 text-xs transition hover:bg-accent-soft disabled:opacity-50">
+                  <span className="grid size-11 place-items-center rounded-full bg-ink/[0.07] text-accent"><SvgIcon d={appShares() ? 'M6 12h.01M12 12h.01M18 12h.01' : 'M8 8h11v13H8zM5 16V3h11'} strokeWidth={appShares() ? 3 : 1.75} className="size-6" /></span>
+                  {appShares() ? 'تطبيق آخر' : 'نسخ الصورة'}
+                </button>
+              </div>
+              <p role="status" className="mt-3 min-h-5 text-center text-xs leading-relaxed text-accent">{status || (appShares() ? '' : <span className="text-muted">تُنسخ الصورة ويُفتح الموقع لتلصقها فيه</span>)}</p>
+            </div>
+          </div>
+        )}
       </section>
     </div>
   )

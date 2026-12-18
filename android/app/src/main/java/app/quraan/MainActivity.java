@@ -2,6 +2,8 @@ package app.quraan;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
@@ -10,6 +12,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -451,6 +455,58 @@ public class MainActivity extends Activity {
                     : HapticFeedbackConstants.CLOCK_TICK;
             runOnUiThread(() -> { if (web != null) web.performHapticFeedback(code); });
         }
+
+        // the verse card, sent to one app (see SHARE_APPS) or, with an unknown or absent one, to any the reader picks
+        @JavascriptInterface
+        public boolean shareImage(String base64, String app) {
+            try {
+                Uri uri = ShareProvider.put(MainActivity.this, android.util.Base64.decode(base64, android.util.Base64.DEFAULT));
+                runOnUiThread(() -> {
+                    String[] packages = SHARE_APPS.get(app);
+                    if (packages != null) for (String p : packages) {
+                        try { startActivity(sendImage(uri).setPackage(p)); return; } catch (Exception notInstalled) { }
+                    }
+                    try { startActivity(Intent.createChooser(sendImage(uri), null)); } catch (Exception ignored) { }
+                });
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        // saves the verse card to the phone's Pictures (Android 10+); older phones would need a storage permission,
+        // so there the picture goes to the app list, which offers saving it
+        @JavascriptInterface
+        public boolean saveImage(String base64, String name) {
+            if (android.os.Build.VERSION.SDK_INT < 29) return shareImage(base64, "");
+            Uri uri = null;
+            try {
+                byte[] png = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "image/png");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Quraan");
+                uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                try (OutputStream o = getContentResolver().openOutputStream(uri)) { o.write(png); }
+                return true;
+            } catch (Exception e) {
+                if (uri != null) try { getContentResolver().delete(uri, null, null); } catch (Exception ignored) { }
+                return false;
+            }
+        }
+    }
+
+    private static final Map<String, String[]> SHARE_APPS = new HashMap<>();
+    static {
+        SHARE_APPS.put("whatsapp", new String[]{"com.whatsapp", "com.whatsapp.w4b"});
+        SHARE_APPS.put("instagram", new String[]{"com.instagram.android"});
+        SHARE_APPS.put("facebook", new String[]{"com.facebook.katana", "com.facebook.lite"});
+        SHARE_APPS.put("telegram", new String[]{"org.telegram.messenger", "org.telegram.messenger.web"});
+        SHARE_APPS.put("x", new String[]{"com.twitter.android"});
+    }
+
+    private static Intent sendImage(Uri uri) {
+        Intent i = new Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri);
+        i.setClipData(ClipData.newRawUri("", uri)); // carries the read permission to the receiving app
+        return i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
     }
 
     // what to fetch comes from the page: {fonts: [url], tafsirs: [id], ayahs: [verses per surah]}
