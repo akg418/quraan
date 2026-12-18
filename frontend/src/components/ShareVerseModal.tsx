@@ -5,7 +5,7 @@ import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
 import { CloseIcon, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
-import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, hasSystemSheet, saveImage, shareInApp, shareOnSheet, type Platform } from '../shareImage'
+import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
 
 type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
 let target: ShareTarget = null
@@ -182,6 +182,9 @@ export default function ShareVerseModal() {
   const [tafsir, setTafsir] = useState('')
   const [tafsirWait, setTafsirWait] = useState(false) // the card isn't complete until the tafsir is on it
   const [picking, setPicking] = useState(false) // the "share to" popup
+  const [sending, setSending] = useState('') // the platform being opened
+  const [web, setWeb] = useState<Platform | null>(null) // its site, offered beside its program
+  const card = useRef<Promise<Card> | null>(null) // the picture of the card as drawn now
   const [customText, setCustomText] = useState('')
   const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -195,6 +198,7 @@ export default function ShareVerseModal() {
     setEditOpen(!!t && t.text.length > 220)
   }, [t])
 
+  const getCard = () => (card.current ??= encodeCard(canvasRef.current!))
   const shownText = customText.trim() || t?.text || ''
 
   useEffect(() => {
@@ -215,15 +219,19 @@ export default function ShareVerseModal() {
     if (!t || !canvasRef.current) return
     let live = true
     let logoImg: HTMLImageElement | null = null
+    let timer = 0
     const render = () => {
       if (live && canvasRef.current) {
+        card.current = null
+        clearTimeout(timer)
+        timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
         drawCard(canvasRef.current, shownText, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme, logoImg)
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
-    return () => { live = false }
+    return () => { live = false; clearTimeout(timer) }
   }, [t, shownText, aspect, theme, withTafsir, tafsir])
 
   useEffect(() => {
@@ -235,46 +243,58 @@ export default function ShareVerseModal() {
 
   if (!t) return null
 
-  const exportBlob = () =>
-    new Promise<Blob | null>(resolve => canvasRef.current?.toBlob(resolve, 'image/png', 1))
-
   const fileName = `quraan-${t.s}-${t.a}-${aspect}.png`
 
-  const run = async (fn: (blob: Blob) => Promise<string>) => {
+  const run = async (fn: (c: Card) => string | Promise<string>) => {
     setBusy(true)
     setStatus('')
+    setWeb(null)
     try {
-      const blob = await exportBlob()
-      setStatus(blob ? await fn(blob) : 'تعذّر تجهيز الصورة')
+      setStatus(await fn(await getCard()))
     } catch {
       setStatus('تعذّرت المشاركة، يمكنك تنزيل الصورة')
     } finally {
       setBusy(false)
+      setSending('')
     }
   }
 
-  const downloadPng = () => run(async blob => ((await saveImage(blob, fileName)) ? 'تم حفظ الصورة' : 'تعذّر حفظ الصورة'))
+  const downloadPng = () => run(c => (saveImage(c, fileName) ? 'تم حفظ الصورة' : 'تعذّر حفظ الصورة'))
 
   // phone browsers go to the system's own list of apps; elsewhere the popup lists them
   const share = () => {
-    if (!hasSystemSheet()) { setStatus(''); setPicking(true); return }
     setStatus('')
-    exportBlob().then(blob => blob && shareOnSheet(blob, fileName)).catch(e => { if ((e as Error).name !== 'AbortError') setPicking(true) })
+    setWeb(null)
+    if (!hasSystemSheet()) { setPicking(true); return }
+    getCard().then(c => shareOnSheet(c.blob, fileName)).catch(e => { if ((e as Error).name !== 'AbortError') setPicking(true) })
   }
 
-  const shareTo = (pf: Platform | null) => run(async blob => {
-    if (appShares()) {
-      if (!(await shareInApp(blob, pf?.id ?? ''))) return 'تعذّرت المشاركة، يمكنك تنزيل الصورة'
-      setPicking(false)
-      return ''
-    }
-    const copied = await copyImage(blob)
-    if (!pf) return copied ? `نُسخت الصورة، الصقها حيث تريد بـ ${PASTE_KEY}` : 'تعذّر النسخ، يمكنك تنزيل الصورة'
-    if (!copied) await saveImage(blob, fileName)
-    const w = window.open(pf.url, '_blank')
-    if (w) w.opener = null
-    return `${copied ? `نُسخت الصورة، الصقها في ${pf.name} بـ ${PASTE_KEY}` : `حُفظت الصورة، أرفقها في ${pf.name}`}${w ? '' : `. افتح ${pf.name} بنفسك، فقد منع المتصفح فتحه`}`
-  })
+  const shareTo = (pf: Platform | null) => {
+    setSending(pf?.id ?? 'other')
+    return run(async c => {
+      if (appShares()) {
+        if (!shareInApp(c, pf?.id ?? '')) return 'تعذّرت المشاركة، يمكنك تنزيل الصورة'
+        // the other app can take a while to start: keep saying so until it covers this one
+        await new Promise<void>(ok => {
+          const end = () => { clearTimeout(timer); document.removeEventListener('visibilitychange', end); removeEventListener('blur', end); ok() }
+          const timer = setTimeout(end, 6000)
+          document.addEventListener('visibilitychange', end)
+          addEventListener('blur', end)
+        })
+        setPicking(false)
+        return ''
+      }
+      const copied = await copyImage(c.blob)
+      if (!pf) return copied ? `نُسخت الصورة، الصقها حيث تريد بـ ${PASTE_KEY}` : 'تعذّر النسخ، يمكنك تنزيل الصورة'
+      if (!copied) saveImage(c, fileName)
+      const ready = copied ? `نُسخت الصورة، الصقها في ${pf.name} بـ ${PASTE_KEY}` : `حُفظت الصورة، أرفقها في ${pf.name}`
+      setWeb(pf) // the site stays one tap away, whether or not its program opened
+      if (pf.app && await openProgram(pf.app)) return ready
+      const w = window.open(pf.url, '_blank')
+      if (w) w.opener = null
+      return ready
+    })
+  }
 
   return (
     <div className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
@@ -392,7 +412,7 @@ export default function ShareVerseModal() {
               <div className="grid grid-cols-3 gap-2">
                 {PLATFORMS.map(pf => (
                   <button key={pf.id} onClick={() => shareTo(pf)} disabled={busy} className="flex flex-col items-center gap-2 rounded-2xl py-3 text-xs transition hover:bg-accent-soft disabled:opacity-50">
-                    <span className="grid size-11 place-items-center rounded-full bg-ink/[0.07]" style={{ color: pf.color }}><SvgIcon d={pf.d} className="size-6" /></span>{pf.name}
+                    <span className="grid size-11 place-items-center rounded-full bg-ink/[0.07]" style={{ color: pf.color }}>{sending === pf.id ? <span className="size-5 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <SvgIcon d={pf.d} className="size-6" />}</span>{pf.name}
                   </button>
                 ))}
                 <button onClick={() => shareTo(null)} disabled={busy} className="flex flex-col items-center gap-2 rounded-2xl py-3 text-xs transition hover:bg-accent-soft disabled:opacity-50">
@@ -400,7 +420,8 @@ export default function ShareVerseModal() {
                   {appShares() ? 'تطبيق آخر' : 'نسخ الصورة'}
                 </button>
               </div>
-              <p role="status" className="mt-3 min-h-5 text-center text-xs leading-relaxed text-accent">{status || (appShares() ? '' : <span className="text-muted">تُنسخ الصورة ويُفتح الموقع لتلصقها فيه</span>)}</p>
+              <p role="status" className="mt-3 min-h-5 text-center text-xs leading-relaxed text-accent">{status || <span className="text-muted">{sending && sending !== 'other' ? `جارٍ فتح ${PLATFORMS.find(x => x.id === sending)?.name}…` : appShares() ? '' : 'تُنسخ الصورة ويُفتح التطبيق أو الموقع لتلصقها فيه'}</span>}
+                {web && !sending && <a href={web.url} target="_blank" rel="noopener" className="ms-2 whitespace-nowrap underline">{web.name} على الويب</a>}</p>
             </div>
           </div>
         )}
