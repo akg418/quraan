@@ -1,16 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { normalizeArabic, toArabicDigits } from '../api'
 import type { Occ } from '../find'
+import SurahRow from './SurahRow'
 import { clearFind, runFind, selectFind, useFind } from '../find'
 
 // Find-in-mushaf bar: jumps to the nearest match after the reader, shows how many are before/after,
 // steps through them, and lists them all to jump anywhere.
-export default function FindBar({ surahs, here, top, onGo, onClose }: {
+export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
   surahs: Surah[]
   here: number // current page, to start from the nearest match after it
   top: number
   onGo: (o: Occ) => void
+  onSurah: (s: Surah) => void // a surah whose name matches the query: opens at its first page
   onClose: () => void
 }) {
   const f = useFind()
@@ -30,6 +32,13 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
     if (list) requestAnimationFrame(() => listRef.current?.querySelector('[data-cur]')?.scrollIntoView({ block: 'center' }))
   }, [list, f.idx])
 
+  // the same box finds surahs by name or number: they sit above the verse matches
+  const surahHits = useMemo(() => {
+    const raw = q.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    if (/^\d+$/.test(raw)) return surahs.filter(x => x.id === +raw)
+    const name = normalizeArabic(raw).replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
+    return name.length < 2 ? [] : surahs.filter(x => normalizeArabic(x.name).includes(name)).slice(0, 6)
+  }, [q, surahs])
   const step = (d: number) => { const o = selectFind(f.idx + d); if (o) onGo(o) }
   const close = () => { clearFind(); onClose() }
   const n = f.occ.length
@@ -46,7 +55,7 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
               if (e.key === 'Enter') { e.preventDefault(); if (q !== f.q) runFind(q, here).then(o => o && onGo(o)); else step(e.shiftKey ? -1 : 1) }
               if (e.key === 'Escape') close()
             }}
-            className="min-w-0 flex-1 bg-transparent px-1 py-1.5 font-quran text-lg outline-none placeholder:font-ui placeholder:text-sm placeholder:text-muted/70" />
+            className="min-w-0 flex-1 bg-transparent px-1 py-0.5 font-quran text-lg leading-[2.2] outline-none placeholder:font-ui placeholder:text-sm placeholder:text-muted/70" />
           <span className="shrink-0 px-1 text-xs tabular-nums text-muted">
             {f.loading ? '…' : f.q && (n ? <><b className="text-ink">{toArabicDigits(f.idx + 1)}</b> من {toArabicDigits(n)}</> : 'لا نتائج')}
           </span>
@@ -57,13 +66,22 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
           <button className={iconBtn} disabled={!n} onClick={() => step(1)} title="التالية (Enter)" aria-label="النتيجة التالية">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
           </button>
-          <button className={`${iconBtn} ${list ? 'bg-accent-soft text-accent' : ''}`} disabled={!n} onClick={() => setList(l => !l)} title="كل النتائج" aria-label="كل النتائج">
+          <button className={`flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-xs transition disabled:opacity-30 ${list ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-accent-soft hover:text-ink'}`}
+            disabled={!n} onClick={() => setList(l => !l)} title={list ? 'إخفاء قائمة الآيات' : 'عرض كل الآيات'} aria-label="كل الآيات" aria-expanded={list}>
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
+            الآيات
           </button>
           <button className={iconBtn} onClick={close} title="إغلاق (Esc)" aria-label="إغلاق البحث">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
+
+        {surahHits.length > 0 && (
+          <div className="mt-1.5 border-t border-line pt-1.5 [&>button:last-child]:border-b-0">
+            <div className="px-2 pb-1 text-[11px] text-muted">السور</div>
+            {surahHits.map(x => <SurahRow key={x.id} s={x} onOpen={() => { close(); onSurah(x) }} />)}
+          </div>
+        )}
 
         {n > 0 && (
           <div className="mt-1.5 flex items-center justify-between border-t border-line px-2 pt-1.5 text-[11px] text-muted">
@@ -74,13 +92,14 @@ export default function FindBar({ surahs, here, top, onGo, onClose }: {
 
         {list && n > 0 && (
           <div ref={listRef} className="mt-1.5 max-h-[55vh] overflow-y-auto overscroll-contain border-t border-line pt-1">
+            <div className="px-2 pb-1 pt-0.5 text-[11px] text-muted">الآيات ({toArabicDigits(n)})</div>
             {f.occ.map((o, i) => (
               <button key={i} data-cur={i === f.idx || undefined} onClick={() => { selectFind(i); onGo(o); setList(false) }}
                 className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-right transition hover:bg-accent-soft ${i === f.idx ? 'bg-accent-soft' : ''}`}>
                 <span className={`mt-1 w-8 shrink-0 text-center text-[10px] tabular-nums ${i === f.idx ? 'text-accent' : 'text-muted'}`}>{toArabicDigits(i + 1)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] text-muted">سورة {surahs[o.s - 1]?.name} – آية {toArabicDigits(o.a)} · ص {toArabicDigits(o.p)}</span>
-                  <span className="block truncate font-quran text-base leading-relaxed text-ink/90">{o.c}</span>
+                  <span className="block truncate font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
                 </span>
               </button>
             ))}

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>التحميل — بالحق أنزلناه</title>
+  <meta name="description" content="حمّل تطبيق بالحق أنزلناه لأندرويد، أو أضفه إلى الشاشة الرئيسية في آيفون وآيباد، أو اقرأ من المتصفح مباشرة." />
+  <meta name="theme-color" content="#08101c" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/about/site.css" />
+  <script>
+    // pick the theme before paint: the reader's own choice if there is one, else the system's
+    try {
+      var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
+      var dark = t ? !/^(light|cream|white|green)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="/about/" translate="no"><img src="/icon.svg" alt="" width="38" height="38" />بالحق أنزلناه</a>
+      <nav aria-label="صفحات الموقع">
+        <a href="/about/">الرئيسية</a>
+        <a href="/about/features/">المميزات</a>
+        <a href="/about/download/" aria-current="page">التحميل</a>
+      </nav>
+      <button class="theme" type="button" aria-label="تبديل الوضع الليلي" aria-pressed="false">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z" /></svg>
+      </button>
+      <a class="btn btn-gold" href="/">افتح المصحف</a>
+    </div>
+  </header>
+  <main id="main">
+    <div class="page-head">
+      <div class="wrap">
+        <h1>التحميل</h1>
+        <p>المصحف يعمل من المتصفح مباشرة. وإن أردته تطبيقًا على جوالك فهذه الطريقة لكل جهاز.</p>
+      </div>
+    </div>
+    <section class="read">
+      <div class="wrap platforms">
+        <div class="platform rise" style="--d:0" id="android">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.6 9.48l1.84-3.18a.38.38 0 00-.66-.38l-1.86 3.22a11.4 11.4 0 00-9.84 0L5.22 5.92a.38.38 0 00-.66.38L6.4 9.48A10.8 10.8 0 001 18h22a10.8 10.8 0 00-5.4-8.52zM7 15.25a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5zm10 0a1.25 1.25 0 110-2.5 1.25 1.25 0 010 2.5z" /></svg>أندرويد</h3>
+          <p>تطبيق مستقل يعمل كاملًا دون إنترنت، مع تنزيل التلاوات والتفاسير على الجهاز.</p>
+          <ol>
+            <li>حمّل الملف من الزر بالأسفل.</li>
+            <li>افتحه، وإن طلب الجوال السماح بالتثبيت من هذا المصدر فوافق.</li>
+            <li>اضغط «تثبيت».</li>
+          </ol>
+          <a class="btn btn-gold" href="/quraan.apk" download="quraan.apk" onclick="try{navigator.sendBeacon('/api/download')}catch(e){}">تحميل التطبيق (APK)</a>
+        </div>
+        <div class="platform rise" style="--d:1" id="iphone">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3" /><path d="M11 18h2" /></svg>آيفون وآيباد</h3>
+          <p>يُضاف إلى الشاشة الرئيسية ويفتح بملء الشاشة كالتطبيق.</p>
+          <ol>
+            <li>افتح الموقع في Safari.</li>
+            <li>اضغط زر المشاركة أسفل الشاشة.</li>
+            <li>اختر «إضافة إلى الشاشة الرئيسية» ثم «إضافة».</li>
+          </ol>
+          <a class="btn btn-gold" href="/">افتح المصحف في Safari</a>
+        </div>
+        <div class="platform rise" style="--d:2" id="desktop">
+          <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>الكمبيوتر</h3>
+          <p>لا يحتاج تثبيتًا. افتح الموقع في أي متصفح، وستجد علاماتك وآخر موضع قراءة كما تركتها على هذا الجهاز.</p>
+          <a class="btn btn-gold" href="/">افتح المصحف</a>
+        </div>
+      </div>
+    </section>
+    <script>
+      // point the visitor at their own device's card
+      (function () {
+        var ua = navigator.userAgent, id = /Android/i.test(ua) ? 'android'
+          : (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) ? 'iphone' : 'desktop'
+        document.getElementById(id).setAttribute('data-here', '')
+      })()
+    </script>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>بالحق أنزلناه، مجاني وبلا إعلانات</span>
+      <nav aria-label="روابط">
+        <a href="/">المصحف</a>
+        <a href="/about/features/">المميزات</a>
+        <a href="/about/download/">التحميل</a>
+      </nav>
+    </div>
+  </footer>
+  <script src="/about/site.js" defer></script>
+</body>
+</html>

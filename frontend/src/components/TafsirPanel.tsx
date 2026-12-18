@@ -112,7 +112,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
           {verse && (
-            <button onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.1] transition hover:border-accent/50" title="افتحها في المصحف">
+            <button onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition hover:border-accent/50" title="افتحها في المصحف">
               {verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
             </button>
           )}
@@ -152,7 +152,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
                   <div className="divide-y divide-line rounded-2xl border border-line">
                     {mine.map((g, i) => (
                       <div key={i} className="px-4 py-2.5">
-                        <div className="font-quran text-lg text-accent">{g.text}</div>
+                        <div className="font-quran text-lg leading-[2.1] text-accent">{g.text}</div>
                         {g.items.map((r, j) => <p key={j} className="mt-0.5 text-[15px] leading-relaxed text-ink/90">{r[4]}</p>)}
                       </div>
                     ))}
@@ -184,7 +184,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
               <div className="divide-y divide-line rounded-2xl border border-line">
                 {[...groups.values()].map((g, i) => (
                   <div key={i} className="px-4 py-2.5">
-                    <div className="font-quran text-lg text-accent">{g.text}</div>
+                    <div className="font-quran text-lg leading-[2.1] text-accent">{g.text}</div>
                     {g.items.map((r, j) => (
                       <p key={j} className="mt-0.5 text-sm leading-relaxed text-ink/85">{r[4]} <span className="text-[10px] text-muted">— {bookName(r[2])}</span></p>
                     ))}

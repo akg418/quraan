@@ -37,6 +37,8 @@ type State = {
   from: VRef
   to: VRef
   cur: VRef | null // verse playing (or paused on)
+  curWord: number | null // 1-based word position currently spoken (when wordSync is on and segments are available)
+  wordSync: boolean
   playing: boolean
   loading: boolean
   repeat: number // times to play each verse
@@ -49,7 +51,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
+  cur: null, curWord: null, wordSync: load('player.wordSync', false), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -74,6 +76,70 @@ const withBasmala = (v: VRef): VRef => (v.a === 1 && v.s !== 1 && v.s !== 9 ? { 
 
 const ar = (n: number) => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
 
+// Quran.com v4 recitation IDs for word-level timing segments (best-effort; falls back to whole-verse highlight)
+const QURAN_RECITER: Record<string, number> = {
+  'Abdul_Basit_Mujawwad_128kbps': 1,
+  'Abdul_Basit_Murattal_192kbps': 2,
+  'Abdurrahmaan_As-Sudais_192kbps': 3,
+  'Abu_Bakr_Ash-Shaatree_128kbps': 4,
+  'Hani_Rifai_192kbps': 5,
+  'Husary_128kbps': 6,
+  'Alafasy_128kbps': 7,
+  'Minshawy_Mujawwad_192kbps': 8,
+  'Minshawy_Murattal_128kbps': 9,
+  'Saood_ash-Shuraym_192kbps': 10,
+  'Husary_Muallim_128kbps': 12,
+}
+export const hasWordSync = (reciterId: string) => reciterId in QURAN_RECITER
+export const WORD_SYNC_COUNT = Object.keys(QURAN_RECITER).length
+
+type WordSeg = [pos: number, startMs: number, endMs: number]
+const segCache = new Map<string, WordSeg[]>()
+const segPending = new Set<string>()
+
+function prefetchSegments(reciter: string, v: VRef) {
+  if (!st.wordSync || v.a <= 0) return
+  const qid = QURAN_RECITER[reciter]
+  if (!qid) return
+  const k = `${qid}:${v.s}:${v.a}`
+  if (segCache.has(k) || segPending.has(k)) return
+  segPending.add(k)
+  fetch(`https://api.quran.com/api/v4/verses/by_key/${v.s}:${v.a}?audio=${qid}`)
+    .then(r => (r.ok ? r.json() : null))
+    .then(d => {
+      const raw = d?.verse?.audio?.segments
+      if (!Array.isArray(raw)) return
+      const parsed: WordSeg[] = []
+      for (const s of raw) {
+        if (Array.isArray(s) && s.length >= 3) {
+          const pos = Number(s[0])
+          const startMs = Number(s[s.length - 2])
+          const endMs = Number(s[s.length - 1])
+          if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) {
+            parsed.push([pos, startMs, endMs])
+          }
+        }
+      }
+      if (parsed.length) segCache.set(k, parsed)
+    })
+    .catch(() => {})
+    .finally(() => segPending.delete(k))
+}
+
+function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
+  if (!st.wordSync || v.a <= 0) return null
+  const qid = QURAN_RECITER[reciter]
+  if (!qid) return null
+  const segs = segCache.get(`${qid}:${v.s}:${v.a}`)
+  if (!segs || !segs.length) return null
+  let hit: number | null = null
+  for (const [pos, startMs, endMs] of segs) {
+    if (ms >= startMs && ms <= endMs) return pos
+    if (ms >= startMs) hit = pos
+  }
+  return hit
+}
+
 // ---- gapless engine (Web Audio) ----
 // Each verse is decoded ahead of time, its leading/trailing digital silence is trimmed, and the next
 // verse is scheduled on the audio clock to start a few ms before the current one ends, with short
@@ -81,7 +147,7 @@ const ar = (n: number) => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+
 const OVERLAP = 0.04 // seconds the next verse starts before the current ends
 const FADE = 0.03
 type Clip = { buf: AudioBuffer; off: number; dur: number }
-type Item = { v: VRef; rep: number; start: number; end: number; src: AudioBufferSourceNode }
+type Item = { v: VRef; rep: number; start: number; end: number; off: number; src: AudioBufferSourceNode }
 
 let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
@@ -138,6 +204,7 @@ function following(v: VRef, rep: number): { v: VRef; rep: number } | null {
   return st.loopAll ? { v: withBasmala(st.from), rep: 0 } : null
 }
 async function schedule(v: VRef, rep: number, when: number, g: number) {
+  prefetchSegments(st.reciter, v)
   const c = await clip(v)
   if (g !== gen) return
   const x = ac(), t = Math.max(when, x.currentTime + 0.01)
@@ -149,21 +216,31 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
   gain.gain.setValueAtTime(1, t + c.dur - FADE)
   gain.gain.linearRampToValueAtTime(0, t + c.dur)
   src.start(t, c.off, c.dur)
-  items.push({ v, rep, start: t, end: t + c.dur, src })
+  items.push({ v, rep, start: t, end: t + c.dur, off: c.off, src })
   const f = following(v, rep)
-  if (f) clip(f.v).catch(() => {}) // decode the next one while this plays
+  if (f) {
+    prefetchSegments(st.reciter, f.v)
+    clip(f.v).catch(() => {}) // decode the next one while this plays
+  }
 }
 function tick() {
   if (!ctx) return
   const now = ctx.currentTime, g = gen
   items = items.filter(it => it.end > now - 1)
   const curIt = [...items].reverse().find(it => it.start <= now + 0.005)
-  if (curIt && (!st.cur || cmp(curIt.v, st.cur) !== 0)) set({ cur: curIt.v })
+  if (curIt) {
+    const ms = (curIt.off + Math.max(0, now - curIt.start)) * 1000
+    const nextWord = wordAtMs(st.reciter, curIt.v, ms)
+    const verseChanged = !st.cur || cmp(curIt.v, st.cur) !== 0
+    if (verseChanged || nextWord !== st.curWord) {
+      set({ ...(verseChanged ? { cur: curIt.v } : {}), curWord: nextWord })
+    }
+  }
   const last = items.at(-1)
   if (st.playing && last && !pending && last.start <= now) { // the last scheduled clip is playing → queue its follower
     const f = following(last.v, last.rep)
     if (f) { pending = true; schedule(f.v, f.rep, last.end - OVERLAP, g).catch(() => g === gen && set({ error: 'تعذّر تحميل الآية التالية' })).finally(() => { if (g === gen) pending = false }) }
-    else if (now >= last.end) { set({ playing: false, loading: false }); clearInterval(ticker) }
+    else if (now >= last.end) { set({ playing: false, loading: false, curWord: null }); clearInterval(ticker) }
   }
   const waiting = st.playing && (!last || now >= last.end)
   if (waiting !== st.loading) set({ loading: waiting })
@@ -177,7 +254,7 @@ function halt() {
 function start(v: VRef) {
   halt()
   const g = gen
-  set({ cur: v, playing: true, loading: true, error: '' })
+  set({ cur: v, curWord: null, playing: true, loading: true, error: '' })
   const x = ac()
   x.resume()
   clearInterval(ticker)
@@ -206,6 +283,12 @@ export function setReciter(id: string) {
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
 export const toggleLoop = () => set({ loopAll: !st.loopAll })
+export function toggleWordSync() {
+  const next = !st.wordSync
+  persist('player.wordSync', next)
+  set({ wordSync: next, curWord: next ? st.curWord : null })
+  if (next && st.cur) prefetchSegments(st.reciter, st.cur)
+}
 export function play(from?: VRef, to?: VRef) {
   if (from) setRange(from, to ?? st.to)
   start(from ? st.from : st.cur && cmp(st.cur, st.from) >= 0 && cmp(st.cur, st.to) <= 0 ? st.cur : st.from)
@@ -215,7 +298,7 @@ export function toggle() {
   else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true }) } // resume exactly where it paused
   else play()
 }
-export function stop() { halt(); clearInterval(ticker); set({ playing: false, loading: false, cur: null }) }
+export function stop() { halt(); clearInterval(ticker); set({ playing: false, loading: false, cur: null, curWord: null }) }
 export function skip(dir: 1 | -1) {
   const base = st.cur ?? st.from
   const n = dir > 0 ? nextRef(base) : prevRef(base)

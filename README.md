@@ -41,8 +41,11 @@ also used by the colour tajweed print V4). Each word is one glyph in a per-page 
 **Reader** — `ScrollView.tsx` (scroll mode) and `Book.tsx` (two-page spread). On a single page,
 `MushafPage.tsx` + `index.css` (`lift-right`/`lift-left`) draw the page as its side of the open mushaf.
 
-**Tafsir, meanings, أسباب النزول** — tafsirs from `api.quran.com` (`meanings.ts`, `TafsirPanel.tsx`); غريب
-القرآن from `meanings.json` and أسباب النزول from `asbab.json`, both built from Quranpedia dumps.
+**Tafsir, meanings, أسباب النزول, surah info, and Qira'at** — tafsirs from `api.quran.com` (`meanings.ts`, `TafsirPanel.tsx`); غريب
+القرآن from `meanings.json`, أسباب النزول from `asbab.json`, تعريف ومقاصد السور from `surah-info.json`
+(`/api/surah-info/{id}`, `SurahInfoModal.tsx`), and القراءات المتواترة وتوجيهها from `qiraat.json` + `usul.json`
+(`/api/qiraat/{n}`, `/api/qiraat/usul`, `QiraatModal.tsx`, `Usul.tsx`, pairing the 10 Qira'at with *حجة القراءات* by Ibn Zanjala and *شرح طيبة النشر* by Al-Nuwayri),
+all built from official [Quranpedia](https://quranpedia.net) (OsoulCenter / مركز أصول) dumps (`quranpedia_dump_version: "2026-12-12"`).
 
 **Audio** — word by word from `audio.qurancdn.com/wbw` (`audio.ts`, a tap plays exactly that word);
 verse-by-verse recitation from `everyayah.com` as a queue (`player.ts`, `PlayerBar.tsx`).
@@ -132,6 +135,7 @@ keep the features they already have data in.
 - **غريب القرآن:** quranpedia.net dumps — السراج (الخضيري)، كلمات القرآن (حسنين مخلوف)، تذكرة الأريب
   (ابن الجوزي)، التبيان (ابن الهائم).
 - **أسباب النزول:** quranpedia.net dumps — أسباب نزول القرآن (الواحدي)، المحرر في أسباب نزول القرآن (المزيني).
+- **القراءات المتواترة وتوجيهها (`quranpedia_dump_version: "2026-12-12"`):** quranpedia.net dumps — القراءات العشر (`qiraat.json.gz`)، **حجة القراءات** لأبي زرعة ابن زنجلة (ت نحو 403هـ، تحقيق سعيد الأفغاني — `book-99.json`)، و**شرح طيبة النشر في القراءات العشر** لأبي القاسم النويري (ت 857هـ، دار الكتب العلمية 1423هـ — `book-453.json`؛ متن النويري فقط بعد حذف مقدمات التحقيق وهوامش المحقق بالكامل، مع الإبقاء على زيادات النسخ `[...]`).
 - **Word pronunciation:** quran.com word-by-word recordings (`audio.qurancdn.com/wbw`).
 - **Recitation:** everyayah.com, 20 recitations by 17 reciters:
   - العفاسي، الدوسري، الحصري (مرتّل ومعلّم)، المنشاوي (مرتّل ومجوّد)، عبد الباسط (مرتّل ومجوّد)؛
