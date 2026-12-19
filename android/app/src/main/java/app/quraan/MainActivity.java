@@ -1,11 +1,13 @@
 package app.quraan;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -21,6 +23,7 @@ import android.view.WindowInsetsController;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -76,6 +79,18 @@ public class MainActivity extends Activity {
     private final AudioFiles audioJobs = new AudioFiles();
     private File extDir;
     private String ua;
+
+    private static final int ASK_MIC = 2;
+    private PermissionRequest micRequest; // the page's request, waiting for the reader's answer
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (code != ASK_MIC || micRequest == null) return;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) micRequest.grant(micRequest.getResources());
+        else micRequest.deny();
+        micRequest = null;
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -141,7 +156,22 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(offlineJobs, "QuraanOffline");
         web.addJavascriptInterface(audioJobs, "QuraanAudio");
         web.addJavascriptInterface(new Screen(), "QuraanScreen");
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            // the site asks for the microphone (reciting by voice): only our own page, and only the microphone
+            @Override
+            public void onPermissionRequest(PermissionRequest r) {
+                boolean mic = host.equals(r.getOrigin().getHost());
+                for (String what : r.getResources()) mic &= PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(what);
+                if (!mic) { r.deny(); return; }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { r.grant(r.getResources()); return; }
+                if (micRequest != null) micRequest.deny();
+                micRequest = r;
+                requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, ASK_MIC);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(PermissionRequest r) { if (micRequest == r) micRequest = null; }
+        });
         // the WebView can't save files: hand downloads (an APK update) to the browser
         web.setDownloadListener((url, agent, disposition, mime, length) -> {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
@@ -849,6 +879,7 @@ public class MainActivity extends Activity {
             case "svg": return "image/svg+xml";
             case "png": return "image/png";
             case "woff2": return "font/woff2";
+            case "wasm": return "application/wasm";
             case "woff": return "font/woff";
             case "ttf": return "font/ttf";
             default: return "application/octet-stream";

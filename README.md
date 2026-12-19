@@ -199,3 +199,11 @@ make apk
 Needs Go, Node, JDK 17, Gradle and the Android SDK (`brew install openjdk@17 gradle` and
 `brew install --cask android-commandlinetools`). The first build creates `android/release.keystore`;
 **back it up** — every later version must be signed with the same key, or phones refuse the update.
+
+## Reciting by voice (beta)
+
+The microphone button follows a recitation word by word (`frontend/src/voice`). Speech is turned into letters on the
+reader's own device by [quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar)
+(CC BY 4.0, fine-tuned from NVIDIA's `stt_ar_fastconformer_hybrid_large_pcd_v1.0`), downloaded once (174 MB) and kept
+in the browser's cache; `voice/bank.bin` is its mel filterbank. The API only finds which verse the letters are from
+(`/api/voice/find`). It compares words, not vowels or tajweed.

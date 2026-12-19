@@ -475,6 +475,7 @@ func build() http.Handler {
 			"v":           v,
 		})
 	})
+	voiceRoutes(mux)
 	// revision quiz: a random verse in scope (or on the given pages) and the verse after it
 	mux.HandleFunc("GET /api/quiz", func(w http.ResponseWriter, r *http.Request) {
 		sc, err := index().ParseScope(r.URL.Query().Get("scope"))
