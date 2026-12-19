@@ -6,6 +6,7 @@ import { NumBox } from './NumBox'
 import Select from './Select'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
+import { CFG_KEY, inPool, indexOf, loadCfg, ls, poolOf, stepIn, type Cfg, type Ix, type Pool, type Seg } from '../recitePool'
 
 // Recitation drill («أكمل الآية»): the user builds a scope out of segments — each one a run of juz, a run of
 // hizb, or an ayah range in one surah — then starts from a random verse or from a verse they pick. We show a
@@ -13,76 +14,10 @@ import { CloseIcon } from './Icons'
 
 type QV = { s: number; a: number; p: number; words: string[] }
 type Q = { verse: QV; next: QV; gi: number }
-export type Seg =
-  | { kind: 'juz'; from: number; to: number }
-  | { kind: 'hizb'; from: number; to: number }
-  | { kind: 'surah'; s: number; from: number; to: number }
-type Cfg = { segs: Seg[] }
 type Hist = { s: number; a: number; p: number }
 
-const CFG_KEY = 'recite.cfg2'
 const HIST_KEY = 'recite.history'
 const HIST_MAX = 20
-const ls = {
-  get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
-  set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* blocked */ } },
-}
-function loadCfg(): Cfg {
-  const v = ls.get<Cfg | null>(CFG_KEY, null)
-  if (Array.isArray(v?.segs) && v.segs.length) return v
-  // the old drill kept surah ranges only
-  const old = ls.get<{ ranges?: { s: number; from: number; to: number }[] } | null>('recite.cfg', null)
-  if (Array.isArray(old?.ranges) && old.ranges.length) return { segs: old.ranges.map(r => ({ kind: 'surah' as const, ...r })) }
-  return { segs: [{ kind: 'juz', from: 30, to: 30 }] }
-}
-
-// ---- verse numbering: every verse of the mushaf gets a global index 0..6235 ----
-function useIndex(surahs: Surah[]) {
-  return useMemo(() => {
-    const off: number[] = [0]
-    surahs.forEach(s => off.push(off.at(-1)! + s.versesCount))
-    const total = off.at(-1)!
-    const gi = (s: number, a: number) => off[s - 1] + a - 1
-    const ref = (g: number) => { let lo = 0, hi = surahs.length - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (off[m] <= g) lo = m; else hi = m - 1 } return { s: lo + 1, a: g - off[lo] + 1 } }
-    return { gi, ref, total }
-  }, [surahs])
-}
-type Ix = ReturnType<typeof useIndex>
-
-// the scope as sorted, merged [lo, hi] runs of global indices. The very last verse has nothing after it.
-function poolOf(segs: Seg[], ix: Ix, surahs: Surah[], juz: Division[], hizb: Division[]): [number, number][] {
-  const runs: [number, number][] = []
-  for (const g of segs) {
-    if (g.kind === 'surah') {
-      const n = surahs[g.s - 1]?.versesCount ?? 0
-      const lo = Math.max(1, Math.min(g.from, g.to)), hi = Math.min(n, Math.max(g.from, g.to))
-      if (n && lo <= hi) runs.push([ix.gi(g.s, lo), ix.gi(g.s, hi)])
-    } else {
-      const list = g.kind === 'juz' ? juz : hizb
-      const a = list[Math.min(g.from, g.to) - 1], b = list[Math.max(g.from, g.to) - 1]
-      if (a && b) runs.push([ix.gi(a.first.s, a.first.a), ix.gi(b.last.s, b.last.a)])
-    }
-  }
-  runs.sort((x, y) => x[0] - y[0])
-  const out: [number, number][] = []
-  for (const r of runs) {
-    const hi = Math.min(r[1], ix.total - 2)
-    if (r[0] > hi) continue
-    const last = out.at(-1)
-    if (last && r[0] <= last[1] + 1) last[1] = Math.max(last[1], hi)
-    else out.push([r[0], hi])
-  }
-  return out
-}
-const inPool = (pool: [number, number][], g: number) => pool.some(([lo, hi]) => g >= lo && g <= hi)
-// the next (dir 1) or previous (dir -1) verse of the scope, crossing into the next run; null at the ends
-function stepIn(pool: [number, number][], g: number, dir: 1 | -1): number | null {
-  const t = g + dir
-  if (inPool(pool, t)) return t
-  if (dir > 0) { const r = pool.find(([lo]) => lo > g); return r ? r[0] : null }
-  const r = [...pool].reverse().find(([, hi]) => hi < g); return r ? r[1] : null
-}
-
 // verse + the verse after it (into the next surah at a surah's end); cached so stepping back is instant
 const qcache = new Map<string, Promise<{ verse: QV; next: QV }>>()
 function fetchQ(s: number, a: number) {
@@ -113,7 +48,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   theme: 'dark' | 'light'; onToggleTheme: () => void
   onOpenVerse: (s: number, a: number, p: number) => void
 }) {
-  const ix = useIndex(surahs)
+  const ix = useMemo(() => indexOf(surahs), [surahs])
   const [cfg, setCfg] = useState<Cfg>(loadCfg)
   const [cur, setCur] = useState<Q | null>(null)
   const [shown, setShown] = useState(false)
@@ -300,7 +235,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
 
 // pick the starting verse: only surahs that are in the scope, and the ayah must be inside it too
 function StartPicker({ pool, ix, surahs, surahOpts, onStart }: {
-  pool: [number, number][]; ix: Ix; surahs: Surah[]
+  pool: Pool; ix: Ix; surahs: Surah[]
   surahOpts: { value: number; text: string; label: React.ReactNode; hint: string }[]
   onStart: (g: number) => void
 }) {

@@ -49,11 +49,14 @@ export class Listener {
   private trusted = true
   private said = 0
   private foundAt = ''
+  private epoch = 0 // bumped when the place is set from outside: what was being read then is dropped
+  private held = false
   private deps: Deps
   private tell: (e: Event) => void
   constructor(deps: Deps, tell: (e: Event) => void) { this.deps = deps; this.tell = tell }
 
   push(chunk: Float32Array) {
+    if (this.held) return
     const w = new Float32Array(this.wave.length + chunk.length)
     w.set(this.wave); w.set(chunk, this.wave.length)
     this.wave = w
@@ -70,6 +73,17 @@ export class Listener {
   get speaking() { return this.levels.slice(-5).some(this.loud) }
   get ready() { return this.fresh >= RATE * 0.7 }
 
+  // stop taking anything in (the microphone is closed, or a test is between two questions); the place is kept
+  hold(on: boolean) {
+    this.held = on
+    this.epoch++
+    this.start = this.now
+    this.wave = new Float32Array(0)
+    this.levels = []
+    this.fresh = 0
+    this.settled = false
+  }
+
   private keepFrom(seconds: number) {
     const cut = Math.min(this.wave.length, Math.max(0, Math.round(((seconds - this.start) * RATE) / FRAME) * FRAME))
     if (!cut) return
@@ -79,9 +93,12 @@ export class Listener {
   }
   private get now() { return this.start + this.wave.length / RATE }
 
-  // start following from this word (chosen by the reader, or found)
-  async goTo(hit: { s: number; a: number; p: number }, keepAudio = false) {
-    const words = await this.deps.words(hit.s, hit.a)
+  // start following from this word (chosen by the reader, or found); from: an earlier verse they may say on the way to it
+  async goTo(hit: { s: number; a: number; p: number }, keepAudio = false, from: { s: number; a: number } = hit) {
+    const epoch = keepAudio ? this.epoch : ++this.epoch
+    const words = await this.deps.words(from.s, from.a)
+    if (epoch !== this.epoch) return
+    if (!keepAudio) this.held = false
     let i = Math.max(0, words.findIndex(w => w.s === hit.s && w.a === hit.a && w.p === hit.p))
     // a match that begins on a verse's last word is the verse after it
     if (keepAudio && hit.p > 1 && words[i + 1] && words[i + 1].a !== hit.a) { i++; while (words[i + 1] && words[i].a === 0) i++ }
@@ -93,7 +110,7 @@ export class Listener {
     if (!keepAudio) this.keepFrom(this.now - 0.3)
     this.tell({ type: 'found', at: words[i] })
   }
-  restart() { this.tracker = null; this.foundAt = ''; this.keepFrom(this.now) }
+  restart() { this.epoch++; this.held = false; this.tracker = null; this.foundAt = ''; this.keepFrom(this.now) }
   skip() { this.tracker?.skip(); this.keepFrom(this.now - 0.3) }
 
   private async extend() {
@@ -108,6 +125,7 @@ export class Listener {
 
   async look() {
     this.fresh = 0
+    const epoch = this.epoch
     const loud = this.levels.map(this.loud), lastSound = loud.lastIndexOf(true)
     if (lastSound < 0) { this.keepFrom(this.now - 0.5); return }
     const quiet = this.levels.length - 1 - lastSound >= 6
@@ -124,7 +142,9 @@ export class Listener {
     const speech = new Float32Array(kept.length * FRAME)
     kept.forEach((f, k) => speech.set(this.wave.subarray(f * FRAME, (f + 1) * FRAME), k * FRAME))
     if (speech.length < RATE * 0.5) return
-    const raw = (await this.deps.read(speech)).map(x => {
+    const letters = await this.deps.read(speech)
+    if (epoch !== this.epoch) return
+    const raw = letters.map(x => {
       const k = Math.min(kept.length - 1, Math.floor(x.t * 10))
       return { c: x.c, t: start + kept[k] / 10 + (x.t - k / 10) }
     })
@@ -144,13 +164,14 @@ export class Listener {
   private async search(heard: Heard[], quiet: boolean) {
     this.showHeard()
     if (heard.length < 12) return
-    const found = await this.deps.find(heard.map(h => h.c).join(''))
+    const epoch = this.epoch, found = await this.deps.find(heard.map(h => h.c).join(''))
+    if (epoch !== this.epoch) return
     // reciters begin at the head of a verse more often than inside one
     const hits = found.map(h => ({ ...h, score: h.score + (h.p === 1 ? 0.04 : 0) })).sort((a, b) => b.score - a.score)
     const best = hits[0]
     if (!best || best.score < 0.7) return
     const rivals = hits.filter(h => h.score > best.score - Math.max(0.08, 2.5 / heard.length))
-    if (rivals.length === 1) { await this.goTo(best, true); await this.follow(heard, quiet); return }
+    if (rivals.length === 1) { await this.goTo(best, true); if (this.tracker) await this.follow(heard, quiet); return }
     if (quiet && heard.length >= 14) this.tell({ type: 'choose', hits: rivals })
   }
 
@@ -173,7 +194,8 @@ export class Listener {
   private async misplaced(heard: Heard[], t: Tracker): Promise<boolean> {
     const head = heard.filter(h => h.t <= t.saidTo + 0.01).length
     if (head >= 8) {
-      const best = (await this.deps.find(heard.slice(0, head + 16).map(h => h.c).join('')))[0]
+      const epoch = this.epoch, best = (await this.deps.find(heard.slice(0, head + 16).map(h => h.c).join('')))[0]
+      if (epoch !== this.epoch) return true
       const i = best && best.score >= 0.8 ? t.words.findIndex(w => w.s === best.s && w.a === best.a) : -2
       if (i === -2 || (i >= 0 && i <= t.cur)) return false
       await this.goTo(best, true)
@@ -183,8 +205,9 @@ export class Listener {
   }
 
   private async follow(heard: Heard[], quiet: boolean) {
-    const t = this.tracker!
+    const t = this.tracker!, epoch = this.epoch
     await this.extend()
+    if (epoch !== this.epoch) return
     const r = t.step(heard, quiet)
     if ((r.mistake || r.away) && !this.trusted && this.said < 8) {
       if (await this.misplaced(heard, t)) return
@@ -195,10 +218,12 @@ export class Listener {
       this.said += said.length
       if (said.length) this.tell({ type: 'done', words: said, next: t.words[t.cur] ?? null, passed: r.passed })
       if (t.cur >= t.words.length) this.tell({ type: 'finished' })
+      if (epoch !== this.epoch) return
     }
     if (r.mistake || r.away) {
       const letters = r.away ?? heard.filter(h => h.t > t.saidTo + 0.01).map(h => h.c).join('')
       let hit = await this.elsewhere(letters, t)
+      if (epoch !== this.epoch) return
       const place = hit ? t.words.findIndex(w => w.s === hit!.s && w.a === hit!.a && w.p === hit!.p) : -1
       const beside = place >= 0 && Math.abs(place - t.cur) < 4 // it is where they should be, badly heard
       if (beside) hit = null

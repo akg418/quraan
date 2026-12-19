@@ -15,6 +15,7 @@ export default function Select<T extends string | number>({ value, options, onCh
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const [q, setQ] = useState('')
+  const [at, setAt] = useState({ left: false, up: !!up, max: 320 }) // where there is room for the list
   const searchable = options.length > 12 // long lists (surahs, reciters…) get a filter box
   const fold = (t: string) => t.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).toLowerCase()
   const textOf = (o: Option<T>) => o.text ?? (typeof o.label === 'string' ? o.label : String(o.value))
@@ -35,6 +36,13 @@ export default function Select<T extends string | number>({ value, options, onCh
     return () => document.removeEventListener('pointerdown', close)
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const place = () => {
+    const r = root.current?.getBoundingClientRect()
+    if (!r) return
+    const above = r.top - 14, below = innerHeight - r.bottom - 14
+    const goUp = up ? above >= 200 || above >= below : false
+    setAt({ left: !!wide && r.right < 264, up: goUp, max: up ? Math.min(320, goUp ? above : below) : 320 })
+  }
   const move = (i: number) => {
     const n = Math.min(shown.length - 1, Math.max(0, i))
     setHi(n)
@@ -44,7 +52,7 @@ export default function Select<T extends string | number>({ value, options, onCh
 
   const onKey = (e: React.KeyboardEvent) => {
     if (!open) {
-      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); setOpen(true) }
+      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); place(); setOpen(true) }
       return
     }
     if (e.key === 'ArrowDown') { e.preventDefault(); move(hi + 1) }
@@ -63,14 +71,14 @@ export default function Select<T extends string | number>({ value, options, onCh
 
   return (
     <div ref={root} className={`relative ${className}`}>
-      <button type="button" title={title} onClick={() => setOpen(o => !o)} onKeyDown={onKey}
+      <button type="button" title={title} onClick={() => { place(); setOpen(o => !o) }} onKeyDown={onKey}
         aria-haspopup="listbox" aria-expanded={open} aria-controls={id}
         className={`flex w-full items-center justify-between gap-2 rounded-xl border bg-bg-2 px-3 py-2 text-sm transition ${open ? 'border-accent' : 'border-line hover:border-accent/60'}`}>
         <span className="q-trunc">{cur?.label}</span>
         <svg viewBox="0 0 24 24" className={`size-3.5 shrink-0 text-muted transition ${open ? 'rotate-180 text-accent' : ''}`} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className={`absolute ${up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} right-0 z-50 flex max-h-80 flex-col overflow-hidden rounded-xl border border-accent/30 bg-bg-2 shadow-2xl ${wide ? 'w-64' : 'min-w-full'}`}>
+        <div style={{ maxHeight: at.max }} className={`absolute ${at.up ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} ${at.left ? 'left-0' : 'right-0'} z-50 flex flex-col overflow-hidden rounded-xl border border-accent/30 bg-bg-2 shadow-2xl ${wide ? 'w-64' : 'min-w-full'}`}>
         {searchable && (
           <input autoFocus value={q} onChange={e => { setQ(e.target.value); setHi(0); list.current?.scrollTo(0, 0) }} onKeyDown={onKey}
             placeholder="ابحث…" aria-label="ابحث في القائمة"
