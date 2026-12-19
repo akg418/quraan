@@ -205,8 +205,8 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const { cur: rec, curWord } = usePlayer()
   const recite = (w: Word) => {
     if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
-    if (curWord != null) return w.p === curWord ? 'q-recite-word' : 'q-recite-verse'
-    return 'q-recite'
+    if (curWord != null) return w.p === curWord ? 'q-now q-recite-word' : 'q-now'
+    return 'q-now q-recite'
   }
   // test mode: hidden unless uncovered; mistake marks show while testing
   const hz = (w: Word) => {
@@ -239,7 +239,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
-    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={focusOf(w)} />
+    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${recite(w) ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (

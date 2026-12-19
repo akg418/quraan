@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react'
 
 // Two kinds of reader marks, unlimited and kept in this browser:
 //  - فواصل: named, coloured bookmarks, each sitting on one verse and moved along as you read (ورد، ختمة…)
-//  - تمييز: verses coloured like a highlighter; any colour on as many verses as you like
+//  - تمييز: verses coloured without a name. No longer offered (a فاصل colours its verse too), but those made before
+//    stay on the page until the reader removes them
 
 type Spot = { s: number; a: number; page: number; at: number }
 // back: where it sat before its last moves, newest last, so a mistaken move can be undone
@@ -49,10 +50,9 @@ export function reorderFasil(id: string, d: -1 | 1) {
 }
 
 // ---- تمييز ----
-export function setHighlight(s: number, a: number, page: number, color: string | null) {
+export function removeHighlight(s: number, a: number) {
   const hl = { ...st.hl }
-  if (color) hl[vkey(s, a)] = { color, page, at: Date.now() }
-  else delete hl[vkey(s, a)]
+  delete hl[vkey(s, a)]
   save({ hl })
 }
 export const addColor = (c: string) => { if (!st.palette.includes(c)) save({ palette: [...st.palette, c] }) }

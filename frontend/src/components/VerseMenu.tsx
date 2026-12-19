@@ -3,7 +3,7 @@ import { toArabicDigits } from '../api'
 import { openTafsir } from '../meanings'
 import { openNote } from '../notes'
 import { openPlayer, play } from '../player'
-import { COLORS, addFasil, setHighlight, useMarks, vkey } from '../marks'
+import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
 import { CloseIcon, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
@@ -13,8 +13,7 @@ import { openQiraat, usePageQiraat, verseHasAnyQiraat } from '../qiraat'
 import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
 
-// Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note, the فواصل (move one here or
-// add a new one) and highlight colours.
+// Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note and the فواصل (move one here or add a new one).
 type M = { s: number; a: number; page: number; x: number; y: number } | null
 let st: M = null
 const subs = new Set<() => void>()
@@ -203,8 +202,11 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         )}
       </div>
 
-      <h3 className={h}>التمييز</h3>
-      <ColorChoices value={hc} onPick={c => setHighlight(m.s, m.a, m.page, c === hc ? null : c)} onClear={hc ? () => setHighlight(m.s, m.a, m.page, null) : undefined} />
+      {hc && (
+        <button onClick={() => removeHighlight(m.s, m.a)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-muted transition hover:bg-accent-soft hover:text-ink">
+          <span className="size-3.5 rounded-full" style={{ background: hc }} />إزالة لون الآية
+        </button>
+      )}
       </>}
       </div>
     </>

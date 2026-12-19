@@ -27,7 +27,7 @@ import PlayerBar from './components/PlayerBar'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, useTafsir } from './meanings'
-import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setSurahs as setPlayerSurahs, stop as stopRecitation, usePlayer } from './player'
+import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
@@ -249,27 +249,76 @@ export default function App() {
     setJump(j => ({ page: p, smooth, n: j.n + 1, ...at }))
   }, [])
 
-  // recitation: keep the verse being recited on screen (turn the page when it moves on). Whoever moves to another
-  // page or surah meanwhile is left there: the page follows again once the recited verse is back on screen, or when
-  // they press play, skip or the verse's name in the player. An open verse menu or modal isn't scrolled away either.
-  const follow = useRef<{ on: boolean; prev: VerseRef | null; seek: number; at: number }>({ on: true, prev: null, seek: 0, at: 0 })
+  // recitation: while "follow" is on in the player, the page keeps up with the verse being recited. Moving away by hand
+  // until that verse is off screen switches it off, and the reader is left there; the button, play or skip switch it
+  // on again. An open verse menu or modal isn't scrolled away.
+  // at / user: when the page was last moved by us, and last touched by the reader
+  const follow = useRef<{ at: number; user: number; seek: number; prev: VerseRef | null }>({ at: 0, user: 0, seek: 0, prev: null })
   const reading = useRef(!!route)
   reading.current = !!route
+  const recitedWords = (v: VerseRef) => [...document.querySelectorAll<HTMLElement>(`.mushaf-page .q-word[data-v="${v.s}:${Math.max(1, v.a)}"]`)]
+  const inSight = (v: VerseRef) => recitedWords(v).some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
+  const busyElsewhere = () => !reading.current || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
+  // the part of the scroll view that neither the top bar nor the player covers
+  const clearView = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= HEADER && r.bottom <= innerHeight - 100 }
   useEffect(() => {
     const v = player.cur, fw = follow.current
-    const onScreen = (x: VerseRef) => [...document.querySelectorAll(`.mushaf-page .q-word[data-v="${x.s}:${x.a}"]`)]
-      .some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
-    if (player.seek !== fw.seek) fw.on = true
-    else if (fw.prev && fw.prev.a > 0) fw.on = Date.now() - fw.at < 1200 || onScreen(fw.prev) // 1200: our own scroll to it may still be running
+    const asked = player.seek !== fw.seek, prev = fw.prev
     fw.seek = player.seek
     fw.prev = v
-    if (!v || !fw.on || !reading.current || document.querySelector('.verse-menu, [role="dialog"]')) return
-    const el = document.querySelector(`.mushaf-page .q-word[data-v="${v.s}:${v.a}"]`)
-    if (el) { const r = el.getBoundingClientRect(); if (r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return }
+    if (!v || !getPlayer().follow || busyElsewhere()) return
+    // the verse changed while the reader was still moving away from the last one
+    if (!asked && prev && fw.user > fw.at && !inSight(prev)) { setFollow(false); return }
+    fw.at = Date.now()
+    const first = recitedWords(v)[0]
+    if (first) {
+      const r = first.getBoundingClientRect()
+      if (mode === 'scroll' ? clearView(first) : r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return
+    }
     const ctl = new AbortController()
-    fetch(`/api/verse?s=${v.s}&a=${v.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => { if (d?.verse) { fw.at = Date.now(); go(d.verse.p, true, { verse: v }) } }).catch(() => {})
+    const verse = { s: v.s, a: Math.max(1, v.a) } // the basmala before a surah: its first verse
+    fetch(`/api/verse?s=${verse.s}&a=${verse.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => {
+      if (d?.verse && getPlayer().follow) { fw.at = Date.now(); go(d.verse.p, true, { verse }) }
+    }).catch(() => {})
     return () => ctl.abort()
-  }, [player.cur, player.seek, go])
+  }, [player.cur, player.seek, go, mode])
+  // a verse longer than the screen: scroll on as the recitation goes down it (the word is known for some reciters,
+  // else judged from how far the verse's audio is)
+  useEffect(() => {
+    if (!player.playing || !player.follow || mode !== 'scroll') return
+    const t = setInterval(() => {
+      const p = getPlayer(), part = verseProgress(), fw = follow.current
+      if (!p.cur || p.cur.a < 1 || part === null || busyElsewhere() || Date.now() - fw.at < 1500 || Date.now() - fw.user < 4000) return
+      const words = recitedWords(p.cur)
+      const el = words.find(w => Number(w.dataset.p) === p.curWord) ?? words[Math.min(words.length - 1, Math.floor(part * words.length))]
+      if (!el || clearView(el)) return
+      let box = el.parentElement
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box) return
+      fw.at = Date.now()
+      box.scrollBy({ top: el.getBoundingClientRect().top - innerHeight * 0.35, behavior: 'smooth' })
+    }, 500)
+    return () => clearInterval(t)
+  }, [player.playing, player.follow, mode])
+  useEffect(() => {
+    if (!player.open || !player.follow) return
+    const fw = follow.current
+    let t = 0
+    const look = () => {
+      clearTimeout(t)
+      t = window.setTimeout(() => {
+        const v = getPlayer().cur
+        if (!v || fw.user <= fw.at || busyElsewhere()) return
+        if (!inSight(v)) setFollow(false)
+      }, 350) // once the movement has settled
+    }
+    const touched = () => { fw.user = Date.now(); look() }
+    const inputs = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    inputs.forEach(e => addEventListener(e, touched, { capture: true, passive: true }))
+    addEventListener('scroll', look, true)
+    look() // the page was just changed
+    return () => { clearTimeout(t); inputs.forEach(e => removeEventListener(e, touched, true)); removeEventListener('scroll', look, true) }
+  }, [player.open, player.follow, page, route])
 
   // opened without a page → start of the chosen surah/juz/hizb
   useEffect(() => {

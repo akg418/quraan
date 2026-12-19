@@ -297,9 +297,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .sim-flash { animation: sim-flash 1.6s ease-out; }
 @keyframes sim-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 
-/* verse being recited by the player (clean gold glow, no boxy backgrounds bleeding over markers) */
-.q-word.q-recite { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
-.q-word.q-recite-verse { text-shadow: 0 0 0.25em color-mix(in srgb, var(--accent) 18%, transparent); }
+/* verse being recited by the player: gold text on a soft band (.q-now, below) */
+.q-word.q-recite { color: var(--accent); }
+[data-base="dark"] .q-word.q-recite { text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
 .q-word.q-recite-word {
   color: var(--accent);
   text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 65%, transparent), 0 0 0.85em color-mix(in srgb, var(--accent) 30%, transparent);
@@ -394,6 +394,18 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 .reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-sel::after { inset: -0.05em -0.2em; }
 .mushaf-print .q-mark.q-sel::after { inset: -0.1em -0.2em -0.1em; }
+
+/* the verse being recited, its number included: one soft gold band, rounded where it starts and ends on each line */
+.q-now { position: relative; }
+:is(.q-word, .q-mark).q-now:not(.q-sel)::after { content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: 0.02em -0.4em -0.3em; background: color-mix(in srgb, var(--accent) 17%, var(--page)); animation: now-in .45s ease-out; }
+.mushaf-print .q-now:not(.q-sel)::after { inset: -0.12em -0.4em -0.12em; }
+/* flowing text wraps anywhere, so every piece is rounded: the pieces overlap, which leaves only each line's ends round */
+.reflow-p .q-now:not(.q-sel)::after { inset: 0.1em -0.36em -0.02em; border-radius: 0.3em; }
+.q-line > .q-now:not(.q-sel):first-child::after, .q-line > :not(.q-now) + .q-now:not(.q-sel)::after { right: -0.14em; border-start-start-radius: 0.38em; border-end-start-radius: 0.38em; }
+.q-line > .q-now:not(.q-sel):last-child::after, .q-line > .q-now:not(.q-sel):not(:has(+ .q-now))::after { left: -0.14em; border-start-end-radius: 0.38em; border-end-end-radius: 0.38em; }
+@keyframes now-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .q-now::after { animation: none !important; } }
 
 /* reader bar icons: raised a little off the bar by a soft shadow under it; pressing
    pushes it back down */
