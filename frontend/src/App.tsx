@@ -27,7 +27,7 @@ import PlayerBar from './components/PlayerBar'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, useTafsir } from './meanings'
-import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, usePlayer, verseProgress } from './player'
+import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
@@ -256,11 +256,61 @@ export default function App() {
   const follow = useRef<{ at: number; user: number; seek: number; prev: VerseRef | null }>({ at: 0, user: 0, seek: 0, prev: null })
   const reading = useRef(!!route)
   reading.current = !!route
+  // the open page or spread: in book view the neighbouring pages lie hidden in the same place, and don't count
+  const openPages = useRef<number[]>([])
+  openPages.current = spread ? [page % 2 === 0 ? page - 1 : page, page % 2 === 0 ? page : page + 1] : [page]
   const recitedWords = (v: VerseRef) => [...document.querySelectorAll<HTMLElement>(`.mushaf-page .q-word[data-v="${v.s}:${Math.max(1, v.a)}"]`)]
+    .filter(w => mode === 'scroll' || openPages.current.includes(Number(w.closest<HTMLElement>('[data-pg]')?.dataset.pg)))
   const inSight = (v: VerseRef) => recitedWords(v).some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
   const busyElsewhere = () => !reading.current || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
-  // the part of the scroll view that neither the top bar nor the player covers
-  const clearView = (el: HTMLElement) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.top >= HEADER && r.bottom <= innerHeight - 100 }
+  // the page each verse is on, asked for ahead of time so the page can move without waiting for the answer
+  const versePages = useRef(new Map<string, Promise<number>>()).current
+  const pageOf = (v: VerseRef) => {
+    const k = `${v.s}:${v.a}`
+    let p = versePages.get(k)
+    if (!p) {
+      p = fetch(`/api/verse?s=${v.s}&a=${v.a}`).then(r => r.json()).then(d => { if (!d?.verse) throw new Error('no verse'); return d.verse.p as number })
+      p.catch(() => versePages.delete(k))
+      versePages.set(k, p)
+    }
+    return p
+  }
+  // Put a verse in view. Scrolling: the whole of it, number included, between the top bar and the player; one too long
+  // for that starts at the top, and `at` (the word being recited) then leads the way down it. Book: its page.
+  const bring = (verse: VerseRef, at?: HTMLElement) => {
+    const fw = follow.current, v = { s: verse.s, a: Math.max(1, verse.a) } // the basmala before a surah: its first verse
+    const words = recitedWords(v)
+    const shown = words.filter(w => w.getBoundingClientRect().width > 0)
+    if (shown.length && mode === 'scroll') {
+      let box = shown[0].parentElement
+      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box) return
+      const parts = [...shown, ...document.querySelectorAll<HTMLElement>(`.mushaf-page [data-mark="${v.s}:${v.a}"]`)].map(w => w.getBoundingClientRect())
+      const top = Math.min(...parts.map(r => r.top)), bottom = Math.max(...parts.map(r => r.bottom))
+      const lo = HEADER + 12, hi = innerHeight - 110, room = hi - lo
+      if (bottom - top <= room) {
+        if (top >= lo && bottom <= hi) return
+        fw.at = Date.now()
+        // a third of the spare room above it, so the end of the verse before stays readable
+        box.scrollBy({ top: top - lo - (room - (bottom - top)) / 3, behavior: 'smooth' })
+        return
+      }
+      const r = (at ?? shown[0]).getBoundingClientRect()
+      if (r.top >= lo && r.bottom <= hi - room * (at ? 0.15 : 0.5)) return
+      fw.at = Date.now()
+      box.scrollBy({ top: r.top - lo - room * 0.12, behavior: 'smooth' })
+      return
+    }
+    if (shown.some(w => { const r = w.getBoundingClientRect(); return r.left < innerWidth && r.right > 0 && r.top < innerHeight && r.bottom > 0 })) return
+    fw.at = Date.now()
+    const seek = getPlayer().seek
+    pageOf(v).then(p => {
+      const now = getPlayer()
+      if (!now.follow || now.seek !== seek || busyElsewhere()) return
+      fw.at = Date.now()
+      go(p, true, { verse: v })
+    }).catch(() => {})
+  }
   useEffect(() => {
     const v = player.cur, fw = follow.current
     const asked = player.seek !== fw.seek, prev = fw.prev
@@ -268,38 +318,25 @@ export default function App() {
     fw.prev = v
     if (!v || !getPlayer().follow || busyElsewhere()) return
     // the verse changed while the reader was still moving away from the last one
-    if (!asked && prev && fw.user > fw.at && !inSight(prev)) { setFollow(false); return }
-    fw.at = Date.now()
-    const first = recitedWords(v)[0]
-    if (first) {
-      const r = first.getBoundingClientRect()
-      if (mode === 'scroll' ? clearView(first) : r.width > 0 && r.top >= 0 && r.bottom <= innerHeight) return
-    }
-    const ctl = new AbortController()
-    const verse = { s: v.s, a: Math.max(1, v.a) } // the basmala before a surah: its first verse
-    fetch(`/api/verse?s=${verse.s}&a=${verse.a}`, { signal: ctl.signal }).then(r => r.json()).then(d => {
-      if (d?.verse && getPlayer().follow) { fw.at = Date.now(); go(d.verse.p, true, { verse }) }
-    }).catch(() => {})
-    return () => ctl.abort()
-  }, [player.cur, player.seek, go, mode])
-  // a verse longer than the screen: scroll on as the recitation goes down it (the word is known for some reciters,
-  // else judged from how far the verse's audio is)
+    if (!asked && prev && fw.user > fw.at && !inSight(prev) && !inSight(v)) { setFollow(false); return }
+    if (asked || Date.now() - fw.at > 1000) bring(v) // else it was already brought in, just before it started
+  }, [player.cur, player.seek, go, mode]) // eslint-disable-line react-hooks/exhaustive-deps
+  // in between: bring the next verse in just before it starts, and keep to the place inside a long one (the word is
+  // known for some reciters, else judged from how far the verse's audio is)
   useEffect(() => {
-    if (!player.playing || !player.follow || mode !== 'scroll') return
+    if (!player.playing || !player.follow) return
     const t = setInterval(() => {
-      const p = getPlayer(), part = verseProgress(), fw = follow.current
-      if (!p.cur || p.cur.a < 1 || part === null || busyElsewhere() || Date.now() - fw.at < 1500 || Date.now() - fw.user < 4000) return
+      const p = getPlayer(), part = verseProgress(), fw = follow.current, next = upcoming()
+      if (next && next.v.a > 0 && next.left < 6) pageOf(next.v).catch(() => {})
+      if (!p.cur || part === null || busyElsewhere() || Date.now() - fw.at < 1000) return
+      if (fw.user > fw.at && (Date.now() - fw.user < 4000 || !inSight(p.cur))) return // the reader is moving it
+      if (next && (next.v.s !== p.cur.s || next.v.a !== p.cur.a) && next.left < (mode === 'scroll' ? 0.8 : 0.3)) { bring(next.v); return }
+      if (mode !== 'scroll' || p.cur.a < 1) return
       const words = recitedWords(p.cur)
-      const el = words.find(w => Number(w.dataset.p) === p.curWord) ?? words[Math.min(words.length - 1, Math.floor(part * words.length))]
-      if (!el || clearView(el)) return
-      let box = el.parentElement
-      while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
-      if (!box) return
-      fw.at = Date.now()
-      box.scrollBy({ top: el.getBoundingClientRect().top - innerHeight * 0.35, behavior: 'smooth' })
-    }, 500)
+      bring(p.cur, words.find(w => Number(w.dataset.p) === p.curWord) ?? words[Math.min(words.length - 1, Math.floor(part * words.length))])
+    }, 100)
     return () => clearInterval(t)
-  }, [player.playing, player.follow, mode])
+  }, [player.playing, player.follow, mode, go]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!player.open || !player.follow) return
     const fw = follow.current
@@ -318,7 +355,7 @@ export default function App() {
     addEventListener('scroll', look, true)
     look() // the page was just changed
     return () => { clearTimeout(t); inputs.forEach(e => removeEventListener(e, touched, true)); removeEventListener('scroll', look, true) }
-  }, [player.open, player.follow, page, route])
+  }, [player.open, player.follow, page, route, mode])
 
   // opened without a page → start of the chosen surah/juz/hizb
   useEffect(() => {
