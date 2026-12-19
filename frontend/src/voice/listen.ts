@@ -1,7 +1,7 @@
 // Listening: takes the microphone's audio, has the latest stretch of it turned into letters, finds which verse is
 // being recited, then follows it. Knows nothing of the microphone, the model or the page, so it can be tested on files.
 import { fold } from './fold.ts'
-import { Tracker, type Expected, type Heard, type Mistake } from './track.ts'
+import { Tracker, fit, type Expected, type Heard, type Mistake } from './track.ts'
 
 export type Hit = { s: number; a: number; p: number; page: number; score: number }
 export type Deps = {
@@ -11,8 +11,12 @@ export type Deps = {
 }
 export type Event =
   | { type: 'found'; at: Expected }
+  | { type: 'heard'; text: string } // what is being said, while its place is not known
+  | { type: 'lost' } // the place found was a wrong guess: looking again
+  | { type: 'back'; at: Expected } // the reciter went back to repeat from here
+  | { type: 'unsure' } // not the words due, and no verse either
   | { type: 'choose'; hits: Hit[] } // several verses begin this way
-  | { type: 'done'; words: Expected[]; next: Expected | null }
+  | { type: 'done'; words: Expected[]; next: Expected | null; passed?: boolean }
   | { type: 'mistake'; at: Expected; kind: Mistake['kind'] | 'verse'; heard?: Hit }
   | { type: 'finished' }
 
@@ -39,6 +43,7 @@ export class Listener {
   private levels: number[] = [] // loudness of each 0.1 s of the stretch
   private floor = 0.01
   private settled = false // already looked at since the last sound
+  private raw: { c: string; t: number }[] = [] // the last letters heard, as written
   private more: Promise<void> | null = null
   // a place found from a few words may be the wrong one: at the first disagreement it is looked for again, once
   private trusted = true
@@ -62,7 +67,7 @@ export class Listener {
     }
   }
   private loud = (l: number) => l > Math.max(0.004, this.floor * 2.5)
-  get level() { return this.levels.at(-1) ?? 0 }
+  get speaking() { return this.levels.slice(-5).some(this.loud) }
   get ready() { return this.fresh >= RATE * 0.7 }
 
   private keepFrom(seconds: number) {
@@ -119,15 +124,25 @@ export class Listener {
     const speech = new Float32Array(kept.length * FRAME)
     kept.forEach((f, k) => speech.set(this.wave.subarray(f * FRAME, (f + 1) * FRAME), k * FRAME))
     if (speech.length < RATE * 0.5) return
-    const heard = foldHeard(await this.deps.read(speech)).map(x => {
+    const raw = (await this.deps.read(speech)).map(x => {
       const k = Math.min(kept.length - 1, Math.floor(x.t * 10))
       return { c: x.c, t: start + kept[k] / 10 + (x.t - k / 10) }
     })
+    const heard = foldHeard(raw)
+    this.raw = raw
     if (this.tracker) await this.follow(heard, quiet)
     else await this.search(heard, quiet)
   }
 
+  private showHeard(after = -1) {
+    // letters only: the vowels of half-heard words are guesses
+    const text = this.raw.filter(x => x.t > after).map(x => x.c).join('').replace(/ى\u0670/g, 'ى').replace(/و?\u0640?\u0670|ٱ/g, 'ا')
+      .replace(/[^ء-غف-ي ]/g, '').replace(/\s+/g, ' ').trim()
+    if (text.length > 4) this.tell({ type: 'heard', text })
+  }
+
   private async search(heard: Heard[], quiet: boolean) {
+    this.showHeard()
     if (heard.length < 12) return
     const found = await this.deps.find(heard.map(h => h.c).join(''))
     // reciters begin at the head of a verse more often than inside one
@@ -141,37 +156,73 @@ export class Listener {
 
   // the verse these letters are from, when that is clearly not where the reciter should be
   private async elsewhere(letters: string, t: Tracker): Promise<Hit | null> {
-    if (letters.length < 12) return null
+    letters = letters.slice(-60)
+    if (letters.length < 8) return null
     const hits = await this.deps.find(letters), best = hits[0]
-    const near = t.words.slice(Math.max(0, t.cur - 30), t.cur + 12)
-    const here = (h: Hit) => near.some(w => w.s === h.s && w.a === h.a && Math.abs(w.p - h.p) <= 3)
-    return best && best.score >= 0.75 && !hits.some(h => h.score > best.score - 0.1 && here(h)) ? best : null
+    if (!best || best.score < (letters.length < 14 ? 0.88 : 0.75)) return null
+    const here = fit(letters, t.words.slice(Math.max(0, t.cur - 12), t.cur + 12).map(w => w.f).join(''))
+    if (here > best.score - 0.15 || (letters.length < 14 && here > 0.6)) return null
+    // of verses alike, the one already recited is the likelier
+    return hits.find(h => h.score > best.score - 0.05 && this.recited(h, t) >= 0) ?? best
+  }
+  // the place of a hit among the words already passed, or -1
+  private recited(h: Hit, t: Tracker) { const i = t.words.findIndex(w => w.s === h.s && w.a === h.a && w.p === h.p); return i < t.cur ? i : -1 }
+
+  // The place was guessed from a few words, and the next ones disagree. Either the guess was wrong (all that was said
+  // fits another place: go there, or look again) or it was right and the reciter has slipped: false.
+  private async misplaced(heard: Heard[], t: Tracker): Promise<boolean> {
+    const head = heard.filter(h => h.t <= t.saidTo + 0.01).length
+    if (head >= 8) {
+      const best = (await this.deps.find(heard.slice(0, head + 16).map(h => h.c).join('')))[0]
+      const i = best && best.score >= 0.8 ? t.words.findIndex(w => w.s === best.s && w.a === best.a) : -2
+      if (i === -2 || (i >= 0 && i <= t.cur)) return false
+      await this.goTo(best, true)
+    } else { this.tracker = null; this.tell({ type: 'lost' }) }
+    this.settled = false
+    return true
   }
 
   private async follow(heard: Heard[], quiet: boolean) {
     const t = this.tracker!
     await this.extend()
     const r = t.step(heard, quiet)
-    if ((r.mistake || r.away) && !this.trusted && this.said < 8) { this.tracker = null; this.settled = false; return }
+    if ((r.mistake || r.away) && !this.trusted && this.said < 8) {
+      if (await this.misplaced(heard, t)) return
+      this.trusted = true
+    }
     if (r.done.length) {
       const said = r.done.map(i => t.words[i]).filter(w => w.a > 0)
       this.said += said.length
-      if (said.length) this.tell({ type: 'done', words: said, next: t.words[t.cur] ?? null })
+      if (said.length) this.tell({ type: 'done', words: said, next: t.words[t.cur] ?? null, passed: r.passed })
       if (t.cur >= t.words.length) this.tell({ type: 'finished' })
     }
-    if (r.mistake) {
-      const heardHere = await this.elsewhere(heard.slice(-60).map(h => h.c).join(''), t)
-      this.tell(heardHere ? { type: 'mistake', at: t.words[r.mistake.i], kind: 'verse', heard: heardHere } : { type: 'mistake', at: t.words[r.mistake.i], kind: r.mistake.kind })
-      this.keepFrom(this.now - 0.2) // what follows is the correction
-      return
-    }
-    if (r.away && !t.wrong) {
-      const due = t.words[t.cur], best = await this.elsewhere(r.away, t)
-      if (due && best) {
-        t.stop()
-        this.tell({ type: 'mistake', at: due, kind: 'verse', heard: best })
+    if (r.mistake || r.away) {
+      const letters = r.away ?? heard.filter(h => h.t > t.saidTo + 0.01).map(h => h.c).join('')
+      let hit = await this.elsewhere(letters, t)
+      const place = hit ? t.words.findIndex(w => w.s === hit!.s && w.a === hit!.a && w.p === hit!.p) : -1
+      const beside = place >= 0 && Math.abs(place - t.cur) < 4 // it is where they should be, badly heard
+      if (beside) hit = null
+      const back = hit && place < t.cur ? place : -1
+      // going back over what was recited is how a slip is corrected: not a slip itself
+      if (back >= 0 && (t.wrong || t.cur - back <= 40)) {
+        t.rewind(back)
+        this.settled = false
+        this.tell({ type: 'back', at: t.words[back] })
+        return
       }
-      this.keepFrom(this.now - 0.2) // noise, or talk: nothing to judge
+      // one opening word of a verse, then another verse: that word was the other's too
+      if (!r.mistake && hit && !t.wrong && t.words[t.cur]?.p === 2) t.cur--
+      const due = t.words[r.mistake?.i ?? t.cur]
+      if (r.mistake || (hit && due && !t.wrong)) {
+        if (!r.mistake) t.stop()
+        this.tell(hit ? { type: 'mistake', at: due, kind: 'verse', heard: hit } : { type: 'mistake', at: due, kind: r.mistake!.kind })
+        this.keepFrom(this.now - 0.2) // what follows is the correction
+        return
+      }
+      // not known yet: more of it may tell. Said to be unclear once there is enough of it, or they have paused
+      this.showHeard(t.saidTo)
+      if (r.foreign && !beside && (letters.length >= 24 || (quiet && letters.length >= 12))) this.tell({ type: 'unsure' })
+      if (letters.length >= 40) this.keepFrom(this.now - 0.2)
       return
     }
     // until the place is certain keep what led to it, in case it has to be looked for again

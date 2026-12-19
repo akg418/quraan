@@ -299,6 +299,22 @@ input[type="range"].page-range { accent-color: var(--accent); }
   background: color-mix(in srgb, #e0626f 24%, var(--page)); animation: now-in .3s ease-out; }
 .mushaf-print .q-word.q-wrong::after { inset: -0.12em -0.14em; }
 
+/* reciting by voice: the bars of the voice, giving way to the microphone in silence */
+.voice-pulse { --c: var(--accent); position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border-radius: 999px;
+  background: var(--c); color: var(--bg); box-shadow: 0 0 0 calc(var(--v, 0) * 0.5rem) color-mix(in srgb, var(--c) 22%, transparent); transition: background .2s; }
+.voice-pulse.is-stopped { --c: #e0626f; }
+.voice-pulse > * { grid-area: 1 / 1; transition: opacity .22s, transform .22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.voice-bars { display: flex; align-items: center; gap: 2.5px; height: 1.5rem; }
+.voice-bars i { width: 3px; height: 100%; border-radius: 3px; background: currentColor; transform: scaleY(0.16); }
+.voice-pulse[data-on="true"] .voice-mic, .voice-pulse:not([data-on="true"]) .voice-bars { opacity: 0; transform: scale(0.6); }
+/* looking for the verse: the two squares of the verse ornament turn against each other */
+.voice-seek { color: var(--accent); stroke-width: 1.5; }
+.voice-seek g { transform-origin: 50% 50%; animation: voice-seek 3.2s cubic-bezier(0.6, 0, 0.4, 1) infinite; }
+.voice-seek .voice-seek-b { animation-name: voice-seek-b; opacity: .55; }
+@keyframes voice-seek { to { transform: rotate(180deg); } }
+@keyframes voice-seek-b { from { transform: rotate(45deg); } to { transform: rotate(-135deg); } }
+@media (prefers-reduced-motion: reduce) { .voice-seek g { animation-duration: 12s; animation-timing-function: linear; } }
+
 /* similar page: flash the verse a saved mark jumps to */
 .sim-flash { animation: sim-flash 1.6s ease-out; }
 @keyframes sim-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
