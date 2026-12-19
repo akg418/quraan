@@ -207,3 +207,7 @@ reader's own device by [quran-fastconformer-ctc-ar](https://huggingface.co/mrmum
 (CC BY 4.0, fine-tuned from NVIDIA's `stt_ar_fastconformer_hybrid_large_pcd_v1.0`), downloaded once (174 MB) and kept
 in the browser's cache; `voice/bank.bin` is its mel filterbank. The API only finds which verse the letters are from
 (`/api/voice/find`). It compares words, not vowels or tajweed.
+
+It can also test: choose surahs, juz or hizb (the same choice as the recitation drill page, `frontend/src/recitePool.ts`),
+be shown a random verse that has another after it in that scope, and go on from it, for a set number of verses or freely.
+The last 30 recitations are kept in the browser.

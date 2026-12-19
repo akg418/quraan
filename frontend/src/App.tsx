@@ -291,7 +291,9 @@ export default function App() {
       if (!box) return
       const parts = [...shown, ...document.querySelectorAll<HTMLElement>(`.mushaf-page [data-mark="${v.s}:${v.a}"]`)].map(w => w.getBoundingClientRect())
       const top = Math.min(...parts.map(r => r.top)), bottom = Math.max(...parts.map(r => r.bottom))
-      const lo = HEADER + 12, hi = innerHeight - 110, room = hi - lo
+      // above the bar at the bottom, which grows with what it has to say
+      const bar = document.querySelector('[data-voice-bar]')?.getBoundingClientRect().top ?? innerHeight
+      const lo = HEADER + 12, hi = Math.max(lo + 80, Math.min(innerHeight - 110, bar - 14)), room = hi - lo
       if (bottom - top <= room) {
         if (top >= lo && bottom <= hi) return
         fw.at = Date.now()

@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import { fetchLatest, updateLink } from '../app'
-import { MODEL_MB, VOICE_OLD_APP, beginVoice, findAgain, passWord, pickVerse, setHide, showWord, speaking, startVoice, stopVoice, useHeard, useVoice } from '../voice/voice'
+import { MODEL_MB, VOICE_OLD_APP, beginVoice, findAgain, passWord, pickVerse, setHide, showWord, speaking, startVoice, stopVoice, useHeard, useVoice, pauseVoice, resumeVoice } from '../voice/voice'
 import { micBands } from '../voice/mic'
-import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
+import { CheckIcon, ChevronUpIcon, CloseIcon, SvgIcon } from './Icons'
 import Switch from './Switch'
+import { DrillPanel, DrillStrip, SHUFFLE } from './VoiceDrill'
 
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
 export const Beta = ({ className = '' }: { className?: string }) => <span className={`rounded-full border border-accent/50 px-1.5 py-px text-[10px] leading-4 font-medium text-accent ${className}`}>بيتا</span>
@@ -22,9 +23,10 @@ export function VoiceButton({ className }: { className: string }) {
 
 const REST = 700 // ms of silence before the microphone comes back
 
-// The voice itself while reciting, the microphone while silent (drawn directly: no re-render per sound).
-function Pulse({ stopped }: { stopped: boolean }) {
-  const box = useRef<HTMLSpanElement>(null)
+// The voice itself while reciting, the microphone while silent (drawn directly: no re-render per sound). Pressed, it
+// closes the microphone and keeps the place; pressed again, it goes on.
+function Pulse({ stopped, paused, busy }: { stopped: boolean; paused: boolean; busy: boolean }) {
+  const box = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const el = box.current!, bars = [...el.querySelectorAll<HTMLElement>('i')], v = [0, 0, 0, 0, 0]
     let id = 0, last = -REST
@@ -45,10 +47,11 @@ function Pulse({ stopped }: { stopped: boolean }) {
     return () => cancelAnimationFrame(id)
   }, [])
   return (
-    <span ref={box} className={`voice-pulse ${stopped ? 'is-stopped' : ''}`} aria-hidden>
+    <button ref={box} disabled={busy} onClick={() => (paused ? resumeVoice() : pauseVoice())} aria-pressed={!paused}
+      aria-label={paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'} title={paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'} className={`voice-pulse ${paused ? 'is-paused' : stopped ? 'is-stopped' : ''}`}>
       <span className="voice-bars"><i /><i /><i /><i /><i /></span>
       <SvgIcon d={MIC} className="voice-mic size-5" />
-    </span>
+    </button>
   )
 }
 
@@ -70,6 +73,10 @@ function HeardWords() {
 export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: number }) {
   const v = useVoice(), heard = useHeard()
   const [shown, setShown] = useState('') // the stopped-at word, uncovered on request
+  const [panel, setPanel] = useState(false)
+  const closed = useRef(false) // the microphone was closed for the panel, not by the reader
+  const openPanel = () => { closed.current = !v.paused; pauseVoice(); setPanel(true) }
+  const closePanel = useCallback(() => { setPanel(false); if (closed.current) resumeVoice(); closed.current = false }, [])
   const at = v.wrong ? `${v.wrong.at.s}:${v.wrong.at.a}:${v.wrong.at.p}` : ''
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>
@@ -80,9 +87,15 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
     skip: 'نسيت كلمة', word: 'كلمة غير مطابقة', extra: 'كلمة زائدة قبل هذا الموضع', verse: 'هذه ليست الآية التالية',
   }[v.wrong.kind]
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="التسميع بالصوت">
+    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} data-voice-bar role="region" aria-label="التسميع بالصوت">
       <div className={`rounded-2xl border bg-bg-2/95 shadow-2xl backdrop-blur ${v.wrong ? 'border-[#e0626f]/60' : 'border-accent/35'}`}>
-        {v.status === 'finding' && heard && (
+        {panel ? <DrillPanel onClose={closePanel} /> : <DrillStrip />}
+        {!panel && !v.drill && v.status === 'finding' && !heard && !v.hits.length && (
+          <button onClick={openPanel} className="flex w-full items-center gap-2 border-b border-line px-3.5 py-2.5 text-right text-xs text-muted transition hover:text-ink">
+            <SvgIcon d={SHUFFLE} className="size-4 shrink-0 text-accent" /><span className="flex-1">اختبرني: آية عشوائية مما أختاره، وأكمل بعدها</span><ChevronUpIcon />
+          </button>
+        )}
+        {!panel && v.status === 'finding' && heard && (
           <div className="flex items-center gap-3 border-b border-line px-3.5 py-2.5">
             <Seeking />
             <div className="min-w-0 flex-1">
@@ -91,14 +104,14 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
             </div>
           </div>
         )}
-        {v.unsure && !v.wrong && v.status === 'following' && (
+        {!panel && v.unsure && !v.wrong && v.status === 'following' && (
           <div className="border-b border-line px-3.5 py-2.5" role="status">
             <p className="text-sm text-ink">ما سمعته لا يوافق هذا الموضع</p>
             {heard && <p className="font-quran text-base leading-loose text-muted"><HeardWords /></p>}
             {v.next && !v.hide && <p className="text-xs text-muted">أكمل من: <b className="font-quran text-lg font-normal text-ink">{v.next.t}</b></p>}
           </div>
         )}
-        {v.hits.length > 0 && v.status === 'finding' && (
+        {!panel && v.hits.length > 0 && v.status === 'finding' && (
           <div className="border-b border-line p-2.5">
             <p className="mb-2 px-1 text-xs text-muted">تبدأ عدة آيات بما قرأت. أكمل القراءة، أو اختر:</p>
             <div className="flex flex-wrap gap-1.5">
@@ -106,7 +119,7 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
             </div>
           </div>
         )}
-        {v.wrong && (
+        {!panel && v.wrong && (
           <div className="border-b border-line p-3" role="alert">
             <p className="text-sm font-medium text-[#e0626f]">{why}</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">
@@ -121,7 +134,7 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
           </div>
         )}
         <div className="flex items-center gap-2.5 px-2.5 py-1.5">
-          <Pulse stopped={!!v.wrong} />
+          <Pulse stopped={!!v.wrong} paused={v.paused} busy={v.status === 'loading'} />
           <div className="min-w-0 flex-1 leading-tight" aria-live="polite">
             <div className="flex items-center gap-1.5 text-sm">
               <span className="truncate">{
@@ -132,12 +145,16 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
               }</span><Beta />
             </div>
             <div className="truncate text-[11px] text-muted">{
-              v.error || (v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : v.status === 'finding' ? 'سأجد الآية وأتابعك'
+              v.error || (v.paused && !panel ? 'الميكروفون مغلق، اضغط عليه لتكمل' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : v.status === 'finding' ? 'سأجد الآية وأتابعك'
                 : v.right ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon className="size-3" />صحيح، أكمل</span>
                 : v.mistakes ? `تنبيهات: ${toArabicDigits(v.mistakes)}` : 'أتابع قراءتك')
             }</div>
           </div>
-          {v.status === 'following' && <button onClick={findAgain} className={`${btn} text-muted hover:text-ink max-sm:px-1.5`} title="اقرأ من موضع آخر">موضع آخر</button>}
+          {v.status === 'following' && !v.drill && !panel && <button onClick={findAgain} className={`${btn} text-muted hover:text-ink max-sm:hidden`} title="اقرأ من موضع آخر">موضع آخر</button>}
+          {v.status !== 'loading' && (
+            <button onClick={panel ? closePanel : openPanel} aria-expanded={panel} aria-label="الاختبار وما سمّعته" title="الاختبار وما سمّعته"
+              className={`grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft ${panel ? 'text-accent' : 'text-muted hover:text-ink'}`}><SvgIcon d={SHUFFLE} className="size-4" /></button>
+          )}
           <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} className="flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1.5 text-xs text-ink" title="يبقى النص مخفيًا حتى تقرأه">
             إخفاء <Switch slim on={v.hide} />
           </button>
@@ -157,6 +174,7 @@ function Intro({ error }: { error: string }) {
   }, [])
   const points = [
     'اقرأ من أي موضع، فيجد الآية ويفتح صفحتها ويتابعك كلمة بكلمة.',
+    'اختبر حفظك: اختر سورًا أو أجزاء أو أحزابًا، فيعطيك آية عشوائية وتكمل بعدها.',
     'يمكنك إخفاء النص ليظهر ما تقرؤه فقط، وينبّهك إن نسيت كلمة أو انتقلت إلى آية أخرى.',
     'يعمل على جهازك: صوتك لا يُرسل إلى أي مكان.',
     'يتابع الكلمات لا التشكيل ولا التجويد، وقد يخطئ. لا يغني عن القراءة على معلّم.',
