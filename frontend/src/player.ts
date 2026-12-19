@@ -302,6 +302,13 @@ export function toggle() {
 }
 // on: bring the verse being recited back on screen and keep up with it
 export const setFollow = (on: boolean) => { if (on) set({ follow: true, seek: st.seek + 1 }); else if (st.follow) set({ follow: false }) }
+// the verse about to be recited and the seconds left until it starts (null: nothing follows)
+export function upcoming(): { v: VRef; left: number } | null {
+  const now = ctx?.currentTime ?? 0
+  const it = [...items].reverse().find(x => x.start <= now)
+  const f = st.playing && it ? following(it.v, it.rep) : null
+  return f && it ? { v: f.v, left: it.end - OVERLAP - now } : null
+}
 // how far into the verse the recitation is, 0..1 (null: nothing is sounding)
 export function verseProgress(): number | null {
   const now = ctx?.currentTime ?? 0
