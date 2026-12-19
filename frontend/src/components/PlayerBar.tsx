@@ -3,7 +3,7 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setSurahs, showCurrent, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import Switch from './Switch'
@@ -131,9 +131,13 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           </button>
           <button className={btn} onClick={() => skip(1)} aria-label="الآية التالية" title="الآية التالية"><I d="M11 6l-6 6 6 6M19 6l-6 6 6 6" /></button>
           <div className="min-w-0 flex-1 px-2 leading-tight">
-            <div className="truncate text-sm">{p.cur ? <button onClick={showCurrent} title="اذهب إلى موضع التلاوة" className="max-w-full truncate transition hover:text-accent">سورة {ref(p.cur)}</button> : <span className="text-muted">من {ref(p.from)} إلى {ref(p.to)}</span>}</div>
+            <div className="truncate text-sm">{p.cur ? <button onClick={() => setFollow(true)} title="اذهب إلى موضع التلاوة" className="max-w-full truncate transition hover:text-accent"><span className="max-sm:hidden">سورة </span>{ref(p.cur)}</button> : <span className="text-muted">من {ref(p.from)} إلى {ref(p.to)}</span>}</div>
             <div className="truncate text-[11px] text-muted">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}{p.repeat > 1 ? ` · كل آية ${toArabicDigits(p.repeat)} مرات` : ''}{p.loopAll ? ' · إعادة النطاق' : ''}</div>
           </div>
+          <button onClick={() => setFollow(!p.follow)} aria-pressed={p.follow} title={p.follow ? 'الصفحة تتبع التلاوة' : 'اذهب إلى موضع التلاوة وتتبّعه'}
+            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs transition max-[419px]:[&>svg]:hidden ${p.follow ? 'bg-accent-soft text-accent' : 'border border-accent/60 text-ink hover:bg-accent-soft'}`}>
+            <I d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" />تتبّع
+          </button>
           <button className={`${btn} ${panel ? 'text-accent' : 'text-muted'}`} onClick={() => setPanel(o => !o)} aria-label="اختيار المدى والقارئ" title="اختيار المدى والقارئ">
             <I d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4" />
           </button>
