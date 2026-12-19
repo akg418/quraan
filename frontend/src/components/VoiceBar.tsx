@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import { fetchLatest, updateLink } from '../app'
-import { MODEL_MB, VOICE_OLD_APP, beginVoice, findAgain, micLevel, passWord, pickVerse, setHide, showWord, startVoice, stopVoice, useVoice } from '../voice/voice'
-import { CloseIcon, SvgIcon } from './Icons'
+import { MODEL_MB, VOICE_OLD_APP, beginVoice, findAgain, passWord, pickVerse, setHide, showWord, speaking, startVoice, stopVoice, useHeard, useVoice } from '../voice/voice'
+import { micBands } from '../voice/mic'
+import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import Switch from './Switch'
 
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
@@ -19,29 +20,55 @@ export function VoiceButton({ className }: { className: string }) {
   )
 }
 
-// the microphone, its ring swelling with the voice (drawn directly: no re-render per sound)
+const REST = 700 // ms of silence before the microphone comes back
+
+// The voice itself while reciting, the microphone while silent (drawn directly: no re-render per sound).
 function Pulse({ stopped }: { stopped: boolean }) {
-  const ring = useRef<HTMLSpanElement>(null)
+  const box = useRef<HTMLSpanElement>(null)
   useEffect(() => {
-    let id = 0, v = 0
-    const draw = () => {
-      v = Math.max(v * 0.85, Math.min(1, micLevel() * 9))
-      if (ring.current) ring.current.style.transform = `scale(${1 + v * 0.55})`
+    const el = box.current!, bars = [...el.querySelectorAll<HTMLElement>('i')], v = [0, 0, 0, 0, 0]
+    let id = 0, last = -REST
+    const draw = (now: number) => {
+      if (speaking()) last = now
+      const on = now - last < REST, b = micBands()
+      // the low bands, the strongest of a voice, go in the middle
+      ;[3, 1, 0, 2, 4].forEach((band, i) => {
+        const to = on ? b[band] ** 1.5 : 0
+        v[i] += (to - v[i]) * (to > v[i] ? 0.5 : 0.18)
+        bars[i].style.transform = `scaleY(${0.16 + 0.84 * v[i]})`
+      })
+      el.dataset.on = String(on)
+      el.style.setProperty('--v', String((v[1] + v[2] + v[3]) / 3))
       id = requestAnimationFrame(draw)
     }
-    draw()
+    id = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(id)
   }, [])
   return (
-    <span className="relative grid size-10 shrink-0 place-items-center" aria-hidden>
-      <span ref={ring} className={`absolute inset-0 rounded-full ${stopped ? 'bg-[#e0626f]/25' : 'bg-accent/25'}`} />
-      <span className={`relative grid size-10 place-items-center rounded-full text-bg ${stopped ? 'bg-[#e0626f]' : 'bg-accent'}`}><SvgIcon d={MIC} className="size-5" /></span>
+    <span ref={box} className={`voice-pulse ${stopped ? 'is-stopped' : ''}`} aria-hidden>
+      <span className="voice-bars"><i /><i /><i /><i /><i /></span>
+      <SvgIcon d={MIC} className="voice-mic size-5" />
     </span>
   )
 }
 
+// looking through the mushaf: the verse ornament (two crossed squares) turning around what was heard
+const Seeking = () => (
+  <svg viewBox="0 0 32 32" className="voice-seek size-8 shrink-0" fill="none" stroke="currentColor" aria-hidden>
+    <g className="voice-seek-a"><rect x="7" y="7" width="18" height="18" rx="1.5" /></g>
+    <g className="voice-seek-b"><rect x="7" y="7" width="18" height="18" rx="1.5" /></g>
+    <circle cx="16" cy="16" r="2.5" fill="currentColor" stroke="none" />
+  </svg>
+)
+
+// the words being heard, each coming in as it is said
+function HeardWords() {
+  const words = useHeard().split(' ').filter(Boolean), from = Math.max(0, words.length - 12)
+  return <>{from > 0 && '… '}{words.slice(from).map((w, i) => <span key={from + i} className="fade-in">{w} </span>)}</>
+}
+
 export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: number }) {
-  const v = useVoice()
+  const v = useVoice(), heard = useHeard()
   const [shown, setShown] = useState('') // the stopped-at word, uncovered on request
   const at = v.wrong ? `${v.wrong.at.s}:${v.wrong.at.a}:${v.wrong.at.p}` : ''
   const name = (s: number) => surahs[s - 1]?.name ?? ''
@@ -55,6 +82,22 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
   return (
     <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="التسميع بالصوت">
       <div className={`rounded-2xl border bg-bg-2/95 shadow-2xl backdrop-blur ${v.wrong ? 'border-[#e0626f]/60' : 'border-accent/35'}`}>
+        {v.status === 'finding' && heard && (
+          <div className="flex items-center gap-3 border-b border-line px-3.5 py-2.5">
+            <Seeking />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] text-muted">أبحث في المصحف عن</p>
+              <p className="font-quran text-lg leading-loose text-ink"><HeardWords /></p>
+            </div>
+          </div>
+        )}
+        {v.unsure && !v.wrong && v.status === 'following' && (
+          <div className="border-b border-line px-3.5 py-2.5" role="status">
+            <p className="text-sm text-ink">ما سمعته لا يوافق هذا الموضع</p>
+            {heard && <p className="font-quran text-base leading-loose text-muted"><HeardWords /></p>}
+            {v.next && !v.hide && <p className="text-xs text-muted">أكمل من: <b className="font-quran text-lg font-normal text-ink">{v.next.t}</b></p>}
+          </div>
+        )}
         {v.hits.length > 0 && v.status === 'finding' && (
           <div className="border-b border-line p-2.5">
             <p className="mb-2 px-1 text-xs text-muted">تبدأ عدة آيات بما قرأت. أكمل القراءة، أو اختر:</p>
@@ -90,6 +133,7 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
             </div>
             <div className="truncate text-[11px] text-muted">{
               v.error || (v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : v.status === 'finding' ? 'سأجد الآية وأتابعك'
+                : v.right ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon className="size-3" />صحيح، أكمل</span>
                 : v.mistakes ? `تنبيهات: ${toArabicDigits(v.mistakes)}` : 'أتابع قراءتك')
             }</div>
           </div>

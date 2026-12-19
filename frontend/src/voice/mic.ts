@@ -8,10 +8,26 @@ const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
   }
 })`
 
+// How strong the voice is now in each of five bands, low to high, 0 to 1 (for drawing).
+let analyser: AnalyserNode | null = null
+const bins = new Uint8Array(512)
+const BANDS = [80, 300, 600, 1100, 1900, 3600] // Hz
+export function micBands(): number[] {
+  if (!analyser) return [0, 0, 0, 0, 0]
+  analyser.getByteFrequencyData(bins)
+  const hz = analyser.context.sampleRate / analyser.fftSize
+  return BANDS.slice(1).map((to, i) => {
+    const a = Math.floor(BANDS[i] / hz), b = Math.max(a + 1, Math.ceil(to / hz))
+    let top = 0
+    for (let k = a; k < b; k++) top = Math.max(top, bins[k])
+    return top / 255
+  })
+}
+
 export async function openMic(onAudio: (piece: Float32Array) => void): Promise<() => void> {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } })
   let ctx: AudioContext | null = null
-  const close = () => { stream.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}) }
+  const close = () => { analyser = null; stream.getTracks().forEach(t => t.stop()); ctx?.close().catch(() => {}) }
   try {
     let source: MediaStreamAudioSourceNode
     try {
@@ -39,6 +55,8 @@ export async function openMic(onAudio: (piece: Float32Array) => void): Promise<(
       onAudio(out)
     }
     source.connect(tap)
+    analyser = new AnalyserNode(ctx, { fftSize: ctx.sampleRate > 16000 ? 1024 : 512, smoothingTimeConstant: 0.6, minDecibels: -75, maxDecibels: -25 })
+    source.connect(analyser)
     await ctx.resume()
     return close
   } catch (e) { close(); throw e }

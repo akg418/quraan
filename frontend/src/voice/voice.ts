@@ -24,13 +24,21 @@ type State = {
   wrong: Stop | null
   hits: Hit[] // several verses begin with what was heard: the reader picks
   mistakes: number
+  unsure: boolean // what was heard is neither the words due nor a verse that could be found
+  right: boolean // a slip has just been corrected
 }
-const idle: State = { status: 'off', got: 0, error: '', hide: false, said: null, next: null, wrong: null, hits: [], mistakes: 0 }
+const idle: State = { status: 'off', got: 0, error: '', hide: false, said: null, next: null, wrong: null, hits: [], mistakes: 0, unsure: false, right: false }
 let st = idle
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const getVoice = () => st
 export const useVoice = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
+
+// what is being heard, apart from the rest: it changes about every second, and the page need not be drawn again for it
+let heard = ''
+const heardSubs = new Set<() => void>()
+const setHeard = (x: string) => { if (x !== heard) { heard = x; heardSubs.forEach(f => f()) } }
+export const useHeard = () => useSyncExternalStore(f => { heardSubs.add(f); return () => { heardSubs.delete(f) } }, () => heard)
 
 export const VOICE_OLD_APP = IN_APP && (APP_BUILD ?? 0) < 23 // the app before build 23 can't pass the microphone on
 const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && 'caches' in window
@@ -82,7 +90,7 @@ async function find(letters: string): Promise<Hit[]> {
 
 // ---- listening ----
 let listener: Listener | null = null, closeMic: (() => void) | null = null, run = 0
-export const micLevel = () => listener?.level ?? 0
+export const speaking = () => listener?.speaking ?? false
 
 // cover everything from this verse on, but what was already said of it
 function cover(at: Expected, saidUpTo = 0) {
@@ -104,16 +112,34 @@ function chime() { // a low, short tone: the eyes may be off the screen
   } catch { /* no sound */ }
 }
 
+let rightTimer = 0, chimed = 0
+function corrected() {
+  set({ right: true })
+  clearTimeout(rightTimer)
+  rightTimer = window.setTimeout(() => set({ right: false }), 2500)
+}
+
 function on(e: Event) {
-  if (e.type === 'found') {
-    set({ status: 'following', next: e.at, said: null, wrong: null, hits: [] })
+  if (e.type === 'heard') setHeard(e.text)
+  else if (e.type === 'lost') set({ status: 'finding', said: null, next: null, wrong: null, hits: [], unsure: false })
+  else if (e.type === 'unsure') set({ unsure: true })
+  else if (e.type === 'back') set({ said: null, next: e.at, wrong: null, unsure: false, hits: [] })
+  else if (e.type === 'found') {
+    setHeard('')
+    set({ status: 'following', next: e.at, said: null, wrong: null, hits: [], unsure: false })
     if (st.hide) cover(e.at, e.at.p - 1)
   } else if (e.type === 'done') {
-    const last = e.words.at(-1)!
-    set({ said: last, next: e.next, ...(st.wrong ? { wrong: null } : {}) })
+    const last = e.words.at(-1)!, w = st.wrong?.at
+    const fixed = !!w && !listener?.tracker?.wrong // words before the one stopped at may be said again on the way to it
+    setHeard('')
+    set({ said: last, next: e.next, unsure: false, ...(fixed ? { wrong: null } : {}) })
+    if (fixed && !e.passed) corrected()
     if (st.hide) reveal(e.words.map(w => key(w.s, w.a, w.p)))
   } else if (e.type === 'mistake') {
-    set({ wrong: { at: e.at, kind: e.kind, heard: e.heard }, mistakes: st.mistakes + 1 })
+    const w = st.wrong?.at, again = !!w && w.s === e.at.s && w.a === e.at.a && w.p === e.at.p
+    set({ wrong: { at: e.at, kind: e.kind, heard: e.heard }, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
+    if (again && Date.now() - chimed < 5000) return // reminded, not nagged
+    chimed = Date.now()
     chime()
     hapticConfirm()
   } else if (e.type === 'choose') set({ hits: e.hits })
@@ -167,6 +193,8 @@ export function stopVoice() {
   closeMic?.()
   closeMic = listener = null
   if (st.hide) setTest(false)
+  clearTimeout(rightTimer)
+  setHeard('')
   set(idle)
 }
 
@@ -177,11 +205,11 @@ export function setHide(hide: boolean) {
 }
 export const pickVerse = (h: Hit) => { listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
 // recite from anywhere again
-export function findAgain() { listener?.restart(); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, said: null, next: null, hits: [], error: '' }) }
+export function findAgain() { listener?.restart(); setHeard(''); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, said: null, next: null, hits: [], error: '', unsure: false }) }
 export const showWord = () => { const w = st.wrong?.at; if (w) reveal([key(w.s, w.a, w.p)]) }
 export function passWord() {
   showWord()
   listener?.skip()
   const t = listener?.tracker
-  set({ wrong: null, next: t?.words[t.cur] ?? null })
+  set({ wrong: null, unsure: false, next: t?.words[t.cur] ?? null })
 }

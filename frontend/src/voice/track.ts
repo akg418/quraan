@@ -8,6 +8,8 @@ export type Step = {
   done: number[] // words just confirmed
   mistake: Mistake | null
   away: string | null // letters that don't belong here: the caller looks for their verse
+  passed?: boolean // the word stopped at was let go, not heard
+  foreign?: boolean // and they are nothing like the words here
   from: number | null // audio before this time is no longer needed
 }
 
@@ -20,16 +22,33 @@ const weights = (f: string) => [...f].map((c, i) => (i < 2 && f.length > 3 && f.
 
 type Cell = { v: number; from: 0 | 1 | 2 | 3 } // 0 start, 1 both, 2 heard only, 3 expected only
 const BACK = 30, AHEAD = 16
+const FOREIGN = 8 // this many letters that don't fit are worth looking up
+
+// the share of the letters found, in order, at the best place inside the text
+export function fit(q: string, text: string): number {
+  let prev = new Array<number>(text.length + 1).fill(0)
+  for (let i = 1; i <= q.length; i++) {
+    const cur = [i]
+    for (let j = 1; j <= text.length; j++) cur.push(Math.min(prev[j - 1] + (q[i - 1] === text[j - 1] ? 0 : 1), prev[j] + 1, cur[j - 1] + 1))
+    prev = cur
+  }
+  return 1 - Math.min(...prev) / q.length
+}
 
 export class Tracker {
   cur = 0 // the next word expected
   wrong: Mistake | null = null // where the reciter was stopped; cleared once that word is said
+  saidTo = 0 // when the last confirmed word ended, in seconds
   private suspect = '' // a verdict is given only when two looks in a row agree
   private lost = 0
+  private strange = 0
+  private told = { i: -1, n: 0 } // how many times the reciter was stopped at the same word
   private loose: boolean // found by ear: the first word may be a little further on than where the match began
   words: Expected[]
   constructor(words: Expected[], cur = 0, loose = false) { this.words = words; this.cur = cur; this.loose = loose }
 
+  // the reciter went back to this word
+  rewind(i: number) { this.cur = i; this.wrong = null; this.loose = true; this.lost = 0; this.suspect = '' }
   skip() { if (this.wrong) { this.cur = this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1); this.wrong = null } }
 
   // quiet: the reciter has paused, so the last word heard is whole
@@ -37,7 +56,10 @@ export class Tracker {
     const none: Step = { done: [], mistake: null, away: null, from: null }
     const H = heard, n = H.length
     if (n < 2) return none
-    const lo = Math.max(0, this.cur - BACK), hi = Math.min(this.words.length, this.cur + AHEAD)
+    // after a stop they may start the verse over, however long it is
+    let lo = Math.max(0, this.cur - BACK)
+    if (this.wrong) while (lo > 0 && this.cur - lo < 140 && this.words[lo].p > 1) lo--
+    const hi = Math.min(this.words.length, this.cur + AHEAD)
     const X: { c: string; w: number; first: boolean; g: number }[] = []
     for (let w = lo; w < hi; w++) { const g = weights(this.words[w].f); [...this.words[w].f].forEach((c, k) => X.push({ c, w, first: k === 0, g: g[k] })) }
     const m = X.length
@@ -90,16 +112,16 @@ export class Tracker {
     }
     const start = j < m ? X[j].w : this.cur, end = X[bj - 1].w
     const sim = (w: number) => { const x = at.get(w); return x && x.all ? x.got / x.all : 0 }
-    const good = (w: number) => sim(w) >= (this.words[w].f.length > 3 ? 0.6 : 0.5)
-    const total = H.reduce((s, h) => s + weight(h.c), 0)
+    // a word being corrected is given the benefit of the doubt, or a misheard one would hold them for ever
+    const good = (w: number) => sim(w) >= (w === this.wrong?.i ? 0.4 : this.words[w].f.length > 3 ? 0.6 : 0.5)
+    const total = H.slice(i).reduce((s, h) => s + weight(h.c), 0) // i: where the match begins; before it is what was said elsewhere
     const tail = H.slice(bi)
 
     // mostly letters that aren't from here
-    const foreign = matched < 0.4 * total && n >= 12 ? H : tail.length >= 12 ? tail : null
+    const unlike = matched < 0.4 * total || matched < (i >= 8 ? 7 : 3)
     const out: Step = { ...none }
-    if (foreign && (matched < 0.4 * total || good(end))) {
-      if (matched < 0.4 * total) { this.lost++; return this.lost >= 2 || quiet ? { ...none, away: foreign.map(h => h.c).join('') } : none }
-    } else this.lost = 0
+    if (unlike && n >= FOREIGN) { this.lost++; return this.lost >= 2 || quiet ? { ...none, away: H.map(h => h.c).join('') } : none }
+    if (tail.length < FOREIGN) this.lost = 0
 
     // strong enough to judge what lies between
     let found: Mistake | null = null
@@ -118,6 +140,7 @@ export class Tracker {
           if (x!.extra >= 3.5 && w > start) { if (proof(w) >= 2 || quiet) found = { i: w, kind: 'extra' }; break }
           out.done = [...out.done, w]
           this.cur = w + 1
+          this.saidTo = H[x!.last].t
           if (this.wrong && w >= this.wrong.i) this.wrong = null
           continue
         }
@@ -126,9 +149,26 @@ export class Tracker {
         break
       }
     }
-    if (tail.length >= 12 && !found) { this.lost++; if (this.lost >= 2 || quiet) out.away = tail.map(h => h.c).join('') }
+    if (tail.length >= FOREIGN && !found) { this.lost++; if (this.lost >= 2 || quiet) out.away = tail.map(h => h.c).join('') }
+    // Chance likenesses can line foreign letters up with the words here, so those not yet confirmed are also weighed alone.
+    const open = H.filter(h => h.t > this.saidTo + 0.01).map(h => h.c).join('').slice(-60)
+    const like = open.length >= FOREIGN && !found ? fit(open, this.words.slice(lo, hi).map(w => w.f).join('')) : 1
+    this.strange = like < 0.6 ? this.strange + 1 : 0
+    if (this.strange >= 2 || (this.strange && quiet)) out.away ??= open
+    out.foreign = like < 0.5
     const k = found ? `${found.i}:${found.kind}` : ''
-    if (found && (this.suspect === k || quiet) && this.wrong?.i !== found.i) { this.wrong = out.mistake = found; this.cur = found.i }
+    if (found && (this.suspect === k || quiet)) {
+      this.told = { i: found.i, n: this.told.i === found.i ? this.told.n + 1 : 1 }
+      if (this.told.n < 3) { this.wrong = out.mistake = found; this.cur = found.i } else {
+        // twice told and said the same: the ear may be at fault, and nobody is to be held at one word for ever
+        this.wrong = null
+        let last = found.i
+        for (let w = found.i + 1; w <= end; w++) if (good(w) && (w < end || quiet)) last = w
+        for (this.cur = found.i; this.cur <= last; this.cur++) out.done = [...out.done, this.cur] // on to where they have got
+        this.saidTo = at.get(last)?.last === undefined || at.get(last)!.last < 0 ? this.saidTo : H[at.get(last)!.last].t
+        out.passed = true
+      }
+    }
     this.suspect = k
     if (out.done.length) this.loose = false
     // keep the last two confirmed words for the next look: the model hears a word cut at its start badly

@@ -840,7 +840,12 @@ export default function App() {
           </span>
         </button>
         {!voiceOn && !hifz.test && !(player.open && vp.w < 960) && (
-          <div className="absolute inset-x-0 top-0 mx-auto grid w-fit place-items-center" style={{ height: FOOTER }}>
+          <div className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1" style={{ height: FOOTER }}>
+            {feat.recitation && !player.open && (
+              <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} size-11`}>
+                <Icon d="M8 5.5v13l10.5-6.5z" className="size-5" />
+              </button>
+            )}
             <VoiceButton className={`${iconBtn} size-11`} />
           </div>
         )}
