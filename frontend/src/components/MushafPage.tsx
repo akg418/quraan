@@ -5,6 +5,7 @@ import { noteKey, useNotes } from '../notes'
 import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
 import { usePlayer } from '../player'
+import { useVoice } from '../voice/voice'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
 import { fontFamily, usePageFont } from '../qcf'
@@ -203,7 +204,11 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const find = useFind()
   const hifz = useHifz()
   const { cur: rec, curWord } = usePlayer()
+  const { wrong, said, hide } = useVoice()
   const recite = (w: Word) => {
+    if (wrong && w.s === wrong.at.s && w.a === wrong.at.a && w.p === wrong.at.p) return 'q-wrong'
+    // reciting by voice: what was said of the verse is lit (with the text hidden, showing it is enough)
+    if (said && !hide && w.s === said.s && w.a === said.a && !w.e && (w.p ?? 0) <= said.p) return w.p === said.p ? 'q-now q-recite-word' : 'q-now'
     if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
     if (curWord != null) return w.p === curWord ? 'q-now q-recite-word' : 'q-now'
     return 'q-now q-recite'
@@ -239,7 +244,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
-    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${recite(w) ? 'q-now' : ''}`} />
+    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (

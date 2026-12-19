@@ -35,6 +35,8 @@ import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
 import ShareVerseModal from './components/ShareVerseModal'
+import VoiceBar, { VoiceButton } from './components/VoiceBar'
+import { getVoice, startVoice, stopVoice, useVoice } from './voice/voice'
 import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageMark'
 import { getMarkFrom, setMarkFrom, useFromMark, usePageMarkMode } from './pageMark'
 import QiraatModal from './components/QiraatModal'
@@ -198,6 +200,8 @@ export default function App() {
   const hifz = useHifz()
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
+  const voice = useVoice()
+  const voiceOn = voice.status !== 'off' && voice.status !== 'intro'
   useEffect(() => setPlayerSurahs(surahs), [surahs])
   const [juz, setJuz] = useState<Division[]>(JUZ)
   const [hizb, setHizb] = useState<Division[]>(HIZB)
@@ -207,7 +211,7 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
-  const barsHidden = barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  const barsHidden = barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
@@ -227,7 +231,7 @@ export default function App() {
 
   useEffect(() => store.set('mode', savedMode), [savedMode])
   useEffect(() => store.set('zoom', zoom), [zoom])
-  useEffect(() => { if (!feat.hifzTest && getHifz().test) setTest(false) }, [feat.hifzTest])
+  useEffect(() => { if (!feat.hifzTest && getHifz().test && getVoice().status === 'off') setTest(false) }, [feat.hifzTest])
   useEffect(() => { if (!feat.recitation && getPlayer().open) { stopRecitation(); openPlayer(false) } }, [feat.recitation])
   useEffect(() => { if (!feat.tafsir) closeTafsir() }, [feat.tafsir])
   useEffect(() => { if (!feat.find) setFindOpen(false) }, [feat.find])
@@ -277,7 +281,7 @@ export default function App() {
   }
   // Put a verse in view. Scrolling: the whole of it, number included, between the top bar and the player; one too long
   // for that starts at the top, and `at` (the word being recited) then leads the way down it. Book: its page.
-  const bring = (verse: VerseRef, at?: HTMLElement) => {
+  const bring = (verse: VerseRef, at?: HTMLElement, always = false) => { // always: whether or not the player follows
     const fw = follow.current, v = { s: verse.s, a: Math.max(1, verse.a) } // the basmala before a surah: its first verse
     const words = recitedWords(v)
     const shown = words.filter(w => w.getBoundingClientRect().width > 0)
@@ -306,7 +310,7 @@ export default function App() {
     const seek = getPlayer().seek
     pageOf(v).then(p => {
       const now = getPlayer()
-      if (!now.follow || now.seek !== seek || busyElsewhere()) return
+      if ((!now.follow && !always) || now.seek !== seek || busyElsewhere()) return
       fw.at = Date.now()
       go(p, true, { verse: v })
     }).catch(() => {})
@@ -337,8 +341,21 @@ export default function App() {
     }, 100)
     return () => clearInterval(t)
   }, [player.playing, player.follow, mode, go]) // eslint-disable-line react-hooks/exhaustive-deps
+  // reciting by voice: the page keeps to the word that is due, unless the reader has just moved it
+  const due = voice.wrong?.at ?? voice.next
   useEffect(() => {
-    if (!player.open || !player.follow) return
+    if (!due || !reading.current) return
+    const t = setTimeout(() => {
+      if (Date.now() - follow.current.user < 3000 && inSight(due)) return
+      bring(due, recitedWords(due).find(w => Number(w.dataset.p) === due.p), true)
+    }, 80)
+    return () => clearTimeout(t)
+  }, [due?.s, due?.a, due?.p, mode, go]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the microphone never stays open once the reader is left, or a recitation is played
+  useEffect(() => { if (!route && voice.status !== 'off') stopVoice() }, [route, voice.status])
+  useEffect(() => { if (player.playing && voiceOn) stopVoice() }, [player.playing, voiceOn])
+  useEffect(() => {
+    if (!(player.open && player.follow) && !voiceOn) return
     const fw = follow.current
     let t = 0
     const look = () => {
@@ -355,7 +372,7 @@ export default function App() {
     addEventListener('scroll', look, true)
     look() // the page was just changed
     return () => { clearTimeout(t); inputs.forEach(e => removeEventListener(e, touched, true)); removeEventListener('scroll', look, true) }
-  }, [player.open, player.follow, page, route, mode])
+  }, [player.open, player.follow, page, route, mode, voiceOn])
 
   // opened without a page → start of the chosen surah/juz/hizb
   useEffect(() => {
@@ -687,8 +704,8 @@ export default function App() {
   const barBtn = 'size-11 max-[349px]:size-9' // phones; the narrowest get smaller buttons so the bar fits
   const pillBtn = 'grid size-11 max-[349px]:size-9 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
   const navBtn = slim
-    ? 'group flex max-w-[48%] items-center gap-1.5 rounded-full icon-raised bg-bg-2/60 px-3 py-1.5 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
-    : 'group flex max-w-[48%] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
+    ? 'group flex max-w-[calc(50%-32px)] items-center gap-1.5 rounded-full icon-raised bg-bg-2/60 px-3 py-1.5 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
+    : 'group flex max-w-[calc(50%-32px)] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
 
   return (
     <div className="flex h-full flex-col">
@@ -814,7 +831,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${(hifz.test && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)' }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)' }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
@@ -822,6 +839,11 @@ export default function App() {
             <span className="block q-trunc font-quran text-base">{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
           </span>
         </button>
+        {!voiceOn && !hifz.test && !(player.open && vp.w < 960) && (
+          <div className="absolute inset-x-0 top-0 mx-auto grid w-fit place-items-center" style={{ height: FOOTER }}>
+            <VoiceButton className={`${iconBtn} size-11`} />
+          </div>
+        )}
         <button className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)}>
           <span className="min-w-0 text-left leading-tight">
             <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>
@@ -846,6 +868,7 @@ export default function App() {
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),
             onOpenMicroSession: () => setMicroOpen(true),
+            onVoice: startVoice,
             onWirdDone: showWirdToast,
           }}
           surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
@@ -864,11 +887,12 @@ export default function App() {
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {hifz.test && feat.hifzTest && ready && (
+      {ready && <VoiceBar surahs={surahs} bottom={12} />}
+      {hifz.test && !voiceOn && feat.hifzTest && ready && (
         <HifzBar bottom={12} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      {ready && !hifz.test && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
+      {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}

@@ -293,6 +293,12 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .q-word.q-hidden.q-err { background-image: linear-gradient(to top, #e0626f 0.09em, transparent 0.09em); }
 .q-word.q-hidden.q-stuck { background-image: linear-gradient(to top, #e3a948 0.09em, transparent 0.09em); }
 
+/* reciting by voice: the word that was missed or said wrongly; while hidden only its place shows */
+.q-word.q-wrong { position: relative; color: #e0626f; }
+.q-word.q-wrong::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.16em -0.2em; border-radius: 0.3em;
+  background: color-mix(in srgb, #e0626f 24%, var(--page)); animation: now-in .3s ease-out; }
+.mushaf-print .q-word.q-wrong::after { inset: -0.12em -0.14em; }
+
 /* similar page: flash the verse a saved mark jumps to */
 .sim-flash { animation: sim-flash 1.6s ease-out; }
 @keyframes sim-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
