@@ -57,7 +57,13 @@ let st: State = {
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
-export const usePlayer = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const usePlayer = () => useSyncExternalStore(subscribe, () => st)
+// For a mushaf page: the recited verse and word only while that verse is on the page (`on`). The word clock
+// moves several times a second, and every other page on screen would otherwise be drawn again with it.
+const OFF: Pick<State, 'cur' | 'curWord'> = { cur: null, curWord: null }
+export const usePlayerOn = (on: (v: VRef) => boolean): Pick<State, 'cur' | 'curWord'> =>
+  useSyncExternalStore(subscribe, () => (st.cur && on(st.cur) ? st : OFF))
 export const getPlayer = () => st
 
 let surahs: Surah[] = []
@@ -114,7 +120,9 @@ function prefetchSegments(reciter: string, v: VRef) {
       const parsed: WordSeg[] = []
       for (const s of raw) {
         if (Array.isArray(s) && s.length >= 3) {
-          const pos = Number(s[0])
+          // quran.com counts a verse's words from 0 (as audio.ts's WORD_FIX already reads them); the page from 1.
+          // Read as 1-based, every word lit while the one after it was recited, and the last word never lit.
+          const pos = Number(s[0]) + 1
           const startMs = Number(s[s.length - 2])
           const endMs = Number(s[s.length - 1])
           if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) {

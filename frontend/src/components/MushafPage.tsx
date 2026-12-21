@@ -4,8 +4,8 @@ import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
 import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
-import { usePlayer } from '../player'
-import { useVoice } from '../voice/voice'
+import { usePlayerOn } from '../player'
+import { useVoiceOn } from '../voice/voice'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
 import { fontFamily, usePageFont } from '../qcf'
@@ -118,6 +118,19 @@ const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translate
 
 const fitted = new Map<string, { size: number; loose: number[] }>()
 
+const spans = new WeakMap<PageData, { first: VerseRef; last: VerseRef }>()
+function pageSpan(page?: PageData) {
+  if (!page) return undefined
+  let span = spans.get(page)
+  if (!span) {
+    const words = page.lines.flatMap(l => (l.type === 'text' ? l.words : []))
+    if (!words.length) return undefined
+    span = { first: words[0], last: words[words.length - 1] }
+    spans.set(page, span)
+  }
+  return span
+}
+
 function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
@@ -203,8 +216,11 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
   const hifz = useHifz()
-  const { cur: rec, curWord } = usePlayer()
-  const { wrong, said, hide } = useVoice()
+  // the page's first and last verse: the player and the voice redraw this page only while their verse is on it
+  const span = pageSpan(page)
+  const onPage = (v: VerseRef) => !!span && inRange(v, span)
+  const { cur: rec, curWord } = usePlayerOn(onPage)
+  const { wrong, said, hide } = useVoiceOn(onPage)
   const recite = (w: Word) => {
     if (wrong && w.s === wrong.at.s && w.a === wrong.at.a && w.p === wrong.at.p) return 'q-wrong'
     // reciting by voice: what was said of the verse is lit (with the text hidden, showing it is enough)
@@ -239,8 +255,17 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     }
     if (hc) style['--hc'] = hc
     const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
+    const rc = recite(w)
+    // the tajweed font draws its letters in its own colours: the glow's copy takes the see-through palette
+    if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
+    const text = font ? w.g : w.t
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${recite(w)} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>{font ? w.g : w.t}</span>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>
+      {text}
+      {/* the word being recited glows from a copy of it laid over it: only that copy's opacity fades, which
+          the GPU does alone, instead of the line being painted again on every frame of a fading text-shadow */}
+      {rc.includes('q-now') && <span className="q-glow" aria-hidden><span>{text}</span></span>}
+    </span>
   }
   const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}

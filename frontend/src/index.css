@@ -326,10 +326,19 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* verse being recited by the player: gold text on a soft band (.q-now, below) */
 .q-word.q-recite { color: var(--accent); }
 [data-base="dark"] .q-word.q-recite { text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
-.q-word.q-recite-word {
-  color: var(--accent);
-  text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 65%, transparent), 0 0 0.85em color-mix(in srgb, var(--accent) 30%, transparent);
-}
+.q-word.q-recite-word { color: var(--accent); }
+/* the recited word's glow comes from a copy of the word laid over it (.q-glow, in MushafPage): the copy's letters
+   are see-through so only their glow shows, and only its opacity fades. Fading text-shadow on the word itself made
+   the browser paint the whole line again on every frame, which stuttered on phones.
+   The copy fills the word's box, which is exactly the font's height, and sets its line just as tall (100cqh):
+   no leading is left above the letters, so the copy's baseline lands on the word's own, in every font. */
+.q-glow { position: absolute; inset: 0; container-type: size; pointer-events: none; user-select: none;
+  color: transparent; font-palette: var(--hp, normal); opacity: 0; transition: opacity .28s ease; will-change: opacity; }
+.q-glow > span { display: block; white-space: nowrap; text-align: center; line-height: 100cqh;
+  text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 65%, transparent), 0 0 0.85em color-mix(in srgb, var(--accent) 30%, transparent); }
+.q-word.q-recite-word > .q-glow { opacity: 1; }
+.q-word.q-hidden > .q-glow { display: none; } /* a word hidden for the test must not show its shape in the glow */
+@media (prefers-reduced-motion: reduce) { .q-glow { transition: none; } }
 
 /* scroll mode: title over passing pages, readable without a box */
 .title-halo > * { text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 22px var(--bg); }
