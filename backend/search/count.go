@@ -48,15 +48,15 @@ func (ix *Index) Count(q, script string, fold bool, sc Scope, sortBy string, off
 	per := make([]int, n)
 	r := &CountResult{Query: q, Needle: needle, Dist: make([]int, 115), Sort: sortBy}
 
-	if rn, size := utf8.DecodeRuneInString(needle); size == len(needle) && key == "u" && ix.pre[rn] != nil {
+	if rn, size := utf8.DecodeRuneInString(needle); size == len(needle) && key == "u" && ix.letters().pre[rn] != nil {
 		r.Method = "prefix-sums"
-		p := ix.pre[rn]
+		p := ix.letters().pre[rn]
 		for v := sc.Lo; v < sc.Hi; v++ {
 			per[v] = int(p[v+1] - p[v])
 		}
 	} else {
 		r.Method = "suffix-array"
-		t := ix.texts[key]
+		t := ix.texts[key]()
 		offs, _ := t.find(needle)
 		for _, off := range offs {
 			if v := t.verseOf(off); v >= sc.Lo && v < sc.Hi {
@@ -149,8 +149,8 @@ type Stats struct {
 // Stats summarises a scope: letter frequencies come from prefix sums (O(letters) per query).
 func (ix *Index) Stats(sc Scope, top int) *Stats {
 	st := &Stats{Verses: sc.Hi - sc.Lo}
-	for _, l := range ix.letters {
-		c := int(ix.pre[l][sc.Hi] - ix.pre[l][sc.Lo])
+	for _, l := range ix.letters().letters {
+		c := int(ix.letters().pre[l][sc.Hi] - ix.letters().pre[l][sc.Lo])
 		if c > 0 {
 			st.LetterFreq = append(st.LetterFreq, LetterStat{string(l), c})
 			st.Letters += c

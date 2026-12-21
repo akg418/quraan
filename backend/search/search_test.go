@@ -71,8 +71,8 @@ func brute(ix *Index, sc Scope, pred func(string) bool) (verses []int, occ int) 
 
 // bruteWord: whole-word match — the word as written or without its leading و/ف (corpus C count).
 func bruteWord(ix *Index, sc Scope, w string) (verses []int, occ int) {
-	_, inNorm := ix.norm.id[w]
-	_, inBare := ix.bare.id[w]
+	_, inNorm := ix.norm().id[w]
+	_, inBare := ix.bare().id[w]
 	if !inNorm && !inBare {
 		return brute(ix, sc, func(x string) bool { return x == w })
 	}
@@ -91,7 +91,7 @@ func bruteWord(ix *Index, sc Scope, w string) (verses []int, occ int) {
 	return
 }
 
-func randomWord(r *rand.Rand, ix *Index) string { return ix.norm.words[r.Intn(len(ix.norm.words))] }
+func randomWord(r *rand.Rand, ix *Index) string { return ix.norm().words[r.Intn(len(ix.norm().words))] }
 
 func TestWordAndWildcardsMatchBruteForce(t *testing.T) {
 	ix := load(t)
@@ -169,7 +169,7 @@ func TestPhraseAndNearMatchBruteForce(t *testing.T) {
 		for _, vv := range ix.Verses {
 			// a word matches its modern spelling; rasm only if that spelling never occurs in modern text
 			f := func(wi int, w string) bool {
-				if _, ok := ix.norm.id[w]; ok {
+				if _, ok := ix.norm().id[w]; ok {
 					return vv.I != nil && Normalize(vv.I[wi]) == w || vv.I == nil && Normalize(vv.U[wi]) == w
 				}
 				return Normalize(vv.U[wi]) == w
@@ -206,7 +206,7 @@ func TestCountMatchesBruteForce(t *testing.T) {
 		if fold {
 			key += "+n"
 		}
-		t2 := ix.texts[key]
+		t2 := ix.texts[key]()
 		// random substring of length 1..3 runes from a random verse line
 		line := []rune(string(t2.text[t2.starts[r.Intn(len(t2.starts))]:]))
 		end := 0
@@ -297,7 +297,7 @@ func TestTextSearchMatchesBruteForce(t *testing.T) {
 	r := rand.New(rand.NewSource(5))
 	all := Scope{0, len(ix.Verses)}
 	for i := 0; i < 400; i++ {
-		line := []rune(ix.texts["i+n"].lineOf(r.Intn(len(ix.Verses))))
+		line := []rune(ix.texts["i+n"]().lineOf(r.Intn(len(ix.Verses))))
 		if len(line) < 3 {
 			continue
 		}
@@ -313,8 +313,8 @@ func TestTextSearchMatchesBruteForce(t *testing.T) {
 		}
 		want := 0
 		for v := range ix.Verses {
-			if strings.Contains(ix.texts["i+n"].lineOf(v), needle) ||
-				ix.Verses[v].I == nil && strings.Contains(ix.texts["u+n"].lineOf(v), needle) {
+			if strings.Contains(ix.texts["i+n"]().lineOf(v), needle) ||
+				ix.Verses[v].I == nil && strings.Contains(ix.texts["u+n"]().lineOf(v), needle) {
 				want++
 			}
 		}

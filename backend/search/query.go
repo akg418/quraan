@@ -209,9 +209,9 @@ type evaluated struct {
 
 func (ix *Index) voc(exact bool) *vocab {
 	if exact {
-		return ix.exact
+		return ix.exact()
 	}
-	return ix.norm
+	return ix.norm()
 }
 
 func clip(ps []posting, sc Scope) []posting {
@@ -238,7 +238,6 @@ func (ix *Index) fuzzyIDs(v *vocab, w string) []int {
 }
 
 func (ix *Index) evalTerm(t term, exact bool, sc Scope) evaluated {
-	v := ix.voc(exact)
 	if len(t.alts) > 0 {
 		var starts, hls [][]posting
 		var vars []Variant
@@ -250,6 +249,7 @@ func (ix *Index) evalTerm(t term, exact bool, sc Scope) evaluated {
 		return evaluated{mergeK(starts), mergeK(hls), topVariants(vars, 30)}
 	}
 	if t.kind == kPhrase {
+		v := ix.voc(exact)
 		lists := make([][]posting, len(t.parts))
 		for i, p := range t.parts {
 			pv := v
@@ -285,9 +285,9 @@ func (ix *Index) evalTerm(t term, exact bool, sc Scope) evaluated {
 	}
 
 	if t.kind == kRoot || t.kind == kLemma {
-		src := ix.rootPost
+		src := ix.morph().rootPost
 		if t.kind == kLemma {
-			src = ix.lemmaPost
+			src = ix.morph().lemmaPost
 		}
 		key := t.text
 		if _, ok := src[key]; !ok && strings.HasPrefix(key, "ال") { // أصل:الكوثر → كوثر
@@ -305,10 +305,11 @@ func (ix *Index) evalTerm(t term, exact bool, sc Scope) evaluated {
 		return evaluated{ps, ps, topVariants(vars, 40)}
 	}
 
+	v := ix.voc(exact)
 	if t.kind == kWord && !exact { // the word as written, or after its leading و/ف (موسى ⊂ وموسى, ولا = ولا)
 		var lists [][]posting
-		if id, ok := ix.bare.id[t.text]; ok {
-			lists = append(lists, clip(ix.bare.post[id], sc))
+		if id, ok := ix.bare().id[t.text]; ok {
+			lists = append(lists, clip(ix.bare().post[id], sc))
 		}
 		if id, ok := v.id[t.text]; ok {
 			lists = append(lists, clip(v.post[id], sc))
@@ -338,9 +339,9 @@ func (ix *Index) evalTerm(t term, exact bool, sc Scope) evaluated {
 
 func (ix *Index) vocU(exact bool) *vocab {
 	if exact {
-		return ix.exactU
+		return ix.exactU()
 	}
-	return ix.normU
+	return ix.normU()
 }
 
 func idsFor(ix *Index, v *vocab, t term) []int {
@@ -514,11 +515,11 @@ func (ix *Index) Search(q string, sc Scope, o Options) (*Result, error) {
 		st := TermStat{Term: x.t.Raw, Kind: kindName[x.t.kind], Neg: x.t.neg, Total: len(x.e.starts), Verses: len(x.verses), Variants: x.e.variants}
 		if x.t.kind == kLemma {
 			key := x.t.text
-			if _, ok := ix.lemmaSenses[key]; !ok {
+			if _, ok := ix.morph().lemmaSenses[key]; !ok {
 				key = strings.TrimPrefix(key, "ال")
 			}
-			for _, l := range ix.lemmaSenses[key] {
-				if n := len(clip(ix.lemmaPost[senseKey(l)], sc)); n > 0 {
+			for _, l := range ix.morph().lemmaSenses[key] {
+				if n := len(clip(ix.morph().lemmaPost[senseKey(l)], sc)); n > 0 {
 					st.Senses = append(st.Senses, Variant{l, n})
 				}
 			}
@@ -604,7 +605,7 @@ func (ix *Index) Search(q string, sc Scope, o Options) (*Result, error) {
 
 // stemSeg highlights a whole word except its leading و/ف particles.
 func (ix *Index) stemSeg(v, w int) Seg {
-	um := ix.u2orig[v][w]
+	um := ix.mapsOf(v).u2orig[w]
 	c := 0
 	if vv := ix.Verses[v]; w < len(vv.C) {
 		c = min(vv.C[w], len(um)-1)
@@ -620,14 +621,14 @@ func (ix *Index) Suggest(prefix string, k int, roots bool) []Variant {
 	}
 	var vars []Variant
 	if roots {
-		lo := sort.SearchStrings(ix.roots, p)
-		for i := lo; i < len(ix.roots) && strings.HasPrefix(ix.roots[i], p); i++ {
-			vars = append(vars, Variant{ix.roots[i], len(ix.rootPost[ix.roots[i]])})
+		lo := sort.SearchStrings(ix.morph().roots, p)
+		for i := lo; i < len(ix.morph().roots) && strings.HasPrefix(ix.morph().roots[i], p); i++ {
+			vars = append(vars, Variant{ix.morph().roots[i], len(ix.morph().rootPost[ix.morph().roots[i]])})
 		}
 		return topVariants(vars, k)
 	}
-	for _, id := range ix.norm.prefixRange(p) {
-		vars = append(vars, Variant{ix.norm.words[id], len(ix.norm.post[id])})
+	for _, id := range ix.norm().prefixRange(p) {
+		vars = append(vars, Variant{ix.norm().words[id], len(ix.norm().post[id])})
 	}
 	return topVariants(vars, k)
 }
