@@ -95,7 +95,8 @@ const QURAN_RECITER: Record<string, number> = {
   'Alafasy_128kbps': 7,
   'Minshawy_Mujawwad_192kbps': 8,
   'Minshawy_Murattal_128kbps': 9,
-  'Saood_ash-Shuraym_192kbps': 10,
+  'Saood_ash-Shuraym_128kbps': 10,
+  'Mohammad_al_Tablaway_128kbps': 11,
   'Husary_Muallim_128kbps': 12,
 }
 export const hasWordSync = (reciterId: string) => reciterId in QURAN_RECITER
