@@ -209,6 +209,12 @@ public class MainActivity extends Activity {
         if (!online()) new Thread(this::apiPort).start(); // start the offline API before the page asks
         if (saved != null) web.restoreState(saved);
         else web.loadUrl(deepLink(getIntent()));
+
+        // read the bundled tafsir once the page has had time to open, so its first use doesn't wait for the file
+        Thread t = new Thread(() -> { try { Thread.sleep(4000); muyassar(); } catch (Exception ignored) { } });
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     // ---------- offline serving ----------
@@ -282,19 +288,25 @@ public class MainActivity extends Activity {
     }
 
     private JSONObject muyassar;
+    private final Object muyassarLock = new Object(); // its own lock: reading the file must not hold up apiPort(), which the pages wait for
+
+    private JSONObject muyassar() throws Exception {
+        synchronized (muyassarLock) {
+            if (muyassar == null) {
+                try (InputStream in = getAssets().open("tafsir-16.json")) { muyassar = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
+            }
+            return muyassar;
+        }
+    }
 
     // tafsir al-Muyassar (id 16) ships in assets/tafsir-16.json: {"s:a": "text"}
     private WebResourceResponse bundledTafsir(String path) throws Exception {
         String[] seg = path.split("/"); // /api/v4/tafsirs/16/by_ayah/2:255
         if (seg.length != 7 || !"16".equals(seg[4]) || !"by_ayah".equals(seg[5])) return null;
-        synchronized (this) {
-            if (muyassar == null) {
-                try (InputStream in = getAssets().open("tafsir-16.json")) { muyassar = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
-            }
-        }
+        JSONObject all = muyassar();
         String key = seg[6];
-        if (!muyassar.has(key)) return null;
-        JSONObject t = new JSONObject().put("text", muyassar.getString(key)).put("verses", new JSONObject().put(key, new JSONObject()));
+        if (!all.has(key)) return null;
+        JSONObject t = new JSONObject().put("text", all.getString(key)).put("verses", new JSONObject().put(key, new JSONObject()));
         return respond(200, "application/json", bytes(new JSONObject().put("tafsir", t).toString()), "no-store");
     }
 

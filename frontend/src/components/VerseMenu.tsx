@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toArabicDigits } from '../api'
 import { openTafsir } from '../meanings'
 import { openNote } from '../notes'
-import { openPlayer, play } from '../player'
+import { openPlayer, play, warm } from '../player'
 import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
 import { CloseIcon, SvgIcon } from './Icons'
@@ -85,6 +85,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   useEffect(() => {
     setAdding(false); setNewName('')
     if (!m) return
+    warm(m) // listening from here is one of its choices
     const confirming = () => !!document.querySelector('[role="alertdialog"]') // deleting a فاصل asks first, above this menu
     const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu') && !confirming()) close() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirming()) close() }

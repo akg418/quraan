@@ -206,6 +206,7 @@ func (t *textIndex) verseOf(off int) int { return sort.SearchInts(t.starts, off+
 
 type Index struct {
 	Verses []Verse
+	*Bounds
 	norm   *vocab // folded modern-spelling forms → loose search
 	bare   *vocab // folded words without leading و/ف particles: whole-word موسى matches وموسى
 	normU  *vocab // folded rasm forms: fallback when the modern spelling has no match (سموت, الصلوة)
@@ -213,8 +214,6 @@ type Index struct {
 	exact  *vocab // forms with tashkeel → diacritics-sensitive search
 	// texts: "u" = mushaf letters, "i" = imlaei letters; "+n" = folded
 	texts map[string]*textIndex
-	// first verse index of each surah/juz/hizb (1-based, with sentinel at n+1)
-	surahFirst, juzFirst, hizbFirst []int
 	// letter prefix sums over mushaf letters: pre[letter][v] = count in verses [0, v)
 	letters []rune
 	pre     map[rune][]int32
@@ -239,7 +238,7 @@ type wordCount struct {
 }
 
 func New(verses []Verse) *Index {
-	ix := &Index{Verses: verses, texts: map[string]*textIndex{}, pre: map[rune][]int32{}, words: map[string][][]string{}}
+	ix := &Index{Verses: verses, Bounds: NewBounds(verses), texts: map[string]*textIndex{}, pre: map[rune][]int32{}, words: map[string][][]string{}}
 	normForms := map[string][]posting{}
 	exactForms := map[string][]posting{}
 	normU, exactU := map[string][]posting{}, map[string][]posting{}
@@ -343,11 +342,6 @@ func New(verses []Verse) *Index {
 		ix.texts[k] = buildText(l)
 	}
 
-	// division boundaries
-	ix.surahFirst = firsts(verses, 114, func(v Verse) int { return v.S })
-	ix.juzFirst = firsts(verses, 30, func(v Verse) int { return v.J })
-	ix.hizbFirst = firsts(verses, 60, func(v Verse) int { return v.H })
-
 	// letter prefix sums over the mushaf letters
 	set := map[rune]bool{}
 	for _, l := range lines["u"] {
@@ -383,6 +377,22 @@ func New(verses []Verse) *Index {
 		return ix.wordFreq[a].W < ix.wordFreq[b].W
 	})
 	return ix
+}
+
+// Bounds is where each surah, juz and hizb begins: enough to read a scope, without building the index.
+type Bounds struct {
+	verses []Verse
+	// first verse index of each surah/juz/hizb (1-based, with sentinel at n+1)
+	surahFirst, juzFirst, hizbFirst []int
+}
+
+func NewBounds(verses []Verse) *Bounds {
+	return &Bounds{
+		verses:     verses,
+		surahFirst: firsts(verses, 114, func(v Verse) int { return v.S }),
+		juzFirst:   firsts(verses, 30, func(v Verse) int { return v.J }),
+		hizbFirst:  firsts(verses, 60, func(v Verse) int { return v.H }),
+	}
 }
 
 func firsts(verses []Verse, n int, key func(Verse) int) []int {

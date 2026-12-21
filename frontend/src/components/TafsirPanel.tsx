@@ -39,9 +39,14 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
     if (t.tab !== 'tafsir') return
     let live = true
     setTafsir(null); setErr('')
-    fetchTafsir(t.source, t.s, t.a).then(x => live && setTafsir(x)).catch(() => live && setErr('تعذّر تحميل التفسير. اتأكد إنك متصل بالإنترنت.'))
+    fetchTafsir(t.source, t.s, t.a).then(x => {
+      if (!live) return
+      setTafsir(x)
+      // the verses either side, for the next and previous buttons
+      for (const a of [t.a + 1, t.a - 1]) if (a >= 1 && a <= (surahs[t.s - 1]?.versesCount ?? 0)) fetchTafsir(t.source, t.s, a).catch(() => {})
+    }).catch(() => live && setErr('تعذّر تحميل التفسير. اتأكد إنك متصل بالإنترنت.'))
     return () => { live = false }
-  }, [t.source, t.s, t.a, t.tab])
+  }, [t.source, t.s, t.a, t.tab, surahs])
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTafsir() }
     addEventListener('keydown', k)
