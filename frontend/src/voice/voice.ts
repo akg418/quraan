@@ -45,7 +45,13 @@ let st = idle
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const getVoice = () => st
-export const useVoice = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
+const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
+export const useVoice = () => useSyncExternalStore(subscribe, () => st)
+// For a mushaf page: what was said and the wrong word only while they are on the page (`on`), so a page
+// elsewhere is not drawn again with every word heard
+const QUIET: Pick<State, 'said' | 'wrong' | 'hide'> = { said: null, wrong: null, hide: false }
+export const useVoiceOn = (on: (v: VerseRef) => boolean): Pick<State, 'said' | 'wrong' | 'hide'> =>
+  useSyncExternalStore(subscribe, () => ((st.said && on(st.said)) || (st.wrong && on(st.wrong.at)) ? st : QUIET))
 
 // what is being heard, apart from the rest: it changes about every second, and the page need not be drawn again for it
 let heard = ''
