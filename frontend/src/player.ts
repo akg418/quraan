@@ -1,6 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isNetError, showOffline } from './notice'
+import { loadTimings, wordTimings } from './timings'
+
+export { WORD_SYNC_COUNT, hasWordSync } from './timings'
 
 // Verse-by-verse recitation from everyayah.com (one mp3 per ayah, CORS-enabled), played as a queue
 // from one verse to another, across surahs if needed. The reader highlights and follows the verse.
@@ -76,7 +79,10 @@ const pad = (n: number) => String(n).padStart(3, '0')
 // a = 0 stands for the basmala recited before a surah (the reciter's Al-Fatiha 1 file)
 const file = (v: VRef) => (v.a === 0 ? '001001.mp3' : `${pad(v.s)}${pad(v.a)}.mp3`)
 const url = (v: VRef, r = st.reciter) => `https://everyayah.com/data/${r}/${file(v)}`
-// Our own copy (Cloudflare R2) of one reciter, used when everyayah.com doesn't answer.
+// quran.com's copy of the same files, asked too when everyayah.com is slow to answer. It lacks these reciters.
+const copyUrl = (v: VRef) => `https://mirrors.quranicaudio.com/everyayah/${st.reciter}/${file(v)}`
+const NOT_COPIED = new Set(['Fares_Abbad_64kbps', 'Nasser_Alqatami_128kbps', 'Mustafa_Ismail_48kbps', 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net'])
+// Our own copy (Cloudflare R2) of one reciter, used when neither answers.
 const MIRROR = (import.meta.env.VITE_AUDIO_MIRROR as string | undefined)?.replace(/\/$/, '')
 const MIRRORED = 'Yasser_Ad-Dussary_128kbps'
 let primaryDownUntil = 0 // after a failure, go straight to the mirror for a while
@@ -84,66 +90,14 @@ const withBasmala = (v: VRef): VRef => (v.a === 1 && v.s !== 1 && v.s !== 9 ? { 
 
 const ar = (n: number) => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
 
-// Quran.com v4 recitation IDs for word-level timing segments (best-effort; falls back to whole-verse highlight)
-const QURAN_RECITER: Record<string, number> = {
-  'Abdul_Basit_Mujawwad_128kbps': 1,
-  'Abdul_Basit_Murattal_192kbps': 2,
-  'Abdurrahmaan_As-Sudais_192kbps': 3,
-  'Abu_Bakr_Ash-Shaatree_128kbps': 4,
-  'Hani_Rifai_192kbps': 5,
-  'Husary_128kbps': 6,
-  'Alafasy_128kbps': 7,
-  'Minshawy_Mujawwad_192kbps': 8,
-  'Minshawy_Murattal_128kbps': 9,
-  'Saood_ash-Shuraym_128kbps': 10,
-  'Mohammad_al_Tablaway_128kbps': 11,
-  'Husary_Muallim_128kbps': 12,
-}
-export const hasWordSync = (reciterId: string) => reciterId in QURAN_RECITER
-export const WORD_SYNC_COUNT = Object.keys(QURAN_RECITER).length
-
-type WordSeg = [pos: number, startMs: number, endMs: number]
-const segCache = new Map<string, Map<number, WordSeg[]>>() // "reciter:surah" → verse → its words
-const segPending = new Set<string>()
-
-// the word timings of the verse's whole surah, in one request
+// the word timings of the verse's surah, for the highlighted word
 function prefetchSegments(reciter: string, v: VRef) {
-  if (!st.wordSync || v.a <= 0) return
-  const qid = QURAN_RECITER[reciter]
-  if (!qid) return
-  const k = `${qid}:${v.s}`
-  if (segCache.has(k) || segPending.has(k)) return
-  segPending.add(k)
-  fetch(`https://api.quran.com/api/v4/recitations/${qid}/by_chapter/${v.s}?fields=segments&per_page=300`)
-    .then(r => (r.ok ? r.json() : null))
-    .then(d => {
-      if (!Array.isArray(d?.audio_files)) return
-      const verses = new Map<number, WordSeg[]>()
-      for (const f of d.audio_files) {
-        const parsed: WordSeg[] = []
-        for (const s of Array.isArray(f.segments) ? f.segments : []) {
-          if (Array.isArray(s) && s.length >= 3) {
-            // quran.com counts a verse's words from 0 (as audio.ts's WORD_FIX already reads them); the page from 1.
-            // Read as 1-based, every word lit while the one after it was recited, and the last word never lit.
-            const pos = Number(s[0]) + 1
-            const startMs = Number(s[s.length - 2])
-            const endMs = Number(s[s.length - 1])
-            if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) parsed.push([pos, startMs, endMs])
-          }
-        }
-        if (parsed.length) verses.set(Number(String(f.verse_key).split(':')[1]), parsed)
-      }
-      if (verses.size) segCache.set(k, verses)
-    })
-    .catch(() => {})
-    .finally(() => segPending.delete(k))
+  if (st.wordSync && v.a > 0) loadTimings(reciter, v.s)
 }
 
 function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
   if (!st.wordSync || v.a <= 0) return null
-  const qid = QURAN_RECITER[reciter]
-  if (!qid) return null
-  const segs = segCache.get(`${qid}:${v.s}`)?.get(v.a)
+  const segs = wordTimings(reciter, v.s, v.a)
   if (!segs || !segs.length) return null
   let hit: number | null = null
   for (const [pos, startMs, endMs] of segs) {
@@ -180,21 +134,48 @@ function trim(buf: AudioBuffer): Clip {
   return { buf, off, dur: Math.max(0.05, end - off) }
 }
 // fetch that gives up if the server hasn't started answering within `ms`
-async function fetchSoon(u: string, ms: number) {
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms)
+async function answer(u: string, ms: number, ctl = new AbortController()) {
+  const t = setTimeout(() => ctl.abort(), ms)
   try {
     const r = await fetch(u, { signal: ctl.signal })
-    clearTimeout(t)
     if (!r.ok) throw new Error(String(r.status))
-    return await r.arrayBuffer()
+    return r
   } finally { clearTimeout(t) }
+}
+const PATIENCE = 2000 // ms everyayah.com has to start answering before the copy is asked as well
+let slowUntil = 0 // it was late: for a while both are asked at once
+// The verse in the chosen reciter's voice, from whichever server answers first; the other request is dropped.
+async function fetchVoice(v: VRef): Promise<ArrayBuffer> {
+  const main = new AbortController(), copy = new AbortController()
+  const first = answer(url(v), 6000, main)
+  if (NOT_COPIED.has(st.reciter)) return (await first).arrayBuffer()
+  const u = copyUrl(v), wait = Date.now() < slowUntil ? 0 : PATIENCE
+  let won = false
+  const win = (loser: AbortController) => (r: Response) => {
+    if (won) throw new Error('late')
+    won = true
+    loser.abort()
+    return r
+  }
+  const second = new Promise<void>(go => { setTimeout(go, wait); first.catch(() => go()) }).then(() => {
+    if (won) throw new Error('not needed')
+    return answer(u, 6000 - wait, copy)
+  })
+  const r = await Promise.any([
+    first.then(win(copy)),
+    second.then(win(main)).then(r => { slowUntil = Date.now() + 5 * 60_000; return r }),
+  ]).catch(() => first) // neither has it: everyayah.com's own error says why
+  return r.arrayBuffer()
 }
 const otherVoice = new Set<string>() // files the mirror answered with its own reciter: said when they play
 async function fetchVerse(v: VRef): Promise<ArrayBuffer> {
   if (!MIRROR || Date.now() > primaryDownUntil) {
-    try { return await fetchSoon(url(v), 6000) } catch (e) { if (!MIRROR) throw e; primaryDownUntil = Date.now() + 5 * 60_000 }
+    try { return await fetchVoice(v) } catch (e) {
+      if (!MIRROR) throw e
+      if ((e as Error).message !== '404') primaryDownUntil = Date.now() + 5 * 60_000 // one missing file is not an outage
+    }
   }
-  const b = await fetchSoon(`${MIRROR}/${MIRRORED}/${file(v)}`, 15000)
+  const b = await (await answer(`${MIRROR}/${MIRRORED}/${file(v)}`, 15000)).arrayBuffer()
   if (st.reciter !== MIRRORED) otherVoice.add(url(v))
   return b
 }
