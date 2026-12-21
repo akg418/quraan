@@ -14,8 +14,8 @@ import (
 type Scope struct{ Lo, Hi int }
 
 // ParseScope accepts "", "surah:2", "surah:2-5", "juz:30", "hizb:7", "page:1-50".
-func (ix *Index) ParseScope(s string) (Scope, error) {
-	all := Scope{0, len(ix.Verses)}
+func (b *Bounds) ParseScope(s string) (Scope, error) {
+	all := Scope{0, len(b.verses)}
 	if s == "" || s == "all" {
 		return all, nil
 	}
@@ -23,12 +23,12 @@ func (ix *Index) ParseScope(s string) (Scope, error) {
 	if !ok {
 		return all, errors.New("scope must look like surah:2")
 	}
-	a, b, found := strings.Cut(rng, "-")
-	x, err1 := strconv.Atoi(a)
+	lo, hi, found := strings.Cut(rng, "-")
+	x, err1 := strconv.Atoi(lo)
 	y := x
 	var err2 error
 	if found {
-		y, err2 = strconv.Atoi(b)
+		y, err2 = strconv.Atoi(hi)
 	}
 	if err1 != nil || err2 != nil || y < x {
 		return all, errors.New("bad scope range")
@@ -36,14 +36,14 @@ func (ix *Index) ParseScope(s string) (Scope, error) {
 	var first []int
 	switch kind {
 	case "surah":
-		first = ix.surahFirst
+		first = b.surahFirst
 	case "juz":
-		first = ix.juzFirst
+		first = b.juzFirst
 	case "hizb":
-		first = ix.hizbFirst
+		first = b.hizbFirst
 	case "page":
-		lo := sort.Search(len(ix.Verses), func(i int) bool { return ix.Verses[i].P >= x })
-		hi := sort.Search(len(ix.Verses), func(i int) bool { return ix.Verses[i].P > y })
+		lo := sort.Search(len(b.verses), func(i int) bool { return b.verses[i].P >= x })
+		hi := sort.Search(len(b.verses), func(i int) bool { return b.verses[i].P > y })
 		return Scope{lo, hi}, nil
 	default:
 		return all, fmt.Errorf("unknown scope %q", kind)

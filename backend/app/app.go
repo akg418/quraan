@@ -137,12 +137,26 @@ func load() {
 	go index() // build the search index in the background: the mushaf's pages don't wait for it
 }
 
+// verses is the text itself, decoded once and shared: looking a verse up needs nothing more, so those routes
+// don't wait for the search index.
+var verses = sync.OnceValue(func() (vs []search.Verse) { mustDecode("data/verses.json", &vs); return })
+var bounds = sync.OnceValue(func() *search.Bounds { return search.NewBounds(verses()) })
+
+// verseAt is the place of surah:ayah in verses, or -1.
+func verseAt(s, a int) int {
+	vs := verses()
+	i := sort.Search(len(vs), func(i int) bool { return vs[i].S > s || vs[i].S == s && vs[i].A >= a })
+	if i == len(vs) || vs[i].S != s || vs[i].A != a {
+		return -1
+	}
+	return i
+}
+
 // index is the search index, about 80% of the startup work; the first search waits for it if needed.
 var index = sync.OnceValue(func() *search.Index {
-	var verses []search.Verse
-	mustDecode("data/verses.json", &verses)
+	vs := verses()
 	start := time.Now()
-	ix := search.New(verses)
+	ix := search.New(vs)
 	log.Printf("search index built in %v", time.Since(start))
 	return ix
 })
@@ -478,7 +492,7 @@ func build() http.Handler {
 	voiceRoutes(mux)
 	// revision quiz: a random verse in scope (or on the given pages) and the verse after it
 	mux.HandleFunc("GET /api/quiz", func(w http.ResponseWriter, r *http.Request) {
-		sc, err := index().ParseScope(r.URL.Query().Get("scope"))
+		sc, err := bounds().ParseScope(r.URL.Query().Get("scope"))
 		if err != nil {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
@@ -490,8 +504,8 @@ func build() http.Handler {
 			}
 		}
 		var pool []int // a verse qualifies if it has a next verse in the same surah
-		for v := sc.Lo; v < sc.Hi && v+1 < len(index().Verses); v++ {
-			if index().Verses[v+1].S == index().Verses[v].S && (len(onPage) == 0 || onPage[index().Verses[v].P]) {
+		for v := sc.Lo; v < sc.Hi && v+1 < len(verses()); v++ {
+			if verses()[v+1].S == verses()[v].S && (len(onPage) == 0 || onPage[verses()[v].P]) {
 				pool = append(pool, v)
 			}
 		}
@@ -501,7 +515,7 @@ func build() http.Handler {
 		}
 		v := pool[rand.IntN(len(pool))]
 		show := func(i int) map[string]any {
-			vv := index().Verses[i]
+			vv := verses()[i]
 			return map[string]any{"s": vv.S, "a": vv.A, "p": vv.P, "words": vv.U}
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -509,10 +523,9 @@ func build() http.Handler {
 	})
 	// one verse by surah:ayah plus the verse after it (null at the surah's end), for the recitation drill
 	mux.HandleFunc("GET /api/verse", func(w http.ResponseWriter, r *http.Request) {
-		s, a := intParam(r, "s", 0), intParam(r, "a", 0)
-		vs := index().Verses
-		i := sort.Search(len(vs), func(i int) bool { return vs[i].S > s || vs[i].S == s && vs[i].A >= a })
-		if i == len(vs) || vs[i].S != s || vs[i].A != a {
+		vs, s := verses(), intParam(r, "s", 0)
+		i := verseAt(s, intParam(r, "a", 0))
+		if i < 0 {
 			writeJSON(w, 404, map[string]string{"error": "verse not found"})
 			return
 		}
@@ -534,10 +547,8 @@ func build() http.Handler {
 	})
 	// one verse's look-alikes (30% and up), best first
 	mux.HandleFunc("GET /api/similar-verse", func(w http.ResponseWriter, r *http.Request) {
-		s, a := intParam(r, "s", 0), intParam(r, "a", 0)
-		vs := index().Verses
-		i := sort.Search(len(vs), func(i int) bool { return vs[i].S > s || vs[i].S == s && vs[i].A >= a })
-		if i == len(vs) || vs[i].S != s || vs[i].A != a {
+		i := verseAt(intParam(r, "s", 0), intParam(r, "a", 0))
+		if i < 0 {
 			writeJSON(w, 404, map[string]string{"error": "verse not found"})
 			return
 		}

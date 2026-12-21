@@ -46,8 +46,7 @@ type voiceIndex struct {
 }
 
 var voice = sync.OnceValue(func() *voiceIndex {
-	ix := &voiceIndex{grams: map[[4]rune][]int32{}}
-	mustDecode("data/verses.json", &ix.verses)
+	ix := &voiceIndex{verses: verses(), grams: map[[4]rune][]int32{}}
 	for vi, v := range ix.verses {
 		for wi, w := range v.U {
 			ix.words = append(ix.words, voiceWord{vi, wi + 1, len(ix.text)})
@@ -201,12 +200,8 @@ func voiceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/voice/words", func(w http.ResponseWriter, r *http.Request) {
 		s, _ := strconv.Atoi(r.URL.Query().Get("s"))
 		a, _ := strconv.Atoi(r.URL.Query().Get("a"))
-		ix := voice()
-		from := sort.Search(len(ix.verses), func(i int) bool {
-			v := ix.verses[i]
-			return v.S > s || (v.S == s && v.A >= a)
-		})
-		if s < 1 || a < 1 || from == len(ix.verses) || ix.verses[from].S != s || ix.verses[from].A != a {
+		vs, from := verses(), verseAt(s, a)
+		if from < 0 {
 			writeJSON(w, 404, map[string]string{"error": "verse not found"})
 			return
 		}
@@ -217,8 +212,8 @@ func voiceRoutes(mux *http.ServeMux) {
 			W    []string `json:"w"`
 		}
 		out := []verse{}
-		for n := 0; from < len(ix.verses) && n < 250; from++ {
-			v := ix.verses[from]
+		for n := 0; from < len(vs) && n < 250; from++ {
+			v := vs[from]
 			out = append(out, verse{v.S, v.A, v.P, v.U})
 			n += len(v.U)
 		}
