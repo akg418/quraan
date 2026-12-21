@@ -120,7 +120,9 @@ function prefetchSegments(reciter: string, v: VRef) {
       const parsed: WordSeg[] = []
       for (const s of raw) {
         if (Array.isArray(s) && s.length >= 3) {
-          const pos = Number(s[0])
+          // quran.com counts a verse's words from 0 (as audio.ts's WORD_FIX already reads them); the page from 1.
+          // Read as 1-based, every word lit while the one after it was recited, and the last word never lit.
+          const pos = Number(s[0]) + 1
           const startMs = Number(s[s.length - 2])
           const endMs = Number(s[s.length - 1])
           if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) {
