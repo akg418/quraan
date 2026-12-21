@@ -540,10 +540,11 @@ export default function App() {
       // a recitation in progress pauses for the tapped word, then carries on
       if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
       playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
+        .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
     }
-    // hovering a word fetches its recording so the tap plays instantly
+    // hovering a word (or putting a finger on it) fetches its recording so the tap plays sooner
     const hover = (e: PointerEvent) => {
-      if (e.pointerType !== 'mouse' || !getFeatures().wordAudio) return
+      if (!getFeatures().wordAudio || getHifz().test) return
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el) return
       const [s, a] = (el.dataset.v ?? '').split(':').map(Number)

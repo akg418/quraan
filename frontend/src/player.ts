@@ -102,35 +102,37 @@ export const hasWordSync = (reciterId: string) => reciterId in QURAN_RECITER
 export const WORD_SYNC_COUNT = Object.keys(QURAN_RECITER).length
 
 type WordSeg = [pos: number, startMs: number, endMs: number]
-const segCache = new Map<string, WordSeg[]>()
+const segCache = new Map<string, Map<number, WordSeg[]>>() // "reciter:surah" → verse → its words
 const segPending = new Set<string>()
 
+// the word timings of the verse's whole surah, in one request
 function prefetchSegments(reciter: string, v: VRef) {
   if (!st.wordSync || v.a <= 0) return
   const qid = QURAN_RECITER[reciter]
   if (!qid) return
-  const k = `${qid}:${v.s}:${v.a}`
+  const k = `${qid}:${v.s}`
   if (segCache.has(k) || segPending.has(k)) return
   segPending.add(k)
-  fetch(`https://api.quran.com/api/v4/verses/by_key/${v.s}:${v.a}?audio=${qid}`)
+  fetch(`https://api.quran.com/api/v4/recitations/${qid}/by_chapter/${v.s}?fields=segments&per_page=300`)
     .then(r => (r.ok ? r.json() : null))
     .then(d => {
-      const raw = d?.verse?.audio?.segments
-      if (!Array.isArray(raw)) return
-      const parsed: WordSeg[] = []
-      for (const s of raw) {
-        if (Array.isArray(s) && s.length >= 3) {
-          // quran.com counts a verse's words from 0 (as audio.ts's WORD_FIX already reads them); the page from 1.
-          // Read as 1-based, every word lit while the one after it was recited, and the last word never lit.
-          const pos = Number(s[0]) + 1
-          const startMs = Number(s[s.length - 2])
-          const endMs = Number(s[s.length - 1])
-          if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) {
-            parsed.push([pos, startMs, endMs])
+      if (!Array.isArray(d?.audio_files)) return
+      const verses = new Map<number, WordSeg[]>()
+      for (const f of d.audio_files) {
+        const parsed: WordSeg[] = []
+        for (const s of Array.isArray(f.segments) ? f.segments : []) {
+          if (Array.isArray(s) && s.length >= 3) {
+            // quran.com counts a verse's words from 0 (as audio.ts's WORD_FIX already reads them); the page from 1.
+            // Read as 1-based, every word lit while the one after it was recited, and the last word never lit.
+            const pos = Number(s[0]) + 1
+            const startMs = Number(s[s.length - 2])
+            const endMs = Number(s[s.length - 1])
+            if (pos > 0 && Number.isFinite(startMs) && Number.isFinite(endMs)) parsed.push([pos, startMs, endMs])
           }
         }
+        if (parsed.length) verses.set(Number(String(f.verse_key).split(':')[1]), parsed)
       }
-      if (parsed.length) segCache.set(k, parsed)
+      if (verses.size) segCache.set(k, verses)
     })
     .catch(() => {})
     .finally(() => segPending.delete(k))
@@ -140,7 +142,7 @@ function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
   if (!st.wordSync || v.a <= 0) return null
   const qid = QURAN_RECITER[reciter]
   if (!qid) return null
-  const segs = segCache.get(`${qid}:${v.s}:${v.a}`)
+  const segs = segCache.get(`${qid}:${v.s}`)?.get(v.a)
   if (!segs || !segs.length) return null
   let hit: number | null = null
   for (const [pos, startMs, endMs] of segs) {
@@ -186,19 +188,51 @@ async function fetchSoon(u: string, ms: number) {
     return await r.arrayBuffer()
   } finally { clearTimeout(t) }
 }
+const otherVoice = new Set<string>() // files the mirror answered with its own reciter: said when they play
 async function fetchVerse(v: VRef): Promise<ArrayBuffer> {
   if (!MIRROR || Date.now() > primaryDownUntil) {
     try { return await fetchSoon(url(v), 6000) } catch (e) { if (!MIRROR) throw e; primaryDownUntil = Date.now() + 5 * 60_000 }
   }
   const b = await fetchSoon(`${MIRROR}/${MIRRORED}/${file(v)}`, 15000)
-  if (st.reciter !== MIRRORED) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
+  if (st.reciter !== MIRRORED) otherVoice.add(url(v))
   return b
+}
+// Files fetched before they are needed, not decoded yet: a decoded verse takes many times the memory.
+const early = new Map<string, Promise<ArrayBuffer>>()
+function bytes(v: VRef) {
+  const u = url(v)
+  let b = early.get(u)
+  if (!b) {
+    b = fetchVerse(v)
+    b.catch(() => early.delete(u))
+    early.set(u, b)
+    if (early.size > 6) early.delete(early.keys().next().value!)
+  }
+  return b
+}
+const AHEAD = 2 // verses whose files are fetched beyond the next one
+function fetchAhead(f: { v: VRef; rep: number }) {
+  let n: typeof f | null = f
+  for (let i = 0; i < AHEAD && (n = following(n.v, st.repeat)); i++) if (!clips.has(url(n.v))) bytes(n.v).catch(() => {})
+}
+// The reader may be about to listen from this verse: get it ready (and its word timings) before they press play.
+// Decoding takes longer than the download, so it is done here too, but for one verse at a time.
+let warmed = ''
+export function warm(v: VRef) {
+  if (st.playing || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return
+  const first = withBasmala(v), u = url(first)
+  if (!clips.has(u)) {
+    clips.delete(warmed) // the last one was not listened to
+    warmed = u
+    clip(first).catch(() => {})
+  }
+  prefetchSegments(st.reciter, v)
 }
 function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)
   if (!c) {
-    c = fetchVerse(v).then(b => ac().decodeAudioData(b)).then(trim)
+    c = bytes(v).then(b => { early.delete(u); return ac().decodeAudioData(b) }).then(trim)
     c.catch(() => clips.delete(u))
     clips.set(u, c)
     if (clips.size > 12) clips.delete(clips.keys().next().value!) // small LRU-ish cache
@@ -217,6 +251,7 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
   prefetchSegments(st.reciter, v)
   const c = await clip(v)
   if (g !== gen) return
+  if (otherVoice.has(url(v)) && !st.error) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
   const x = ac(), t = Math.max(when, x.currentTime + 0.01)
   const src = x.createBufferSource(), gain = x.createGain()
   src.buffer = c.buf
@@ -230,7 +265,7 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
   const f = following(v, rep)
   if (f) {
     prefetchSegments(st.reciter, f.v)
-    clip(f.v).catch(() => {}) // decode the next one while this plays
+    clip(f.v).then(() => { if (g === gen) fetchAhead(f) }).catch(() => {}) // decode the next one while this plays
   }
 }
 function tick() {
@@ -263,6 +298,7 @@ function halt() {
 }
 function start(v: VRef) {
   halt()
+  warmed = ''
   const g = gen
   set({ cur: v, seek: st.seek + 1, follow: true, curWord: null, playing: true, loading: true, error: '' })
   const x = ac()

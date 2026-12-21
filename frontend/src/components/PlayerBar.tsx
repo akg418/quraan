@@ -3,7 +3,7 @@ import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import Switch from './Switch'
@@ -31,7 +31,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
   useEffect(() => { // opening with nothing set: start from the verse on screen to its surah's end
     if (p.cur) return
     const f = firstOnScreen()
-    if (f) setRange(f, { s: f.s, a: surahs[f.s - 1]?.versesCount ?? f.a })
+    if (f) { setRange(f, { s: f.s, a: surahs[f.s - 1]?.versesCount ?? f.a }); warm(f) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (s: number) => surahs[s - 1]?.name ?? ''

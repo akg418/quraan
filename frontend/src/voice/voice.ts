@@ -91,11 +91,18 @@ const read = (wave: Float32Array) => new Promise<{ c: string; t: number }[]>(don
 })
 
 const BASMALA = ['بِسْمِ', 'ٱللَّهِ', 'ٱلرَّحْمَـٰنِ', 'ٱلرَّحِيمِ']
+type Text = { s: number; a: number; page: number; w: string[] }[]
+let lastText: { k: string; p: Promise<Text> } | null = null // a question's text and the words after it are one answer
+function textFrom(s: number, a: number): Promise<Text> {
+  const k = `${s}:${a}`
+  if (lastText?.k === k) return lastText.p
+  const p = fetch(`/api/voice/words?s=${s}&a=${a}`).then(async r => { if (!r.ok) throw new Error(String(r.status)); return (await r.json()).verses as Text })
+  p.catch(() => { if (lastText?.p === p) lastText = null })
+  lastText = { k, p }
+  return p
+}
 async function words(s: number, a: number): Promise<Expected[]> {
-  const r = await fetch(`/api/voice/words?s=${s}&a=${a}`)
-  if (!r.ok) throw new Error(String(r.status))
-  const d: { verses: { s: number; a: number; page: number; w: string[] }[] } = await r.json()
-  return d.verses.flatMap(v => [
+  return (await textFrom(s, a)).flatMap(v => [
     // the basmala that opens a surah may be said or left out
     ...(v.a === 1 && v.s !== 1 && v.s !== 9 ? BASMALA.map((t, i) => ({ s: v.s, a: 0, p: i + 1, page: v.page, t, f: fold(t), optional: true })) : []),
     ...v.w.map((t, i) => openers({ s: v.s, a: v.a, p: i + 1, page: v.page, t, f: fold(t) })),
@@ -172,9 +179,7 @@ async function ask(g: number) {
   set({ drill: { ...st.drill!, phase: 'loading', ask: null, said: 0 }, error: '', wrong: null, hits: [], unsure: false })
   const at = ix.ref(g), first = ix.ref(g + 1)
   try {
-    const r = await fetch(`/api/verse?s=${at.s}&a=${at.a}`)
-    if (!r.ok) throw new Error(String(r.status))
-    const text = (await r.json()).verse.words.join(' ')
+    const text = (await textFrom(at.s, at.a))[0].w.join(' ')
     if (my !== run || asking !== mine || !st.drill) return
     const end = pool.find(([lo, hi]) => g >= lo && g <= hi)?.[1] ?? g + 1
     round = { ...st.drill, phase: 'going', ask: { ...at, text }, from: first, to: st.drill.want ? ix.ref(Math.min(end, g + st.drill.want)) : null, said: 0 }
