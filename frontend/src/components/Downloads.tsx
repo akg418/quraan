@@ -7,6 +7,7 @@ import {
   versesBetween, wordCounts, wordFiles,
 } from '../offline'
 import { RECITERS } from '../player'
+import { saveTimings } from '../timings'
 import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
 import { CheckIcon, CloseIcon } from './Icons'
@@ -178,11 +179,14 @@ type ScopeProps = {
   jobs: AudioJob[]; refresh: (folder?: string) => void
 }
 
-function ReciterDownload({ words, haveOf, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
+function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
   const [rec, setRec] = useState(() => { try { return JSON.parse(localStorage.getItem('player.reciter') ?? 'null') ?? RECITERS[0].id } catch { return RECITERS[0].id } })
   const r = RECITERS.find(x => x.id === rec) ?? RECITERS[0]
   const { refresh } = p
   useEffect(() => { refresh(r.id) }, [r.id, refresh])
+  // the word timings of every surah with audio on the phone (001001 comes with any download: it is the basmala)
+  const have = p.haveOf(r.id)
+  useEffect(() => { saveTimings(r.id, [...have].filter(f => f !== '001001.mp3').map(f => Number(f.slice(0, 3)))) }, [r.id, have])
   const wordsIn = (vs: V[]) => vs.reduce((n, v) => n + (words[v.s - 1]?.[v.a - 1] ?? 0), 0)
   return (
     <>
@@ -193,14 +197,16 @@ function ReciterDownload({ words, haveOf, ...p }: ScopeProps & { words: number[]
         </select>
       </label>
       <ScopeDownload key={r.id} folder={r.id} base={reciterBase(r.id)} label={r.name} files={verseFiles}
-        estimate={vs => recitedBytes(r.id, wordsIn(vs))} have={haveOf(r.id)} {...p} />
+        onDownload={vs => saveTimings(r.id, vs.map(v => v.s))}
+        estimate={vs => recitedBytes(r.id, wordsIn(vs))} {...p} have={have} />
     </>
   )
 }
 
 // pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it
-function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz, hizb, counts, jobs, refresh }: ScopeProps & {
+function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz, hizb, counts, jobs, refresh, onDownload }: ScopeProps & {
   folder: string; base: string; label: string; files: (vs: V[]) => string[]; estimate: (vs: V[]) => number; have: Set<string>
+  onDownload?: (vs: V[]) => void
 }) {
   const [kind, setKind] = useState<Kind>('surah')
   const [id, setId] = useState(1)
@@ -223,7 +229,10 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
   const pct = list.length ? Math.floor((present.length / list.length) * 100) : 0
   const est = useMemo(() => estimate(verses), [estimate, verses]) * (missing / Math.max(1, list.length))
 
-  const download = () => audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
+  const download = () => {
+    onDownload?.(verses)
+    audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
+  }
   const remove = async () => {
     if (!await askConfirm('تنبيه: سيتم الحذف', `سيُحذف «${label} — ${scopeName}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) return
     audioBridge?.remove(folder, JSON.stringify(present))

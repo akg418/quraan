@@ -9,6 +9,9 @@ import (
 // Invisible characters (spaces, RTL/LTR marks, zero-width joiners) also count as marks: the source
 // text carries a few of them inside words, and they must never make two spellings differ.
 func isMark(r rune) bool {
+	if r >= 0x0621 && r <= 0x064A { // the letters themselves, nearly every call
+		return r == 0x0640
+	}
 	return (r >= 0x06D6 && r <= 0x06ED) || r == 0x0640 || unicode.IsSpace(r) || unicode.Is(unicode.Cf, r)
 }
 

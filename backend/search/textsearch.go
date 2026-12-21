@@ -14,24 +14,34 @@ type Seg struct {
 	To   int `json:"to"`
 }
 
-// buildWordMaps records, for one verse, how folded letters map back to the displayed mushaf text.
-func (ix *Index) buildWordMaps(v Verse, uN, iN []string) {
-	um := make([][]int, len(v.U))
-	im := make([][]int, len(v.U))
-	for w, word := range v.U {
+// wordMaps is how the folded letters of one verse's words map back to the displayed mushaf text.
+type wordMaps struct {
+	u2orig [][]int // [w][k] = rune index in the mushaf word where folded letter k starts (+ sentinel)
+	i2u    [][]int // [w][k] = folded mushaf letter aligned with folded modern-spelling letter k
+}
+
+// mapsOf works them out the first time verse v is shown in a result. Two requests may both do it: same answer.
+func (ix *Index) mapsOf(v int) *wordMaps {
+	if m := ix.maps[v].Load(); m != nil {
+		return m
+	}
+	words := ix.Verses[v].U
+	uN, iN := ix.words["u+n"][v], ix.words["i+n"][v]
+	maps := &wordMaps{make([][]int, len(words)), make([][]int, len(words))}
+	for w, word := range words {
 		var m []int
 		n := 0
 		for _, r := range word {
-			if Normalize(string(r)) != "" {
+			if !isMark(r) && !isHaraka(r) {
 				m = append(m, n)
 			}
 			n++
 		}
-		um[w] = append(m, n) // sentinel: end of word
-		im[w] = alignRunes([]rune(iN[w]), []rune(uN[w]))
+		maps.u2orig[w] = append(m, n) // sentinel: end of word
+		maps.i2u[w] = alignRunes([]rune(iN[w]), []rune(uN[w]))
 	}
-	ix.u2orig = append(ix.u2orig, um)
-	ix.i2u = append(ix.i2u, im)
+	ix.maps[v].Store(maps)
+	return maps
 }
 
 // alignRunes maps every rune of a to a rune of b using a Levenshtein alignment (backtrace of the DP):
@@ -82,9 +92,9 @@ func boolInt(b bool) int {
 
 // segsFor converts a folded-letter range [k0,k1) of word w (in script key) to a mushaf-text segment.
 func (ix *Index) segsFor(key string, v, w, k0, k1 int) Seg {
-	um := ix.u2orig[v][w]
+	um := ix.mapsOf(v).u2orig[w]
 	if key == "i+n" {
-		im := ix.i2u[v][w]
+		im := ix.mapsOf(v).i2u[w]
 		if len(im) == 0 || len(um) <= 1 {
 			return Seg{w, 0, um[len(um)-1]}
 		}
@@ -131,7 +141,7 @@ func (ix *Index) textMatches(q string, sc Scope, exclude map[string]bool) (needl
 	// "صبر", قـٰل reads قال), so rasm matches count only for verses without an aligned modern
 	// text, or when the query has no modern-spelling match at all (typed in rasm: سموت).
 	for _, key := range []string{"i+n", "u+n"} {
-		t := ix.texts[key]
+		t := ix.texts[key]()
 		rasmOnly := key == "u+n" && len(per) > 0
 		offs, ln := t.find(needle)
 		for _, off := range offs {
@@ -201,7 +211,7 @@ func (ix *Index) TextSearch(q string, sc Scope, offset, limit int, exclude map[s
 		vars = append(vars, Variant{w, n})
 	}
 	if r.Occurrences == 0 && !strings.Contains(strings.TrimSpace(needle), " ") {
-		r.DidYouMean = ix.didYouMean(ix.norm, strings.TrimSpace(needle), sc)
+		r.DidYouMean = ix.didYouMean(ix.norm(), strings.TrimSpace(needle), sc)
 	}
 	r.Terms = []TermStat{{Term: q, Kind: "text", Total: r.Occurrences, Verses: r.Verses, InResults: r.Occurrences, Variants: topVariants(vars, 40)}}
 
@@ -289,7 +299,7 @@ func (ix *Index) wordSegs(v, w int, needles []string) []Seg {
 			return mergeSegs(out)
 		}
 	}
-	um := ix.u2orig[v][w]
+	um := ix.mapsOf(v).u2orig[w]
 	return []Seg{{w, 0, um[len(um)-1]}}
 }
 
