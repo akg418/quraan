@@ -50,7 +50,6 @@ import { replaceUrl } from './back'
 const HEADER = 64
 const FOOTER = 68
 const HIFZ_BAR = 100 // two rows of buttons and the space under them
-const PLAYER_BAR = 66 // the player's one row, its settings closed
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
 type Route = { kind: ScopeKind; id: number; page?: number; y?: number; v?: number } | null
@@ -116,8 +115,7 @@ const isOverlay = (w: number, h: number) => isCompact(w, h) || w < 640
 // short for that gives nothing up, so the text never shrinks for it
 const airFor = (w: number, h: number) => Math.floor(Math.max(0, Math.min(h * 0.019, (h * 0.948 - w * 1.711) / 2)))
 
-// under: px at the bottom taken by a bar that stays open over the page
-function layoutFor(mode: Mode, w: number, h: number, barsHidden = false, under = 0) {
+function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
     const phone = w < 640 && !isCompact(w, h)
     const pageW = Math.floor(Math.min(phone ? w : w - 24, 720))
@@ -131,13 +129,13 @@ function layoutFor(mode: Mode, w: number, h: number, barsHidden = false, under =
   const phone = w < 640 && !compact
   const overlay = isOverlay(w, h)
   const baseAvailH = h - HEADER - FOOTER - (phone ? 8 : 16)
-  const availH = barsHidden || overlay ? (phone ? h - under : h - 16) : baseAvailH // bars overlay, so toggling them never resizes the page
+  const availH = barsHidden || overlay ? (phone ? h : h - 16) : baseAvailH // bars overlay, so toggling them never resizes the page
   const spread = compact ? w >= 700 && w / (h - 16) > 1.35 : w >= 1000 && w / baseAvailH > 1.15
   let pageH = availH
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : phone ? (barsHidden || overlay ? w : w - 8) : w - 20
   if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : availH }
-  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h - under) : 0 }
+  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h) : 0 }
 }
 
 // Copy selected Quran text as clean words (spans carry their text in data-w).
@@ -245,15 +243,12 @@ export default function App() {
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
   const immersive = !!route && overlay
-  const [sysBottom, setSysBottom] = useState(0)
-  useEffect(() => { setSysBottom(setImmersive(immersive, barsHidden)) }, [immersive, barsHidden])
-  useEffect(() => () => { setImmersive(false, false) }, [])
-  // the memorization test's buttons and the player take rows of their own on a phone: the page ends above them, or
-  // its last lines could be neither read nor uncovered. The player stands on the test's buttons.
+  useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
+  useEffect(() => () => setImmersive(false, false), [])
+  // the page keeps its size whatever opens over it: a page that shrinks while being read is worse than a bar over its
+  // end. The player stands on the memorization test's buttons.
   const hifzBar = slim && hifz.test && !voiceOn ? HIFZ_BAR : 0
-  const rows = mode === 'book' && slim && overlay ? hifzBar + (player.open && !voiceOn ? PLAYER_BAR : 0) : 0
-  const under = rows && rows + sysBottom // they stand above the phone's navigation bar
-  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden, under)
+  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
   useQuranCopy()
@@ -843,7 +838,7 @@ export default function App() {
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, paddingBottom: under, marginLeft: dock }}>
+        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, marginLeft: dock }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
