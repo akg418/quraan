@@ -6,7 +6,7 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
-import { CloseButton, SvgIcon } from './Icons'
+import { CloseButton } from './Icons'
 import Listening from './Listening'
 import Seek, { Ring } from './Seek'
 import Volume, { VolumeIcon } from './Volume'
@@ -110,11 +110,6 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
-  const listenBtn = (className: string) => (
-    <button onClick={() => { if (!side) setSheet(false); setListen(true) }} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
-      <SvgIcon d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" className="size-[1.1rem]" />
-    </button>
-  )
   const locate = p.cur && !p.follow && (
     <button onClick={() => setFollow(true)} aria-label="ارجع إلى موضع التلاوة" title="ارجع إلى موضع التلاوة" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
@@ -141,7 +136,6 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
         {!listen && <>
           <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
             {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
-            {!side && listenBtn('absolute top-0 -right-1.5')}
             {/* the first press starts from the page, so the page is what to see */}
             {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
           </div>
@@ -204,10 +198,10 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   )
   return (
     <>
-      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} data-player>
-        {/* only what is needed while reading: the rest is a press on the name, or a swipe up */}
+      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setListen(true)} onDown={fold.shut} data-player>
+        {/* only what is needed while reading: a press on the name, or a swipe up, opens the listening screen, and the rest is there */}
         {loudness && louder ? <Volume onUse={() => setLouder(n => n + 1)} className="fade-in mx-3 h-11 flex-1" /> : <>
-        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug">
+        <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label={`سورة ${name(at.s)}، افتح شاشة الاستماع`} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug">
           <span className="flex text-[15px] font-semibold"><span className="min-w-0 q-trunc">سورة {name(at.s)}</span>{at.a > 0 && <span className="shrink-0 whitespace-pre font-normal text-muted"> · {ar(at.a)}</span>}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
           <span className={`flex text-xs ${p.error ? 'text-[#e0626f]' : 'text-muted'}`}>
@@ -229,11 +223,11 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
           <Side name="المشغّل" width={side} onClose={closeSide} head={
             <div className="flex items-center gap-1 border-b border-line px-3 py-3">
               {/* as wide as the buttons across from it, so the name stands in the middle */}
-              <div className="flex w-[5.5rem] shrink-0">{listenBtn('')}{locate}</div>
-              <div className="min-w-0 flex-1 text-center">
-                <div className="q-trunc font-quran text-lg leading-[1.8]">سورة {name(at.s)}</div>
-                <div className="text-[11px] text-muted">آية {ar(Math.max(1, at.a))}</div>
-              </div>
+              <div className="flex w-[5.5rem] shrink-0">{locate}</div>
+              <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label={`سورة ${name(at.s)}، افتح شاشة الاستماع`} title="شاشة الاستماع" className="min-w-0 flex-1 rounded-xl text-center transition hover:bg-accent-soft">
+                <span className="block q-trunc font-quran text-lg leading-[1.8]">سورة {name(at.s)}</span>
+                <span className="block text-[11px] text-muted">آية {ar(Math.max(1, at.a))}</span>
+              </button>
               <div className="flex w-[5.5rem] shrink-0 justify-end"><CloseButton label="إغلاق اللوحة" onClick={closeSide} /></div>
             </div>
           }>{settings(() => {})}</Side>
