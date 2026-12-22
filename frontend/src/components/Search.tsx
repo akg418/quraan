@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import SearchGuide, { type GuideAction } from './SearchGuide'
 import Select from './Select'
 import type { CountResult, Division, SearchResult, Stats, Surah, Variant } from '../api'
-import { countText, fetchStats, formatTook, searchText, suggest, toArabicDigits } from '../api'
+import { countText, fetchStats, countNoun, formatTook, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
 import SurahChart from './SurahChart'
 import Credit from './Credit'
 import TopNav from './TopNav'
@@ -195,7 +195,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const runGuide = (x: GuideAction) => {
     setScope(x.scope ?? '')
     if (x.tab === 'words') { setMode(x.mode); setWhole(!!x.whole); setExact(!!x.exact); setNear(x.near ?? 0); setWq(x.q) }
-    if (x.tab === 'count') { setScript(x.script ?? 'u'); setFold(!!x.fold); setCsort(x.sort ?? ''); setCq(x.q) }
+    if (x.tab === 'count') { setScript(x.script ?? 'u'); setFold(x.fold ?? null); setCsort(x.sort ?? ''); setCq(x.q) }
     setTab(x.tab)
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }) // the page scrolls in its own container, not the window
   }
@@ -271,7 +271,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                     <button key={s.w} onMouseDown={e => e.preventDefault()} onClick={() => applySug(s.w)}
                       className="flex w-full items-center justify-between px-4 py-2 text-right transition hover:bg-accent-soft">
                       <span className="font-quran text-lg">{s.w}</span>
-                      <span className="text-xs text-muted tabular-nums">{toArabicDigits(s.n)} مرة</span>
+                      <span className="text-xs text-muted tabular-nums">{timesWord(s.n)}</span>
                     </button>
                   ))}
                 </div>
@@ -349,9 +349,9 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                           <span className="rounded-full bg-bg px-2 py-0.5 text-[11px] text-muted">{t.neg ? 'مستبعدة' : KIND[t.kind]}</span>
                         </div>
                         <div className="flex gap-4 text-xs text-muted">
-                          <span><b className="text-sm text-ink tabular-nums">{toArabicDigits(t.total)}</b> مرة في {scopeLabel}</span>
-                          <span><b className="text-sm text-ink tabular-nums">{toArabicDigits(t.verses)}</b> آية</span>
-                          {positive.length > 1 && !t.neg && <span><b className="text-sm text-accent tabular-nums">{toArabicDigits(t.inResults)}</b> مرة مع باقي الكلمات</span>}
+                          <span><b className="text-sm text-ink tabular-nums">{toArabicDigits(t.total)}</b> {countNoun(t.total, 'مرة', 'مرات')} في {scopeLabel}</span>
+                          <span><b className="text-sm text-ink tabular-nums">{toArabicDigits(t.verses)}</b> {countNoun(t.verses, 'آية', 'آيات')}</span>
+                          {positive.length > 1 && !t.neg && <span><b className="text-sm text-accent tabular-nums">{toArabicDigits(t.inResults)}</b> {countNoun(t.inResults, 'مرة', 'مرات')} مع باقي الكلمات</span>}
                         </div>
                       </div>
                       {!t.neg && t.senses && t.senses.length > 1 && (
@@ -430,7 +430,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 </div>
                 {res.hits && res.hits.length < res.verses && (
                   <button onClick={more} disabled={loadingMore} className="mx-auto block rounded-full border border-line px-6 py-2 text-sm text-muted transition hover:border-accent hover:text-ink">
-                    {loadingMore ? '…' : `عرض المزيد (${toArabicDigits(res.verses - res.hits.length)} آية متبقية)`}
+                    {loadingMore ? '…' : `عرض المزيد (بقي ${versesWord(res.verses - res.hits.length)})`}
                   </button>
                 )}
               </div>
@@ -478,11 +478,11 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                   </div>
                 )}
                 <div className="space-y-3">
-                  {cres.hits?.map(h => <Verse key={`${h.s}:${h.a}`} {...h} surahs={surahs} onOpen={onOpenVerse} badge={`${toArabicDigits(h.n)} مرة`} />)}
+                  {cres.hits?.map(h => <Verse key={`${h.s}:${h.a}`} {...h} surahs={surahs} onOpen={onOpenVerse} badge={timesWord(h.n)} />)}
                 </div>
                 {cres.hits && cres.hits.length < cres.verses && (
                   <button onClick={cmore} className="mx-auto block rounded-full border border-line px-6 py-2 text-sm text-muted transition hover:border-accent hover:text-ink">
-                    عرض المزيد ({toArabicDigits(cres.verses - cres.hits.length)} آية متبقية)
+                    عرض المزيد (بقي {versesWord(cres.verses - cres.hits.length)})
                   </button>
                 )}
               </div>
@@ -527,7 +527,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                   <h3 className="mb-3 text-sm font-medium">تكرار الحروف <span className="text-xs font-normal text-muted">(اضغط على حرف لعرض مواضعه)</span></h3>
                   <div className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
                     {stats.letterFreq.map(l => (
-                      <button key={l.l} onClick={() => { setTab('count'); setScript('u'); setFold(false); setCq(l.l) }} className="group flex items-center gap-3 text-right">
+                      <button key={l.l} onClick={() => { setTab('count'); setScript('u'); setFold(null); setCq(l.l) }} className="group flex items-center gap-3 text-right">
                         <span className="w-6 text-center font-quran text-xl">{l.l}</span>
                         <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-bg">
                           <span className="absolute inset-y-0 right-0 rounded-full bg-accent transition group-hover:brightness-110" style={{ width: `${(l.n / stats.letterFreq[0].n) * 100}%` }} />

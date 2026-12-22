@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES } from './api'
+import { retryDelay } from './retry'
 import type { MushafId } from './settings'
 
 // The printed Madinah mushafs are drawn with the King Fahd Complex page fonts (one font per page, each
@@ -66,9 +67,17 @@ export function usePageFont(m: MushafId, page?: number) {
   const [, tick] = useState(0)
   useEffect(() => {
     if (!page || m === 'default' || ready.has(fam)) return
-    let live = true
-    loadPageFont(m, page).then(() => live && tick(n => n + 1)).catch(() => {})
-    return () => { live = false }
+    let live = true, tries = 0, timer = 0
+    // without its font a printed page can't be drawn: asked for again until it comes, at once when back online
+    const ask = () => {
+      clearTimeout(timer)
+      timer = 0
+      loadPageFont(m, page).then(() => live && tick(n => n + 1), () => { if (live) timer = window.setTimeout(ask, retryDelay(tries++)) })
+    }
+    const online = () => { if (timer) { tries = 0; ask() } }
+    ask()
+    window.addEventListener('online', online)
+    return () => { live = false; clearTimeout(timer); window.removeEventListener('online', online) }
   }, [m, page, fam])
   return m === 'default' || (!!page && ready.has(fam))
 }

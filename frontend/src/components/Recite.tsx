@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { toArabicDigits, versesWord } from '../api'
 import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
@@ -119,7 +119,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
     return () => removeEventListener('keydown', onKey)
   }, [cur, shown, step, random])
 
-  const surahOpts = useMemo(() => surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: `${toArabicDigits(s.versesCount)} آية` })), [surahs])
+  const surahOpts = useMemo(() => surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: versesWord(s.versesCount) })), [surahs])
   const divOpts = (list: Division[], word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${toArabicDigits(d.number)} ${surahs[d.first.s - 1]?.name ?? ''}`, label: `${word} ${toArabicDigits(d.number)}`, hint: <span className="font-quran">{surahs[d.first.s - 1]?.name} {toArabicDigits(d.first.a)}</span> }))
   const juzOpts = useMemo(() => divOpts(juz, 'الجزء'), [juz, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
   const hizbOpts = useMemo(() => divOpts(hizb, 'الحزب'), [hizb, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,7 +140,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         <section className={`${card} mb-4`}>
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <h2 className="font-medium">نطاق التسميع</h2>
-            <span className="text-[11px] text-muted">{toArabicDigits(poolSize)} آية</span>
+            <span className="text-[11px] text-muted">{versesWord(poolSize)}</span>
           </header>
           <div className="divide-y divide-line/70">
             {cfg.segs.map((g, i) => (

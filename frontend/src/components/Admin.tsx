@@ -16,9 +16,9 @@ function Card({ title, c, note }: { title: string; c: Counts; note: string }) {
     <div className="rounded-2xl border border-line bg-bg-2/70 p-4">
       <div className="text-sm text-muted">{title}</div>
       <div className="mt-1 text-3xl font-semibold tabular-nums">{n(c.month)}</div>
-      <div className="text-[11px] text-muted">آخر ٣٠ يوم</div>
+      <div className="text-[11px] text-muted">آخر ٣٠ يومًا</div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-        {([['النهارده', c.today], ['٧ أيام', c.week], ['الإجمالي', c.total]] as const).map(([l, v]) => (
+        {([['اليوم', c.today], ['٧ أيام', c.week], ['الإجمالي', c.total]] as const).map(([l, v]) => (
           <div key={l} className="rounded-lg bg-bg/60 py-1.5"><div className="font-medium tabular-nums">{n(v)}</div><div className="text-muted">{l}</div></div>
         ))}
       </div>

@@ -365,6 +365,9 @@ func idsFor(ix *Index, v *vocab, t term) []int {
 
 // topVariants keeps the k most frequent with a size-k min-heap: O(n log k).
 func topVariants(vs []Variant, k int) []Variant {
+	if k <= 0 {
+		return []Variant{}
+	}
 	h := &varHeap{}
 	for _, v := range vs {
 		if h.Len() < k {

@@ -239,13 +239,13 @@ function on(e: Event) {
       set({ drill: round ?? { ...st.drill, phase: 'going', ask: null, from, to: want ? ix.ref(Math.min(ix.total - 1, ix.gi(from.s, from.a) + want)) : null, said: 0 } })
       round = null
     }
-    set({ status: 'following', next: e.at, said: null, wrong: null, hits: [], unsure: false })
+    set({ status: 'following', next: e.at, said: null, wrong: null, hits: [], unsure: false, error: '' })
     if (st.hide) cover(e.at, e.at.p - 1)
   } else if (e.type === 'done') {
     const last = e.words.at(-1)!, w = st.wrong?.at
     const fixed = !!w && !listener?.tracker?.wrong // words before the one stopped at may be said again on the way to it
     setHeard('')
-    set({ said: last, next: e.next, unsure: false, ...(fixed ? { wrong: null } : {}) })
+    set({ said: last, next: e.next, unsure: false, error: '', ...(fixed ? { wrong: null } : {}) })
     if (fixed && !e.passed) corrected()
     if (st.hide) reveal(e.words.map(w => key(w.s, w.a, w.p)))
     // verses whose last word has now been said

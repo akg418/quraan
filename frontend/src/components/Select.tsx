@@ -60,7 +60,8 @@ export default function Select<T extends string | number>({ value, options, onCh
     else if (e.key === 'Home') { e.preventDefault(); move(0) }
     else if (e.key === 'End' && !searchable) { e.preventDefault(); move(shown.length - 1) }
     else if (e.key === 'Enter' || (e.key === ' ' && !searchable)) { e.preventDefault(); pick(hi) }
-    else if (e.key === 'Escape' || e.key === 'Tab') setOpen(false)
+    else if (e.key === 'Escape') { e.preventDefault(); setOpen(false) } // only the list: what it is in stays open
+    else if (e.key === 'Tab') setOpen(false)
     else if (e.key.length === 1 && !searchable) { // type-to-jump on the label text
       const now = Date.now()
       typed.current = { s: (now - typed.current.t < 700 ? typed.current.s : '') + e.key, t: now }

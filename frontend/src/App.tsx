@@ -245,12 +245,14 @@ export default function App() {
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
   const immersive = !!route && overlay
-  useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
-  useEffect(() => () => setImmersive(false, false), [])
+  const [sysBottom, setSysBottom] = useState(0)
+  useEffect(() => { setSysBottom(setImmersive(immersive, barsHidden)) }, [immersive, barsHidden])
+  useEffect(() => () => { setImmersive(false, false) }, [])
   // the memorization test's buttons and the player take rows of their own on a phone: the page ends above them, or
   // its last lines could be neither read nor uncovered. The player stands on the test's buttons.
   const hifzBar = slim && hifz.test && !voiceOn ? HIFZ_BAR : 0
-  const under = mode === 'book' && slim && overlay ? hifzBar + (player.open && !voiceOn ? PLAYER_BAR : 0) : 0
+  const rows = mode === 'book' && slim && overlay ? hifzBar + (player.open && !voiceOn ? PLAYER_BAR : 0) : 0
+  const under = rows && rows + sysBottom // they stand above the phone's navigation bar
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden, under)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170

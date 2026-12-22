@@ -260,6 +260,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
    Clicks on ::before land on the word; layout and highlights are untouched. */
 .q-word[data-p] { position: relative; }
 .q-word[data-p]::before { content: ''; position: absolute; inset: -0.34em -0.1em; }
+/* حقٌّ in 40:77: the tajweed font gives it no width and draws it to the right, over the box of the word before it */
+.q-word[data-p].q-nowidth::before { inset: -0.34em -1.95em -0.34em 0; }
 .reflow-p .q-word[data-p]::before { inset: -0.58em -0.14em; }
 
 /* verse marker: opens the verse note */

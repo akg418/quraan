@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { normalizeArabic, parseRef, toArabicDigits, type Hit } from '../api'
+import { normalizeArabic, parseRef, toArabicDigits, versesWord, type Hit } from '../api'
 import Select, { type Option } from './Select'
 import { NumBox } from './NumBox'
 import Credit from './Credit'
@@ -165,7 +165,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     const diff = others.every(o => o.vdiff) ? [...new Set(others.flatMap(o => o.vdiff!))] : g.verse.diff
     return { verse: { ...g.verse, diff }, others }
   }).filter(g => g.others.length || tab === 'verse')
-  const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? `${toArabicDigits(res.bySurah[s.id])} آية` : toArabicDigits(s.id) }))
+  const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? versesWord(res.bySurah[s.id]) : toArabicDigits(s.id) }))
 
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
@@ -199,7 +199,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
             <button onClick={() => setTab('top')} className={`rounded-lg px-3 py-1.5 ${tab === 'top' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>الأشد تشابهًا</button>
           </div>
           {tab === 'surah' && <Select className="w-56" wide value={surah} onChange={setSurah} options={surahOpts} />}
-          {tab === 'surah' && res && <span className="text-xs text-muted">{toArabicDigits(groups.length)} آية في سورة {name(surah)} لها متشابهات</span>}
+          {tab === 'surah' && res && <span className="text-xs text-muted">آيات لها متشابهات في سورة {name(surah)}: {toArabicDigits(groups.length)}</span>}
         </div>
 
         {tab === 'verse' && <VersePicker surahs={surahs} value={verse} options={surahOpts} onPick={setVerse} />}

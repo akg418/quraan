@@ -27,7 +27,7 @@ export const inRange = (v: VerseRef, sc: { first: VerseRef; last: VerseRef }) =>
 export function makeScope(kind: ScopeKind, id: number, surahs: Surah[], juz: Division[], hizb: Division[]): Scope | null {
   if (kind === 'surah') {
     const s = surahs.find(x => x.id === id)
-    return s ? { kind, id, title: `سورة ${s.name}`, subtitle: `${s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – ${toArabicDigits(s.versesCount)} آية`, start: s.startPage, end: s.endPage, first: { s: id, a: 1 }, last: { s: id, a: s.versesCount } } : null
+    return s ? { kind, id, title: `سورة ${s.name}`, subtitle: `${s.revelation === 'makkah' ? 'مكية' : 'مدنية'} – ${versesWord(s.versesCount)}`, start: s.startPage, end: s.endPage, first: { s: id, a: 1 }, last: { s: id, a: s.versesCount } } : null
   }
   const d = (kind === 'juz' ? juz : hizb).find(x => x.number === id)
   if (!d) return null
@@ -71,8 +71,11 @@ export const fetchHizb = (): Promise<Division[]> => Promise.resolve(HIZB)
 export const toArabicDigits = (n: number | string) =>
   String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
 
+// the noun a number is followed by: ٣ آيات، ١١ آية، ١٠٠ آية، ١٠٣ آيات
+export const countNoun = (n: number, one: string, few: string) => (n % 100 >= 3 && n % 100 <= 10 ? few : one)
 // آية واحدة، آيتان، ٧ آيات، ١١ آية
-export const versesWord = (n: number) => (n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n <= 10 ? `${toArabicDigits(n)} آيات` : `${toArabicDigits(n)} آية`)
+export const versesWord = (n: number) => (n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : `${toArabicDigits(n)} ${countNoun(n, 'آية', 'آيات')}`)
+export const timesWord = (n: number) => (n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتان' : `${toArabicDigits(n)} ${countNoun(n, 'مرة', 'مرات')}`)
 
 export const normalizeArabic = (s: string) =>
   s.replace(/[ً-ٰٟۖ-ۭ]/g, '')

@@ -14,7 +14,7 @@ const ar = toArabicDigits
 const name = (s: number) => SURAHS[s - 1]?.name ?? ''
 const count = (s: number) => SURAHS[s - 1]?.versesCount ?? 1
 const KINDS: [Seg['kind'], string][] = [['surah', 'سور'], ['juz', 'أجزاء'], ['hizb', 'أحزاب']]
-const surahOpts = SURAHS.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: `${ar(s.versesCount)} آية` }))
+const surahOpts = SURAHS.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: verses(s.versesCount) }))
 const divOpts = (list: typeof JUZ, word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${name(d.first.s)}`, label: `${word} ${ar(d.number)}`, hint: <span className="font-quran">{name(d.first.s)} {ar(d.first.a)}</span> }))
 const juzOpts = divOpts(JUZ, 'الجزء'), hizbOpts = divOpts(HIZB, 'الحزب')
 const pill = 'rounded-lg px-2.5 py-1.5 text-xs transition'

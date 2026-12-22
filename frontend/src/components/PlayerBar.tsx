@@ -153,7 +153,12 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           <button className={btn} onClick={() => skip(1)} aria-label="الآية التالية" title="الآية التالية"><I d="M11 6l-6 6 6 6M19 6l-6 6 6 6" /></button>
           <div className="min-w-0 flex-1 px-2 leading-tight max-[419px]:px-1">
             <div className="q-trunc text-sm">{p.cur ? <button onClick={() => setFollow(true)} title="اذهب إلى موضع التلاوة" className="q-trunc max-w-full align-bottom transition hover:text-accent"><span className="max-sm:hidden">سورة </span>{ref(p.cur)}</button> : <span className="text-muted">{p.from.s === p.to.s ? <>{ref(p.from)} – {toArabicDigits(p.to.a)}</> : <>من {ref(p.from)} إلى {ref(p.to)}</>}</span>}</div>
-            <div className="q-trunc mt-1 text-[11px] text-muted">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}{p.repeat > 1 ? ` · كل آية ${toArabicDigits(p.repeat)} مرات` : ''}{p.loopAll ? ' · إعادة النطاق' : ''}</div>
+            {/* a narrow phone cuts the reciter's name, never what is being repeated */}
+            <div className="mt-1 flex text-[11px] text-muted">
+              <span className="q-trunc min-w-0">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}</span>
+              {!p.error && p.repeat > 1 && <span className="shrink-0 whitespace-pre" title="تكرار كل آية"> · ×{toArabicDigits(p.repeat)}</span>}
+              {!p.error && p.loopAll && <span className="shrink-0 whitespace-pre" title="إعادة النطاق عند انتهائه"> · إعادة</span>}
+            </div>
           </div>
           <button onClick={() => setFollow(!p.follow)} aria-pressed={p.follow} title={p.follow ? 'الصفحة تتبع التلاوة' : 'اذهب إلى موضع التلاوة وتتبّعه'}
             className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs transition max-[419px]:px-1.5 max-[419px]:[&>svg]:hidden ${p.follow ? 'bg-accent-soft text-accent' : 'border border-accent/60 text-ink hover:bg-accent-soft'}`}>
