@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import type { VRef } from '../player'
@@ -22,8 +22,45 @@ const I = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg viewBox="0 0 24 24" className="size-5" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 )
 
+const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'
+const FOLD = 3000 // the open bar folds after this long untouched (ms)
+const HOLD = 450 // a press this long on the folded player opens it (ms)
+
+// The player folded, on phones: one button in the empty strip under the page's last line, so nothing being read is
+// covered. A tap plays or pauses, a long press opens the bar. The ring is how much of the range has been recited.
+function Folded({ playing, loading, progress, bottom, onOpen }: { playing: boolean; loading: boolean; progress: number; bottom: number | string; onOpen: () => void }) {
+  const timer = useRef(0)
+  const [held, setHeld] = useState(false)
+  const drop = () => clearTimeout(timer.current)
+  useEffect(() => drop, [])
+  // It opens when the finger lifts, and that touch's click is dropped: it would land on the bar's button now under it.
+  const lift = () => {
+    drop()
+    if (!held) return
+    const eat = (e: Event) => { e.preventDefault(); e.stopPropagation() }
+    addEventListener('click', eat, { capture: true, once: true })
+    setTimeout(() => removeEventListener('click', eat, true), 350)
+    onOpen()
+  }
+  return (
+    <button data-player-folded className={`fade-in fixed right-3.5 z-40 grid size-10 touch-none place-items-center rounded-full bg-accent text-bg shadow-lg transition-transform select-none ${held ? 'scale-125' : ''}`}
+      style={{ bottom, WebkitTouchCallout: 'none' }}
+      aria-label={`${playing ? 'إيقاف مؤقت' : 'تشغيل'}، اضغط مطولًا لفتح المشغّل`}
+      onPointerDown={() => { drop(); timer.current = window.setTimeout(() => setHeld(true), HOLD) }}
+      onPointerUp={lift} onPointerCancel={lift} onContextMenu={e => e.preventDefault()}
+      onClick={toggle}>
+      <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+        <circle cx="20" cy="20" r="17" opacity=".25" />
+        <circle cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${progress} 100`} className="transition-[stroke-dasharray] duration-300" />
+      </svg>
+      {loading && playing ? <span className="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg" /> : <I fill d={playing ? PAUSE : PLAY} />}
+    </button>
+  )
+}
+
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
-export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; juz: Division[]; bottom: number | string }) {
+// folds: where it sits once folded (phones); barsHidden: the reader's bars, whose coming back opens it again
+export default function PlayerBar({ surahs, juz, bottom, folds, barsHidden }: { surahs: Surah[]; juz: Division[]; bottom: number | string; folds?: number | string; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const [panel, setPanel] = useState(!p.cur)
@@ -34,6 +71,15 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [panel])
+  const [folded, setFolded] = useState(false)
+  const [touched, setTouched] = useState(0)
+  useEffect(() => { if (!barsHidden) setFolded(false) }, [barsHidden])
+  const canFold = folds !== undefined && !panel && !!p.cur && !p.error
+  useEffect(() => {
+    if (!canFold || folded) return
+    const t = setTimeout(() => setFolded(true), FOLD)
+    return () => clearTimeout(t)
+  }, [canFold, folded, touched, barsHidden])
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
 
@@ -90,8 +136,9 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
     return Math.max(0, Math.min(100, Math.round(((cur - lo + 1) / (hi - lo + 1)) * 100)))
   })()
 
+  if (folded && canFold) return <Folded playing={p.playing} loading={p.loading} progress={progress} bottom={folds} onOpen={() => { setFolded(false); setTouched(n => n + 1) }} />
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
+    <div onPointerDown={() => setTouched(n => n + 1)} className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
       <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
         {/* only the progress strip is clipped to the rounded corners: the dropdowns open above the card */}
         {progress > 0 && (
@@ -148,7 +195,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           <button className={btn} onClick={() => skip(-1)} aria-label="الآية السابقة" title="الآية السابقة"><I d="M13 6l6 6-6 6M5 6l6 6-6 6" /></button>
           <button className={`${btn} size-10 bg-accent text-bg hover:bg-accent hover:opacity-90`} onClick={toggle} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
             {p.loading && p.playing ? <span className="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg" />
-              : p.playing ? <I fill d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <I fill d="M8 5v14l11-7z" />}
+              : p.playing ? <I fill d={PAUSE} /> : <I fill d={PLAY} />}
           </button>
           <button className={btn} onClick={() => skip(1)} aria-label="الآية التالية" title="الآية التالية"><I d="M11 6l-6 6 6 6M19 6l-6 6 6 6" /></button>
           <div className="min-w-0 flex-1 px-2 leading-tight max-[419px]:px-1">

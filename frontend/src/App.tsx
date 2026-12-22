@@ -931,7 +931,8 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={`calc(${hifzBar || (hifz.test ? 66 : 12)}px + var(--sys-bottom, 0px))`} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} bottom={`calc(${hifzBar || (hifz.test ? 66 : 12)}px + var(--sys-bottom, 0px))`}
+        folds={!overlay ? undefined : hifz.test ? `calc(${hifzBar || 66}px + var(--sys-bottom, 0px))` : barsHidden ? 7 : 'calc(7px + var(--sys-bottom, 0px))'} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
