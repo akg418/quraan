@@ -4,6 +4,8 @@ import { normalizeArabic, toArabicDigits } from '../api'
 import type { Occ } from '../find'
 import SurahRow from './SurahRow'
 import { clearFind, runFind, selectFind, useFind } from '../find'
+import { CloseButton } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 // Find-in-mushaf bar: jumps to the nearest match after the reader, shows how many are before/after,
@@ -48,7 +50,7 @@ export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
   const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
 
   return (
-    <div role="search" className="fade-in fixed left-1/2 z-[45] w-[min(560px,calc(100vw-24px))] -translate-x-1/2" style={{ top: `calc(${top}px + var(--sys-top, 0px))` }}>
+    <div ref={leaves} role="search" className="fade-in fixed left-1/2 z-[45] w-[min(560px,calc(100vw-24px))] -translate-x-1/2" style={{ top: `calc(${top}px + var(--sys-top, 0px))` }}>
       <div className="rounded-2xl border border-accent/35 bg-bg-2/95 p-2 shadow-2xl backdrop-blur">
         <div className="flex items-center gap-1.5">
           <svg viewBox="0 0 24 24" className="mr-1 size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -73,9 +75,7 @@ export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" /></svg>
             الآيات
           </button>
-          <button className={iconBtn} onClick={close} title="إغلاق (Esc)" aria-label="إغلاق البحث">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          <CloseButton onClick={close} label="إغلاق البحث" className="-my-1 -ml-1" />
         </div>
 
         {surahHits.length > 0 && (

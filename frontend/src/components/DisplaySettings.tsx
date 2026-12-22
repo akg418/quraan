@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PageData } from '../api'
 import { fetchPage, toArabicDigits } from '../api'
 import { fontFamily, loadPageFont } from '../qcf'
@@ -8,6 +8,7 @@ import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
 import { MUSHAFS, THEMES, baseOf, setSettings, themeOf, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 type Mode = 'book' | 'scroll'
@@ -25,6 +26,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
   const f = useFeatures() // only the switched-on features' sections; text size is always here
   const keepAwake = useKeepAwake()
   const ref = useRef<HTMLDivElement>(null)
+  const box = useCallback((el: HTMLDivElement | null) => { ref.current = el; return leaves(el) }, [])
   useBack(true, onClose)
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -43,7 +45,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
   const custom = !!(s.page || s.ink)
 
   return (
-    <div ref={ref} role="dialog" aria-label="إعدادات العرض"
+    <div ref={box} role="dialog" aria-label="إعدادات العرض"
       className="fade-in fixed left-2 z-50 w-[min(380px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-bg-2/97 p-4 shadow-2xl backdrop-blur sm:left-4"
       style={{ top: `calc(${top}px + var(--sys-top, 0px))`, maxHeight: `calc(100dvh - ${top + 12}px - var(--sys-top, 0px) - var(--sys-bottom, 0px))` }}>
 

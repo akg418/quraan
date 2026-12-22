@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
 import { fetchTafsir } from '../meanings'
 import { openPlayer, play } from '../player'
-import { CloseIcon, SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 type VerseItem = { s: number; a: number; p: number; words: string[] }
@@ -86,7 +87,7 @@ export default function MicroSession({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+    <div ref={leaves} className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
       onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label="دقيقة مع القرآن"
@@ -110,10 +111,7 @@ export default function MicroSession({
               className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-accent disabled:opacity-40">
               <SvgIcon d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4" className="size-4" />
             </button>
-            <button onClick={onClose} aria-label="إغلاق"
-              className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-              <CloseIcon className="size-4" />
-            </button>
+            <CloseButton onClick={onClose} className="-my-1 -ml-1" />
           </div>
         </header>
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
 import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
-import { CloseIcon, SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
@@ -106,7 +107,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   }
 
   return (
-    <div className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
+    <div ref={leaves} className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
       onPointerDown={e => { if (e.target === e.currentTarget) closeQiraat() }}>
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={closeQiraat} />
       <section role="dialog" aria-modal="true" aria-label="القراءات وتوجيهها"
@@ -126,10 +127,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
               سورة {surahName} – آية {toArabicDigits(target.a)} · ص {toArabicDigits(target.page)}
             </p>
           </div>
-          <button onClick={closeQiraat} aria-label="إغلاق"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-            <CloseIcon className="size-4" />
-          </button>
+          <CloseButton onClick={closeQiraat} className="-my-1 -ml-1" />
         </header>
 
         {words.length > 1 && (

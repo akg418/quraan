@@ -4,6 +4,8 @@ import { toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
 import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
+import { CloseButton } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 type V = { s: number; a: number; p: number; words: string[] }
@@ -81,7 +83,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
   const iconBtn = 'grid size-8 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30'
 
   return (
-    <div className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
+    <div ref={leaves} className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
       <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={closeTafsir} />
       <aside role="dialog" aria-label="التفسير" style={phone ? undefined : { width: clampW(t.width) }}
         className={`tafsir-panel absolute flex flex-col bg-bg-2/98 shadow-2xl backdrop-blur ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
@@ -115,7 +117,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
             <div className="text-[11px] text-muted">آية {toArabicDigits(t.a)}{verse ? ` · صفحة ${toArabicDigits(verse.p)}` : ''}</div>
           </div>
           <button onClick={() => step(1)} className={iconBtn} aria-label="الآية التالية" title="الآية التالية"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg></button>
-          <button onClick={closeTafsir} className={iconBtn} aria-label="إغلاق"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
+          <CloseButton onClick={closeTafsir} className="-my-1 -ml-1" />
         </div>
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">

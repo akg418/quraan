@@ -5,13 +5,14 @@ import { openNote } from '../notes'
 import { openPlayer, play, warm } from '../player'
 import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
-import { CloseIcon, SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
 import { useFeatures } from '../features'
 import { openQiraat, usePageQiraat, verseHasAnyQiraat } from '../qiraat'
 import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note and the فواصل (move one here or add a new one).
@@ -137,16 +138,14 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
 
   return (
     <>
-      {sheet && <div className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
-      <div role="menu"
+      {sheet && <div ref={leaves} className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
+      <div ref={leaves} role="menu"
         className={`verse-menu fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
         style={pos}>
         {sheet && <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line/90" aria-hidden="true" />}
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium"><span className="font-quran text-base">{name(m.s)}</span>: {toArabicDigits(m.a)}</span>
-        <button onClick={close} aria-label="إغلاق" className="grid size-7 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
-          <CloseIcon className="size-4" />
-        </button>
+        <CloseButton onClick={close} className="-my-1 -ml-1" />
       </div>
 
       {/* Primary actions */}

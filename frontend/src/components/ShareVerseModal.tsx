@@ -3,9 +3,10 @@ import { toArabicDigits } from '../api'
 import { LETTERS } from '../introArt'
 import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
-import { CloseIcon, SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
 import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
@@ -300,7 +301,7 @@ export default function ShareVerseModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
+    <div ref={leaves} className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
       onPointerDown={e => { if (e.target === e.currentTarget) closeShare() }}>
       <div className="fade-in absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={closeShare} />
       <section role="dialog" aria-modal="true" aria-label="مشاركة الآية كصورة"
@@ -312,10 +313,7 @@ export default function ShareVerseModal() {
             <SvgIcon d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" className="size-4 text-accent" />
             <h2 className="text-sm font-semibold">بطاقة مشاركة الآية</h2>
           </div>
-          <button onClick={closeShare} aria-label="إغلاق"
-            className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-            <CloseIcon className="size-4" />
-          </button>
+          <CloseButton onClick={closeShare} className="-my-1 -ml-1" />
         </header>
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">
@@ -405,12 +403,12 @@ export default function ShareVerseModal() {
         </footer>
 
         {picking && (
-          <div className="fade-in absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setPicking(false)}>
+          <div ref={leaves} className="fade-in absolute inset-0 z-10 flex items-end bg-black/50" onClick={() => setPicking(false)}>
             <div role="dialog" aria-modal="true" aria-label="مشاركة عبر" onClick={e => e.stopPropagation()}
               className="sheet-up w-full rounded-t-3xl border-t border-accent/35 bg-bg-2 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-sm font-semibold">مشاركة عبر</h3>
-                <button onClick={() => setPicking(false)} aria-label="إغلاق المشاركة" className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink"><CloseIcon className="size-4" /></button>
+                <CloseButton onClick={() => setPicking(false)} label="إغلاق المشاركة" className="-my-1 -ml-1" />
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {PLATFORMS.map(pf => (

@@ -4,12 +4,13 @@ import { toArabicDigits } from '../api'
 import { fetchLatest, updateLink } from '../app'
 import { MODEL_MB, VOICE_OLD_APP, beginVoice, passWord, pickVerse, setHide, showWord, speaking, startVoice, stopVoice, useHeard, useVoice, pauseVoice, resumeVoice } from '../voice/voice'
 import { micBands } from '../voice/mic'
-import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
+import { CheckIcon, CloseButton, SvgIcon } from './Icons'
 import Switch from './Switch'
 import { DrillStrip, SHUFFLE, VoiceSheet, drillAsks } from './VoiceDrill'
-import { End, Mini, SoundBars } from './Sheet'
+import { Mini, SoundBars } from './Sheet'
 import { Folded, useFold } from './Fold'
 import type { Place, Press } from './Fold'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
@@ -160,7 +161,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
         </button>
         {v.status !== 'loading' && <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} className="flex h-11 shrink-0 items-center gap-1.5 px-1.5 text-[13px]" title="يبقى النص مخفيًا حتى تقرأه">إخفاء <Switch soft on={v.hide} /></button>}
         <Pulse stopped={!!v.wrong} paused={v.paused} busy={v.status === 'loading'} />
-        <End name="إنهاء التسميع" onClick={stopVoice} />
+        <CloseButton label="إنهاء التسميع" onClick={stopVoice} />
       </Mini>
       {panel && <VoiceSheet first={panel} onClose={closePanel} />}
     </>
@@ -183,12 +184,12 @@ function Intro({ error }: { error: string }) {
     'يتابع الكلمات لا التشكيل ولا التجويد، وقد يخطئ. لا يغني عن القراءة على معلّم.',
   ]
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">
+    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
-      <div className="sheet glass sheet-up relative w-full rounded-t-[28px] p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-[28px]">
+      <div className="sheet glass sheet-up relative w-full rounded-t-3xl p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-3xl">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold"><SvgIcon d={MIC} className="size-5 text-accent" />التسميع بالصوت <Beta className="text-xs" /></h2>
-          <button onClick={stopVoice} aria-label="إغلاق" className="grid size-8 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink"><CloseIcon className="size-4" /></button>
+          <CloseButton onClick={stopVoice} className="-my-1 -ml-1" />
         </div>
         <p className="mt-2 text-xs text-accent">نسخة تجريبية ما زلنا نحسّنها.</p>
         <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink/90">
