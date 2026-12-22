@@ -6,10 +6,10 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
-import { SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
 import Listening from './Listening'
 import Seek from './Seek'
-import { Card, End, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
+import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
 const firstOnScreen = (): VRef | null => {
@@ -139,7 +139,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
           </button>
         )}
         {listenBtn(p.follow ? '' : 'max-[430px]:hidden')}
-        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<End name="إغلاق المشغّل" onClick={end} />
+        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<CloseButton label="إغلاق المشغّل" onClick={end} />
       </Mini>
       {listen && <Listening surahs={surahs} reciter={reciter} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7')} />}
       {sheet && (
@@ -153,7 +153,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
         ) : (
           <>
             <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
-              <End name="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />
+              <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />
               {listenBtn('absolute top-0 -right-1.5')}
               {/* the first press starts from the page, so the page is what to see */}
               {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}

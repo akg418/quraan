@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { HIZB, JUZ, SURAHS, toArabicDigits, versesWord as verses } from '../api'
 import { CFG_KEY, loadCfg, ls, type Seg } from '../recitePool'
 import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, setHide, startDrill, stopVoice, usePast, useVoice, voicePool } from '../voice/voice'
-import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
-import { Card, End, Go, Line, Main, PickList, Pills, Sheet, Stepper, Tabs, Toggle } from './Sheet'
+import { CloseButton, CheckIcon, CloseIcon, SvgIcon } from './Icons'
+import { Card, Go, Line, Main, PickList, Pills, Sheet, Stepper, Tabs, Toggle } from './Sheet'
 
 // The test by voice: choose what to be tested on, be given a random verse (or say one), and go on from it.
 export const SHUFFLE = 'M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5'
@@ -49,7 +49,7 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
         <>
           <div className="flex items-start gap-1.5">
             <div className="min-w-0 flex-1"><Tabs name="التسميع بالصوت" value={tab} onChange={setTab} tabs={[['say', 'التسميع'], ['ask', 'اختبرني'], ['past', 'ما سمّعته']]} /></div>
-            <End name="إنهاء التسميع" onClick={stopVoice} className="mt-1 -ml-1.5" />
+            <CloseButton label="إنهاء التسميع" onClick={stopVoice} className="mt-1 -ml-1.5" />
           </div>
           {tab === 'say' ? (
             <Card>
@@ -57,7 +57,7 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
               {!drill && <Go title="ابدأ من موضع آخر" note="اقرأ أي آية، فأجدها وأتابعك" onClick={() => { findAgain(); close() }} />}
             </Card>
           ) : tab === 'past' ? (
-            <div className="scroll-thin mb-3 max-h-[min(52vh,24rem)] min-h-40 overflow-y-auto overscroll-contain rounded-[18px] bg-ink/[0.055]">
+            <div className="scroll-thin mb-3 max-h-[min(52vh,24rem)] min-h-40 overflow-y-auto overscroll-contain rounded-2xl bg-ink/[0.055]">
               {!past.length ? <p className="grid h-40 place-items-center px-6 text-center text-[13px] text-muted">ما تسمّعه بصوتك يظهر هنا، آخر ٣٠ مرة.</p> : <>
                 {past.map(x => (
                   <button key={x.at} onClick={() => { reciteFrom(x); close() }} title="سمّع من هنا مرة أخرى" className="flex min-h-13 w-full items-center justify-between gap-3 border-b border-ink/[0.05] px-4 text-right transition hover:bg-accent-soft">

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { toArabicDigits, versesWord, type Surah } from '../api'
 import { fetchSurahInfo, type SurahInfo } from '../surahInfo'
-import { CloseIcon, SvgIcon } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClose: () => void }) {
@@ -42,7 +43,7 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
   const currentSection = info?.sections.find(s => s.key === activeKey) ?? info?.sections[0]
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
+    <div ref={leaves} className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4"
       onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label={`تعريف سورة ${surah.name}`}
@@ -66,10 +67,7 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
               )}
             </div>
           </div>
-          <button onClick={onClose} aria-label="إغلاق"
-            className="grid size-8 shrink-0 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-            <CloseIcon className="size-4" />
-          </button>
+          <CloseButton onClick={onClose} className="-my-1 -ml-1" />
         </header>
 
         {info && info.sections.length > 1 && (

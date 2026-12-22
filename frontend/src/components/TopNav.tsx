@@ -39,7 +39,7 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
           under it is blurred, fading out downwards */}
       {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge. Its parts size to
           the bar's own width (container queries), since pages differ in width */}
-      <div className="topnav @container rounded-[22px] border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
+      <div className="topnav @container rounded-3xl border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
       <div className="flex h-14 items-center gap-2">
         <a href="#/" className="flex shrink-0 items-center gap-2 ps-1 font-semibold" aria-label="الصفحة الرئيسية">
           <Logo className="size-10 shrink-0" />

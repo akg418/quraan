@@ -28,8 +28,8 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, chil
   }
   return (
     <div ref={bar} className="fixed inset-x-2 z-40 mx-auto flex max-w-[30rem] flex-col gap-2" style={{ bottom }} role="region" aria-label={name} {...rest}>
-      {above && <div className={`glass fade-in rounded-[20px] ${alert ? 'glass-alert' : ''}`}>{above}</div>}
-      <div ref={card} className="glass fade-in touch-none rounded-[22px] pb-1 transition-[translate] duration-200 select-none"
+      {above && <div className={`glass fade-in rounded-2xl ${alert ? 'glass-alert' : ''}`}>{above}</div>}
+      <div ref={card} className="glass fade-in touch-none rounded-3xl pb-1 transition-[translate] duration-200 select-none"
         onPointerDown={e => { if (e.button) return; from.current = { y: e.clientY, id: e.pointerId }; moved.current = false }}
         onPointerMove={e => {
           if (!from.current) return
@@ -81,7 +81,7 @@ export function Sheet({ name, onClose, children }: { name: string; onClose: () =
       <div className={`fade-in absolute inset-0 bg-black/50 transition-opacity duration-200 ${leaving ? 'opacity-0' : ''}`} onClick={close} />
       {/* keys stay in the sheet: the arrows would turn the page under it */}
       <div ref={box} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation() }}
-        className={`sheet sheet-up glass absolute inset-x-0 bottom-0 mx-auto flex max-h-[min(86%,44rem)] max-w-[30rem] flex-col rounded-t-[28px] outline-none ${leaving ? 'is-leaving' : ''}`}>
+        className={`sheet sheet-up glass absolute inset-x-0 bottom-0 mx-auto flex max-h-[min(86%,44rem)] max-w-[30rem] flex-col rounded-t-3xl outline-none ${leaving ? 'is-leaving' : ''}`}>
         <div className="shrink-0 cursor-grab touch-none pt-2.5 pb-2" data-grip
           onPointerDown={e => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => { if (from.current !== null) pull(e.clientY) }}
@@ -95,7 +95,7 @@ export function Sheet({ name, onClose, children }: { name: string; onClose: () =
 }
 
 // ---- what the sheets are made of ----
-export const Card = ({ children }: { children: ReactNode }) => <div className="sheet-card mb-3 rounded-[18px] bg-ink/[0.055]">{children}</div>
+export const Card = ({ children }: { children: ReactNode }) => <div className="sheet-card mb-3 rounded-2xl bg-ink/[0.055]">{children}</div>
 
 const line = 'flex min-h-14 w-full items-center gap-3 px-4 py-2 text-right'
 const Text = ({ title, note }: { title: ReactNode; note?: ReactNode }) => <span className="min-w-0 flex-1">{title}{note && <span className="block text-[11.5px] leading-normal text-muted">{note}</span>}</span>
@@ -112,10 +112,10 @@ export const Toggle = ({ on, title, note, onClick }: { on: boolean; title: React
 
 export function Tabs<T extends string>({ value, tabs, onChange, name }: { value: T; tabs: [T, ReactNode][]; onChange: (v: T) => void; name: string }) {
   return (
-    <div className="mb-3 flex rounded-[14px] bg-bg/60 p-1" role="tablist" aria-label={name}>
+    <div className="mb-3 flex rounded-xl bg-bg/60 p-1" role="tablist" aria-label={name}>
       {tabs.map(([v, text]) => (
         <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)}
-          className={`h-10 min-w-0 flex-1 q-trunc rounded-[11px] px-1 text-[13px] font-medium transition ${v === value ? 'bg-ink/[0.08] text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
+          className={`h-10 min-w-0 flex-1 q-trunc rounded-lg px-1 text-[13px] font-medium transition ${v === value ? 'bg-ink/[0.08] text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
       ))}
     </div>
   )
@@ -126,7 +126,7 @@ export function Pills<T extends number | string>({ value, items, onChange, name 
     <div className="flex shrink-0 gap-0.5" role="radiogroup" aria-label={name}>
       {items.map(([v, text]) => (
         <button key={v} role="radio" aria-checked={v === value} onClick={() => onChange(v)}
-          className={`h-9 min-w-9 rounded-[10px] px-2 text-[13px] transition ${v === value ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
+          className={`h-9 min-w-9 rounded-lg px-2 text-[13px] transition ${v === value ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
       ))}
     </div>
   )
@@ -144,13 +144,6 @@ export function Stepper({ value, max, onChange, name }: { value: number; max: nu
 }
 
 export const Main = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-medium text-bg transition hover:opacity-90 disabled:opacity-40">{children}</button>
-
-// ends the whole thing, from the left corner of the small bar and of the sheet alike
-export const End = ({ name, onClick, className = '' }: { name: string; onClick: () => void; className?: string }) => (
-  <button onClick={onClick} aria-label={name} title={name} className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
-    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-  </button>
-)
 
 export const Field = ({ children, ...p }: React.InputHTMLAttributes<HTMLInputElement>) => (
   <label className="mb-3 flex h-[3.1rem] items-center gap-2.5 rounded-2xl bg-bg/60 pr-3.5 pl-1.5 text-muted focus-within:ring-1 focus-within:ring-accent/50">
@@ -177,7 +170,7 @@ export function PickList<T extends string | number>({ title, value, options, onP
         <h2 className="flex-1 text-center text-base font-semibold">{title}</h2><span className="size-11" />
       </div>
       <Field value={q} onChange={e => setQ(e.target.value)} placeholder="ابحث…" aria-label={`ابحث: ${title}`} />
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-[18px] bg-ink/[0.055]" role="listbox" aria-label={title}>
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl bg-ink/[0.055]" role="listbox" aria-label={title}>
         {shown.map(o => (
           <button key={o.value} ref={o.value === value ? now : undefined} role="option" aria-selected={o.value === value} onClick={() => { onPick(o.value); onBack() }}
             className={`flex min-h-13 w-full items-center gap-3 border-b border-ink/[0.05] px-4 text-right transition last:border-0 hover:bg-accent-soft ${o.value === value ? 'text-accent' : ''}`}>

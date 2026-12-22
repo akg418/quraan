@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import { closeNote, deleteNote, saveNote, useEditing, useNotes } from '../notes'
+import { CloseButton } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 // Modal for writing / editing the note on one verse.
@@ -31,13 +33,11 @@ export default function NoteEditor({ surahs }: { surahs: Surah[] }) {
   const name = surahs.find(s => s.id === t.s)?.name
 
   return (
-    <div className="fade-in fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4 backdrop-blur-sm" onPointerDown={e => { if (e.target === e.currentTarget) closeNote() }}>
+    <div ref={leaves} className="fade-in fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4 backdrop-blur-sm" onPointerDown={e => { if (e.target === e.currentTarget) closeNote() }}>
       <div role="dialog" aria-modal="true" aria-label="ملاحظة" className="w-full max-w-lg rounded-2xl border border-accent/30 bg-bg-2 p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-medium">ملاحظة على <span className="font-quran text-lg text-accent">سورة {name}</span> – آية {toArabicDigits(t.a)}</h2>
-          <button onClick={closeNote} aria-label="إغلاق" className="grid size-8 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          <CloseButton onClick={closeNote} className="-my-1 -ml-1" />
         </div>
         <textarea ref={box} value={text} onChange={e => setText(e.target.value)} rows={6} dir="auto"
           onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save() }}

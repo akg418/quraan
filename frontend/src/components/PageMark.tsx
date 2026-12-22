@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toArabicDigits } from '../api'
 import { setFromMark, setPageMarkMode, useFromMark, usePageMarkMode, type FromMark } from '../pageMark'
 import { SvgIcon } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 const RIBBON = 'M6 3h12v18l-6-4-6 4z'
@@ -55,7 +56,7 @@ export function PageMarkAsk({ page, old, onChoose, onCancel }: { page: number; o
   useBack(true, onCancel)
   const choose = (m: 'one' | 'many') => { setPageMarkMode(m); onChoose(m) }
   return (
-    <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
+    <div ref={leaves} className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
       <div role="alertdialog" aria-modal aria-labelledby="mark-title" aria-describedby="mark-text" onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl border border-accent/40 bg-bg-2 p-5 text-center shadow-2xl">
         <SvgIcon d={RIBBON} className="mx-auto mb-2 size-9 text-accent" />
@@ -85,7 +86,7 @@ export function PageMarkFromAsk({ page, from, onChoose, onCancel }: { page: numb
   useBack(true, onCancel)
   const choose = (how: 'move' | 'new') => { if (remember) setFromMark(how); onChoose(how) }
   return (
-    <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
+    <div ref={leaves} className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
       <div role="alertdialog" aria-modal aria-labelledby="from-title" aria-describedby="from-text" onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl border border-accent/40 bg-bg-2 p-5 text-center shadow-2xl">
         <SvgIcon d={RIBBON} className="mx-auto mb-2 size-9 text-accent" />

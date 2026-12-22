@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 // The app's own "are you sure?" before deleting, in place of window.confirm (which the Android app's WebView
@@ -25,7 +26,7 @@ export default function ConfirmHost() {
   useBack(!!a, () => answer(false))
   if (!a) return null
   return (
-    <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={() => answer(false)}>
+    <div ref={leaves} className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={() => answer(false)}>
       <div role="alertdialog" aria-modal aria-labelledby="confirm-title" aria-describedby="confirm-text" onClick={e => e.stopPropagation()}
         className="w-full max-w-sm rounded-2xl border border-red-400/40 bg-bg-2 p-5 text-center shadow-2xl">
         <svg viewBox="0 0 24 24" className="mx-auto mb-2 size-10 text-red-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

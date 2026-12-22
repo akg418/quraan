@@ -95,6 +95,8 @@
   color-scheme: light;
 }
 
+/* corners: buttons and fields 12px (xl), cards 18px (2xl), panels 24px (3xl) */
+@theme { --radius-2xl: 1.125rem; }
 @theme inline {
   --color-bg: var(--bg);
   --color-bg-2: var(--bg-2);
@@ -108,6 +110,8 @@
   --font-ui: "IBM Plex Sans Arabic", system-ui, sans-serif;
 }
 
+/* every panel comes and goes with these */
+:root { --go-in: .28s cubic-bezier(.2, .8, .2, 1); --go-out: .22s cubic-bezier(.4, 0, 1, 1); }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
@@ -177,8 +181,6 @@ html.reading-phone .book.by-touch::after { box-shadow: 0 0 0 30px var(--reading-
 .book-pages { background: var(--page); scroll-snap-type: x mandatory; overscroll-behavior-x: none; }
 .page-stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .book-pages .mushaf-page { border-radius: 0; box-shadow: none; }
-.book-pages.spread .spine-right { border-radius: 18px 0 0 18px; }
-.book-pages.spread .spine-left { border-radius: 0 18px 18px 0; }
 .grab-zone { cursor: grab; }
 @media not all and (any-hover: hover) { .grab-zone { display: none; } }
 .grab-zone:active { cursor: grabbing; }
@@ -287,15 +289,48 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .qiraa-badge { position: absolute; bottom: -0.04em; left: -0.04em; width: 0.32em; height: 0.32em; border-radius: 999px;
   border: 0.06em solid var(--accent); background: var(--bg-2); }
 /* quick-navigation panel slides in from the right */
-.nav-panel { animation: nav-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.nav-panel { animation: nav-in var(--go-in); }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
+/* the menu's lines: a light opens from under the finger (glow.ts). On a light page it has to be stronger to be seen */
+.nav-row { position: relative; -webkit-tap-highlight-color: transparent; }
+.nav-row > :not(.nav-glow) { position: relative; z-index: 1; }
+.nav-row::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); opacity: 0; transition: opacity .45s cubic-bezier(.25, 1, .8, 1); pointer-events: none; }
+@media (hover: hover) { .nav-row:hover::before { opacity: .08; } [data-base="light"] .nav-row:hover::before { opacity: .13; } }
+.nav-glow { --lit: var(--accent); --glow: .46; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: color-mix(in srgb, var(--lit) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lit) 16%, transparent); pointer-events: none; }
+/* on a dark page plain gold turns to brown: a brighter, richer one reads as light */
+@supports (color: oklch(from red l c h)) { .nav-glow { --lit: oklch(from var(--accent) calc(l + .05) calc(c * 1.5) calc(h - 9)); } }
+[data-base="light"] .nav-glow { --lit: var(--accent); --glow: .62; background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: none; }
+.nav-glow > i { position: absolute; border-radius: 50%; filter: blur(14px); transform: translate(-50%, -50%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--lit) calc(var(--glow) * 100%), transparent) 0, color-mix(in srgb, var(--lit) calc(var(--glow) * 58%), transparent) 30%, color-mix(in srgb, var(--lit) calc(var(--glow) * 18%), transparent) 58%, transparent 72%); }
+[data-base="dark"] .nav-glow > i { mix-blend-mode: screen; }
+.nav-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1); }
+.nav-fold.is-open { grid-template-rows: 1fr; }
+.nav-tree { position: relative; min-height: 0; overflow: hidden; }
+/* one thin line comes down from the group's icon and turns in at the last of its lines; it draws itself as the group opens */
+.nav-tree::before { content: ''; position: absolute; top: 0; bottom: 1.375rem; right: 26px; width: 11px; border: solid color-mix(in srgb, var(--accent) 45%, var(--bg-2)); border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 12px; clip-path: inset(0 0 100% 0); transition: clip-path .2s ease-in; pointer-events: none; }
+.nav-fold.is-open > .nav-tree::before { clip-path: inset(0); transition: clip-path .42s .06s cubic-bezier(.3, .7, .2, 1); }
+.nav-leaf { position: relative; display: flex; align-items: center; width: calc(100% - 2.75rem); min-height: 2.75rem; margin-right: 2.75rem; padding-inline: .85rem; border-radius: 99px; text-align: start; font-size: 14px; }
+/* small to look at; each side takes the touch over the whole height of its line */
+.nav-pick { position: relative; display: grid; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); font-size: 10.5px; line-height: 1; }
+.nav-pick > i { position: absolute; top: 2px; bottom: 2px; right: 2px; border-radius: 99px; background: var(--accent); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
+.nav-pick > button { position: relative; padding: 5px 8px; color: var(--muted); transition: color .2s; -webkit-tap-highlight-color: transparent; }
+.nav-pick > button::after { content: ''; position: absolute; inset: -11px 0; }
+.nav-pick > button[aria-pressed="true"] { color: var(--bg); }
+@media (prefers-reduced-motion: reduce) { .nav-fold, .nav-pick > i, .nav-fold > .nav-tree::before { transition: none !important; } }
 /* closing: it slides back out as the dimming lifts; as long as NAV_OUT in Navigator.tsx */
-.nav-leaving .nav-panel { animation: nav-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; }
+.nav-leaving .nav-panel { animation: nav-out var(--go-out) forwards; }
 @keyframes nav-out { to { transform: translateX(calc(100% + 1rem)); } }
-.nav-leaving .nav-dim { animation: nav-dim-out 0.22s ease-in forwards; }
+.nav-leaving .nav-dim { animation: nav-dim-out var(--go-out) forwards; }
 @keyframes nav-dim-out { to { opacity: 0; } }
-.sheet-up { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.sheet-up { animation: sheet-up var(--go-in); }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+/* a closed panel's copy on its way out (leaves.ts) */
+.going { pointer-events: none; }
+.going.fade-in, .going .fade-in:not(.fade-in .fade-in) { animation: nav-dim-out var(--go-out) forwards; }
+.going.sheet-up, .going .sheet-up { animation: sheet-down var(--go-out) forwards; }
+@keyframes sheet-down { to { transform: translateY(105%); } }
+.going .tafsir-panel:not(.sheet-up) { animation: tafsir-out var(--go-out) forwards; }
+@keyframes tafsir-out { to { transform: translateX(-102%); } }
 @media (prefers-reduced-motion: reduce) { .nav-panel, .sheet-up { animation: none; } .nav-leaving { display: none; } }
 
 /* find-in-mushaf matches: all of them tinted, the selected one glowing */
@@ -328,7 +363,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
   box-shadow: 0 14px 40px rgb(0 0 0 / .3), inset 0 1px 0 color-mix(in srgb, var(--ink) 7%, transparent); }
 .glass-alert { border-color: color-mix(in srgb, #e0626f 55%, transparent); }
 .sheet { background: color-mix(in srgb, var(--bg-2) 80%, transparent); border-width: 1px 0 0; transition: translate .24s cubic-bezier(0.32, 0.72, 0, 1); }
-.sheet.is-leaving { translate: 0 105% !important; }
+.sheet.is-leaving { translate: 0 105% !important; transition: translate var(--go-out); }
 .sheet-card > * + * { border-top: 1px solid color-mix(in srgb, var(--ink) 5%, transparent); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--bg-2); } }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--bg-2); -webkit-backdrop-filter: none; backdrop-filter: none; } }
@@ -346,9 +381,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .seek.is-slim .seek-tip { bottom: 4.5rem; } /* clear of the small bar's buttons */
 /* the listening screen: the page's own colour and nothing else */
 .listen { padding: max(var(--sys-top, 0px), env(safe-area-inset-top)) 0 max(var(--sys-bottom, 0px), env(safe-area-inset-bottom)); color: var(--ink); background: var(--page);
-  animation: listen-in .28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  animation: listen-in var(--go-in); }
 @keyframes listen-in { from { opacity: 0; transform: translateY(1.5rem); } }
-.listen.is-leaving { opacity: 0; transform: translateY(1.5rem); transition: opacity .2s ease-in, transform .2s ease-in; pointer-events: none; }
+.listen.is-leaving { opacity: 0; transform: translateY(1.5rem); transition: opacity var(--go-out), transform var(--go-out); pointer-events: none; }
 .listen-verse { margin: auto; text-align: center; text-wrap: balance; animation: fade-verse .5s ease-out; }
 .listen-verse.is-print { line-height: 1.95; }
 /* seen only when the verse is late */
@@ -406,7 +441,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .title-halo > * { text-shadow: 0 0 6px var(--bg), 0 0 14px var(--bg), 0 0 22px var(--bg); }
 
 /* tafsir panel (slides in from the left) and word-meaning tooltip */
-.tafsir-panel { animation: tafsir-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tafsir-panel { animation: tafsir-in var(--go-in); }
 @keyframes tafsir-in { from { transform: translateX(-100%); } to { transform: none; } }
 .tafsir-text p { margin-bottom: 0.8em; }
 .tafsir-text .tafsir-q { color: var(--accent); font-family: var(--font-quran, inherit); }

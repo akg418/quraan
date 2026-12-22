@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { useMarks } from '../marks'
+import { setPageMarkMode, usePageMarkMode } from '../pageMark'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setAutoTheme, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, completeTodayWird, setWirdGoal, useWird } from '../wird'
+import { glow } from '../glow'
 import { hapticConfirm } from '../haptics'
-import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon } from './Icons'
+import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
 import { AllMarks } from './Marks'
 import Switch from './Switch'
-import { PageMarkChoice } from './PageMark'
 import { MIC } from './VoiceBar'
 import Logo from './Logo'
 import { useBack } from '../back'
@@ -39,8 +41,8 @@ const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'display'] },
 ]
 
-export type NavTab = 'menu' | 'features' | 'surah' | 'juz' | 'notes' | 'marks'
-type Tab = NavTab
+type Tab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'
+export type NavTab = Tab | 'features'
 export const openNavigator = (tab: NavTab) => dispatchEvent(new CustomEvent('open-navigator', { detail: tab }))
 
 export type DrawerMenu = {
@@ -66,9 +68,27 @@ export type DrawerMenu = {
   onWirdDone?: () => void
 }
 
+const GROUPS = 'nav.groups' // the groups left open
+
+// a choice between a few, on a line of a group: a press on the one already chosen moves on to the next
+function Pick<T extends string>({ label, value, options, onPick }: { label: string; value: T | null; options: readonly (readonly [T, string, ...string[]])[]; onPick: (v: T) => void }) {
+  const at = options.findIndex(o => o[0] === value)
+  return (
+    <div className="nav-leaf">
+      <span className="flex-1">{label}</span>
+      <div className="nav-pick" role="group" aria-label={label} style={{ gridTemplateColumns: `repeat(${options.length}, 1fr)` }}>
+        <i style={{ width: `calc((100% - 4px) / ${options.length})`, transform: `translateX(${-100 * Math.max(0, at)}%)` }} />
+        {options.map(([v, text], i) => (
+          <button key={v} onClick={() => onPick(i === at ? options[(at + 1) % options.length][0] : v)} aria-pressed={i === at}>{text}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
 export const NAV_OUT = 220 // ms, the slide out (nav-out in index.css)
-export default function Navigator({ tab: initial = 'surah', leaving = false, tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
+export default function Navigator({ tab: asked = 'surah', leaving = false, tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
   tab?: NavTab
   leaving?: boolean // closed, sliding out
   tabs: { marks: boolean; notes: boolean; bookmark?: boolean } // optional tabs that are switched on
@@ -86,10 +106,23 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
   onRemoveBookmark?: (page: number) => void
   onVerse: (s: number, a: number, page: number) => void
 }) {
+  const initial: Tab = asked === 'features' ? 'menu' : asked // the switches are a group of the menu
   const [tab, setTab] = useState<Tab>(initial)
   useEffect(() => setTab(initial), [initial])
   const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
   const [wirdOpen, setWirdOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState<string[]>(() => { try { return (localStorage.getItem(GROUPS) ?? 'library').split(',') } catch { return ['library'] } })
+  useEffect(() => {
+    if (asked !== 'features') return
+    setOpenGroups(o => (o.includes('features') ? o : [...o, 'features']))
+    const t = setTimeout(() => document.getElementById('nav-features')?.previousElementSibling?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 320) // once it has slid in and opened
+    return () => clearTimeout(t)
+  }, [asked])
+  const toggleGroup = (id: string) => {
+    const next = openGroups.includes(id) ? openGroups.filter(g => g !== id) : [...openGroups, id]
+    setOpenGroups(next)
+    try { localStorage.setItem(GROUPS, next.join(',')) } catch { /* blocked */ }
+  }
   const [q, setQ] = useState('')
   const notes = useNotes()
   const marks = useMarks()
@@ -98,6 +131,7 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
   const rotation = useRotation()
   const keepAwake = useKeepAwake()
   const wird = useWird()
+  const markMode = usePageMarkMode()
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -132,15 +166,6 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
     </button>
   )
   const navRow = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right transition hover:bg-accent-soft'
-  const menuRow = 'flex min-h-12 w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-right transition hover:bg-accent-soft/50 active:bg-accent-soft'
-  const secBand = 'flex items-center gap-2 px-3 pb-1.5 text-[11px] font-semibold text-accent/85 after:h-px after:flex-1 after:bg-accent/12'
-  const secCard = 'mx-2 mt-6 first:mt-2'
-  // (5) each row's icon sits on a small tinted tile; accent when that tool is on
-  const tile = (d: string, on?: boolean) => (
-    <span className={`grid size-8 shrink-0 place-items-center rounded-full transition ${on ? 'bg-accent text-bg' : 'text-accent/70'}`}>
-      <Icon d={d} className="size-[18px]" />
-    </span>
-  )
   const run = (fn: () => void) => () => { onClose(); fn() }
   const goHash = (hash: string) => () => { onClose(); location.hash = hash }
 
@@ -155,25 +180,101 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
     for (const id of FEATURE_IDS) setFeature(id, keep.has(id))
   }
 
-  type MenuEntry = { label: string; sub?: string; on?: boolean; fn: () => void; d: string }
-  // Section 1: Reading & listening (highest daily frequency)
-  const readingItems: MenuEntry[] = menu ? [
-    ...(feat.recitation ? [{ label: 'التلاوات الصوتية', sub: '٢١ قارئًا · استماع متواصل', on: menu.playerOpen, fn: run(menu.onTogglePlayer), d: 'M4 14v-2a8 8 0 0116 0v2M4 14a2 2 0 012-2h1v7H6a2 2 0 01-2-2zM20 14a2 2 0 00-2-2h-1v7h1a2 2 0 002-2z' }] : []),
-    ...(menu.onVoice ? [{ label: 'التسميع بالصوت (بيتا)', sub: 'اقرأ فيجد الآية ويتابعك وينبّهك', fn: run(menu.onVoice), d: MIC }] : []),
-    ...(feat.tafsir ? [{ label: 'التفاسير وأسباب النزول', sub: '٧ تفاسير · أسباب النزول · غريب القرآن', on: menu.tafsirOpen, fn: run(menu.onOpenTafsir), d: 'M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5' }] : []),
-    ...(menu.onOpenSurahInfo && current.surah ? [{ label: 'تعريف ومقاصد السورة', sub: 'محاور السورة وهدي النبي ﷺ المتعلق بها', fn: run(menu.onOpenSurahInfo), d: 'M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01' }] : []),
-    ...(menu.onOpenMicroSession ? [{ label: 'دقيقة مع القرآن', sub: '٣ آيات · استماع وتفسير ميسّر', fn: run(menu.onOpenMicroSession), d: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z' }] : []),
-    ...(feat.bookmark ? [{ label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', on: menu.marked, fn: run(menu.onToggleMark), d: 'M6 3h12v18l-6-4-6 4zM12 7v5M9.5 9.5h5' }] : []),
-  ] : []
+  // The menu: a line for the search, the rest in groups that open under their name
+  type Entry = { label: string; fn: () => void; on?: boolean; toggle?: boolean }
+  type Group = { id: string; label: string; d: string; items: Entry[]; note?: string; top?: ReactNode; more?: ReactNode }
+  const has = (yes: unknown, e: Entry): Entry[] => (yes ? [e] : [])
+  const groups: Record<'library' | 'hifz' | 'view' | 'features', Group> | null = menu ? {
+    hifz: { id: 'hifz', label: 'الحفظ والتسميع', d: MIC, items: [
+      ...has(menu.onVoice, { label: 'التسميع بالصوت (بيتا)', fn: run(menu.onVoice!) }),
+      ...has(feat.recite, { label: 'إكمال الآيات', fn: goHash('#/recite') }),
+      ...has(feat.hifzTest, { label: 'إخفاء الآيات للتسميع', fn: run(menu.onToggleHifzTest), on: menu.hifzTest, toggle: true }),
+      ...has(feat.hifzPage, { label: 'جدول الحفظ والمراجعة', fn: goHash('#/hifz') }),
+      ...has(feat.similar, { label: 'المتشابهات', fn: goHash('#/similar') }),
+    ] },
+    library: { id: 'library', label: 'المكتبة', d: 'M12 7v13.5M12 7a4 4 0 00-4-3.5H3.5a1 1 0 00-1 1v12a1 1 0 001 1h5a3.5 3.5 0 013.5 3 3.5 3.5 0 013.5-3h5a1 1 0 001-1v-12a1 1 0 00-1-1H16A4 4 0 0012 7z', items: [
+      ...has(feat.recitation, { label: 'الاستماع والتلاوة', fn: run(menu.onTogglePlayer), on: menu.playerOpen }),
+      ...has(feat.tafsir, { label: 'التفاسير وأسباب النزول', fn: run(menu.onOpenTafsir), on: menu.tafsirOpen }),
+      ...has(menu.onOpenSurahInfo && current.surah, { label: 'تعريف السورة ومقاصدها', fn: run(menu.onOpenSurahInfo!) }),
+      ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', fn: run(menu.onOpenMicroSession!) }),
+      ...has(feat.qiraat, { label: 'أصول القراءات', fn: goHash('#/usul') }),
+      ...has(feat.bookmark, { label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', fn: run(menu.onToggleMark), on: menu.marked }),
+      ...has(CAN_DOWNLOAD && feat.downloads, { label: 'التنزيلات دون اتصال', fn: goHash('#/downloads') }),
+    ] },
+    view: { id: 'view', label: 'العرض والتخصيص', d: 'M12 21.5a9.5 9.5 0 110-19c5.25 0 9.5 3.8 9.5 8.5a4.75 4.75 0 01-4.75 4.75H14.6a1.75 1.75 0 00-1.35 2.85l.2.25a1.65 1.65 0 01-1.45 2.65zM7 12.5h.01M8.7 8h.01M13.2 6.5h.01M17 9.7h.01', items: [
+      { label: feat.display ? 'الخط والألوان وطبعة المصحف' : 'حجم الخط', fn: run(menu.onOpenDisplay) },
+      { label: 'القراءة الليلية', fn: menu.onToggleTheme, on: menu.theme === 'dark', toggle: true },
+      { label: 'ليلي أو نهاري حسب الجهاز', fn: () => setAutoTheme(!settings.autoTheme), on: !!settings.autoTheme, toggle: true },
+      ...has(keepAwakeSupported, { label: 'إبقاء الشاشة مضاءة', fn: () => setKeepAwake(!keepAwake), on: keepAwake, toggle: true }),
+    ], more: <>
+      <Pick label="اتجاه المصحف" value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
+      {rotationSupported && <Pick label="دوران الشاشة" value={rotation} options={ROTATIONS} onPick={setRotation} />}
+      {feat.display && (
+        <div className="nav-leaf flex-wrap justify-between gap-1.5 py-2.5">
+          {THEMES.map(t => {
+            const active = settings.theme === t.id && !customColors
+            return (
+              <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active}
+                className={`grid size-7 place-items-center rounded-full border transition ${active ? 'border-transparent ring-2 ring-accent ring-offset-2 ring-offset-bg-2' : 'border-line/50'}`}
+                style={{ background: t.page, color: t.ink }}>
+                <span className="font-quran text-[10px] leading-none">ق</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+    </> },
+    features: { id: 'features', label: 'التحكم في المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
+      note: `${toArabicDigits(enabledCount)} من ${toArabicDigits(visibleFeatures.length)}`,
+      top: (
+        <div className="nav-leaf gap-1.5">
+          {PRESETS.map(p => {
+            const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
+            return (
+              <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
+                className={`flex-1 rounded-full border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
+                {p.label}
+              </button>
+            )
+          })}
+        </div>
+      ),
+      items: [
+        { label: 'تفعيل الكل', fn: () => setAll(!allEnabled), on: allEnabled, toggle: true },
+        ...visibleFeatures.map(f => ({ label: f.label, fn: () => setFeature(f.id, !feat[f.id]), on: feat[f.id], toggle: true })),
+      ],
+      more: <Pick label="علامة الصفحة" value={markMode} options={[['one', 'واحدة'], ['many', 'أكثر من صفحة']]} onPick={setPageMarkMode} /> },
+  } : null
 
-  // Section 2: Memorization & study
-  const studyItems: MenuEntry[] = menu ? [
-    ...(feat.recite ? [{ label: 'تسميع الآيات', sub: 'تدريب إكمال الآية التالية', fn: goHash('#/recite'), d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2' }] : []),
-    ...(feat.hifzPage ? [{ label: 'الحفظ والمراجعة', sub: 'خريطة الصفحات وجدول التكرار', fn: goHash('#/hifz'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4' }] : []),
-    ...(feat.similar ? [{ label: 'المتشابهات', sub: 'مقارنة الآيات المتشابهة', fn: goHash('#/similar'), d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2' }] : []),
-    ...(feat.qiraat ? [{ label: 'أصول القراءات', sub: 'أبواب الأصول · شرح طيبة النشر', fn: goHash('#/usul'), d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6' }] : []),
-    ...(feat.search ? [{ label: 'البحث المتقدم والإحصائيات', sub: 'الجذور · عدّ الحروف · التوزيع', fn: goHash('#/search'), d: 'M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM19.5 19.5l-4-4M8 10.5h5M10.5 8v5' }] : []),
-  ] : []
+  const row = 'nav-row flex min-h-13 w-full items-center gap-3.5 rounded-full px-4 text-right text-[15px]'
+  const icon = (d: string, on?: boolean) => <Icon d={d} className={`size-[21px] ${on ? 'text-accent' : 'text-muted'}`} />
+  const single = (label: string, d: string, fn: () => void, on?: boolean) => (
+    <button onClick={fn} className={`${row} ${on ? 'text-accent' : ''}`}>{icon(d, on)}<span className="flex-1">{label}</span></button>
+  )
+  const group = (g: Group) => {
+    if (!g.items.length && !g.more) return null
+    const isOpen = openGroups.includes(g.id)
+    return (
+      <div>
+        <button onClick={() => toggleGroup(g.id)} aria-expanded={isOpen} aria-controls={`nav-${g.id}`} className={row}>
+          {icon(g.d, isOpen)}<span className="flex-1">{g.label}</span>
+          {g.note && <span className="text-xs text-muted">{g.note}</span>}
+          <ChevronDownIcon className={`size-4 text-muted transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+        <div id={`nav-${g.id}`} className={`nav-fold ${isOpen ? 'is-open' : ''}`} inert={!isOpen}>
+          <div className="nav-tree">
+            {g.top}
+            {g.items.map(e => (
+              <button key={e.label} onClick={e.fn} role={e.toggle ? 'switch' : undefined} aria-checked={e.toggle ? !!e.on : undefined} className={`nav-leaf nav-row ${e.on && !e.toggle ? 'text-accent' : ''}`}>
+                <span className="flex-1">{e.label}</span>{e.toggle && <Switch slim on={!!e.on} />}
+              </button>
+            ))}
+            {g.more}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={`fixed inset-0 z-[55] ${leaving ? 'nav-leaving pointer-events-none' : ''}`} inert={leaving || undefined} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
@@ -181,7 +282,7 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
       <aside role={leaving ? undefined : 'dialog'} aria-label={tab === 'menu' ? 'القائمة' : 'انتقال سريع'}
         className="nav-panel absolute inset-y-2 right-2 flex w-[min(380px,92vw)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-r-none max-sm:border-r-0">
 
-        {/* Top header: brand on the right, index + close on the left */}
+        {/* Top header: brand on the right (opens the index), close on the left */}
         <div className="flex items-center justify-between gap-2 px-4 pt-[max(1.25rem,var(--sys-top,0px))] pb-4">
           <div className="flex items-center gap-3">
             {menu ? (
@@ -190,7 +291,9 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
               </button>
             ) : <Logo className="size-12 shrink-0" />}
             <div className="min-w-0">
-              <h2 className="text-base font-semibold leading-tight">بالحق أنزلناه</h2>
+              <h2 className="text-base font-semibold leading-tight">
+                {menu ? <button onClick={run(menu.onHome)} className="transition hover:text-accent">بالحق أنزلناه</button> : 'بالحق أنزلناه'}
+              </h2>
               {current.surah && (
                 menu?.onOpenSurahInfo ? (
                   <button onClick={run(menu.onOpenSurahInfo)} title="تعريف ومقاصد السورة"
@@ -204,17 +307,13 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
               )}
             </div>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center">
             {menu && (
-              <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس"
-                className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-accent">
-                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-4" />
+              <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس" className="grid size-10 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
+                <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[18px]" />
               </button>
             )}
-            <button onClick={onClose} aria-label="إغلاق"
-              className="grid size-9 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-              <CloseIcon className="size-4" />
-            </button>
+            <CloseButton onClick={onClose} className="-ml-1.5" />
           </div>
         </div>
 
@@ -222,7 +321,7 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
         <div className="px-4 pb-3">
           <div className="flex gap-1.5 rounded-full bg-ink/[0.04] p-1">
             {menu && (
-              <button onClick={() => setTab('menu')} className={`flex-1 rounded-full px-2 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === 'menu' || tab === 'features' ? 'bg-accent text-bg shadow-sm' : 'text-muted hover:bg-accent-soft/50 hover:text-ink'}`}>
+              <button onClick={() => setTab('menu')} className={`flex-1 rounded-full px-2 py-1.5 text-xs font-medium whitespace-nowrap transition ${tab === 'menu' ? 'bg-accent text-bg shadow-sm' : 'text-muted hover:bg-accent-soft/50 hover:text-ink'}`}>
                 القائمة
               </button>
             )}
@@ -300,213 +399,14 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
                 )}
               </div>
 
-              {/* Section 1: القراءة والاستماع */}
-              {readingItems.length > 0 && (
-                <div className={secCard}>
-                  <div className={secBand}>القراءة والاستماع</div>
-                  <div className="space-y-0.5">
-                    {readingItems.map(item => (
-                      <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                        {tile(item.d, item.on)}
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] leading-snug">{item.label}</span>
-                          {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
-                        </span>
-                        {item.on && <span className="size-2 shrink-0 rounded-full bg-accent" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Section 2: الحفظ والبحث */}
-              {studyItems.length > 0 && (
-                <div className={secCard}>
-                  <div className={secBand}>الحفظ والبحث</div>
-                  <div className="space-y-0.5">
-                    {studyItems.map(item => (
-                      <button key={item.label} onClick={item.fn} className={`${menuRow} ${item.on ? 'text-accent' : ''}`}>
-                        {tile(item.d, item.on)}
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[15px] leading-snug">{item.label}</span>
-                          {item.sub && <span className="mt-0.5 block text-[11px] text-muted">{item.sub}</span>}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Section 3: العرض والتخصيص */}
-              <div className={secCard}>
-              <div className={secBand}>العرض والتخصيص</div>
-              <div className="space-y-0.5">
-                <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={menuRow}>
-                  {tile("M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z", menu.theme === 'dark')}
-                  <span className="flex-1 text-[15px]">القراءة الليلية</span>
-                  <Switch slim on={menu.theme === 'dark'} />
-                </button>
-
-                <button onClick={() => setAutoTheme(!settings.autoTheme)} role="switch" aria-checked={!!settings.autoTheme} className={menuRow}>
-                  {tile("M12 3a9 9 0 100 18 9 9 0 000-18zM12 3v18", !!settings.autoTheme)}
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug">تلقائي حسب الجهاز</span>
-                    <span className="mt-0.5 block text-[11px] text-muted">يتبع وضع النظام الليلي والنهاري</span>
-                  </span>
-                  <Switch slim on={!!settings.autoTheme} />
-                </button>
-
-                {feat.hifzTest && (
-                  <button onClick={run(menu.onToggleHifzTest)} role="switch" aria-checked={menu.hifzTest} className={menuRow}>
-                    {tile("M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1", menu.hifzTest)}
-                    <span className="flex-1 text-[15px]">إخفاء الآيات للتسميع</span>
-                    <Switch slim on={menu.hifzTest} />
-                  </button>
-                )}
-
-                {keepAwakeSupported && (
-                  <button onClick={() => setKeepAwake(!keepAwake)} role="switch" aria-checked={keepAwake} className={menuRow}>
-                    {tile("M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83", keepAwake)}
-                    <span className="flex-1 text-[15px]">عدم إطفاء الشاشة</span>
-                    <Switch slim on={keepAwake} />
-                  </button>
-                )}
-
-                <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
-                  {tile("M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3")}
-                  <span className="flex-1 text-[15px]">اتجاه المصحف</span>
-                  <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
-                    {([['book', 'أفقي'], ['scroll', 'رأسي']] as const).map(([m, label]) => (
-                      <button key={m} onClick={() => { onClose(); menu.onMode(m) }} aria-pressed={menu.mode === m}
-                        className={`rounded-full px-2.5 py-0.5 font-medium transition ${menu.mode === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {rotationSupported && (
-                  <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
-                    {tile("M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4")}
-                    <span className="flex-1 text-[15px]">دوران الشاشة</span>
-                    <div className="inline-flex rounded-full bg-ink/10 p-0.5 text-[11px]">
-                      {ROTATIONS.map(([m, label]) => (
-                        <button key={m} onClick={() => setRotation(m)} aria-pressed={rotation === m}
-                          className={`rounded-full px-2.5 py-0.5 font-medium transition ${rotation === m ? 'bg-accent text-bg' : 'text-muted hover:text-ink'}`}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {feat.display && (
-                  <div className="rounded-2xl px-3 py-2.5">
-                    <button onClick={run(menu.onOpenDisplay)} className="flex w-full items-center gap-3 text-right transition hover:text-accent">
-                      {tile("M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z")}
-                      <span className="flex-1 text-[15px]">لوّن مصحفك</span>
-                      <span className="text-xs text-accent">المزيد</span>
-                    </button>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-1.5 ps-11">
-                      {THEMES.map(t => {
-                        const active = settings.theme === t.id && !customColors
-                        return (
-                          <button
-                            key={t.id}
-                            onClick={() => setSettings({ theme: t.id, page: null, ink: null })}
-                            title={t.name}
-                            aria-label={`سمة ${t.name}`}
-                            aria-pressed={active}
-                            className={`grid size-7 place-items-center rounded-full border transition ${active ? 'border-transparent ring-2 ring-accent ring-offset-2 ring-offset-bg-2' : 'border-line/50 hover:scale-110'}`}
-                            style={{ background: t.page, color: t.ink }}
-                          >
-                            <span className="font-quran text-[10px] leading-none">ق</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {!feat.display && (
-                  <button onClick={run(menu.onOpenDisplay)} className={menuRow}>
-                    {tile("M12 3a9 9 0 100 18c1 0 1.5-.7 1.5-1.5 0-1.2-1-1.5-1-2.5s.8-1.5 2-1.5H17a4 4 0 004-4c0-4.4-4-8.5-9-8.5z")}
-                    <span className="flex-1 text-[15px]">حجم الخط والعرض</span>
-                  </button>
-                )}
-              </div></div>
-
-              {/* Section 4: التطبيق */}
-              <div className={secCard}>
-              <div className={secBand}>التطبيق</div>
-              <div className="space-y-0.5">
-                <button onClick={() => setTab('features')} className={menuRow}>
-                  {tile("M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z")}
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug">تفعيل المميزات وقفلها</span>
-                    <span className="mt-0.5 block text-[11px] text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)} ميزة</span>
-                  </span>
-                </button>
-
-                {CAN_DOWNLOAD && feat.downloads && (
-                  <button onClick={goHash('#/downloads')} className={menuRow}>
-                    {tile("M12 4v11m0 0l-4-4m4 4l4-4M5 20h14")}
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[15px] leading-snug">التنزيلات دون اتصال</span>
-                      <span className="mt-0.5 block text-[11px] text-muted">الخطوط والتفاسير والتلاوات</span>
-                    </span>
-                  </button>
-                )}
-
-                <button onClick={goHash('#/features')} className={menuRow}>
-                  {tile("M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01")}
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] leading-snug">دليل الميزات</span>
-                    <span className="mt-0.5 block text-[11px] text-muted">التعرّف على جميع إمكانيات التطبيق</span>
-                  </span>
-                </button>
-              </div></div>
-            </div>
-          )}
-
-          {tab === 'features' && (
-            <div className="px-5 pt-1">
-              {menu && (
-                <button onClick={() => setTab('menu')} className="mb-3 inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline">
-                  <Icon d="M9 6l6 6-6 6" className="size-3.5" />
-                  <span>العودة للقائمة</span>
-                </button>
-              )}
-              <div className="flex items-center justify-between gap-2 pb-2.5">
-                <span className="text-xs text-muted">مفعّل {toArabicDigits(enabledCount)} من {toArabicDigits(visibleFeatures.length)}</span>
-                <button onClick={() => setAll(!allEnabled)} className="text-xs font-medium text-accent hover:underline">
-                  {allEnabled ? 'تعطيل الكل' : 'تفعيل الكل'}
-                </button>
-              </div>
-              <div className="mb-3 grid grid-cols-3 gap-1.5">
-                {PRESETS.map(p => {
-                  const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
-                  return (
-                    <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
-                      className={`rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
-                      {p.label}
-                    </button>
-                  )
-                })}
-              </div>
-              <div className="divide-y divide-line/60">
-                <div className="flex min-h-12 items-center justify-between gap-3 py-2 text-sm">
-                  <span>علامة الصفحة</span>
-                  <PageMarkChoice />
-                </div>
-                {visibleFeatures.map(f => (
-                  <button key={f.id} role="switch" aria-checked={feat[f.id]} onClick={() => setFeature(f.id, !feat[f.id])}
-                    className="flex min-h-12 w-full items-center justify-between gap-3 py-2 text-right text-sm transition hover:text-accent">
-                    <span className={feat[f.id] ? 'text-ink' : 'text-muted'}>{f.label}</span>
-                    <Switch slim on={feat[f.id]} />
-                  </button>
-                ))}
-              </div>
+              <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
+                {groups && group(groups.library)}
+                {groups && group(groups.hifz)}
+                {groups && group(groups.view)}
+                {groups && group(groups.features)}
+                {feat.search && single('البحث المتقدم', 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5', goHash('#/search'))}
+                {single('دليل المميزات', 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', goHash('#/features'))}
+              </nav>
             </div>
           )}
 

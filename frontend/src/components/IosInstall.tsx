@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CloseIcon } from './Icons'
+import { CloseButton } from './Icons'
+import { leaves } from '../leaves'
 import { useBack } from '../back'
 
 // iPhone and iPad install the site from Safari's «إضافة إلى الشاشة الرئيسية» (IS_IOS in app.ts)
@@ -32,7 +33,7 @@ export function IosInstallSheet({ onClose }: { onClose: () => void }) {
     { icon: <span className="text-sm font-bold">✓</span>, text: <>اضغط <b>«إضافة»</b>، فيظهر التطبيق على الشاشة الرئيسية ويفتح بملء الشاشة.</> },
   ]
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق على iPhone">
+    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق على iPhone">
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className="sheet-up relative w-full rounded-t-3xl border-t border-accent/35 bg-bg-2/98 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border">
         <div className="flex items-start justify-between gap-3">
@@ -43,9 +44,7 @@ export function IosInstallSheet({ onClose }: { onClose: () => void }) {
               <p className="mt-0.5 text-xs text-muted">مجانًا ومن غير App Store، ويتحدّث تلقائيًا.</p>
             </div>
           </div>
-          <button onClick={onClose} aria-label="إغلاق" className="grid size-8 shrink-0 place-items-center rounded-full bg-ink/[0.05] text-muted transition hover:bg-accent-soft hover:text-ink">
-            <CloseIcon className="size-4" />
-          </button>
+          <CloseButton onClick={onClose} className="-my-1 -ml-1" />
         </div>
         <ol className="mt-5 space-y-3">
           {steps.map((s, i) => (
