@@ -6,7 +6,7 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
-import { Card, Field, Go, Main, Mini, PickList, Pills, Quit, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
+import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
 const firstOnScreen = (): VRef | null => {
@@ -177,7 +177,9 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
                 <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
               </>
             )}
-            <Quit onClick={() => { stop(); openPlayer(false) }}>إغلاق المشغّل</Quit>
+            <button onClick={() => { stop(); openPlayer(false) }} aria-label="إغلاق المشغّل" title="إغلاق المشغّل" className="mx-auto mt-3 grid size-11 place-items-center rounded-full bg-ink/6 text-muted transition hover:bg-ink/10 hover:text-ink">
+              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
           </>
         )}</Sheet>
       )}
