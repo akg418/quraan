@@ -56,7 +56,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', false), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
+  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -64,8 +64,8 @@ const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f
 export const usePlayer = () => useSyncExternalStore(subscribe, () => st)
 // For a mushaf page: the recited verse and word only while that verse is on the page (`on`). The word clock
 // moves several times a second, and every other page on screen would otherwise be drawn again with it.
-const OFF: Pick<State, 'cur' | 'curWord'> = { cur: null, curWord: null }
-export const usePlayerOn = (on: (v: VRef) => boolean): Pick<State, 'cur' | 'curWord'> =>
+const OFF: Pick<State, 'cur' | 'curWord' | 'wordSync' | 'reciter'> = { cur: null, curWord: null, wordSync: false, reciter: '' }
+export const usePlayerOn = (on: (v: VRef) => boolean): typeof OFF =>
   useSyncExternalStore(subscribe, () => (st.cur && on(st.cur) ? st : OFF))
 export const getPlayer = () => st
 
@@ -118,6 +118,29 @@ type Item = { v: VRef; rep: number; start: number; end: number; off: number; src
 
 let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
+// Everything heard passes through here on its way out, to be measured.
+let meter: AnalyserNode | null = null
+const out = () => {
+  if (!meter) { meter = new AnalyserNode(ac(), { fftSize: 1024, smoothingTimeConstant: 0 }); meter.connect(ac().destination) }
+  return meter
+}
+const wave = new Float32Array(1024), tones = new Float32Array(512)
+const loudest = [0.02, 0.02, 0.02]
+// How strong the voice is now, 0..1: its middle tones, all of it, its high tones. Each is measured against its own recent
+// loudest, so a quiet recording moves as much as a loud one.
+export function soundNow(): number[] {
+  if (!meter || !st.playing) return [0, 0, 0]
+  meter.getFloatTimeDomainData(wave)
+  meter.getFloatFrequencyData(tones)
+  const hz = meter.context.sampleRate / meter.fftSize
+  const band = (a: number, b: number) => { let x = 0; for (let k = Math.round(a / hz); k <= b / hz; k++) x += 10 ** (tones[k] / 10); return Math.sqrt(x) }
+  let sum = 0
+  for (const x of wave) sum += x * x
+  return [band(700, 1600), Math.sqrt(sum / wave.length), band(1600, 4500)].map((x, i) => {
+    loudest[i] = Math.max(x, loudest[i] * 0.9985, 0.004)
+    return (x / loudest[i]) ** 0.8
+  })
+}
 const clips = new Map<string, Promise<Clip>>()
 let items: Item[] = []
 let gen = 0 // bumps on every restart/stop; stale async work checks it and bails
@@ -237,7 +260,7 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
   const x = ac(), t = Math.max(when, x.currentTime + 0.01)
   const src = x.createBufferSource(), gain = x.createGain()
   src.buffer = c.buf
-  src.connect(gain).connect(x.destination)
+  src.connect(gain).connect(out())
   gain.gain.setValueAtTime(0, t)
   gain.gain.linearRampToValueAtTime(1, t + FADE)
   gain.gain.setValueAtTime(1, t + c.dur - FADE)

@@ -5,7 +5,7 @@ import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
 import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
-import { usePlayerOn } from '../player'
+import { hasWordSync, usePlayerOn } from '../player'
 import { useVoiceOn } from '../voice/voice'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
@@ -238,7 +238,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   // the page's first and last verse: the player and the voice redraw this page only while their verse is on it
   const span = pageSpan(page)
   const onPage = (v: VerseRef) => !!span && inRange(v, span)
-  const { cur: rec, curWord } = usePlayerOn(onPage)
+  const { cur: rec, curWord, wordSync, reciter } = usePlayerOn(onPage)
   const { wrong, said, hide } = useVoiceOn(onPage)
   const recite = (w: Word) => {
     if (wrong && w.s === wrong.at.s && w.a === wrong.at.a && w.p === wrong.at.p) return 'q-wrong'
@@ -246,7 +246,8 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     if (said && !hide && w.s === said.s && w.a === said.a && !w.e && (w.p ?? 0) <= said.p) return w.p === said.p ? 'q-now q-recite-word' : 'q-now'
     if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
     if (curWord != null) return w.p === curWord ? 'q-now q-recite-word' : 'q-now'
-    return 'q-now q-recite'
+    // word by word, the verse waits for its first word on the band alone: it would flash gold before it
+    return wordSync && hasWordSync(reciter) ? 'q-now' : 'q-now q-recite'
   }
   // test mode: hidden unless uncovered; mistake marks show while testing
   const hz = (w: Word) => {

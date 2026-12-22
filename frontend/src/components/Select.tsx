@@ -2,6 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 export type Option<T extends string | number> = { value: T; label: React.ReactNode; hint?: React.ReactNode; text?: string } // text: what the search box matches
 
+const plain = (t: string) => t.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).toLowerCase()
+const textOf = (o: Option<string | number>) => o.text ?? (typeof o.label === 'string' ? o.label : String(o.value))
+export const matches = (o: Option<string | number>, q: string) => !q.trim() || plain(textOf(o)).includes(plain(q.trim())) || String(o.value) === q.trim()
+
 // Themed dropdown replacing the native <select>: keyboard (↑↓ Home End Enter Esc, type-to-jump), outside click closes.
 export default function Select<T extends string | number>({ value, options, onChange, className = '', title, wide, up }: {
   value: T
@@ -17,9 +21,7 @@ export default function Select<T extends string | number>({ value, options, onCh
   const [q, setQ] = useState('')
   const [at, setAt] = useState({ left: false, up: !!up, max: 320 }) // where there is room for the list
   const searchable = options.length > 12 // long lists (surahs, reciters…) get a filter box
-  const fold = (t: string) => t.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).toLowerCase()
-  const textOf = (o: Option<T>) => o.text ?? (typeof o.label === 'string' ? o.label : String(o.value))
-  const shown = q.trim() ? options.filter(o => fold(textOf(o)).includes(fold(q.trim())) || String(o.value) === q.trim()) : options
+  const shown = q.trim() ? options.filter(o => matches(o, q)) : options
   const root = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const typed = useRef({ s: '', t: 0 })

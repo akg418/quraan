@@ -537,7 +537,6 @@ export default function App() {
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
       if (e.key === 'Escape') {
-        if (document.querySelector('[data-player-panel]')) return // the player's settings close first, by themselves
         if (findOpen) { setFindOpen(false); return }
         if (barsHidden) { setBarsHidden(false); return }
         goHome()
@@ -953,7 +952,7 @@ export default function App() {
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner, edge }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
+      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner, edge, bare: true }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
       {hifz.test && !voiceOn && feat.hifzTest && ready && (
         <HifzBar bottom={12} folds={{ bottom: corner, edge, bare: player.open && playerFolded }} onFold={setTestFolded} barsHidden={barsHidden} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
@@ -963,8 +962,8 @@ export default function App() {
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
-        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim } // on a phone it would stand on the text
-           : { bottom: corner, edge, slot: testOn ? 1 : 0 }} />}
+        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
+           : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
