@@ -6,7 +6,7 @@ import Book from './components/Book'
 import Home from './components/Home'
 const Search = lazy(() => import('./components/Search'))
 import { playWord, preload } from './audio'
-import Navigator from './components/Navigator'
+import Navigator, { NAV_OUT } from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
 const Similar = lazy(() => import('./components/Similar'))
@@ -180,6 +180,14 @@ export default function App() {
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
+  // the side menu stays drawn a moment after it closes, to slide out
+  const [navDrawn, setNavDrawn] = useState<NavTab | false>(false)
+  if (navOpen && navDrawn !== navOpen) setNavDrawn(navOpen)
+  useEffect(() => {
+    if (navOpen || !navDrawn) return
+    const t = setTimeout(() => setNavDrawn(false), NAV_OUT)
+    return () => clearTimeout(t)
+  }, [navOpen, navDrawn])
   const [findOpen, setFindOpen] = useState(false)
   const markMode = usePageMarkMode()
   const [markAsk, setMarkAsk] = useState<Mark | null>(null) // a new mark waiting for the one-page-or-several choice
@@ -220,6 +228,8 @@ export default function App() {
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
+  // and closing the side menu goes back to the full-screen page, not to the bars it was opened from
+  useEffect(() => { if (navOpen && overlay) setBarsHidden(true) }, [navOpen, overlay])
   // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The page keeps the
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
@@ -868,8 +878,8 @@ export default function App() {
       {zoomOpen && (
         <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
-      {navOpen && (
-        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
+      {navDrawn && (
+        <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
           menu={{
             mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
             findOpen, onToggleFind: () => setFindOpen(o => !o),
