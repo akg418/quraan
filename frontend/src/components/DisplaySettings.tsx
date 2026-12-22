@@ -46,7 +46,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
 
   return (
     <div ref={box} role="dialog" aria-label="إعدادات العرض"
-      className="fade-in fixed left-2 z-50 w-[min(380px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-bg-2/97 p-4 shadow-2xl backdrop-blur sm:left-4"
+      className="fade-in fixed left-[calc(8px+var(--dock))] z-50 w-[min(380px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-bg-2/97 p-4 shadow-2xl backdrop-blur"
       style={{ top: `calc(${top}px + var(--sys-top, 0px))`, maxHeight: `calc(100dvh - ${top + 12}px - var(--sys-top, 0px) - var(--sys-bottom, 0px))` }}>
 
       <section>

@@ -21,7 +21,7 @@ export function VoiceButton({ className, slim }: { className: string; slim?: boo
   return (
     <button onClick={startVoice} aria-label="التسميع بالصوت (بيتا)" title="التسميع بالصوت (بيتا): اقرأ من أي موضع" className={`relative ${className}`}>
       <SvgIcon d={MIC} className="size-5" />
-      <span className={`absolute rounded-full px-1 text-[9px] font-medium ${slim ? '-top-0.5 -left-2.5 border border-accent/50 bg-bg-2 leading-3 text-accent' : '-top-1 -left-2 bg-accent leading-3.5 text-bg'}`} aria-hidden>بيتا</span>
+      <span className={`absolute rounded-full px-1 text-[9px] font-medium ${slim ? '-top-0.5 -left-1.5' : 'top-0.5 -left-1'} leading-3.5 text-accent`} aria-hidden>بيتا</span>
     </button>
   )
 }

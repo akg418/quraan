@@ -52,7 +52,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
   }, [done])
   if (done) return null
   return (
-    <div role="note" className="verse-hint fixed inset-x-0 z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
+    <div role="note" className="verse-hint fixed right-0 left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
       <span className="relative grid size-7 shrink-0 place-items-center text-accent" aria-hidden>
         <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
         <span className="relative text-[10px] font-semibold">١</span>
