@@ -63,22 +63,24 @@ export function usePageMeanings(page?: number, enabled = false): PageWords | nul
   return k ? ready.get(k) ?? null : null
 }
 
-type WordTip = { text: string; meaning: string; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
+type WordTip = { text: string; meaning: string; say?: () => void; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
 let tip: WordTip = null
 const tipSubs = new Set<() => void>()
 export const useWordTip = () => useSyncExternalStore(f => { tipSubs.add(f); return () => { tipSubs.delete(f) } }, () => tip)
 export function closeWordTip(only?: WordTip) { if (tip && (!only || only === tip)) { tip = null; tipSubs.forEach(f => f()) } }
 // opens the card on a tapped word; the words it explains are shown as the page writes them
-export function openWordTip(el: HTMLElement): boolean {
+// say: speaks the word. One with other readings opens those instead, as the recordings are Hafs only
+export function openWordTip(el: HTMLElement, say: () => void): boolean {
   const pg = el.closest<HTMLElement>('[data-pg]')
   const m = ready.get(`${layoutOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
   const row = m?.get(`${el.dataset.v}:${el.dataset.p}`)
   if (!pg || !row) return false
-  const text = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)?.dataset.w ?? '').filter(Boolean).join(' ')
+  const text = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)?.dataset.w ?? '').filter(Boolean).join(' ').replace(/\s*[\u06d6-\u06db]/g, '') // without the pause marks
   const r = el.getBoundingClientRect()
-  tip = { text, meaning: row[4], x: r.left + r.width / 2, top: r.top, bottom: r.bottom }
+  tip = { text, meaning: row[4], say, x: r.left + r.width / 2, top: r.top, bottom: r.bottom }
   if (el.classList.contains('q-qiraa')) {
     const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
+    tip.say = undefined
     tip.qiraat = { s, a, page: Number(pg.dataset.pg), p: Number(el.dataset.p) }
   }
   tipSubs.forEach(f => f())
