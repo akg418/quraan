@@ -183,6 +183,11 @@ body {
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
 .q-word.q-gharib { color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+/* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
+.q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
+.q-glow .q-sign { text-shadow: none; }
+.q-word.q-gharib.q-lined { color: transparent; padding: 0.3em 0.25em 0.5em; margin: -0.3em -0.25em -0.5em; /* room for the ink outside the word's box */ -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 88%, var(--ink)) calc(var(--cut) + 0.5em), var(--ink) 0); }
 /* the tajweed letters keep their colours: a faint shade behind the word instead */
 .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
