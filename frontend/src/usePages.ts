@@ -13,6 +13,9 @@ const idle = (f: () => void) => {
   else setTimeout(f, 200)
 }
 
+// the pages being read come before their neighbours: these start once those can be drawn, or after this long (ms)
+const PATIENCE = 3000
+
 function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
   if (!nums.length) return
   const lo = Math.max(1, Math.min(...nums) - AHEAD), hi = Math.min(TOTAL_PAGES, Math.max(...nums) + AHEAD)
@@ -24,18 +27,31 @@ function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
   })
 }
 
-export function usePages(nums: number[]) {
+// nums: the pages to draw, starting with the ones being read (`now` of them)
+export function usePages(nums: number[], now = 1) {
   const mushaf = useSettings().mushaf
   const layout = layoutOf(mushaf)
   const [data, setData] = useState<{ layout: string; pages: Record<number, PageData> }>({ layout, pages: {} })
   const key = nums.join(',')
   useEffect(() => {
     setData(d => (d.layout === layout ? d : { layout, pages: {} }))
-    nums.forEach(n => {
-      if (n < 1 || n > TOTAL_PAGES) return
-      fetchPage(n, layout).then(p => setData(d => (d.layout !== layout || d.pages[n] ? d : { layout, pages: { ...d.pages, [n]: p } }))).catch(() => {})
+    const wanted = nums.filter(n => n >= 1 && n <= TOTAL_PAGES)
+    if (!wanted.length) return
+    let live = true
+    const show = (n: number) => fetchPage(n, layout).then(p => setData(d => (d.layout !== layout || d.pages[n] ? d : { layout, pages: { ...d.pages, [n]: p } })))
+    // a printed page needs its font too: both are asked for together, not the font once the text is here
+    const first = Promise.allSettled(wanted.slice(0, now).flatMap(n => [show(n), loadPageFont(mushaf, n)]))
+    let timer = 0
+    Promise.race([first, new Promise(r => { timer = window.setTimeout(r, PATIENCE) })]).then(() => {
+      clearTimeout(timer)
+      if (!live) return
+      for (const n of wanted.slice(now)) {
+        show(n).catch(() => {})
+        loadPageFont(mushaf, n).catch(() => {})
+      }
+      prefetch(wanted, layout, mushaf)
     })
-    prefetch(nums.filter(n => n >= 1 && n <= TOTAL_PAGES), layout, mushaf)
+    return () => { live = false; clearTimeout(timer) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, layout, mushaf])
   const pages = data.layout === layout ? data.pages : {}

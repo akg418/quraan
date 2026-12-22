@@ -37,7 +37,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
   const est = reflow ? pageH * zoom * zoom * 0.9 : pageH
 
   const nums = useMemo(() => Array.from({ length: scope.end - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, scope.end])
-  const data = usePages([...near].sort((a, b) => a - b))
+  const data = usePages([...near].sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b))
 
   useEffect(() => {
     const root = ref.current

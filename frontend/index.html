@@ -2,6 +2,13 @@
 <html lang="ar" dir="rtl" data-theme="dark" data-base="dark">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // the bare address opens the intro site; the site's "open the Mushaf" links use /#/, which resumes where the reader stopped.
+      // first in the head, so a visitor on the way there downloads as little of the reader as possible.
+      // the Android app and the installed web app go straight to the Mushaf.
+      if (location.pathname === '/' && !location.hash && navigator.userAgent.indexOf('QuraanApp') < 0
+        && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('/about/')
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0b0d10" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -17,12 +24,6 @@
     <link rel="preload" href="/fonts/IBMPlexSansArabic-400-arabic.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preconnect" href="https://verses.quran.foundation" crossorigin />
     <link href="/fonts/fonts.css" rel="stylesheet" />
-    <script>
-      // the bare address opens the intro site; the site's "open the Mushaf" links use /#/, which resumes where the reader stopped.
-      // the Android app and the installed web app go straight to the Mushaf.
-      if (location.pathname === '/' && !location.hash && navigator.userAgent.indexOf('QuraanApp') < 0
-        && !navigator.standalone && !(window.matchMedia && matchMedia('(display-mode: standalone)').matches)) location.replace('/about/')
-    </script>
     <script>
       // apply the saved theme before first paint (settings.ts owns the full logic)
       try {
