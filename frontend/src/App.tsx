@@ -28,7 +28,7 @@ import PlayerBar from './components/PlayerBar'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, setTafsirVerse, useTafsir } from './meanings'
-import { getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
+import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
@@ -293,22 +293,31 @@ export default function App() {
     hidByRest.current = false
     if (!overlay) setBarsHidden(false)
   }, [floating, overlay])
-  const edge = vp.w < 380 ? 8 : 14 // a small phone: clear of the page number
-  const corner = !overlay ? 14 : barsHidden ? 7 : 'calc(7px + var(--sys-bottom, 0px))'
+  const edge = vp.w < 380 ? 12 : 16 // clear of the screen's round corner, and of the page's last line
+  const corner = !overlay ? 14 : barsHidden ? edge : 'calc(7px + var(--sys-bottom, 0px))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w, vp.h)
   // wide screens: the tafsir stands beside the mushaf, which moves over and keeps its size. With no room for that the
   // tafsir opens over it, as on a phone
   const spare = vp.w - pageW * (spread ? 2 : 1) - 32
-  const dock = tafsirState.open && feat.tafsir && !!route && vp.w >= 1000 && spare >= DOCK_MIN ? Math.min(Math.max(DOCK_MIN, tafsirState.width), spare) : 0
+  const wide = !!route && vp.w >= 1000 && spare >= DOCK_MIN
+  // the player's settings take the same place, one of the two at a time: the last one opened
+  const playerSide = wide && player.open && player.sheet && feat.recitation
+  const tafsirSide = wide && tafsirState.open && feat.tafsir
+  const dock = playerSide || tafsirSide ? Math.min(Math.max(DOCK_MIN, tafsirState.width), spare) : 0
+  const mini = player.open && !playerSide // its small bar stands over the footer
+  useLayoutEffect(() => { if (playerSide) closeTafsir() }, [playerSide])
+  useLayoutEffect(() => { if (tafsirSide && getPlayer().sheet) closeSide() }, [tafsirSide])
   const dockRef = useRef(0)
+  const tafsirRef = useRef(false)
   useLayoutEffect(() => {
     const was = dockRef.current
     dockRef.current = dock
+    tafsirRef.current = tafsirSide
     document.documentElement.style.setProperty('--dock', `${dock}px`)
     if (!was === !dock || matchMedia('(prefers-reduced-motion: reduce)').matches) return // its edge is being dragged
     for (const el of document.querySelectorAll<HTMLElement>('[data-slide]'))
       el.animate([{ transform: `translateX(${(was - dock) * Number(el.dataset.slide)}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' })
-  }, [dock])
+  }, [dock, tafsirSide])
   const tight = dock > 0 && spare - dock < 110 // the page arrows stand in the page's own margin
   useQuranCopy()
 
@@ -582,13 +591,15 @@ export default function App() {
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
+      if (e.key === ' ' ? el.closest('aside button') : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
       if (e.key === 'Escape') {
         // one layer at a time, and never out of the mushaf
         if (findOpen) setFindOpen(false)
-        else if (dockRef.current) closeTafsir()
+        else if (document.querySelector('aside .pick')) return // the list in the panel goes back by itself
+        else if (dockRef.current) { if (tafsirRef.current) closeTafsir(); else closeSide() }
         else if (barsHidden) setBarsHidden(false)
       }
     }
@@ -623,7 +634,7 @@ export default function App() {
       if (e.button !== 0 || e.defaultPrevented) return
       let mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
       if (!mark && (mark = markNear(e))) e.preventDefault()
-      if (mark) { const t = target(mark); if (t && dockRef.current) setTafsirVerse(t.s, t.a) /* the tafsir is open beside the page: it moves to this verse */; else if (!verseMenuOn(getFeatures())) setNavOpen('features') /* nothing to offer yet: show the switches */; else if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
+      if (mark) { const t = target(mark); if (t && tafsirRef.current) setTafsirVerse(t.s, t.a) /* the tafsir is open beside the page: it moves to this verse */; else if (!verseMenuOn(getFeatures())) setNavOpen('features') /* nothing to offer yet: show the switches */; else if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el || document.querySelector('.book.turning')) return
       const sel = window.getSelection()
@@ -912,15 +923,15 @@ export default function App() {
         data-close={inApp || undefined}
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'السابقة' : 'السابق'}: ${hasPrev ? label(route.kind, currentId - 1) : ''}`}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
-            {!slim && !(player.open && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>}
+            {!slim && !(mini && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>}
             <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
           </span>
         </button>
-        {!voiceOn && !hifz.test && !(player.open && vp.w < 960) && (
+        {!voiceOn && !hifz.test && !(mini && vp.w < 960) && (
           <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: FOOT }}>
             {feat.recitation && !player.open && (
               <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main size-10 ${slim ? 'slim-hit' : ''}`}>
@@ -932,7 +943,7 @@ export default function App() {
         )}
         <button data-slide="1" className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'التالية' : 'التالي'}: ${hasNext ? label(route.kind, currentId + 1) : ''}`}>
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
-            {!slim && !(player.open && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>}
+            {!slim && !(mini && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>}
             <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasNext ? label(route.kind, currentId + 1) : ''}</span>
           </span>
           <Icon d="M15 6l-6 6 6 6" className="size-4 shrink-0 text-muted transition group-hover:-translate-x-0.5" />
@@ -982,7 +993,7 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={dock} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
            : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />

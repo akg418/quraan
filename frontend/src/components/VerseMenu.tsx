@@ -152,7 +152,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       {(f.recitation || f.tafsir) && (
         <div className={`mt-2.5 grid gap-2 ${f.recitation && f.tafsir ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {f.recitation && (
-            <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
+            <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true, false); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
               <I d="M8 5v14l11-7z" />استمع من هنا
             </button>
           )}

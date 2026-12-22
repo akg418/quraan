@@ -11,6 +11,7 @@ import { baseOf, useSettings } from '../settings'
 import { SvgIcon } from './Icons'
 import { AyahMark } from './MushafPage'
 import Seek from './Seek'
+import { Sheet } from './Sheet'
 
 type Text = { key: string; page: number; words: Word[] }
 const keyOf = (v: VRef, layout: string) => `${layout}:${v.s}:${v.a}`
@@ -127,10 +128,11 @@ function Verse({ text }: { text: Text }) {
 
 const DROP = 90 // px pulled down before letting go closes it
 const LEAVE = 220 // ms it takes to go
+const STILL = 4500 // ms without a touch before the controls leave the verse alone on the screen
 
 // The recitation filling the screen: the verse being recited alone, in the open mushaf's own letters, and the few
-// controls listening needs. Opened from the player; closing it returns to the page.
-export default function Listening({ surahs, reciter, play, prev, next, onClose }: { surahs: Surah[]; reciter?: string; play: ReactNode; prev: ReactNode; next: ReactNode; onClose: () => void }) {
+// controls listening needs, which go while nobody touches it. Opened from the player; closing it returns to the page.
+export default function Listening({ surahs, reciter, reciters, play, prev, next, onClose }: { surahs: Surah[]; reciter?: string; reciters: (back: () => void) => ReactNode; play: ReactNode; prev: ReactNode; next: ReactNode; onClose: () => void }) {
   const p = usePlayer()
   const at = p.cur ?? p.from
   const surah = surahs[at.s - 1]
@@ -149,10 +151,27 @@ export default function Listening({ surahs, reciter, play, prev, next, onClose }
     return () => clearTimeout(t)
   }, [leaving])
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
+  const [choosing, setChoosing] = useState(false) // another reciter
+  const [still, setStill] = useState(false)
+  const timer = useRef(0)
+  const woke = useRef(false) // the tap that brings the controls back does nothing else
+  const rests = p.playing && !p.loading && !p.error && !choosing
+  const wait = useCallback(() => {
+    clearTimeout(timer.current)
+    setStill(false)
+    if (rests) timer.current = window.setTimeout(() => setStill(true), STILL)
+  }, [rests])
+  useEffect(() => { wait(); return () => clearTimeout(timer.current) }, [wait])
+  const alone = still && rests
+  const fades = `transition-opacity ${alone ? 'pointer-events-none opacity-0 duration-700' : 'duration-200'}`
 
   return (
-    <div ref={box} role="dialog" aria-modal="true" aria-label="شاشة الاستماع" tabIndex={-1} className={`listen fixed inset-0 z-[60] flex flex-col outline-none ${leaving ? 'is-leaving' : ''}`}
+    <div ref={box} role="dialog" aria-modal="true" aria-label="شاشة الاستماع" tabIndex={-1} className={`listen fixed inset-0 z-[60] flex flex-col outline-none ${leaving ? 'is-leaving' : ''} ${alone ? 'cursor-none' : ''}`}
+      onPointerMove={wait} onFocus={wait}
+      onPointerDownCapture={e => { woke.current = alone && e.pointerType !== 'mouse'; wait() }}
+      onClickCapture={e => { if (woke.current) { woke.current = false; e.preventDefault(); e.stopPropagation() } }}
       onKeyDown={e => {
+        wait()
         e.stopPropagation() // the arrows would turn the page under it
         if (e.key === 'Escape') close()
         else if (e.key === 'ArrowLeft') skip(1)
@@ -160,6 +179,7 @@ export default function Listening({ surahs, reciter, play, prev, next, onClose }
         else if (e.key === ' ' && !(e.target as Element).closest('button')) { e.preventDefault(); toggle() }
       }}
       onTouchStart={e => {
+        if ((e.target as Element).closest('[data-sheet]')) return
         const long = (e.target as Element).closest('.listen-room')
         from.current = e.touches.length > 1 || (long && long.scrollHeight > long.clientHeight + 4) ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY }
       }}
@@ -169,22 +189,27 @@ export default function Listening({ surahs, reciter, play, prev, next, onClose }
         if (a && b.clientY - a.y > DROP && Math.abs(b.clientX - a.x) < b.clientY - a.y) close()
       }}>
       <header className="relative shrink-0 px-16 pt-3 pb-2 text-center">
-        <button onClick={close} aria-label="ارجع إلى المصحف" title="ارجع إلى المصحف" className="absolute top-2.5 left-3 grid size-11 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
+        <button onClick={close} aria-label="ارجع إلى المصحف" title="ارجع إلى المصحف" className={`absolute top-2.5 left-3 grid size-11 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink ${fades}`}>
           <SvgIcon d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" className="size-5" />
         </button>
         <h2 className="flex h-11 items-center justify-center text-lg" aria-label={`سورة ${surah?.name ?? ''}`}>
           {thuluth ? <span dir="ltr" className="text-[2rem] leading-none" style={{ fontFamily: SURAH_FONT }} aria-hidden>{surahGlyph(at.s)}</span> : `سورة ${surah?.name ?? ''}`}
         </h2>
-        <p className={`q-trunc text-[13px] ${p.error ? 'text-[#e0626f]' : 'text-muted'}`} role={p.error ? 'alert' : undefined}>{p.error || reciter}</p>
+        {p.error && <p className="q-trunc text-[13px] text-[#e0626f]" role="alert">{p.error}</p>}
+        <button onClick={() => setChoosing(true)} aria-haspopup="dialog" aria-label={`القارئ: ${reciter ?? ''}. تغيير القارئ`} title="تغيير القارئ"
+          className="relative mx-auto flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-[13px] text-muted transition before:absolute before:inset-x-0 before:-inset-y-1.5 hover:bg-accent-soft hover:text-ink">
+          <span className="min-w-0 q-trunc">{reciter}</span><SvgIcon d="M6 9l6 6 6-6" className="size-3 shrink-0" />
+        </button>
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-[60rem] flex-1 flex-col px-6 py-2 sm:px-12">
         {text ? <Verse key={text.key} text={text} />
           : <span role="status" aria-label="جارٍ تحميل الآية" className="listen-wait m-auto size-7 animate-spin rounded-full border-2 border-accent/25 border-t-accent" />}
       </div>
-      <footer className="mx-auto w-full max-w-[26rem] shrink-0 px-8 pt-3 pb-5">
+      <footer className={`mx-auto w-full max-w-[26rem] shrink-0 px-8 pt-3 pb-5 ${fades}`}>
         <Seek surahs={surahs} className="mb-3" />
         <div className="flex items-center justify-center gap-7">{prev}{play}{next}</div>
       </footer>
+      {choosing && <Sheet name="تغيير القارئ" onClose={() => setChoosing(false)}>{reciters}</Sheet>}
     </div>
   )
 }
