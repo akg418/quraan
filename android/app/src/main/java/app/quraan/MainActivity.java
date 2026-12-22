@@ -13,6 +13,7 @@ import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
@@ -31,6 +32,7 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.window.OnBackInvokedDispatcher;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -205,6 +207,11 @@ public class MainActivity extends Activity {
                 else offline.setVisibility(View.VISIBLE);
             }
         });
+
+        // from Android 16 the system no longer calls onBackPressed for an app that targets it: back closed the whole app
+        if (Build.VERSION.SDK_INT >= 36) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBackPressed);
+        }
 
         if (!online()) new Thread(this::apiPort).start(); // start the offline API before the page asks
         if (saved != null) web.restoreState(saved);
@@ -975,7 +982,8 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (offline.getVisibility() == View.VISIBLE) { super.onBackPressed(); return; }
-        if (web.canGoBack()) web.goBack();
+        // one step in the page's own history; goBack() may skip steps the page added before it was first touched
+        if (web.copyBackForwardList().getCurrentIndex() > 0) web.goBackOrForward(-1);
         else super.onBackPressed();
     }
 }

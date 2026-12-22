@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Select from './Select'
 import { Folded, useFold } from './Fold'
+import { useBack } from '../back'
 import type { Place } from './Fold'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
@@ -57,6 +58,7 @@ const GRADES: [Grade, string, string][] = [[0, 'نسيت', 'text-[#e0626f]'], [3
 export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, surahs }: { pages: number[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean; surahs: Surah[] }) {
   const h = useHifz()
   const [msg, setMsg] = useState('')
+  useBack(true, () => setTest(false)) // back ends the test, and the page stays
   const fold = useFold(!msg, barsHidden, onFold)
   // the page is all uncovered: the bar opens to grade it
   const next = () => { revealNext(); setTimeout(() => { if (!hiddenOnScreen().length) fold.open() }, 60) }
@@ -91,8 +93,8 @@ export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, sura
     )}</Folded>
   )
   return (
-    <div ref={fold.bar} className="fade-in fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }}>
-      <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 px-1.5 py-1 shadow-2xl backdrop-blur">
+    <div ref={fold.bar} className="fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }}>
+      <div className="glass fade-in relative rounded-[20px] px-1.5 py-1">
         <div className="flex flex-wrap items-center justify-center gap-0.5">
           <span className={`ml-1 flex cursor-help items-center gap-1.5 px-1.5 ${msg ? 'max-sm:w-full max-sm:justify-center max-sm:pt-1' : 'max-sm:hidden'} text-xs font-medium text-accent`} title="اختر الآية التي تبدأ منها، ووحدة الكشف (كلمة أو سطر أو آية)، ومفتاح المسافة أو «كشف» يُظهر التالي. اضغط على كلمة مخفية لكشفها، وعلى كلمة ظاهرة لتعليمها خطأً، ثم ترددًا، ثم لإزالة العلامة.">
             <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1" /></svg>
