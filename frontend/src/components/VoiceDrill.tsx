@@ -3,7 +3,7 @@ import { HIZB, JUZ, SURAHS, toArabicDigits, versesWord as verses } from '../api'
 import { CFG_KEY, loadCfg, ls, type Seg } from '../recitePool'
 import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, setHide, startDrill, stopVoice, usePast, useVoice, voicePool } from '../voice/voice'
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
-import { Card, Go, Line, Main, PickList, Pills, Quit, Sheet, Stepper, Tabs, Toggle } from './Sheet'
+import { Card, End, Go, Line, Main, PickList, Pills, Sheet, Stepper, Tabs, Toggle } from './Sheet'
 
 // The test by voice: choose what to be tested on, be given a random verse (or say one), and go on from it.
 export const SHUFFLE = 'M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5'
@@ -47,7 +47,10 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
       if (pick && draft.kind !== 'surah') return <PickList title={pick === 'from' ? `من ${word}` : `إلى ${word}`} value={pick === 'from' ? draft.from : draft.to} options={draft.kind === 'juz' ? juzOpts : hizbOpts} onPick={pick === 'from' ? from : to} onBack={() => setPick(null)} />
       return (
         <>
-          <Tabs name="التسميع بالصوت" value={tab} onChange={setTab} tabs={[['say', 'التسميع'], ['ask', 'اختبرني'], ['past', 'ما سمّعته']]} />
+          <div className="flex items-start gap-1.5">
+            <div className="min-w-0 flex-1"><Tabs name="التسميع بالصوت" value={tab} onChange={setTab} tabs={[['say', 'التسميع'], ['ask', 'اختبرني'], ['past', 'ما سمّعته']]} /></div>
+            <End name="إنهاء التسميع" onClick={stopVoice} className="mt-1 -ml-1.5" />
+          </div>
           {tab === 'say' ? (
             <Card>
               <Toggle on={hide} title="إخفاء النص" note="تظهر الكلمة بعد أن تقرأها" onClick={() => setHide(!hide)} />
@@ -101,7 +104,6 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
               <button disabled={!ok} onClick={() => start(true)} className="mt-2 h-12 w-full rounded-2xl bg-ink/[0.07] text-[13px] font-medium transition hover:bg-ink/[0.12] disabled:opacity-40">أبدأ بآية أقولها</button>
             </>
           )}
-          <Quit onClick={stopVoice}>إنهاء التسميع</Quit>
         </>
       )
     }}</Sheet>

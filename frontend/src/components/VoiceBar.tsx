@@ -7,7 +7,7 @@ import { micBands } from '../voice/mic'
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import Switch from './Switch'
 import { DrillStrip, SHUFFLE, VoiceSheet, drillAsks } from './VoiceDrill'
-import { Mini, SoundBars } from './Sheet'
+import { End, Mini, SoundBars } from './Sheet'
 import { Folded, useFold } from './Fold'
 import type { Place, Press } from './Fold'
 import { useBack } from '../back'
@@ -149,21 +149,18 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
             <span className="q-trunc">{
               v.status === 'loading' ? (v.got ? `جارٍ التنزيل ${toArabicDigits(Math.round(v.got / 1e4 / MODEL_MB))}٪` : 'جارٍ التجهيز…')
                 : finding ? 'اقرأ من أي موضع…' : v.status === 'finished' ? 'ختمت، تقبّل الله' : 'التسميع'
-            }</span><Beta />
+            }</span>{!finding && <Beta />}
           </span>
           <span className={`block q-trunc text-xs ${v.error ? 'text-[#e0626f]' : 'text-muted'}`}>{
-            v.error || (v.paused && !panel ? 'الميكروفون مغلق، اضغط عليه لتكمل' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : finding ? 'سأجد الآية وأتابعك'
+            v.error || (v.paused && !panel ? 'الميكروفون مغلق' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : finding ? 'سأجد الآية وأتابعك'
               : v.wrong ? 'راجع الكلمة'
               : v.right ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon className="size-3" />صحيح، أكمل</span>
               : v.mistakes ? `تنبيهات: ${toArabicDigits(v.mistakes)}` : 'أتابع قراءتك')
           }</span>
         </button>
-        {v.status === 'loading' ? (
-          <button onClick={stopVoice} aria-label="إنهاء التسميع" title="إنهاء" className="grid size-11 shrink-0 place-items-center rounded-full text-muted transition hover:text-ink"><CloseIcon className="size-4" /></button>
-        ) : (
-          <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} className="ml-1 flex h-11 shrink-0 items-center gap-2 px-2 text-[13px]" title="يبقى النص مخفيًا حتى تقرأه">إخفاء <Switch soft on={v.hide} /></button>
-        )}
+        {v.status !== 'loading' && <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} className="flex h-11 shrink-0 items-center gap-1.5 px-1.5 text-[13px]" title="يبقى النص مخفيًا حتى تقرأه">إخفاء <Switch soft on={v.hide} /></button>}
         <Pulse stopped={!!v.wrong} paused={v.paused} busy={v.status === 'loading'} />
+        <End name="إنهاء التسميع" onClick={stopVoice} />
       </Mini>
       {panel && <VoiceSheet first={panel} onClose={closePanel} />}
     </>

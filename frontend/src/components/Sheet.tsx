@@ -143,7 +143,13 @@ export function Stepper({ value, max, onChange, name }: { value: number; max: nu
 }
 
 export const Main = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-medium text-bg transition hover:opacity-90 disabled:opacity-40">{children}</button>
-export const Quit = ({ children, onClick }: { children: ReactNode; onClick: () => void }) => <button onClick={onClick} className="mx-auto mt-2 block rounded-xl px-5 py-2.5 text-[13px] text-muted transition hover:text-ink">{children}</button>
+
+// ends the whole thing, from the left corner of the small bar and of the sheet alike
+export const End = ({ name, onClick, className = '' }: { name: string; onClick: () => void; className?: string }) => (
+  <button onClick={onClick} aria-label={name} title={name} className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+  </button>
+)
 
 export const Field = ({ children, ...p }: React.InputHTMLAttributes<HTMLInputElement>) => (
   <label className="mb-3 flex h-[3.1rem] items-center gap-2.5 rounded-2xl bg-bg/60 pr-3.5 pl-1.5 text-muted focus-within:ring-1 focus-within:ring-accent/50">

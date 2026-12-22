@@ -6,7 +6,7 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
-import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
+import { Card, End, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
 const firstOnScreen = (): VRef | null => {
@@ -96,11 +96,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
-  const closeBtn = (look: string) => (
-    <button onClick={() => { stop(); openPlayer(false) }} aria-label="إغلاق المشغّل" title="إغلاق المشغّل" className={`grid shrink-0 place-items-center rounded-full text-muted transition hover:text-ink ${look}`}>
-      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-    </button>
-  )
+  const end = () => { stop(); openPlayer(false) }
   const reciter = RECITERS.find(r => r.id === p.reciter)?.name
 
   if (fold.folded) return (
@@ -131,7 +127,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
           </button>
         )}
-        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}{closeBtn('size-10 hover:bg-accent-soft')}
+        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<End name="إغلاق المشغّل" onClick={end} />
       </Mini>
       {sheet && (
         <Sheet name="المشغّل" onClose={() => { setSheet(false); setPick(null) }}>{close => pick === 'reciter' ? (
@@ -143,7 +139,8 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
             options={surahs.map(s => ({ value: s.id, label: s.name, hint: ar(s.id), text: `${s.name} ${s.nameSimple} ${s.id}` }))} />
         ) : (
           <>
-            <div className="flex items-center justify-center gap-6 pt-1 pb-5">
+            <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
+              <End name="إغلاق المشغّل" onClick={end} className="absolute -top-1 -left-1.5" />
               {/* the first press starts from the page, so the page is what to see */}
               {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
             </div>
@@ -182,7 +179,6 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
                 <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
               </>
             )}
-            {closeBtn('mx-auto mt-3 size-11 bg-ink/6 hover:bg-ink/10')}
           </>
         )}</Sheet>
       )}
