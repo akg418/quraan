@@ -84,7 +84,7 @@ export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, sura
   }
 
   if (fold.folded) return (
-    <Folded place={folds} name="اختبار الحفظ" arrow onTap={next} onOpen={fold.open}>{press => (
+    <Folded place={folds} name="اختبار الحفظ" onTap={next} onOpen={fold.open}>{press => (
       <button {...press} className="grid size-10 place-items-center rounded-full bg-accent text-bg" title="اكشف التالي" aria-label={`اكشف ${UNITS.find(u => u[0] === h.unit)?.[1]}، اضغط مطولًا لفتح اختبار الحفظ`}>
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 12c1.5-3 5-7 10-7s8.5 4 10 7c-1.5 3-5 7-10 7s-8.5-4-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z" /></svg>
       </button>

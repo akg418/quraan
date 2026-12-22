@@ -184,7 +184,7 @@ export default function App() {
   const settings = useSettings()
   const theme = baseOf(settings)
   const feat = useFeatures()
-  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)

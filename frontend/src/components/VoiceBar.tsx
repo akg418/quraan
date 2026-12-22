@@ -97,7 +97,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   if (fold.folded) {
     const say = why || (v.unsure ? 'ما سمعته لا يوافق هذا الموضع' : '')
     return (
-      <Folded place={folds} name="التسميع بالصوت" onTap={() => { if (off) fold.open(); else if (v.paused) resumeVoice(); else pauseVoice() }} onOpen={fold.open}>{press => (
+      <Folded place={folds} name="التسميع بالصوت" alert={off} onTap={() => { if (off) fold.open(); else if (v.paused) resumeVoice(); else pauseVoice() }} onOpen={fold.open}>{press => (
         <>
           <Pulse stopped={off} paused={v.paused && !off} busy={false} press={press} label={`${say ? `${say}، اضغط للتفاصيل` : v.paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'}، اضغط مطولًا لفتح التسميع بالصوت`} />
           <span className="sr-only" role="alert">{say}</span>
