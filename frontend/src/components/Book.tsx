@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from '
 import { flushSync } from 'react-dom'
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
+import { drawNow } from '../prepare'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
 
@@ -52,6 +53,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     const p = s?.progress ?? 0, d = s?.dir ?? 1
     for (const [u, el] of els.current) {
       const on = u === shownRef.current || u === s?.to
+      if (on && el.style.visibility) drawNow(el)
       el.style.visibility = on ? '' : 'hidden'
       el.style.transform = !s || !on ? '' : u === s.to ? `translate3d(${d * (p - 1) * stride}px, 0, 0)` : `translate3d(${d * p * stride}px, 0, 0)`
     }
@@ -176,7 +178,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
   const newP = slide ? pagesOf(slide.to, spread) : oldP
   const ribbonOn = !slide && oldP.some(p => marks.includes(p))
   const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2]
-  const data = usePages([...oldP, ...newP, ...pre])
+  const data = usePages([...oldP, ...newP, ...pre], oldP.length)
   const near = useDeferredValue(shown) // neighbours mount after the turn, at low priority
   const units = [...new Set([near - 1, near + 1, shown, ...(slide ? [slide.to] : [])])].filter(u => u >= minUnit && u <= maxUnit)
 

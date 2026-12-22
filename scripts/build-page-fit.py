@@ -1,0 +1,67 @@
+"""frontend/src/pageFit.json: how wide each printed page is, so the reader knows its font size without measuring it.
+
+For each printed mushaf (v1: 1405, v2: 1421, v4: tajweed) and each page: the width of its
+widest line, in thousandths of the font size, and which of its lines are short (well under the widest one: these
+keep normal word gaps instead of being stretched). Read from the page fonts themselves, one per page, downloaded to a cache folder.
+
+  pip install fonttools brotli
+  python scripts/build-page-fit.py <cache folder>
+"""
+import io, json, os, sys, urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from fontTools.ttLib import TTFont
+
+CDN = "https://verses.quran.foundation/fonts/quran/hafs"
+DIRS = {"v1": "v1/woff2", "v2": "v2/woff2", "v4": "v4/colrv1/woff2"}
+DATA = os.path.join(os.path.dirname(__file__), "../backend/app/data")
+
+
+def font(kind, page, cache):
+    path = os.path.join(cache, f"{kind}-p{page}.woff2")
+    if not os.path.exists(path):
+        req = urllib.request.Request(f"{CDN}/{DIRS[kind]}/p{page}.woff2", headers={"User-Agent": "Mozilla/5.0"})
+        body = urllib.request.urlopen(req, timeout=60).read()
+        with open(path + ".part", "wb") as f:
+            f.write(body)
+        os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        return TTFont(io.BytesIO(f.read()), lazy=True)
+
+
+def fit(kind, page, cache):
+    """(widest line in font sizes * 1000, indexes of the short lines among those holding text or a bismillah)"""
+    f = font(kind, page["number"], cache)
+    cmap, hmtx, em = f.getBestCmap(), f["hmtx"], f["head"].unitsPerEm
+    widths = []
+    for line in page["lines"]:
+        if line["type"] == "bismillah":
+            widths.append(-1)
+        elif line["type"] == "text":
+            # the 1421 fonts have no space (it follows a quarter's mark): another font draws it, a quarter wide
+            w = sum(hmtx[cmap[ord(c)]][0] / em if c != " " or 32 in cmap else 0.25 for x in line["words"] for c in x["g"])
+            widths.append(w if len(line["words"]) > 1 else -w)
+    full = max(abs(w) for w in widths)
+    if page["number"] <= 2:  # the opening pages: every line is centred already
+        return round(full * 1000), []
+    return round(full * 1000), [i for i, w in enumerate(widths) if 0 < w < full * 0.7]
+
+
+def main():
+    cache = sys.argv[1]
+    os.makedirs(cache, exist_ok=True)
+    out = {}
+    for kind, name in (("v1", "pages.json"), ("v2", "pages-v2.json"), ("v4", "pages-v2.json")):
+        with open(os.path.join(DATA, name), encoding="utf-8") as f:
+            pages = json.load(f)
+        with ThreadPoolExecutor(12) as pool:
+            fits = list(pool.map(lambda p: fit(kind, p, cache), pages))
+        out[kind] = {"w": [w for w, _ in fits], "short": {str(p["number"]): s for p, (_, s) in zip(pages, fits) if s}}
+    path = os.path.join(os.path.dirname(__file__), "../frontend/src/pageFit.json")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, separators=(",", ":"))
+        f.write("\n")
+    print(os.path.getsize(path), "bytes")
+
+
+if __name__ == "__main__":
+    main()

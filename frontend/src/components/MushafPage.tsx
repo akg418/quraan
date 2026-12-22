@@ -9,6 +9,8 @@ import { useVoiceOn } from '../voice/voice'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
 import { fontFamily, usePageFont } from '../qcf'
+import pageFit from '../pageFit.json'
+import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
@@ -147,6 +149,8 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   useLayoutEffect(() => {
     const box = linesRef.current
     if (!box || !page || reflow || (glyph && !fontReady)) return
+    // a page off screen draws its lines ahead one by one, instead of all together in the frame it comes into view
+    if (glyph && !isShort) prepare(box, `${mushaf}:${page.number}`)
     let cancelled = false
     const base = BASE_FONT * (isShort ? 1.12 : 1)
     // the fitted size, in container units, depends only on the page, the mushaf and the page's shape, so
@@ -157,6 +161,19 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     // normal word gaps, instead of being stretched to the edges with wide holes between the words
     const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
+    // printed mushafs: the width of the page's fullest line is known (scripts/build-page-fit.py), so the size is
+    // worked out without drawing the words at a first size just to measure them
+    const known = glyph && mushaf !== 'default' ? (pageFit[mushaf] as { w: number[]; short: Record<string, number[]> }) : undefined
+    const line = box.querySelector<HTMLElement>('.q-line')
+    if (known && line) {
+      const cqw = width / 100
+      const px = Math.min(line.clientWidth / ((known.w[page.number - 1] / 1000) * 1.02), isShort ? base * cqw : (box.clientHeight / 15) * 0.60)
+      const fit = { size: px / cqw, loose: known.short[page.number] ?? [] }
+      fitted.set(key, fit)
+      box.style.fontSize = `${fit.size}cqw`
+      loosen(fit.loose)
+      return
+    }
     const fit = () => {
       if (cancelled) return
       box.style.fontSize = `${base}cqw`
