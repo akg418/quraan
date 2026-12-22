@@ -163,7 +163,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     // printed mushafs: the width of the page's fullest line is known (scripts/build-page-fit.py), so the size is
     // worked out without drawing the words at a first size just to measure them
-    const known = glyph && mushaf !== 'default' ? (pageFit[mushaf] as { w: number[]; short: Record<string, number[]> }) : undefined
+    const known = glyph ? (pageFit[mushaf] as { w: number[]; short: Record<string, number[]> }) : undefined
     const line = box.querySelector<HTMLElement>('.q-line')
     if (known && line) {
       const cqw = width / 100
