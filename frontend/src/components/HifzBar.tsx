@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import Select from './Select'
+import { Folded, useFold } from './Fold'
+import type { Place } from './Fold'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { Grade, Unit } from '../hifz'
@@ -52,9 +54,13 @@ const versesOn = (pages: number[]) => {
 const GRADES: [Grade, string, string][] = [[0, 'نسيت', 'text-[#e0626f]'], [3, 'صعب', 'text-[#e3a948]'], [4, 'جيد', 'text-ink'], [5, 'ممتاز', 'text-accent']]
 
 // Floating toolbar while testing memorization in the reader.
-export default function HifzBar({ pages, bottom, surahs }: { pages: number[]; bottom: number; surahs: Surah[] }) {
+export default function HifzBar({ pages, bottom, folds, onFold, surahs }: { pages: number[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; surahs: Surah[] }) {
   const h = useHifz()
   const [msg, setMsg] = useState('')
+  const fold = useFold(!msg)
+  useEffect(() => { onFold(fold.folded); return () => onFold(false) }, [fold.folded]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the page is all uncovered: the bar opens to grade it
+  const next = () => { revealNext(); setTimeout(() => { if (!hiddenOnScreen().length) fold.open() }, 60) }
   const btn = 'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition hover:bg-accent-soft disabled:opacity-40 max-sm:px-2'
   const [verses, setVerses] = useState<string[]>([])
   const pk = pages.join(',')
@@ -78,8 +84,15 @@ export default function HifzBar({ pages, bottom, surahs }: { pages: number[]; bo
     setTimeout(() => setMsg(''), 5000)
   }
 
+  if (fold.folded) return (
+    <Folded place={folds} name="اختبار الحفظ" arrow onTap={next} onOpen={fold.open}>{press => (
+      <button {...press} className="grid size-10 place-items-center rounded-full bg-accent text-bg" title="اكشف التالي" aria-label={`اكشف ${UNITS.find(u => u[0] === h.unit)?.[1]}، اضغط مطولًا لفتح اختبار الحفظ`}>
+        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M2 12c1.5-3 5-7 10-7s8.5 4 10 7c-1.5 3-5 7-10 7s-8.5-4-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z" /></svg>
+      </button>
+    )}</Folded>
+  )
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }}>
+    <div ref={fold.bar} className="fade-in fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }}>
       <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 px-1.5 py-1 shadow-2xl backdrop-blur">
         <div className="flex flex-wrap items-center justify-center gap-0.5">
           <span className={`ml-1 flex cursor-help items-center gap-1.5 px-1.5 ${msg ? 'max-sm:w-full max-sm:justify-center max-sm:pt-1' : 'max-sm:hidden'} text-xs font-medium text-accent`} title="اختر الآية التي تبدأ منها، ووحدة الكشف (كلمة أو سطر أو آية)، ومفتاح المسافة أو «كشف» يُظهر التالي. اضغط على كلمة مخفية لكشفها، وعلى كلمة ظاهرة لتعليمها خطأً، ثم ترددًا، ثم لإزالة العلامة.">

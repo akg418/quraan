@@ -114,13 +114,18 @@ export function DrillPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+type Asked = Pick<ReturnType<typeof useVoice>, 'drill' | 'said'>
+// well under way with the verse asked for: it gives its room back to the page
+const underWay = ({ drill: d, said }: Asked) => !!said && !!d?.from && (said.s !== d.from.s || said.a > d.from.a || said.p > 3)
+// the test is showing or asking something the reader needs to see
+export const drillAsks = (v: Asked) => !!v.drill && !(v.drill.phase === 'going' && (!v.drill.ask || underWay(v)))
+
 // above the bar during a test: the verse to go on from, how far along, and the ways to another
 export function DrillStrip() {
   const { drill: d, next, said } = useVoice()
   if (!d) return null
   const done = Math.max(0, d.said - (d.ask ? 0 : 1)), total = d.want
-  // once they are well under way the verse shown gives its room back to the page
-  const begun = !!said && !!d.from && (said.s !== d.from.s || said.a > d.from.a || said.p > 3)
+  const begun = underWay({ drill: d, said })
   const small = 'shrink-0 rounded-lg px-2.5 py-1.5 text-xs transition'
   return (
     <div className="border-b border-line px-3.5 py-2">
