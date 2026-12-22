@@ -147,7 +147,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   ) : null
   return (
     <>
-      <Mini bar={fold.bar} bottom={`calc(${bottom}px + var(--sys-bottom, 0px))`} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} alert={!!v.wrong} data-voice-bar>
+      <Mini bar={fold.bar} bottom={`calc(${bottom}px + var(--sys-bottom, 0px) + var(--gest))`} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} alert={!!v.wrong} data-voice-bar>
         <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug" aria-live="polite">
           <span className={`flex items-center text-[15px] font-semibold ${here ? '' : 'gap-1.5'}`}>
             <span className="q-trunc">{

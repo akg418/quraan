@@ -13,7 +13,7 @@ export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
 ]
 
 export type ThemeId = 'dark' | 'black' | 'navy' | 'light' | 'cream' | 'white' | 'green' | 'blue'
-// base: whether the rest of the UI is dark or light; page/ink are shown on the swatch
+// base: whether the rest of the UI is dark or light; page/ink fill the colour pickers, bg the system bars (same values as index.css)
 export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: string; ink: string; bg: string }[] = [
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
   { id: 'black', name: 'أسود', base: 'dark', page: '#000000', ink: '#f4f4f4', bg: '#000000' },

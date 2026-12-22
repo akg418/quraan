@@ -30,6 +30,7 @@ export function setImmersive(on: boolean, hidden: boolean, max = { top: Infinity
   top = Math.min(top, max.top)
   bottom = Math.min(bottom, max.bottom)
   const st = document.documentElement.style
+  if (bridge?.setImmersive) st.setProperty('--gest', '0px')
   st.setProperty('--sys-top', `${top}px`)
   st.setProperty('--sys-bottom', `${bottom}px`)
 }

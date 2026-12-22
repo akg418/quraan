@@ -14,7 +14,7 @@ const FLICK = 24 // px a finger moves on the small bar to change its size
 const DROP = 90 // px the sheet is pulled down before letting go closes it
 const LEAVE = 240 // ms the sheet takes to go
 
-// The small bar. Every line of the page counts, so it is thin, and its foot lies on its edge. above: what the reader must see or answer, in a card of its own over it. foot: a line under it
+// The small bar. Every line of the page counts, so it is thin (thinner where it has to rise off the phone's gesture line), and its foot lies on its edge. above: what the reader must see or answer, in a card of its own over it. foot: a line under it
 export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; foot?: ReactNode; children: ReactNode } & Record<`data-${string}`, boolean>) {
   const card = useRef<HTMLDivElement>(null)
   const from = useRef<{ y: number; id: number } | null>(null)
@@ -30,7 +30,7 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, chil
   return (
     <div ref={bar} className="fixed right-2 left-[calc(8px+var(--dock))] z-40 mx-auto flex max-w-[21rem] flex-col gap-2" style={{ bottom }} role="region" aria-label={name} {...rest}>
       {above && <div className={`glass fade-in rounded-2xl ${alert ? 'glass-alert' : ''}`}>{above}</div>}
-      <div ref={card} className="glass glass-pill fade-in relative touch-none rounded-full px-1 py-[7px] transition-[translate] duration-200 select-none"
+      <div ref={card} className="glass glass-pill fade-in relative touch-none rounded-full px-1 py-[calc(7px-var(--gest)*0.55)] transition-[translate] duration-200 select-none"
         onPointerDown={e => { if (e.button) return; from.current = { y: e.clientY, id: e.pointerId }; moved.current = false }}
         onPointerMove={e => {
           if (!from.current) return

@@ -6,9 +6,10 @@ import type { MushafId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
-import { MUSHAFS, THEMES, baseOf, setSettings, themeOf, useSettings } from '../settings'
+import { MUSHAFS, THEMES, baseOf, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { leaves } from '../leaves'
+import CustomColors from './CustomColors'
 import { useBack } from '../back'
 
 type Mode = 'book' | 'scroll'
@@ -41,7 +42,6 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
 
   const h = 'mb-2 text-xs font-medium text-muted'
   const big = 'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-line bg-bg/50 py-2.5 transition hover:border-accent hover:bg-accent-soft active:scale-[.97] disabled:opacity-35 disabled:pointer-events-none'
-  const t = themeOf(s.theme)
   const custom = !!(s.page || s.ink)
 
   return (
@@ -118,16 +118,14 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           {THEMES.map(x => (
             <button key={x.id} onClick={() => setSettings({ theme: x.id, page: null, ink: null })} aria-pressed={s.theme === x.id && !custom}
               className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[11px] transition ${s.theme === x.id && !custom ? 'border-accent text-accent' : 'border-line text-muted hover:text-ink'}`}>
-              <span className="grid h-9 w-full place-items-center overflow-hidden rounded-lg border border-black/10 font-quran text-sm leading-none" style={{ background: x.page, color: x.ink }}>ٱلْحَمْدُ</span>
+              <span data-theme={x.id} className="theme-card font-quran">ٱلْحَمْدُ</span>
               {x.name}
             </button>
           ))}
         </div>
         <div className="mt-3 rounded-xl border border-line p-3">
           <p className="mb-2 text-[11px] text-muted">أو اختر ألوانك المفضّلة:</p>
-          <ColorRow label="لون الصفحة" value={s.page ?? t.page} customised={!!s.page} onChange={v => setSettings({ page: v })} onReset={() => setSettings({ page: null })} />
-          <ColorRow label="لون النص" value={s.ink ?? t.ink} customised={!!s.ink} onChange={v => setSettings({ ink: v })} onReset={() => setSettings({ ink: null })} />
-          <div className="mt-2 grid h-12 place-items-center rounded-lg border border-line font-quran text-xl" style={{ background: s.page ?? t.page, color: s.ink ?? t.ink }}>ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَـٰلَمِينَ</div>
+          <CustomColors />
         </div>
       </section>}
       {!f.display && (
@@ -135,18 +133,6 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
           اختيار المصحف والألوان من صفحة المميزات ←
         </a>
       )}
-    </div>
-  )
-}
-
-function ColorRow({ label, value, customised, onChange, onReset }: { label: string; value: string; customised: boolean; onChange: (v: string) => void; onReset: () => void }) {
-  return (
-    <div className="flex items-center gap-3 py-1">
-      <label className="relative size-8 shrink-0 cursor-pointer overflow-hidden rounded-full border border-line shadow-inner" style={{ background: value }}>
-        <input type="color" value={value} onChange={e => onChange(e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
-      </label>
-      <span className="flex-1 text-sm">{label}</span>
-      {customised && <button onClick={onReset} className="text-[11px] text-muted hover:text-ink">إلغاء</button>}
     </div>
   )
 }

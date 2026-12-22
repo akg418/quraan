@@ -27,9 +27,10 @@ import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
-import { closeTafsir, openTafsir, setTafsirVerse, useTafsir } from './meanings'
+import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
 import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
+import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
@@ -294,7 +295,7 @@ export default function App() {
     if (!overlay) setBarsHidden(false)
   }, [floating, overlay])
   const edge = vp.w < 380 ? 12 : 16 // clear of the screen's round corner, and of the page's last line
-  const corner = !overlay ? 14 : barsHidden ? edge : 'calc(7px + var(--sys-bottom, 0px))'
+  const corner = !overlay ? 14 : barsHidden ? edge : 'calc(7px + var(--sys-bottom, 0px) + var(--gest))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w, vp.h)
   // wide screens: the tafsir stands beside the mushaf, which moves over and keeps its size. With no room for that the
   // tafsir opens over it, as on a phone
@@ -647,6 +648,7 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
+      if (getFeatures().gharib && openWordTip(el)) return // its meaning instead of its sound; its readings open from there
       // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
       // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
@@ -923,7 +925,7 @@ export default function App() {
         data-close={inApp || undefined}
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'calc(var(--sys-bottom, 0px) + var(--gest))', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'السابقة' : 'السابق'}: ${hasPrev ? label(route.kind, currentId - 1) : ''}`}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
@@ -932,7 +934,7 @@ export default function App() {
           </span>
         </button>
         {!voiceOn && !hifz.test && !(mini && vp.w < 960) && (
-          <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: FOOT }}>
+          <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: `calc(${FOOT}px - var(--gest))` }}>
             {feat.recitation && !player.open && (
               <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main size-10 ${slim ? 'slim-hit' : ''}`}>
                 <Icon d="M8 5.5v13l10.5-6.5z" className="size-5 fill-current" />
@@ -991,9 +993,10 @@ export default function App() {
       )}
       {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
+      <WordMeaningTip />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={tafsirSide ? dock : 0} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar ? `${testBar}px` : `${low}px + var(--gest)`} + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
            : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />

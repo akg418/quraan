@@ -155,6 +155,11 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
     return () => clearTimeout(t)
   }, [leaving])
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    if (leaving) return
+    document.documentElement.classList.add('is-listening')
+    return () => document.documentElement.classList.remove('is-listening')
+  }, [leaving])
   const [over, setOver] = useState<'reciters' | 'settings' | null>(null) // a sheet on this screen
   const [still, setStill] = useState(false)
   const timer = useRef(0)

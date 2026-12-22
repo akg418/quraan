@@ -15,6 +15,7 @@ import { glow } from '../glow'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
 import { AllMarks } from './Marks'
+import CustomColors from './CustomColors'
 import Switch from './Switch'
 import { MIC } from './VoiceBar'
 import Logo from './Logo'
@@ -32,6 +33,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
   { id: 'recite', label: 'تسميع الآيات (أكمل الآية)' },
   { id: 'similar', label: 'الآيات المتشابهة' },
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها' },
+  { id: 'gharib', label: 'معاني غريب القرآن على الصفحة' },
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', appOnly: true },
 ]
 
@@ -111,6 +113,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   useEffect(() => setTab(initial), [initial])
   const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
   const [wirdOpen, setWirdOpen] = useState(false)
+  const [colorsOpen, setColorsOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState<string[]>(() => { try { return (localStorage.getItem(GROUPS) ?? 'library').split(',') } catch { return ['library'] } })
   useEffect(() => {
     if (asked !== 'features') return
@@ -210,18 +213,27 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       <Pick label="اتجاه المصحف" value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
       {rotationSupported && <Pick label="دوران الشاشة" value={rotation} options={ROTATIONS} onPick={setRotation} />}
       {feat.display && (
-        <div className="nav-leaf flex-wrap justify-between gap-1.5 py-2.5">
-          {THEMES.map(t => {
-            const active = settings.theme === t.id && !customColors
-            return (
-              <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active}
-                className={`grid size-7 place-items-center rounded-full border transition ${active ? 'border-transparent ring-2 ring-accent ring-offset-2 ring-offset-bg-2' : 'border-line/50'}`}
-                style={{ background: t.page, color: t.ink }}>
-                <span className="font-quran text-[10px] leading-none">ق</span>
-              </button>
-            )
-          })}
-        </div>
+        <>
+          <div className="nav-leaf">
+            <span className="flex-1">ألوان المصحف</span>
+            <button onClick={() => setColorsOpen(o => !o)} aria-expanded={colorsOpen} aria-controls="nav-colors" className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-accent">
+              المزيد<ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${colorsOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+          <div className="nav-leaf justify-between gap-1.5">
+            {THEMES.map(t => {
+              const active = settings.theme === t.id && !customColors
+              return (
+                <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
+                  <span data-theme={t.id} className="theme-dot font-quran">{active ? <CheckIcon className="size-[55%]" /> : 'ق'}</span>
+                </button>
+              )
+            })}
+          </div>
+          <div id="nav-colors" className={`nav-fold ${colorsOpen ? 'is-open' : ''}`} inert={!colorsOpen}>
+            <div className="min-h-0 overflow-hidden pr-[3.6rem] pl-3.5"><div className="pt-1 pb-3"><CustomColors /></div></div>
+          </div>
+        </>
       )}
     </> },
     features: { id: 'features', label: 'التحكم في المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',

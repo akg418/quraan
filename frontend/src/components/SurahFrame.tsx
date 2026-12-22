@@ -3,16 +3,13 @@ import { SURAH_FONT, surahGlyph, useSurahFont } from '../qcf'
 import { baseOf, useSettings } from '../settings'
 import { FRAMES } from '../surahFrameArt'
 
-// The surah header, drawn from the frame artwork as it is: the light frame (cream, gold, navy) on light themes,
-// the dark one (navy, gold, white) on dark themes. The two ends keep their shape; the chain between them
+// The surah header, drawn from the frame artwork: the light frame on light themes, the dark one on dark themes, both in
+// the theme's own colours (and the reader's, where the page or the ink was changed). The two ends keep their shape; the chain between them
 // repeats link by link to fill the width it is given, so nothing is stretched. The name is set in Thuluth.
-const COLOURS = {
-  light: { bg: '#f7f4e8', gold: '#caa14a', line: '#0c1830', text: '#141414' },
-  dark: { bg: '#09182e', gold: '#cfac3f', line: '#f4ede5', text: '#f4ede5' },
-}
+const c = { bg: 'color-mix(in srgb, var(--accent) 9%, var(--page))', gold: 'var(--accent)', line: 'color-mix(in srgb, var(--ink) 88%, var(--page))', text: 'var(--ink)' }
 type Art = { gold: string; line: string }
 
-const Piece = ({ p, x, c }: { p: Art; x: number; c: (typeof COLOURS)['light'] }) => (
+const Piece = ({ p, x }: { p: Art; x: number }) => (
   <g transform={x ? `translate(${x.toFixed(2)} 0)` : undefined}>
     <path d={p.gold} fill={c.gold} fillRule="evenodd" />
     <path d={p.line} fill={c.line} fillRule="evenodd" />
@@ -22,7 +19,6 @@ const Piece = ({ p, x, c }: { p: Art; x: number; c: (typeof COLOURS)['light'] })
 export default function SurahFrame({ id, name, dim }: { id?: number; name: string; dim: boolean }) {
   const mode = baseOf(useSettings()) === 'dark' ? 'dark' : 'light'
   const art = FRAMES[mode]
-  const c = COLOURS[mode]
   const { w, h, cutL, cutR, period } = art
   const ends = cutL + (w - cutR)
   const box = useRef<HTMLDivElement>(null)
@@ -49,9 +45,9 @@ export default function SurahFrame({ id, name, dim }: { id?: number; name: strin
       <svg viewBox={`0 0 ${W.toFixed(2)} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`سورة ${name}`}
         data-w={`سورة ${name}`} className="block h-full w-full select-none">
         <rect width={W} height={h} fill={c.bg} />
-        <Piece p={art.left} x={0} c={c} />
-        {Array.from({ length: links }, (_, i) => <Piece key={i} p={art.tile} x={cutL + i * period} c={c} />)}
-        <Piece p={art.right} x={cutL + links * period} c={c} />
+        <Piece p={art.left} x={0} />
+        {Array.from({ length: links }, (_, i) => <Piece key={i} p={art.tile} x={cutL + i * period} />)}
+        <Piece p={art.right} x={cutL + links * period} />
         {thuluth ? (
           // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
           // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,

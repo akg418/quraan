@@ -30,8 +30,10 @@ def dist(t, w):  # tolerate a missing/extra alef or a leading و/ف/ب/ل
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 verses = {(v['s'], v['a']): [fold(w) for w in (v.get('i') or v['u'])] for v in json.load(open(os.path.join(root, 'backend/app/data/verses.json')))}
 data = json.load(open(sys.argv[1]))['data']
-ORDER = ['السراج في بيان غريب القرآن', 'كلمات القرآن', 'تذكرة الأريب في تفسير الغريب', 'التبيان في تفسير غريب القرآن']
-SHORT = ['السراج (الخضيري)', 'كلمات القرآن (مخلوف)', 'تذكرة الأريب (ابن الجوزي)', 'التبيان (ابن الهائم)']
+# the second place is empty: كلمات القرآن was left out, its text in the dump is shifted onto the wrong words in places.
+# The numbers of the others stay, as saved copies of the data use them
+ORDER = ['السراج في بيان غريب القرآن', None, 'تذكرة الأريب في تفسير الغريب', 'التبيان في تفسير غريب القرآن']
+SHORT = ['السراج (الخضيري)', '', 'تذكرة الأريب (ابن الجوزي)', 'التبيان (ابن الهائم)']
 out, total, placed = {}, 0, 0
 for x in data:
     F = verses.get((x['surah'], x['ayah']))

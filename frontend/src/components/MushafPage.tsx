@@ -16,6 +16,7 @@ import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
+import { usePageMeanings } from '../meanings'
 import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
 
 const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
@@ -64,9 +65,6 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
     {qiraaMark && <span className="qiraa-badge" aria-label="في هذه الآية قراءة" title="في هذه الآية قراءة — اضغط على رقم الآية" />}
     {fasil?.map((c, i) => <span key={i} className="fasil-badge" style={{ background: c, right: `${-0.12 + i * 0.2}em` }} aria-hidden />)}
   </>
-  const dark = baseOf(useSettings()) === 'dark'
-  const markLine = dark ? '#F5EFE6' : '#09172E'
-  const markGold = dark ? '#D4AF37' : '#C8A24A'
   if (glyph)
     return (
       <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark q-gmark relative inline-block shrink-0 transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`}
@@ -75,8 +73,8 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
   return (
     <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`} style={{ width: '1.15em', height: '1.15em', ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>
       <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full" fill="none" aria-hidden>
-        <g transform="rotate(45 50 50)" stroke={markLine}><MarkWeave /></g>
-        <g stroke={markGold}><MarkWeave /></g>
+        <g transform="rotate(45 50 50)" stroke="color-mix(in srgb, var(--ink) 75%, transparent)"><MarkWeave /></g>
+        <g stroke="var(--accent)"><MarkWeave /></g>
       </svg>
       <span className="relative font-quran text-accent select-none" style={{ fontSize: '0.46em', ...AMIRI_CENTRE }}>{n}</span>
       {badges}
@@ -231,6 +229,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
   const qiraat = usePageQiraat(page?.number, feat.qiraat)
+  const gharib = usePageMeanings(page?.number, feat.gharib)
   const notes = useNotes()
   const noted = new Set(feat.notes ? notes.map(x => noteKey(x.s, x.a)) : [])
   const find = useFind()
@@ -275,12 +274,13 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     }
     if (hc) style['--hc'] = hc
     const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
+    const hasG = !hifz.test && !!gharib?.has(`${w.s}:${w.a}:${w.p}`)
     const rc = recite(w)
     // the tajweed font draws its letters in its own colours: the glow's copy takes the see-through palette
     if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
     const text = font ? w.g : w.t
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
       {/* the word being recited glows from a copy of it laid over it: only that copy's opacity fades, which
           the GPU does alone, instead of the line being painted again on every frame of a fading text-shadow */}
