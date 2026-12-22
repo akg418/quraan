@@ -140,7 +140,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
         ) : (
           <>
             <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
-              <End name="إغلاق المشغّل" onClick={end} className="absolute -top-1 -left-1.5" />
+              <End name="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />
               {/* the first press starts from the page, so the page is what to see */}
               {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
             </div>
