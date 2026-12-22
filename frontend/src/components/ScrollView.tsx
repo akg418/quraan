@@ -14,6 +14,7 @@ type Props = {
   padBottom?: number
   pageW: number
   pageH: number
+  air?: number
   surahs: Surah[]
   jump: Jump
   scope: Scope
@@ -26,7 +27,7 @@ type Props = {
 
 // Single pages stacked vertically. Pages mount only near the viewport; when text is
 // enlarged they grow with their content, so heights are measured rather than assumed.
-export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, surahs, jump, scope, zoom, juz, posRef, hl, onVisible }: Props) {
+export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, juz, posRef, hl, onVisible }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const slots = useRef(new Map<number, HTMLDivElement>())
   const heights = useRef(new Map<number, number>())
@@ -267,12 +268,12 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, su
                 className="flex justify-center py-1.5 sm:py-[14px]"
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
-                  <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH}
+                  <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH} air={air}
                     scope={scope} zoom={zoom} autoHeight={reflow} hl={hl} />
                 )}
               </div>
             )
-          }), [nums, scope, near, data, surahs, pageW, pageH, zoom, reflow, hl, est])
+          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, reflow, hl, est])
 
   return (
     <div className="absolute inset-0">

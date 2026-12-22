@@ -271,9 +271,14 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* quick-navigation panel slides in from the right */
 .nav-panel { animation: nav-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
+/* closing: it slides back out as the dimming lifts; as long as NAV_OUT in Navigator.tsx */
+.nav-leaving .nav-panel { animation: nav-out 0.22s cubic-bezier(0.4, 0, 1, 1) forwards; }
+@keyframes nav-out { to { transform: translateX(calc(100% + 1rem)); } }
+.nav-leaving .nav-dim { animation: nav-dim-out 0.22s ease-in forwards; }
+@keyframes nav-dim-out { to { opacity: 0; } }
 .sheet-up { animation: sheet-up 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes sheet-up { from { transform: translateY(100%); } to { transform: none; } }
-@media (prefers-reduced-motion: reduce) { .nav-panel, .sheet-up { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-panel, .sheet-up { animation: none; } .nav-leaving { display: none; } }
 
 /* find-in-mushaf matches: all of them tinted, the selected one glowing */
 .q-word.q-find { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 0.35em; }

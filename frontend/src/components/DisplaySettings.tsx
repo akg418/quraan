@@ -8,6 +8,7 @@ import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
 import { MUSHAFS, THEMES, baseOf, setSettings, themeOf, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
+import { useBack } from '../back'
 
 type Mode = 'book' | 'scroll'
 export const ZOOM_MIN = 1
@@ -24,6 +25,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
   const f = useFeatures() // only the switched-on features' sections; text size is always here
   const keepAwake = useKeepAwake()
   const ref = useRef<HTMLDivElement>(null)
+  useBack(true, onClose)
   useEffect(() => {
     const away = (e: PointerEvent) => {
       const t = e.target as Element
@@ -43,7 +45,7 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
   return (
     <div ref={ref} role="dialog" aria-label="إعدادات العرض"
       className="fade-in fixed left-2 z-50 w-[min(380px,calc(100vw-16px))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-bg-2/97 p-4 shadow-2xl backdrop-blur sm:left-4"
-      style={{ top, maxHeight: `calc(100dvh - ${top + 12}px)` }}>
+      style={{ top: `calc(${top}px + var(--sys-top, 0px))`, maxHeight: `calc(100dvh - ${top + 12}px - var(--sys-top, 0px) - var(--sys-bottom, 0px))` }}>
 
       <section>
         <div className="mb-2 flex items-center justify-between">

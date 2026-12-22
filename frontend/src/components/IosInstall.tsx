@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CloseIcon } from './Icons'
+import { useBack } from '../back'
 
 // iPhone and iPad install the site from Safari's «إضافة إلى الشاشة الرئيسية» (IS_IOS in app.ts)
 
@@ -17,6 +18,7 @@ const AddIcon = ({ className = '' }: { className?: string }) => (
 )
 
 export function IosInstallSheet({ onClose }: { onClose: () => void }) {
+  useBack(true, onClose)
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     addEventListener('keydown', k)

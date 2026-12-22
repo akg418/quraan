@@ -6,7 +6,7 @@ import Book from './components/Book'
 import Home from './components/Home'
 const Search = lazy(() => import('./components/Search'))
 import { playWord, preload } from './audio'
-import Navigator from './components/Navigator'
+import Navigator, { NAV_OUT } from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
 const Similar = lazy(() => import('./components/Similar'))
@@ -44,6 +44,7 @@ import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
+import { replaceUrl } from './back'
 
 const HEADER = 64
 const FOOTER = 68
@@ -107,12 +108,19 @@ const isCompact = (w: number, h: number) => h < 520 && w > h
 // phones (and short landscape screens): the page fills the screen and the bars float over it, hidden until a tap
 const isOverlay = (w: number, h: number) => isCompact(w, h) || w < 640
 
+// phones: empty space above and below the page's text, taken from the gaps between the lines. A line's font size comes
+// from the page's width as long as the 15 lines have 1.56 widths of height (the widest printed font); a screen too
+// short for that gives nothing up, so the text never shrinks for it
+const airFor = (w: number, h: number) => Math.floor(Math.max(0, Math.min(h * 0.019, (h * 0.948 - w * 1.711) / 2)))
+
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
     const phone = w < 640 && !isCompact(w, h)
     const pageW = Math.floor(Math.min(phone ? w : w - 24, 720))
     const baseH = Math.floor(pageW / (w < 640 ? 0.6 : 0.68))
-    return { spread: false, pageW, pageH: phone ? Math.max(baseH, h) : baseH }
+    // the scroll leaves 10px above a page: the same below it shows the whole page at once
+    const air = phone && h > baseH ? airFor(w, h) : 0, gap = Math.min(10, air)
+    return { spread: false, pageW, pageH: phone ? Math.max(baseH, h - gap * 2) : baseH, air: air - gap }
   }
   const RATIO = 0.66
   const compact = isCompact(w, h)
@@ -125,7 +133,7 @@ function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : phone ? (barsHidden || overlay ? w : w - 8) : w - 20
   if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : availH }
-  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH) }
+  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h) : 0 }
 }
 
 // Copy selected Quran text as clean words (spans carry their text in data-w).
@@ -179,6 +187,14 @@ export default function App() {
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
+  // the side menu stays drawn a moment after it closes, to slide out
+  const [navDrawn, setNavDrawn] = useState<NavTab | false>(false)
+  if (navOpen && navDrawn !== navOpen) setNavDrawn(navOpen)
+  useEffect(() => {
+    if (navOpen || !navDrawn) return
+    const t = setTimeout(() => setNavDrawn(false), NAV_OUT)
+    return () => clearTimeout(t)
+  }, [navOpen, navDrawn])
   const [findOpen, setFindOpen] = useState(false)
   const markMode = usePageMarkMode()
   const [markAsk, setMarkAsk] = useState<Mark | null>(null) // a new mark waiting for the one-page-or-several choice
@@ -211,18 +227,23 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
-  const barsHidden = barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  // on a phone the side menu covers the screen, so every bar goes while it is open, ours and the phone's
+  const menuCovers = !!navOpen && !!route && isOverlay(vp.w, vp.h)
+  const barsHidden = menuCovers || (barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test)
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
-  // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The side menu,
-  // search and the other panels lay themselves out for the plain screen, so they bring the bars back for good
-  const immersive = !!route && overlay && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  // and closing the side menu goes back to the full-screen page, not to the bars it was opened from
+  useEffect(() => { if (navOpen && overlay) setBarsHidden(true) }, [navOpen, overlay])
+  // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The page keeps the
+  // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
+  // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
+  const immersive = !!route && overlay
   useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
   useEffect(() => () => setImmersive(false, false), [])
-  const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
+  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
   useQuranCopy()
@@ -392,7 +413,7 @@ export default function App() {
     const l = { kind: route.kind, id: currentId, page, frac: posRef.current?.page === page ? posRef.current.frac : undefined }
     store.set('last', l)
     setLast(l)
-    history.replaceState(null, '', `#/${route.kind}/${currentId}/${page}`)
+    replaceUrl(`#/${route.kind}/${currentId}/${page}`)
   }, [page, route, currentId])
 
   // Record a page in the daily wird once the reader stays on it briefly
@@ -818,7 +839,7 @@ export default function App() {
               className={`absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:left-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
               className={`absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:right-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -826,7 +847,7 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEADER} padBottom={overlay ? 0 : FOOTER} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={overlay ? 0 : HEADER} padBottom={overlay ? 0 : FOOTER} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
         )}
       </main>
 
@@ -864,8 +885,8 @@ export default function App() {
       {zoomOpen && (
         <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
       )}
-      {navOpen && (
-        <Navigator tab={navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
+      {navDrawn && (
+        <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
           menu={{
             mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
             findOpen, onToggleFind: () => setFindOpen(o => !o),
@@ -904,7 +925,7 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 'calc(66px + var(--sys-bottom, 0px))' : 12} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}

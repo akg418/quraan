@@ -16,6 +16,7 @@ import Switch from './Switch'
 import { PageMarkChoice } from './PageMark'
 import { MIC } from './VoiceBar'
 import Logo from './Logo'
+import { useBack } from '../back'
 
 export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
@@ -66,8 +67,10 @@ export type DrawerMenu = {
 }
 
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
-export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
+export const NAV_OUT = 220 // ms, the slide out (nav-out in index.css)
+export default function Navigator({ tab: initial = 'surah', leaving = false, tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
   tab?: NavTab
+  leaving?: boolean // closed, sliding out
   tabs: { marks: boolean; notes: boolean; bookmark?: boolean } // optional tabs that are switched on
   menu?: DrawerMenu
   surahs: Surah[]
@@ -100,10 +103,15 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    if (leaving) return
     window.addEventListener('keydown', key)
     if (matchMedia('(hover: hover)').matches) input.current?.focus({ preventScroll: true })
     return () => window.removeEventListener('keydown', key)
-  }, [onClose])
+  }, [onClose, leaving])
+
+  // back returns to the section the drawer opened on, then closes it
+  useBack(!leaving, onClose)
+  useBack(!leaving && tab !== initial, () => setTab(initial))
 
   // bring the current surah / juz into view when a tab opens
   useEffect(() => {
@@ -168,13 +176,13 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
   ] : []
 
   return (
-    <div className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
-      <aside role="dialog" aria-label={tab === 'menu' ? 'القائمة' : 'انتقال سريع'}
+    <div className={`fixed inset-0 z-[55] ${leaving ? 'nav-leaving pointer-events-none' : ''}`} inert={leaving || undefined} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="nav-dim fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
+      <aside role={leaving ? undefined : 'dialog'} aria-label={tab === 'menu' ? 'القائمة' : 'انتقال سريع'}
         className="nav-panel absolute inset-y-2 right-2 flex w-[min(380px,92vw)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-r-none max-sm:border-r-0">
 
         {/* Top header: brand on the right, index + close on the left */}
-        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+        <div className="flex items-center justify-between gap-2 px-4 pt-[max(1.25rem,var(--sys-top,0px))] pb-4">
           <div className="flex items-center gap-3">
             {menu ? (
               <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس" className="shrink-0 rounded-xl transition hover:opacity-80">

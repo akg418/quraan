@@ -3,6 +3,7 @@ import { toArabicDigits, type Surah } from '../api'
 import { fetchTafsir } from '../meanings'
 import { openPlayer, play } from '../player'
 import { CloseIcon, SvgIcon } from './Icons'
+import { useBack } from '../back'
 
 type VerseItem = { s: number; a: number; p: number; words: string[] }
 type SessionData = { verses: VerseItem[]; tafsir: string[] }
@@ -71,6 +72,8 @@ export default function MicroSession({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  useBack(true, onClose)
 
   const first = data?.verses[0]
   const last = data?.verses[data.verses.length - 1]

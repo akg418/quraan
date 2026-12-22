@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
 import { fetchSurahInfo, type SurahInfo } from '../surahInfo'
 import { CloseIcon, SvgIcon } from './Icons'
+import { useBack } from '../back'
 
 export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClose: () => void }) {
   const [info, setInfo] = useState<SurahInfo | null>(null)
@@ -32,6 +33,8 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  useBack(true, onClose)
 
   const pagesLabel = surah.startPage === surah.endPage
     ? `ص ${toArabicDigits(surah.startPage)}`

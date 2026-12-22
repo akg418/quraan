@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toArabicDigits, type Surah } from '../api'
 import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
 import { CloseIcon, SvgIcon } from './Icons'
+import { useBack } from '../back'
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
@@ -52,6 +53,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [target])
 
+  useBack(!!target, closeQiraat)
   if (!target) return null
 
   const surahName = surahs[target.s - 1]?.name ?? ''

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import { closeNote, deleteNote, saveNote, useEditing, useNotes } from '../notes'
+import { useBack } from '../back'
 
 // Modal for writing / editing the note on one verse.
 export default function NoteEditor({ surahs }: { surahs: Surah[] }) {
@@ -24,6 +25,7 @@ export default function NoteEditor({ surahs }: { surahs: Surah[] }) {
     return () => window.removeEventListener('keydown', key)
   }, [t])
 
+  useBack(!!t, closeNote)
   if (!t) return null
   const save = () => { saveNote(t, text); closeNote() }
   const name = surahs.find(s => s.id === t.s)?.name

@@ -21,7 +21,7 @@ const I = ({ d, fill }: { d: string; fill?: boolean }) => (
 )
 
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
-export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; juz: Division[]; bottom: number }) {
+export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; juz: Division[]; bottom: number | string }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const [panel, setPanel] = useState(!p.cur)

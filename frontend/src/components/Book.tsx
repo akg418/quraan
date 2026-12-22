@@ -11,6 +11,7 @@ type Props = {
   spread: boolean
   pageW: number
   pageH: number
+  air?: number
   surahs: Surah[]
   scope: Scope
   zoom: number
@@ -28,7 +29,7 @@ const GAP = 20
 const unitOf = (p: number, spread: boolean) => (spread ? Math.floor((p - 1) / 2) : p - 1)
 const pagesOf = (u: number, spread: boolean) => (spread ? [2 * u + 1, 2 * u + 2] : [u + 1])
 
-export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
+export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
   const unit = unitOf(page, spread)
   const minUnit = unitOf(scope.start, spread)
   const maxUnit = unitOf(scope.end, spread)
@@ -186,7 +187,7 @@ export default function Book({ page, spread, pageW, pageH, surahs, scope, zoom, 
     n < scope.start || n > scope.end ? (
       <CoverPage width={pageW} height={pageH} side={side} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} scope={scope} zoom={zoom} hl={hl} />
+      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} air={air} scope={scope} zoom={zoom} hl={hl} />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )

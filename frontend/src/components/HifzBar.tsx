@@ -79,7 +79,7 @@ export default function HifzBar({ pages, bottom, surahs }: { pages: number[]; bo
   }
 
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom }}>
+    <div className="fade-in fixed left-1/2 z-40 w-max max-w-[calc(100vw-16px)] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }}>
       <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 px-1.5 py-1 shadow-2xl backdrop-blur">
         <div className="flex flex-wrap items-center justify-center gap-0.5">
           <span className="ml-1 flex cursor-help items-center gap-1.5 px-1.5 text-xs font-medium text-accent" title="اختر الآية التي تبدأ منها، ووحدة الكشف (كلمة أو سطر أو آية)، ومفتاح المسافة أو «كشف» يُظهر التالي. اضغط على كلمة مخفية لكشفها، وعلى كلمة ظاهرة لتعليمها خطأً، ثم ترددًا، ثم لإزالة العلامة.">
