@@ -1,21 +1,22 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
+import { lazyPage } from './lazyPage'
 import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
-const Search = lazy(() => import('./components/Search'))
+const Search = lazyPage(() => import('./components/Search'))
 import { playWord, preload } from './audio'
 import Navigator, { NAV_OUT } from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
-const Similar = lazy(() => import('./components/Similar'))
-const Hifz = lazy(() => import('./components/Hifz'))
-const Recite = lazy(() => import('./components/Recite'))
-const Downloads = lazy(() => import('./components/Downloads'))
-const Usul = lazy(() => import('./components/Usul'))
+const Similar = lazyPage(() => import('./components/Similar'))
+const Hifz = lazyPage(() => import('./components/Hifz'))
+const Recite = lazyPage(() => import('./components/Recite'))
+const Downloads = lazyPage(() => import('./components/Downloads'))
+const Usul = lazyPage(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
-const Admin = lazy(() => import('./components/Admin'))
+const Admin = lazyPage(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
 import { setImmersive } from './systemBars'
@@ -48,6 +49,8 @@ import { replaceUrl } from './back'
 
 const HEADER = 64
 const FOOTER = 68
+const HIFZ_BAR = 100 // two rows of buttons and the space under them
+const PLAYER_BAR = 66 // the player's one row, its settings closed
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
 type Route = { kind: ScopeKind; id: number; page?: number; y?: number; v?: number } | null
@@ -113,7 +116,8 @@ const isOverlay = (w: number, h: number) => isCompact(w, h) || w < 640
 // short for that gives nothing up, so the text never shrinks for it
 const airFor = (w: number, h: number) => Math.floor(Math.max(0, Math.min(h * 0.019, (h * 0.948 - w * 1.711) / 2)))
 
-function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
+// under: px at the bottom taken by a bar that stays open over the page
+function layoutFor(mode: Mode, w: number, h: number, barsHidden = false, under = 0) {
   if (mode === 'scroll') {
     const phone = w < 640 && !isCompact(w, h)
     const pageW = Math.floor(Math.min(phone ? w : w - 24, 720))
@@ -127,13 +131,13 @@ function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   const phone = w < 640 && !compact
   const overlay = isOverlay(w, h)
   const baseAvailH = h - HEADER - FOOTER - (phone ? 8 : 16)
-  const availH = barsHidden || overlay ? (phone ? h : h - 16) : baseAvailH // bars overlay, so toggling them never resizes the page
+  const availH = barsHidden || overlay ? (phone ? h - under : h - 16) : baseAvailH // bars overlay, so toggling them never resizes the page
   const spread = compact ? w >= 700 && w / (h - 16) > 1.35 : w >= 1000 && w / baseAvailH > 1.15
   let pageH = availH
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : phone ? (barsHidden || overlay ? w : w - 8) : w - 20
   if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : availH }
-  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h) : 0 }
+  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h - under) : 0 }
 }
 
 // Copy selected Quran text as clean words (spans carry their text in data-w).
@@ -243,7 +247,11 @@ export default function App() {
   const immersive = !!route && overlay
   useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
   useEffect(() => () => setImmersive(false, false), [])
-  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
+  // the memorization test's buttons and the player take rows of their own on a phone: the page ends above them, or
+  // its last lines could be neither read nor uncovered. The player stands on the test's buttons.
+  const hifzBar = slim && hifz.test && !voiceOn ? HIFZ_BAR : 0
+  const under = mode === 'book' && slim && overlay ? hifzBar + (player.open && !voiceOn ? PLAYER_BAR : 0) : 0
+  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden, under)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
   useQuranCopy()
@@ -501,6 +509,7 @@ export default function App() {
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
       if (e.key === 'Escape') {
+        if (document.querySelector('[data-player-panel]')) return // the player's settings close first, by themselves
         if (findOpen) { setFindOpen(false); return }
         if (barsHidden) { setBarsHidden(false); return }
         goHome()
@@ -832,7 +841,7 @@ export default function App() {
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, marginLeft: dock }}>
+        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, paddingBottom: under, marginLeft: dock }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
@@ -925,7 +934,7 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 'calc(66px + var(--sys-bottom, 0px))' : 12} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={`calc(${hifzBar || (hifz.test ? 66 : 12)}px + var(--sys-bottom, 0px))`} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
@@ -935,11 +944,12 @@ export default function App() {
       <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
-      {wirdToast && (
+      {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"
-          className="fade-in fixed inset-x-0 bottom-6 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          style={{ top: `calc(${HEADER + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
+          className="fade-in fixed inset-x-0 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
           <div className="min-w-0 text-right">
-            <p className="font-quran text-base leading-relaxed text-ink">
+            <p className="font-quran text-base leading-[2] text-ink">
               «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»
             </p>
             <p className="mt-0.5 text-xs text-muted">رواه البخاري ومسلم · تقبّل الله منك وثبّتك على وِردك</p>

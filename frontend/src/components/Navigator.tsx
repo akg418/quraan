@@ -195,11 +195,11 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
                 menu?.onOpenSurahInfo ? (
                   <button onClick={run(menu.onOpenSurahInfo)} title="تعريف ومقاصد السورة"
                     className="mt-0.5 inline-flex max-w-full items-center gap-1 text-accent/90 transition hover:text-accent">
-                    <span className="truncate font-quran text-sm leading-normal">سورة {surahs[current.surah - 1]?.name}</span>
-                    <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="size-3.5 shrink-0 opacity-75" />
+                    <span className="q-trunc font-quran text-sm leading-normal">سورة {surahs[current.surah - 1]?.name}</span>
+                    <Icon d="M12 2a10 10 0 100 20 10 10 0 000-20zM12 16v-4M12 8h.01" className="mt-1.5 size-3.5 shrink-0 opacity-75" />
                   </button>
                 ) : (
-                  <p className="mt-0.5 truncate font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>
+                  <p className="q-trunc font-quran text-sm leading-normal text-accent/85">سورة {surahs[current.surah - 1]?.name}</p>
                 )
               )}
             </div>
@@ -587,7 +587,7 @@ export default function Navigator({ tab: initial = 'surah', leaving = false, tab
                             return (
                               <div key={b.page} className="flex items-center gap-3 px-3 py-2.5">
                                 <button onClick={() => onOpenBookmark?.(b)} className="min-w-0 flex-1 text-right">
-                                  <span className="block font-quran text-base leading-tight">{s ? `سورة ${s.name}` : `صفحة ${toArabicDigits(b.page)}`}</span>
+                                  <span className="block font-quran text-base leading-[1.7]">{s ? `سورة ${s.name}` : `صفحة ${toArabicDigits(b.page)}`}</span>
                                   <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(b.page)}</span>
                                 </button>
                                 {onRemoveBookmark && (

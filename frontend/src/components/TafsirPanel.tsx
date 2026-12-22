@@ -45,7 +45,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
       setTafsir(x)
       // the verses either side, for the next and previous buttons
       for (const a of [t.a + 1, t.a - 1]) if (a >= 1 && a <= (surahs[t.s - 1]?.versesCount ?? 0)) fetchTafsir(t.source, t.s, a).catch(() => {})
-    }).catch(() => live && setErr('تعذّر تحميل التفسير. اتأكد إنك متصل بالإنترنت.'))
+    }).catch(() => live && setErr('تعذّر تحميل التفسير. تأكّد من اتصالك بالإنترنت.'))
     return () => { live = false }
   }, [t.source, t.s, t.a, t.tab, surahs])
   useEffect(() => {
@@ -111,7 +111,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
         <div className="flex items-center gap-1 border-b border-line px-3 py-3">
           <button onClick={() => step(-1)} className={iconBtn} aria-label="الآية السابقة" title="الآية السابقة"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg></button>
           <div className="min-w-0 flex-1 text-center">
-            <div className="font-quran text-lg leading-tight">سورة {surahs[t.s - 1]?.name}</div>
+            <div className="font-quran text-lg leading-[1.8]">سورة {surahs[t.s - 1]?.name}</div>
             <div className="text-[11px] text-muted">آية {toArabicDigits(t.a)}{verse ? ` · صفحة ${toArabicDigits(verse.p)}` : ''}</div>
           </div>
           <button onClick={() => step(1)} className={iconBtn} aria-label="الآية التالية" title="الآية التالية"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg></button>
@@ -133,7 +133,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
 
           {t.tab === 'asbab' && (
             <section className="mt-3">
-              {asbabErr ? <p className="text-sm text-muted">تعذّر التحميل. اتأكد إنك متصل بالإنترنت.</p>
+              {asbabErr ? <p className="text-sm text-muted">تعذّر التحميل. تأكّد من اتصالك بالإنترنت.</p>
                 : !asbab ? <div className="space-y-2 pt-1">{[90, 100, 75].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
                 : asbab.length ? asbab.map((x, i) => (
                   <div key={i} className="mb-4 rounded-2xl border border-line p-4">
@@ -141,7 +141,7 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
                     <div className="tafsir-text text-[15px] leading-loose text-ink/90" dangerouslySetInnerHTML={{ __html: x.html }} />
                   </div>
                 ))
-                : <p className="py-6 text-center text-sm leading-relaxed text-muted">لم يُذكر للآية دي سبب نزول في الكتب المتاحة<br /><span className="text-[11px]">(أسباب النزول للواحدي، المحرر في أسباب النزول)</span></p>}
+                : <p className="py-6 text-center text-sm leading-relaxed text-muted">لم يُذكر لهذه الآية سبب نزول في الكتب المتاحة<br /><span className="text-[11px]">(أسباب النزول للواحدي، المحرر في أسباب النزول)</span></p>}
             </section>
           )}
 

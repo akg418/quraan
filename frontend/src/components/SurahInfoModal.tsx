@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { toArabicDigits, type Surah } from '../api'
+import { toArabicDigits, versesWord, type Surah } from '../api'
 import { fetchSurahInfo, type SurahInfo } from '../surahInfo'
 import { CloseIcon, SvgIcon } from './Icons'
 import { useBack } from '../back'
@@ -58,7 +58,7 @@ export default function SurahInfoModal({ surah, onClose }: { surah: Surah; onClo
             <h2 className="mt-1 font-quran text-2xl leading-snug">سورة {surah.name}</h2>
             <div className="mt-2 flex flex-wrap gap-1.5 text-[11px] text-muted">
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{surah.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
-              <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{toArabicDigits(surah.versesCount)} آية</span>
+              <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{versesWord(surah.versesCount)}</span>
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">{pagesLabel}</span>
               <span className="rounded-full bg-ink/[0.06] px-2.5 py-0.5">ترتيب المصحف {toArabicDigits(surah.id)}</span>
               {info && info.descent > 0 && (

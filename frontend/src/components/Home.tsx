@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
-import { TOTAL_PAGES, normalizeArabic, searchText, surahAtPage, toArabicDigits } from '../api'
+import { TOTAL_PAGES, normalizeArabic, parseRef, searchText, surahAtPage, toArabicDigits } from '../api'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import TopNav from './TopNav'
@@ -57,6 +57,18 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   }, [textQ, wantsText])
   const hits = wantsText && verses.q === textQ ? verses.res : null
   const versesPending = wantsText && verses.q !== textQ
+  // "البقرة 255" · "2:255": the verse itself, first
+  const at = parseRef(q, surahs)
+  const atKey = at ? `${at.s}:${at.a}` : ''
+  const [verse, setVerse] = useState<{ key: string; words: string[]; p: number } | null>(null)
+  useEffect(() => {
+    if (!atKey) return
+    const ctl = new AbortController()
+    const [s, a] = atKey.split(':')
+    fetch(`/api/verse?s=${s}&a=${a}`, { signal: ctl.signal }).then(r => r.json())
+      .then(d => { if (d?.verse) setVerse({ key: atKey, words: d.verse.words, p: d.verse.p }) }).catch(() => {}) // offline: the surah and page stay listed
+    return () => ctl.abort()
+  }, [atKey])
   const [tab, setTab] = useState<Tab>('surah')
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
 
@@ -102,7 +114,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   }, [q, surahs, juz, hizb])
 
   const lastLabel = last && (last.kind === 'surah' ? `سورة ${name(last.id)}` : `${last.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(last.id)}`)
-  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page && !versesPending && !hits?.verses
+  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page && !at && !versesPending && !hits?.verses
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section className="mb-8">
@@ -149,6 +161,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         {results ? (
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
+              {at && verse?.key === atKey && <Section title="الآية"><div className="mx-auto max-w-3xl"><Verse words={verse.words} s={at.s} a={at.a} p={verse.p} surahs={surahs} onOpen={onOpenVerse} /></div></Section>}
               {results.s.length > 0 && <Section title="السور"><div className={surahGrid}>{results.s.map(x => <SurahCard key={x.id} s={x} />)}</div></Section>}
               {results.j.length > 0 && <Section title="الأجزاء"><div className={divGrid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
               {results.h.length > 0 && <Section title="الأحزاب"><div className={divGrid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}

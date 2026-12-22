@@ -185,7 +185,9 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   // ---------- count ----------
   const [cq, setCq] = useState(init.tab === 'count' ? init.q : '')
   const [script, setScript] = useState<'u' | 'i'>('u')
-  const [fold, setFold] = useState(false)
+  // unset: a single letter is counted as written, a word with its letter shapes unified, or «الله» would miss every «ٱلله»
+  const [foldPick, setFold] = useState<boolean | null>(null)
+  const fold = foldPick ?? [...cq.trim()].length > 1
   const [csort, setCsort] = useState<'' | 'count'>('')
 
   const scroller = useRef<HTMLDivElement>(null)
@@ -449,7 +451,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 <button onClick={() => setScript('u')} className={`rounded-lg px-3 py-1.5 ${script === 'u' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>رسم المصحف</button>
                 <button onClick={() => setScript('i')} className={`rounded-lg px-3 py-1.5 ${script === 'i' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>الإملاء الحديث</button>
               </div>
-              <button className={toggle(fold)} onClick={() => setFold(f => !f)} title="أ إ آ ٱ = ا ، ى = ي ، ة = ه">توحيد أشكال الحروف</button>
+              <button className={toggle(fold)} onClick={() => setFold(!fold)} title="أ إ آ ٱ = ا ، ى = ي ، ة = ه">توحيد أشكال الحروف</button>
               <Select value={csort} onChange={setCsort} options={[{ value: '' as const, label: 'ترتيب المصحف' }, { value: 'count' as const, label: 'الأكثر تكرارًا أولًا' }]} />
             </div>
             <div className="mt-4 flex flex-wrap gap-1.5">
@@ -458,7 +460,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
               ))}
             </div>
             <p className="mt-3 text-xs leading-relaxed text-muted">
-              يُحسب كل ظهور للنص حتى داخل الكلمات. ضع مسافة قبل النص لتعني «بداية كلمة» أو بعده لتعني «نهاية كلمة» (مثال: « وال»). عدّ الحروف يعتمد على الرسم المختار، فـ«ٱ» في رسم المصحف حرف مستقل إلا مع توحيد الأشكال.
+              يُحسب كل ظهور للنص حتى داخل الكلمات. ضع مسافة قبل النص لتعني «بداية كلمة» أو بعده لتعني «نهاية كلمة» (مثال: « وال»). عدّ الحروف يعتمد على الرسم المختار، فـ«ٱ» في رسم المصحف حرف مستقل إلا مع توحيد الأشكال، وهو مفعّل تلقائيًا للكلمات.
             </p>
             {cerr && <p className="mt-6 text-center text-sm text-muted">{cerr === 'empty query' ? '' : cerr}</p>}
             {cres && (

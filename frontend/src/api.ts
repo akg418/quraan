@@ -71,6 +71,9 @@ export const fetchHizb = (): Promise<Division[]> => Promise.resolve(HIZB)
 export const toArabicDigits = (n: number | string) =>
   String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
 
+// آية واحدة، آيتان، ٧ آيات، ١١ آية
+export const versesWord = (n: number) => (n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n <= 10 ? `${toArabicDigits(n)} آيات` : `${toArabicDigits(n)} آية`)
+
 export const normalizeArabic = (s: string) =>
   s.replace(/[ً-ٰٟۖ-ۭ]/g, '')
     .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim()
@@ -95,7 +98,7 @@ export type Stats = {
 }
 
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const r = await fetch(url, { signal })
+  const r = await fetch(url, { signal }).catch(e => { throw e instanceof TypeError ? new Error('تعذّر الاتصال. تأكّد من اتصالك بالإنترنت.') : e })
   const j = await r.json()
   if (!r.ok) throw new Error(j.error || 'request failed')
   return j
@@ -112,3 +115,13 @@ export const fetchStats = (scope: string, signal?: AbortSignal) => getJSON<Stats
 export const suggest = (q: string, signal?: AbortSignal, kind?: 'root') => getJSON<Variant[] | null>(`/api/suggest?${qs({ q, kind })}`, signal)
 
 export const formatTook = (us: number) => (us < 1000 ? `${toArabicDigits(us)} ميكروثانية` : `${toArabicDigits((us / 1000).toFixed(1))} مللي ثانية`)
+
+// "2:48" · "البقرة 48" → a verse; anything else is searched as verse text
+export function parseRef(q: string, surahs: Surah[]): { s: number; a: number } | null {
+  const t = normalizeArabic(q).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  const m = t.match(/^(?:سوره\s+)?(.+?)\s*(?:[:،,-]|\s)\s*(?:ايه\s*)?(\d+)$/)
+  if (!m) return null
+  const name = m[1].trim(), a = Number(m[2])
+  const su = /^\d+$/.test(name) ? surahs[Number(name) - 1] : surahs.find(x => normalizeArabic(x.name) === name || normalizeArabic(x.name) === `ال${name}`)
+  return su && a >= 1 && a <= su.versesCount ? { s: su.id, a } : null
+}

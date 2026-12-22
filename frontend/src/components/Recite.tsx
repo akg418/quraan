@@ -81,7 +81,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
       setHist(h => [{ s, a, p: q.verse.p }, ...h.filter(x => x.s !== s || x.a !== a)].slice(0, HIST_MAX))
       const n = stepIn(pool, g, 1) // the likely next question loads in the background
       if (n != null) { const r = ix.ref(n); fetchQ(r.s, r.a).catch(() => {}) }
-    } catch { if (my === seq.current) setNote('تعذّر التحميل، اتأكد من الاتصال') }
+    } catch { if (my === seq.current) setNote('تعذّر التحميل. تأكّد من اتصالك بالإنترنت.') }
   }, [ix, pool])
 
   const random = useCallback(() => {
@@ -256,7 +256,7 @@ function StartPicker({ pool, ix, surahs, surahOpts, onStart }: {
       <span className="text-muted">آية</span>
       <NumBox label="آية" value={a} max={surahs[s - 1]?.versesCount ?? 1} onChange={setA} />
       <button onClick={() => valid && onStart(g)} disabled={!valid} className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-40">ابدأ</button>
-      <span className={`basis-full text-[11px] ${valid ? 'text-muted' : 'text-[#e0626f]'}`}>{valid ? `الآيات المتاحة في السورة دي: ${within}` : `الآية دي برّه النطاق. المتاح: ${within || '—'}`}</span>
+      <span className={`basis-full text-[11px] ${valid ? 'text-muted' : 'text-[#e0626f]'}`}>{valid ? `الآيات المتاحة في هذه السورة: ${within}` : `هذه الآية خارج النطاق. المتاح: ${within || '—'}`}</span>
     </div>
   )
 }

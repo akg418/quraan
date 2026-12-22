@@ -97,17 +97,17 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {tile('صفحات بتراجعها', cards.length)}
-          {tile('مستحقة النهارده', due.length)}
-          {tile('أخطاء متسجلة', marks.filter(([, m]) => m.kind === 'mistake').length)}
+          {tile('صفحات تراجعها', cards.length)}
+          {tile('مستحقة اليوم', due.length)}
+          {tile('أخطاء مسجّلة', marks.filter(([, m]) => m.kind === 'mistake').length)}
           {tile('مواضع تردد', marks.filter(([, m]) => m.kind === 'stuck').length)}
         </div>
 
         {/* due today */}
         <section className={`${card} mb-4`}>
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="font-medium">مراجعة النهارده</h2>
-            {upcoming.length > 0 && <span className="text-[11px] text-muted">الجاي: {upcoming.map(c => `ص ${toArabicDigits(c.page)} ${daysWord(c.due - t)}`).join(' · ')}</span>}
+            <h2 className="font-medium">مراجعة اليوم</h2>
+            {upcoming.length > 0 && <span className="text-[11px] text-muted">القادم: {upcoming.map(c => `ص ${toArabicDigits(c.page)} ${daysWord(c.due - t)}`).join(' · ')}</span>}
           </header>
           {due.length ? (
             <div className="divide-y divide-line">
@@ -115,9 +115,9 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                 <div key={c.page} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <span className="grid size-10 place-items-center rounded-xl border border-accent/40 text-sm tabular-nums text-accent">{toArabicDigits(c.page)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-quran text-lg leading-tight">سورة {sname(c.page)}</span>
+                    <span className="block font-quran text-lg leading-[1.7]">سورة {sname(c.page)}</span>
                     <span className="block text-[11px] text-muted">
-                      آخر تقييم: {GRADE[c.grade]} · {c.due < t ? `متأخرة ${toArabicDigits(t - c.due)} يوم` : 'مستحقة النهارده'}
+                      آخر تقييم: {GRADE[c.grade]} · {c.due < t ? `متأخرة ${toArabicDigits(t - c.due)} يوم` : 'مستحقة اليوم'}
                       {marksByPage.get(c.page) ? ` · ${toArabicDigits(marksByPage.get(c.page)!)} علامة` : ''}
                     </span>
                   </span>

@@ -15,6 +15,8 @@ const idle = (f: () => void) => {
 
 // the pages being read come before their neighbours: these start once those can be drawn, or after this long (ms)
 const PATIENCE = 3000
+// a page that could not be fetched is asked for again after this long (ms), or as soon as the connection is back
+const RETRY = 4000
 
 function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
   if (!nums.length) return
@@ -34,28 +36,33 @@ export function usePages(nums: number[], now = 1) {
   const mushaf = useSettings().mushaf
   const layout = layoutOf(mushaf)
   const [data, setData] = useState<{ layout: string; pages: Record<number, PageData> }>({ layout, pages: {} })
+  const [again, setAgain] = useState(0)
   const key = nums.join(',')
   useEffect(() => {
     setData(d => (d.layout === layout ? d : { layout, pages: {} }))
     const wanted = nums.filter(n => n >= 1 && n <= TOTAL_PAGES)
     if (!wanted.length) return
     let live = true
+    let retry = 0
+    const retryNow = () => { if (retry && live) { clearTimeout(retry); retry = 0; setAgain(x => x + 1) } }
+    const failed = () => { if (live && !retry) retry = window.setTimeout(retryNow, RETRY) }
+    window.addEventListener('online', retryNow)
     const show = (n: number) => fetchPage(n, layout).then(p => setData(d => (d.layout !== layout || d.pages[n] ? d : { layout, pages: { ...d.pages, [n]: p } })))
     // a printed page needs its font too: both are asked for together, not the font once the text is here
-    const first = Promise.allSettled(wanted.slice(0, now).flatMap(n => [show(n), loadPageFont(mushaf, n)]))
+    const first = Promise.allSettled(wanted.slice(0, now).flatMap(n => [show(n).catch(failed), loadPageFont(mushaf, n)]))
     let timer = 0
     Promise.race([first, new Promise(r => { timer = window.setTimeout(r, PATIENCE) })]).then(() => {
       clearTimeout(timer)
       if (!live) return
       for (const n of wanted.slice(now)) {
-        show(n).catch(() => {})
+        show(n).catch(failed)
         loadPageFont(mushaf, n).catch(() => {})
       }
       prefetch(wanted, layout, mushaf)
     })
-    return () => { live = false; clearTimeout(timer) }
+    return () => { live = false; clearTimeout(timer); clearTimeout(retry); window.removeEventListener('online', retryNow) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, layout, mushaf])
+  }, [key, layout, mushaf, again])
   const pages = data.layout === layout ? data.pages : {}
   // pages fetched earlier (prefetched, or seen before) are drawn at once instead of a frame later
   let extra: Record<number, PageData> | null = null

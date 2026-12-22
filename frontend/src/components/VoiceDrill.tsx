@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HIZB, JUZ, SURAHS, toArabicDigits } from '../api'
+import { HIZB, JUZ, SURAHS, toArabicDigits, versesWord as verses } from '../api'
 import { CFG_KEY, loadCfg, ls, type Seg } from '../recitePool'
 import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, startDrill, usePast, useVoice, voicePool } from '../voice/voice'
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
@@ -17,7 +17,6 @@ const KINDS: [Seg['kind'], string][] = [['surah', 'سور'], ['juz', 'أجزاء
 const surahOpts = SURAHS.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: `${ar(s.versesCount)} آية` }))
 const divOpts = (list: typeof JUZ, word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${name(d.first.s)}`, label: `${word} ${ar(d.number)}`, hint: <span className="font-quran">{name(d.first.s)} {ar(d.first.a)}</span> }))
 const juzOpts = divOpts(JUZ, 'الجزء'), hizbOpts = divOpts(HIZB, 'الحزب')
-const verses = (n: number) => (n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`)
 const pill = 'rounded-lg px-2.5 py-1.5 text-xs transition'
 const segBox = 'flex rounded-xl border border-line bg-bg/50 p-0.5'
 

@@ -199,7 +199,7 @@ function Intro({ error }: { error: string }) {
             className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">حدّث التطبيق لاستخدام الميكروفون</button>
         ) : (
           <>
-            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">تنزيل وابدأ ({toArabicDigits(MODEL_MB)} ميجابايت)</button>
+            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">نزّل وابدأ ({toArabicDigits(MODEL_MB)} ميجابايت)</button>
             <p className="mt-2 text-center text-xs text-muted">مرة واحدة فقط، ويُفضّل على الواي فاي.</p>
           </>
         )}

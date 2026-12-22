@@ -301,7 +301,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
           ))}
         </div>
       </div>
-      <Ribbon on={oldP.some(p => marks.includes(p))} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 34 }} />
+      <Ribbon on={oldP.some(p => marks.includes(p))} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 3, width: 10 }} /> {/* one page: in its side margin, clear of the words */}
     </div>
   )
 }

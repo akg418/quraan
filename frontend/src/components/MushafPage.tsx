@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef } from 'react'
+import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
 import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
@@ -223,7 +224,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     return () => { cancelled = true }
   }, [page, width, height, air, isShort, reflow, glyph, fontReady, font])
 
-  const surah = surahs.find(s => s.id === pageSurahId(page))
+  const surah = page && surahs.find(s => s.id === pageSurahId(page))
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
   const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
@@ -325,6 +326,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
           className={`flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}
         >
+          {!page && <Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" />}
           {(!page || (glyph && !fontReady)) &&
             Array.from({ length: 15 }, (_, i) => (
               <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />
