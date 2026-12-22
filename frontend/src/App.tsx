@@ -648,7 +648,13 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
-      if (getFeatures().gharib && openWordTip(el)) return // its meaning instead of its sound; its readings open from there
+      const say = () => {
+        // a recitation in progress pauses for the tapped word, then carries on
+        if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
+        playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
+          .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
+      }
+      if (getFeatures().gharib && openWordTip(el, say)) return // its meaning first: its sound and its readings are on the card
       // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
       // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
@@ -657,10 +663,7 @@ export default function App() {
         return
       }
       if (!getFeatures().wordAudio) return
-      // a recitation in progress pauses for the tapped word, then carries on
-      if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
-      playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
-        .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
+      say()
     }
     // hovering a word (or putting a finger on it) fetches its recording so the tap plays sooner
     const hover = (e: PointerEvent) => {

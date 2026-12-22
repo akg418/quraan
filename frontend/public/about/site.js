@@ -1,4 +1,4 @@
-// The site pages' only script: scroll reveals, the theme toggle and the qira'at sample on the home page.
+// The site pages' only script: scroll reveals, the theme toggle and the two samples on the home page.
 (function () {
   var root = document.documentElement
   root.classList.add('js')
@@ -49,6 +49,16 @@
       void word.offsetWidth // restart the animation
       word.textContent = btn.dataset.w
       word.classList.add('swap')
+    })
+  })
+
+  // Word meanings sample: pressing a coloured word shows its meaning.
+  var mean = document.querySelector('.sample .mean')
+  document.querySelectorAll('.sample .g').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('.sample .g').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)) })
+      mean.querySelector('b').textContent = btn.textContent
+      mean.querySelector('span').textContent = btn.dataset.m
     })
   })
 })()

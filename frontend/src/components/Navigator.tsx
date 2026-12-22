@@ -39,8 +39,8 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
 
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find'] },
-  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'display'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find', 'gharib'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'gharib', 'display'] },
 ]
 
 type Tab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'

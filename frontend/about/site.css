@@ -205,6 +205,12 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .sample .word { text-decoration: none; }
 .sample .w { display: inline-block; color: var(--gold); line-height: normal; padding-bottom: .1em;
   border-bottom: 2px dotted color-mix(in srgb, var(--gold) 70%, transparent); } /* a border under the whole box, so kasras never touch it */
+.sample .g { all: unset; cursor: pointer; color: var(--gold); border-radius: .25em; padding-inline: .12em; transition: background .25s; }
+.sample .g[aria-pressed="true"], .sample .g:hover { background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.sample .word:has(.g) { font-size: clamp(1.7rem, 8vw, 2.6rem); }
+.sample .g:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.mean { margin: 0 auto; width: fit-content; padding: .55rem 1.2rem; border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent); border-radius: 16px; background: var(--night-2); text-align: center; }
+.mean b { font-family: var(--quran); font-weight: 400; font-size: 1.25rem; color: var(--gold); }
 .faces { display: grid; gap: .6rem; }
 .face { all: unset; box-sizing: border-box; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   min-height: 56px; padding: .7rem 1rem; border-radius: 12px; background: var(--night-2); border: 1px solid transparent;

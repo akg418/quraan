@@ -28,6 +28,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 **Understanding**
 - Seven Arabic tafsirs, reasons for revelation, rare word meanings, and an introduction to every surah.
 - The ten qira'at: words read differently are underlined, with who read what, audio, and the scholars' explanations.
+- Rare words are coloured on the page; press one for its meaning.
 - Search by word, root, phrase or proximity, with letter and word counts.
 
 **Memorizing**
