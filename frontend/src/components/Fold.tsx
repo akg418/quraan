@@ -12,9 +12,12 @@ const inUse = (el: HTMLElement) => mouseOver(el) || !!el.querySelector('[aria-ex
 
 // can: whether the bar has nothing the reader must see or answer; while it does, it stays open.
 // bar: goes on the open bar, whose touches put the folding off. onFold: told each time it folds or opens.
-export function useFold<T extends HTMLElement = HTMLDivElement>(can: boolean, onFold: (folded: boolean) => void, rest = REST): { folded: boolean; open: () => void; bar: RefObject<T | null> } {
+// barsHidden: the reader's bars, whose coming back opens it again.
+export function useFold<T extends HTMLElement = HTMLDivElement>(can: boolean, barsHidden: boolean, onFold: (folded: boolean) => void, rest = REST): { folded: boolean; open: () => void; bar: RefObject<T | null> } {
   const [folded, setFolded] = useState(false)
   const bar = useRef<T>(null)
+  const [hid, setHid] = useState(barsHidden)
+  if (hid !== barsHidden) { setHid(barsHidden); if (!barsHidden) setFolded(false) }
   const shut = folded && can
   useEffect(() => { onFold(shut); return () => onFold(false) }, [shut]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -35,7 +38,7 @@ export function useFold<T extends HTMLElement = HTMLDivElement>(can: boolean, on
 
 export type Press = Pick<React.HTMLAttributes<HTMLElement>, 'onPointerDown' | 'onPointerUp' | 'onPointerCancel' | 'onContextMenu' | 'onClick'>
 
-export type Place = { bottom: number | string; slot?: number } // slot: how many buttons stand between it and the corner
+export type Place = { bottom: number | string; slot?: number; away?: boolean } // slot: how many buttons stand between it and the corner; away: out of sight for now
 
 // The button a folded bar leaves. A tap does the bar's main action and a long press opens the bar; `arrow` adds a small
 // button that opens it too, always there on wide screens, where a long press is not expected.
@@ -55,7 +58,7 @@ export function Folded({ place, name, arrow, onTap, onOpen, children }: { place:
     onOpen()
   }
   return (
-    <div data-folded={name} className="fade-in fixed z-40 flex items-center gap-1 select-none" style={{ bottom: place.bottom, right: 14 + (place.slot ?? 0) * 78, WebkitTouchCallout: 'none' }}>
+    <div data-folded={name} className={`fade-in fixed z-40 flex items-center gap-1 select-none ${place.away ? 'invisible' : ''}`} style={{ bottom: place.bottom, right: 14 + (place.slot ?? 0) * 78, WebkitTouchCallout: 'none' }}>
       <div className={`rounded-full shadow-lg transition-transform [&>button]:touch-none ${held ? 'scale-125' : ''}`}>
         {children({
           onPointerDown: e => { if (e.button) return; drop(); timer.current = window.setTimeout(() => setHeld(true), HOLD) },

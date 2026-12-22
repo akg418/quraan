@@ -74,7 +74,7 @@ function HeardWords() {
   return <>{from > 0 && '… '}{words.slice(from).map((w, i) => <span key={from + i} className="fade-in">{w} </span>)}</>
 }
 
-export default function VoiceBar({ surahs, bottom, folds, onFold }: { surahs: Surah[]; bottom: number; folds: Place; onFold: (folded: boolean) => void }) {
+export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   const v = useVoice(), heard = useHeard()
   const [shown, setShown] = useState('') // the stopped-at word, uncovered on request
   const [panel, setPanel] = useState(false)
@@ -84,7 +84,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold }: { surahs: Su
   // folds while it only follows; looking for the verse, asking for one or an error keep it open. A mistake turns the
   // folded button red, and opened to read about it, the bar stays longer.
   const off = !!v.wrong || v.unsure
-  const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !drillAsks(v), onFold, off ? 9000 : undefined)
+  const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !drillAsks(v), barsHidden, onFold, off ? 9000 : undefined)
   const at = v.wrong ? `${v.wrong.at.s}:${v.wrong.at.a}:${v.wrong.at.p}` : ''
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>

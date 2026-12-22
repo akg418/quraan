@@ -54,10 +54,10 @@ const versesOn = (pages: number[]) => {
 const GRADES: [Grade, string, string][] = [[0, 'نسيت', 'text-[#e0626f]'], [3, 'صعب', 'text-[#e3a948]'], [4, 'جيد', 'text-ink'], [5, 'ممتاز', 'text-accent']]
 
 // Floating toolbar while testing memorization in the reader.
-export default function HifzBar({ pages, bottom, folds, onFold, surahs }: { pages: number[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; surahs: Surah[] }) {
+export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, surahs }: { pages: number[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean; surahs: Surah[] }) {
   const h = useHifz()
   const [msg, setMsg] = useState('')
-  const fold = useFold(!msg, onFold)
+  const fold = useFold(!msg, barsHidden, onFold)
   // the page is all uncovered: the bar opens to grade it
   const next = () => { revealNext(); setTimeout(() => { if (!hiddenOnScreen().length) fold.open() }, 60) }
   const btn = 'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition hover:bg-accent-soft disabled:opacity-40 max-sm:px-2'

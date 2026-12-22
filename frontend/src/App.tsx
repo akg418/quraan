@@ -231,7 +231,7 @@ export default function App() {
   const tafsirState = useTafsir()
   // on a phone the side menu covers the screen, so every bar goes while it is open, ours and the phone's
   const menuCovers = !!navOpen && !!route && isOverlay(vp.w, vp.h)
-  const barsHidden = menuCovers || (barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test)
+  const barsHidden = menuCovers || (barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen)
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
@@ -253,9 +253,30 @@ export default function App() {
   const [voiceFolded, setVoiceFolded] = useState(false)
   const testOn = hifz.test && !voiceOn && feat.hifzTest
   const testBar = !testOn ? 0 : testFolded ? (vp.w < 800 ? 54 : 0) : slim ? HIFZ_BAR : 66
-  // where the footer has a row of its own it goes out of sight with the folded bars, keeping its room so the page stays
-  // as it is, and shows again under the mouse
-  const quiet = !overlay && (player.open || testOn || voiceOn) && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
+  // once they are all folded the reader's bars go too, by themselves, and a tap on the page brings everything back.
+  // With a mouse the page grows into their room; on a touch screen it never changes size by itself, so where the bars
+  // have rows of their own (a tablet) only the footer fades.
+  const floating = player.open || testOn || voiceOn
+  const resting = floating && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
+  const mouse = matchMedia('(hover: hover)').matches
+  const quiet = resting && !overlay && !mouse
+  const hidByRest = useRef(false)
+  useEffect(() => {
+    if (!resting || (!overlay && !mouse)) return
+    let t = 0
+    const hide = () => {
+      if (mouse && document.querySelector('header:hover, footer:hover')) { t = window.setTimeout(hide, 1000); return }
+      hidByRest.current = true
+      setBarsHidden(true)
+    }
+    hide()
+    return () => clearTimeout(t)
+  }, [resting, overlay, mouse])
+  useEffect(() => {
+    if (floating || !hidByRest.current) return
+    hidByRest.current = false
+    if (!overlay) setBarsHidden(false)
+  }, [floating, overlay])
   const corner = !overlay ? 14 : barsHidden ? 7 : 'calc(7px + var(--sys-bottom, 0px))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
@@ -870,7 +891,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 has-[:focus-visible]:opacity-100 [@media(hover:hover)]:hover:opacity-100 [@media(hover:none)]:pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 176 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 176 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
@@ -931,9 +952,9 @@ export default function App() {
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner }} onFold={setVoiceFolded} />}
+      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
       {hifz.test && !voiceOn && feat.hifzTest && ready && (
-        <HifzBar bottom={12} folds={{ bottom: corner }} onFold={setTestFolded} surahs={surahs}
+        <HifzBar bottom={12} folds={{ bottom: corner }} onFold={setTestFolded} barsHidden={barsHidden} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
       {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
@@ -941,7 +962,8 @@ export default function App() {
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
-        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))` } : { bottom: corner, slot: testOn ? 1 : 0 }} />}
+        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim } // on a phone it would stand on the text
+           : { bottom: corner, slot: testOn ? 1 : 0 }} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
