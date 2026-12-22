@@ -158,12 +158,24 @@ let current: HTMLAudioElement | null = null
 let seq = 0 // bumps on every tap; a slower earlier fetch then doesn't play
 let lit: Element | null = null
 
-let cutTimer = 0
+// A real mouse is over the page, judged by what is used and not by what the device says of itself: some phones say they
+// have one, and there a pressed word would stay "hovered", and lit, until another is pressed
+addEventListener('pointerover', (e: PointerEvent) => document.documentElement.classList.toggle('has-mouse', e.pointerType === 'mouse'), { capture: true, passive: true })
+
+// the light goes when the sound ends, though the mouse may still be on the word
+function unlight(el: Element) {
+  el.classList.remove('q-playing', 'q-loading')
+  el.classList.add('q-spoken')
+  el.addEventListener('pointerleave', () => el.classList.remove('q-spoken'), { once: true })
+}
+
+let cutTimer = 0, endTimer = 0
 function stop() {
   clearTimeout(cutTimer)
+  clearTimeout(endTimer)
   if (current) { current.pause(); current.onended = null; current.onplaying = null }
   current = null
-  lit?.classList.remove('q-playing', 'q-loading')
+  if (lit) unlight(lit)
   lit = null
 }
 
@@ -172,6 +184,7 @@ export async function playWord(s: number, a: number, p: number, el?: Element, on
   stop()
   const my = ++seq
   lit = el ?? null
+  lit?.classList.remove('q-spoken')
   lit?.classList.add('q-loading')
   let au: HTMLAudioElement
   try { au = await get(s, a, p) } catch (e) {
@@ -192,6 +205,9 @@ export async function playWord(s: number, a: number, p: number, el?: Element, on
     await au.play()
     if (current !== au) return
     lit?.classList.replace('q-loading', 'q-playing')
+    // should the end not be reported (a call, another app taking the sound), the word is not left lit
+    const left = (f ? f[2] : au.duration) - au.currentTime
+    if (Number.isFinite(left)) endTimer = window.setTimeout(() => au.onended?.(new Event('ended')), Math.max(0, left) * 1000 + 700)
   } catch (e) {
     if (current === au) { stop(); onDone?.() }
     console.warn('recitation failed', e)

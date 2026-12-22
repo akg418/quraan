@@ -56,5 +56,28 @@ for x in data:
             placed += ok
             # [first word position (1-based, 0 = not located), word count, book, word as written, meaning]
             rows.append([bp + 1 if ok else 0, k if ok else 0, b, e['text'], meaning])
+# السراج was compared entry by entry with another digital copy of the book (shamela.ws/book/14531). siraj-fixes.json holds
+# what came out of it: entries the dump has under another surah or verse, cut short or left out, words that come twice in
+# the verse (0 where the book does not settle which one), and spellings where both copies lost a hamza (يَاخُذ for يَأْخُذ)
+fixes = json.load(open(os.path.join(root, 'scripts/siraj-fixes.json'), encoding='utf-8'))
+for f in fixes['rows']:
+    b = f.get('book', 0)
+    if f['from']:
+        s, a, text, meaning = f['from']
+        old = out[f'{s}:{a}']
+        i = next(i for i, r in enumerate(old) if r[2] == b and r[3:] == [text, meaning])
+        del old[i]
+    if not f['to']: continue
+    s, a, pos, n, text, meaning = f['to']
+    rows = out.setdefault(f'{s}:{a}', [])
+    # السراج comes first, in the order of the verse
+    i = next((i for i, r in enumerate(rows) if r[2] != 0 or r[0] > pos), len(rows)) if b == 0 else len(rows)
+    rows.insert(i, [pos, n, b, text, meaning])
+WORD = re.compile('[ء-ْٰ]+')
+for rows in out.values():
+    for r in rows:
+        if r[2] == 0: r[3:] = [WORD.sub(lambda m: fixes['words'].get(m[0], m[0]), x) for x in r[3:]]
+out = {k: r for k, r in out.items() if r}
+placed = sum(1 for rows in out.values() for r in rows if r[0])
 json.dump({'books': SHORT, 'source': 'quranpedia.net', 'v': out}, open(os.path.join(root, 'backend/app/data/meanings.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
-print(f'{placed}/{total} placed on words, {len(out)} verses')
+print(f'{placed}/{sum(map(len, out.values()))} placed on words, {len(out)} verses')

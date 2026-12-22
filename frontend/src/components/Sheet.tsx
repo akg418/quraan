@@ -14,8 +14,8 @@ const FLICK = 24 // px a finger moves on the small bar to change its size
 const DROP = 90 // px the sheet is pulled down before letting go closes it
 const LEAVE = 240 // ms the sheet takes to go
 
-// The small bar. Every line of the page counts, so it is thin (thinner where it has to rise off the phone's gesture line), and its foot lies on its edge. above: what the reader must see or answer, in a card of its own over it. foot: a line under it
-export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; foot?: ReactNode; children: ReactNode } & Record<`data-${string}`, boolean>) {
+// The small bar. Every line of the page counts, so it is thin (thinner where it has to rise off the phone's gesture line). above: what the reader must see or answer, in a card of its own over it.
+export function Mini({ bar, bottom, name, onUp, onDown, above, alert, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; children: ReactNode } & Record<`data-${string}`, boolean>) {
   const card = useRef<HTMLDivElement>(null)
   const from = useRef<{ y: number; id: number } | null>(null)
   const moved = useRef(false)
@@ -43,7 +43,6 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, chil
         onClickCapture={e => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false } }}>
         <span className="absolute inset-x-0 top-1 mx-auto block h-[3px] w-7 rounded-full bg-ink/15" aria-hidden />
         <div className="flex items-center gap-0.5 px-2">{children}</div>
-        {foot}
       </div>
     </div>
   )
