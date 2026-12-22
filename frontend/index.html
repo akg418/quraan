@@ -28,7 +28,7 @@
       // apply the saved theme before first paint (settings.ts owns the full logic)
       try {
         var s = JSON.parse(localStorage.getItem('reader.settings') || 'null'), t = s ? s.theme : JSON.parse(localStorage.getItem('theme') || '"dark"');
-        var light = { light: 1, cream: 1, white: 1, green: 1 };
+        var light = { light: 1, cream: 1, white: 1, green: 1, blue: 1 };
         document.documentElement.dataset.theme = t || 'dark';
         document.documentElement.dataset.base = light[t] ? 'light' : 'dark';
       } catch (e) {}
