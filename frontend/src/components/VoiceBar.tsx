@@ -16,11 +16,11 @@ export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 
 export const Beta = ({ className = '' }: { className?: string }) => <span className={`rounded-full border border-accent/50 px-1.5 py-px text-[10px] leading-4 font-medium text-accent ${className}`}>بيتا</span>
 
 // the button in the middle of the reader's bottom bar
-export function VoiceButton({ className }: { className: string }) {
+export function VoiceButton({ className, slim }: { className: string; slim?: boolean }) {
   return (
     <button onClick={startVoice} aria-label="التسميع بالصوت (بيتا)" title="التسميع بالصوت (بيتا): اقرأ من أي موضع" className={`relative ${className}`}>
       <SvgIcon d={MIC} className="size-5" />
-      <span className="absolute -top-1 -left-2 rounded-full bg-accent px-1 text-[9px] leading-3.5 font-medium text-bg" aria-hidden>بيتا</span>
+      <span className={`absolute rounded-full px-1 text-[9px] font-medium ${slim ? '-top-0.5 -left-2.5 border border-accent/50 bg-bg-2 leading-3 text-accent' : '-top-1 -left-2 bg-accent leading-3.5 text-bg'}`} aria-hidden>بيتا</span>
     </button>
   )
 }
@@ -144,7 +144,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   return (
     <>
       <Mini bar={fold.bar} bottom={`calc(${bottom}px + var(--sys-bottom, 0px))`} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} alert={!!v.wrong} data-voice-bar>
-        <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 px-2 py-1.5 text-right leading-snug" aria-live="polite">
+        <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug" aria-live="polite">
           <span className="flex items-center gap-1.5 text-[15px] font-semibold">
             <span className="q-trunc">{
               v.status === 'loading' ? (v.got ? `جارٍ التنزيل ${toArabicDigits(Math.round(v.got / 1e4 / MODEL_MB))}٪` : 'جارٍ التجهيز…')

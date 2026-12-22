@@ -19,7 +19,7 @@ import Features, { FeatureOff } from './components/Features'
 const Admin = lazyPage(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
-import { setImmersive } from './systemBars'
+import { hasSystemBars, setImmersive } from './systemBars'
 import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
@@ -49,6 +49,12 @@ import { replaceUrl } from './back'
 
 const HEADER = 64
 const FOOTER = 68
+// phones: thin enough to stand in the empty room above and below the page's text, over none of its lines
+const SLIM_HEADER = 48
+const SLIM_FOOTER = 52
+// in the Android app they share that room with the phone's own bars: no more than their buttons
+const APP_HEADER = 38
+const APP_FOOTER = 44
 const HIFZ_BAR = 100 // two rows of buttons and the space under them
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
@@ -114,6 +120,10 @@ const isOverlay = (w: number, h: number) => isCompact(w, h) || w < 640
 // from the page's width as long as the 15 lines have 1.56 widths of height (the widest printed font); a screen too
 // short for that gives nothing up, so the text never shrinks for it
 const airFor = (w: number, h: number) => Math.floor(Math.max(0, Math.min(h * 0.019, (h * 0.948 - w * 1.711) / 2)))
+
+// phones: how far the ink of the first line is from the top of the screen, and of the last one from the bottom: the
+// page's inset, that space, and the line of small heads (MushafPage)
+const roomFor = (w: number, h: number) => Math.floor(h * 0.026 + airFor(w, h) + w * 0.066 + 8)
 
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
@@ -234,7 +244,11 @@ export default function App() {
   const barsHidden = menuCovers || (barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen)
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
-  const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
+  const slim = vp.w < 640 // phone bars
+  const short = vp.h < 700 ? 6 : 0 // a short screen has less empty room
+  const inApp = slim && hasSystemBars()
+  const HEAD = inApp ? APP_HEADER : slim ? SLIM_HEADER - short : HEADER, FOOT = inApp ? APP_FOOTER : slim ? SLIM_FOOTER - short : FOOTER
+  const low = inApp ? 2 : slim ? 6 : 12 // px under the bars that float at the bottom
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
   // and closing the side menu goes back to the full-screen page, not to the bars it was opened from
@@ -243,7 +257,10 @@ export default function App() {
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
   const immersive = !!route && overlay
-  useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
+  const room = slim ? roomFor(vp.w, vp.h) : Infinity
+  useEffect(() => {
+    setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_HEADER), bottom: Math.max(0, room - APP_FOOTER) })
+  }, [immersive, barsHidden, room])
   useEffect(() => () => setImmersive(false, false), [])
   // the page keeps its size whatever opens over it: a page that shrinks while being read is worse than a bar over its
   // end. They fold into a button in the corner instead (Fold.tsx). The open player stands on the memorization test's
@@ -761,51 +778,46 @@ export default function App() {
 
   // reader bar icons: raised round buttons (index.css .icon-raised); is-on = its panel is open, so it sits pressed
   const iconBtn = 'icon-raised grid place-items-center rounded-full bg-bg-2/60 text-ink transition hover:bg-accent-soft hover:text-accent'
-  const barBtn = 'size-11 max-[349px]:size-9' // phones; the narrowest get smaller buttons so the bar fits
-  const pillBtn = 'grid size-11 max-[349px]:size-9 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
+  const pillBtn = 'grid h-9 w-11 max-[349px]:w-10 place-items-center rounded-full text-ink transition hover:bg-accent-soft hover:text-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-ink'
   const navBtn = slim
-    ? 'group flex max-w-[calc(50%-32px)] items-center gap-1.5 rounded-full icon-raised bg-bg-2/60 px-3 py-1.5 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
+    ? 'group slim-hit flex h-9 max-w-[calc(50%-56px)] items-center gap-1 rounded-full icon-raised bg-bg-2/60 px-3 text-sm transition hover:border-accent/50 hover:bg-accent-soft hover:text-accent disabled:pointer-events-none disabled:opacity-0'
     : 'group flex max-w-[calc(50%-32px)] items-center gap-2 rounded-full border border-line bg-bg-2/70 px-3 py-2 text-sm transition hover:border-accent/60 hover:bg-accent-soft disabled:pointer-events-none disabled:opacity-0 sm:px-4'
 
   return (
     <div className="flex h-full flex-col">
       <ReaderChrome />
       <header
+        data-close={inApp || undefined}
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: `calc(${HEADER}px + var(--sys-top, 0px))`, paddingTop: 'var(--sys-top, 0px)' }}>
+        className={`relative z-30 grid shrink-0 transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? '-translate-y-full opacity-0 pointer-events-none' : ''} bar-page grid-cols-[minmax(0,1fr)_auto_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto] md:grid-cols-[auto_1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: `calc(${HEAD}px + var(--sys-top, 0px))`, paddingTop: 'var(--sys-top, 0px)' }}>
         {slim ? (<>
-          <div className="flex items-center gap-2 max-[389px]:gap-1">
-            <button className={`${iconBtn} ${barBtn} ${navOpen ? 'is-on' : ''}`}
+          <div className="col-span-2 flex min-w-0 items-center gap-2">
+            <button className={`${iconBtn} slim-hit size-9 shrink-0 ${navOpen ? 'is-on' : ''}`}
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
-              <Icon d="M4 6h16M4 12h16M10 18h10" className="size-6" />
+              <Icon d="M4 6h16M4 12h16M10 18h10" className="size-5" />
             </button>
-            {/* the index, the page mark and search in the mushaf keep buttons of their own beside the menu */}
-            <button className={`${iconBtn} ${barBtn}`} onClick={goHome} aria-label="الفهرس" title="الفهرس">
-              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-5" />
+            {/* where the reader is, and the way to anywhere else */}
+            <button className="icon-raised slim-hit flex h-9 min-w-0 items-center gap-2 rounded-full bg-bg-2/60 px-3 text-ink transition hover:text-accent" onClick={() => setNavOpen('surah')} aria-haspopup="dialog" title="الفهرس"
+              aria-label={`الفهرس، ${curSurah ? `سورة ${curSurah.name}، ` : ''}صفحة ${toArabicDigits(displayPage || '')}`}>
+              <span className="q-trunc font-quran text-[15px] leading-[2]">{curSurah?.name}</span>
+              <span className="h-3.5 w-px shrink-0 bg-line" aria-hidden />
+              <span className="shrink-0 text-xs text-muted max-[349px]:hidden">ص {toArabicDigits(displayPage || '')}</span>
+              <Icon d="M6 9l6 6 6-6" className="size-3.5 shrink-0 text-muted" />
             </button>
-            {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={`${iconBtn} ${barBtn}`} />}
+          </div>
+          {/* one pill for the rest; the text size is in the panel its last button opens */}
+          <div className="icon-raised slim-hit col-start-3 flex h-9 items-center justify-self-end rounded-full bg-bg-2/60">
             {feat.find && (
-              <button className={`${iconBtn} ${barBtn} ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
-                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-5" />
+              <button className={`${pillBtn} ${findOpen ? 'text-accent' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
+                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-[18px]" />
               </button>
             )}
-          </div>
-          {/* text size, one raised pill: + on the right, the font icon (opens the display panel), − on the left */}
-          <div className="icon-raised col-start-3 flex h-11 items-center justify-self-end rounded-full bg-bg-2/60 px-0.5">
-            <button className={pillBtn} disabled={zoom >= ZOOM_MAX}
-              onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
-              <Icon d="M12 6v12M6 12h12" className="size-5" />
-            </button>
-            <span className="h-5 w-px bg-line" aria-hidden />
+            {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={pillBtn} />}
+            {(feat.find || feat.bookmark) && <span className="h-4 w-px bg-line" aria-hidden />}
             <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف" aria-expanded={zoomOpen}
-              className={`${pillBtn} ${zoomOpen ? 'bg-accent-soft text-accent' : ''}`}>
-              <span className="font-quran text-xl leading-none">أ<span className="text-sm">أ</span></span>
-            </button>
-            <span className="h-5 w-px bg-line" aria-hidden />
-            <button className={pillBtn} disabled={zoom <= 1}
-              onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
-              <Icon d="M6 12h12" className="size-5" />
+              className={`${pillBtn} !text-accent ${zoomOpen ? 'bg-accent-soft' : ''}`}>
+              <span className="text-lg leading-none font-medium">أ<span className="text-[13px]">أ</span></span>
             </button>
           </div>
         </>) : <>
@@ -867,8 +879,9 @@ export default function App() {
       <main
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
+        data-top={(slim && mode === 'book' && !barsHidden) || undefined} data-low={(slim && mode === 'book' && (!barsHidden || (floating && !resting))) || undefined}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: `calc(-${HEADER}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOTER}px - var(--sys-bottom, 0px))`, marginLeft: dock }}>
+        style={{ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))`, marginLeft: dock }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
@@ -883,43 +896,44 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEADER} padBottom={overlay ? 0 : FOOTER} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
         )}
       </main>
 
       {/* previous / next surah (or juz / hizb) */}
       <footer
+        data-close={inApp || undefined}
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
-        <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'السابقة' : 'السابق'}: ${hasPrev ? label(route.kind, currentId - 1) : ''}`}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
-            <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>
-            <span className="block q-trunc font-quran text-base">{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
+            {!slim && <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>}
+            <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-base'}`}>{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
           </span>
         </button>
         {!voiceOn && !hifz.test && !(player.open && vp.w < 960) && (
-          <div className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1" style={{ height: FOOTER }}>
+          <div className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: FOOT }}>
             {feat.recitation && !player.open && (
-              <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} size-11`}>
+              <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={slim ? 'icon-raised slim-hit grid size-10 place-items-center rounded-full bg-accent text-bg' : `${iconBtn} size-11`}>
                 <Icon d="M8 5.5v13l10.5-6.5z" className="size-5" />
               </button>
             )}
-            <VoiceButton className={`${iconBtn} size-11`} />
+            <VoiceButton slim={slim} className={`${iconBtn} ${slim ? 'slim-hit size-10' : 'size-11'}`} />
           </div>
         )}
-        <button className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)}>
+        <button className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'التالية' : 'التالي'}: ${hasNext ? label(route.kind, currentId + 1) : ''}`}>
           <span className="min-w-0 text-left leading-tight">
-            <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>
-            <span className="block q-trunc font-quran text-base">{hasNext ? label(route.kind, currentId + 1) : ''}</span>
+            {!slim && <span className="block text-[10px] text-muted">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>}
+            <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-base'}`}>{hasNext ? label(route.kind, currentId + 1) : ''}</span>
           </span>
           <Icon d="M15 6l-6 6 6 6" className="size-4 shrink-0 text-muted transition group-hover:-translate-x-0.5" />
         </button>
       </footer>
 
       {zoomOpen && (
-        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEADER + 4} onClose={closeDisplay} />
+        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEAD + 4} onClose={closeDisplay} />
       )}
       {navDrawn && (
         <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
@@ -947,21 +961,21 @@ export default function App() {
           onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       )}
       {findOpen && feat.find && (
-        <FindBar surahs={surahs} top={HEADER + 6} onClose={() => setFindOpen(false)}
+        <FindBar surahs={surahs} top={HEAD + 6} onClose={() => setFindOpen(false)}
           here={mode === 'scroll' && posRef.current ? posRef.current.page : displayPage}
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner, edge, bare: true }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
+      {ready && <VoiceBar surahs={surahs} bottom={low} folds={{ bottom: corner, edge, bare: true }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
       {hifz.test && !voiceOn && feat.hifzTest && ready && (
         <HifzBar bottom={12} folds={{ bottom: corner, edge, bare: player.open && playerFolded }} onFold={setTestFolded} barsHidden={barsHidden} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
+      {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
            : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />
@@ -975,7 +989,7 @@ export default function App() {
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
       {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"
-          style={{ top: `calc(${HEADER + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
+          style={{ top: `calc(${HEAD + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
           className="fade-in fixed inset-x-0 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
           <div className="min-w-0 text-right">
             <p className="font-quran text-base leading-[2] text-ink">

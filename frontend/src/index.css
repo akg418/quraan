@@ -263,12 +263,16 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* حقٌّ in 40:77: the tajweed font gives it no width and draws it to the right, over the box of the word before it */
 .q-word[data-p].q-nowidth::before { inset: -0.34em -1.95em -0.34em 0; }
 .reflow-p .q-word[data-p]::before { inset: -0.58em -0.14em; }
+/* the lines' own words end where the line does: the empty side of the page is for showing and hiding the bars */
+.q-line > .q-word[data-p]:first-child::before { right: 0; }
+.q-line > .q-word[data-p]:last-child::before { left: 0; }
 
 /* verse marker: opens the verse note */
 .q-mark { cursor: pointer; transition: transform 0.18s ease, color 0.18s ease, filter 0.18s ease; }
 /* Its hit area sits above the neighbouring words' (which reach over it), and is finger-sized on touch screens. */
 .q-mark::before { content: ''; position: absolute; z-index: 2; inset: -0.2em -0.12em; }
-@media (pointer: coarse) { .q-mark::before { inset: auto; top: 50%; left: 50%; width: max(1.4em, 32px); height: max(1.6em, 36px); transform: translate(-50%, -50%); } }
+@media (pointer: coarse) { .q-mark::before { inset: auto; top: 50%; left: 50%; width: max(1.4em, 32px); height: max(1.6em, 36px); transform: translate(-50%, -50%); }
+  .q-line > .q-mark:last-child::before { left: 0; transform: translateY(-50%); } }
 @media (hover: hover) {
   .q-mark:not(.q-sel):hover {
     transform: scale(1.06);
@@ -458,7 +462,18 @@ html.reading-phone, html.reading-phone body { background: var(--reading-bg); }
 .bar-page::after { content: ''; position: absolute; inset-inline: 0; height: 18px; pointer-events: none; }
 header.bar-page::after { top: 100%; background: linear-gradient(to bottom, var(--reading-bg, var(--page)), transparent); }
 footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(--reading-bg, var(--page)), transparent); }
+@media (max-width: 639px) and (max-height: 699px) { .bar-page::after { height: 5px; } } /* a short phone: the text is right there */
+.bar-page[data-close]::after { height: 3px; } /* and in the Android app, under the phone's own bars */
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
+
+/* phones: the page's own heads and number make way for the bars that stand on them; they keep their room */
+.page-heads, .page-foot { transition: opacity .3s ease-out; }
+main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
+/* buttons drawn smaller than a finger needs: the touch reaches past them */
+.slim-hit { position: relative; }
+button.slim-hit::before, .slim-hit > button::before { content: ''; position: absolute; inset: -5px 0; }
+button.slim-hit::before { inset-inline: -4px; }
+.slim-hit > button { position: relative; }
 
 /* the verse opened in the verse menu: softly shaded so it's clear which verse the menu belongs to.
    Hovering a verse number (.q-mark:hover) illuminates only the marker itself to preserve page dignity. */

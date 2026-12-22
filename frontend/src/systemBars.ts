@@ -12,12 +12,23 @@ export function setSystemBars(color: string) {
 // show with the reader's own bars. The app answers with the system bars' heights, kept as --sys-top / --sys-bottom so
 // the reader's top bar sits below the status bar and its bottom bar above the navigation bar. Elsewhere (the browser,
 // older apps, Android before 11) both stay 0 and nothing changes.
-export function setImmersive(on: boolean, hidden: boolean) {
+// max: the most room the page can give each of them without a bar of ours standing on a line of the text. Where a
+// system bar needs more, both stay hidden while our bars show (a swipe from the edge still brings them).
+const SLACK = 6 // px our bars may reach into a system bar, whose icons stand in its middle
+let bars = { top: 0, bottom: 0 }
+export const hasSystemBars = () => bars.top > 0 || bars.bottom > 0
+
+export function setImmersive(on: boolean, hidden: boolean, max = { top: Infinity, bottom: Infinity }) {
   let top = 0, bottom = 0
   try {
-    const r = (window as unknown as { QuraanScreen?: Bridge }).QuraanScreen?.setImmersive?.(on, hidden)
+    // the heights are known from the first call, which the reader makes with its bars hidden
+    const tight = bars.top > max.top + SLACK || bars.bottom > max.bottom + SLACK
+    const r = (window as unknown as { QuraanScreen?: Bridge }).QuraanScreen?.setImmersive?.(on, hidden || (on && tight))
     if (r) [top, bottom] = r.split(',').map(n => parseInt(n, 10) || 0)
   } catch { /* old app */ }
+  if (on) bars = { top, bottom }
+  top = Math.min(top, max.top)
+  bottom = Math.min(bottom, max.bottom)
   const st = document.documentElement.style
   st.setProperty('--sys-top', `${top}px`)
   st.setProperty('--sys-bottom', `${bottom}px`)

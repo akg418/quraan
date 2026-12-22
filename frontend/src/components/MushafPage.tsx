@@ -298,7 +298,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
         style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
-        <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
+        <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} page-heads flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
           <span>{surah ? `سورة ${surah.name}` : ''}</span>
           <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>
@@ -358,7 +358,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
         </div>
         )}
 
-        <div className="mt-[1.8%] flex items-center justify-center text-muted select-none" style={{ fontSize: '2.7cqw' }}>
+        <div className="page-foot mt-[1.8%] flex items-center justify-center text-muted select-none" style={{ fontSize: '2.7cqw' }}>
           {page && (() => {
             const isRight = page.number % 2 === 1
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
