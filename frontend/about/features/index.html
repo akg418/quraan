@@ -10,6 +10,8 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/about/site.css" />
   <script>
+    // what site.js reveals is hidden from the first paint on, not shown and then taken away
+    document.documentElement.classList.add('js')
     // pick the theme before paint: the reader's own choice if there is one, else the system's
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
@@ -17,6 +19,8 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     } catch (e) {}
   </script>
+  <!-- the other pages are fetched as soon as the pointer rests on their link -->
+  <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/about/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
   <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
@@ -38,13 +42,13 @@
   <main id="main">
     <div class="page-head">
       <div class="wrap">
-        <h1>المميزات</h1>
-        <p>الأدوات الأساسية مفعّلة من البداية، والباقي تشغّله أو توقفه من صفحة المميزات داخل المصحف.</p>
+        <h1><span class="ink" style="--i:0">المميزات</span></h1>
+        <p class="ink" style="--i:1">الأدوات الأساسية مفعّلة من البداية، والباقي تشغّله أو توقفه من صفحة المميزات داخل المصحف.</p>
       </div>
     </div>
     <section class="read">
       <div class="wrap">
-        <h2 class="cat">القراءة والعرض</h2>
+        <h2 class="cat write">القراءة والعرض</h2>
         <div class="feature-list">
           <article class="rise" style="--d:0"><h3>تصفّح السور والأجزاء والصفحات</h3><p>عرض المصحف برسم مصحف المدينة صفحةً بصفحة، مع العودة التلقائية إلى آخر موضع قراءة.</p></article>
           <article class="rise" style="--d:1"><h3>تكبير الخط والقراءة بلا تشتيت</h3><p>تكبير الآيات حتى ٢٥٠٪ مع إعادة تنسيق السطور، وإخفاء الأشرطة بلمسة على الصفحة، وخيار عدم إطفاء الشاشة.</p></article>
@@ -55,7 +59,7 @@
           <article class="rise" style="--d:3"><h3>الفواصل وعلامات الصفحات</h3><p>حفظ فواصل متعددة لختماتك ووردك، لكل فاصل اسم ولون يظهر على آيته، والرجوع إليها من تبويب «العلامات».</p></article>
           <article class="rise" style="--d:4"><h3>طبعات المصحف والألوان</h3><p>الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع سمات لونية جاهزة وتخصيص الألوان.</p></article>
         </div>
-        <h2 class="cat">التفسير والبحث والملاحظات</h2>
+        <h2 class="cat write">التفسير والبحث والملاحظات</h2>
         <div class="feature-list">
           <article class="rise" style="--d:0"><h3>التفاسير وأسباب النزول وغريب القرآن</h3><p>٧ تفاسير عربية موثوقة، مع أسباب النزول ومعاني الكلمات الغريبة لكل آية مباشرة من رقم الآية.</p></article>
           <article class="rise" style="--d:1"><h3>تعريف ومقاصد السور</h3><p>محاور السورة ومقاصدها وموضوعاتها وأسماؤها وفضلها وما ثبت من هدي النبي ﷺ المتعلق بها، متاحة كاملةً دون اتصال.</p></article>
@@ -64,14 +68,14 @@
           <article class="rise" style="--d:2"><h3>البحث المتقدم وإحصاء الكلمات</h3><p>البحث بالجذر والصيغ، واجتماع كلمتين في آية، وإحصاء الحروف، وتوزيع النتائج على السور.</p></article>
           <article class="rise" style="--d:3"><h3>الملاحظات والفوائد</h3><p>تدوين خواطرك على أي آية والرجوع إليها والبحث فيها من تبويب «الملاحظات» في القائمة الجانبية.</p></article>
         </div>
-        <h2 class="cat">الحفظ والمراجعة والمتشابهات</h2>
+        <h2 class="cat write">الحفظ والمراجعة والمتشابهات</h2>
         <div class="feature-list">
           <article class="rise" style="--d:0"><h3>اختبار الحفظ على الصفحة</h3><p>إخفاء كلمات الصفحة للتسميع وكشفها تدريجيًا، مع تعليم الأخطاء ومواضع التردد وتقييم الصفحة.</p></article>
           <article class="rise" style="--d:1"><h3>جدول المراجعة والاختبار العشوائي</h3><p>تنظيم مواعيد المراجعة اليومية وخريطة للـ ٦٠٤ صفحات وسجل الأخطاء، مع اختبار مراجعة عشوائي من صفحاتك المحفوظة أو أي جزء أو سورة.</p></article>
           <article class="rise" style="--d:1"><h3>تسميع الآيات (أكمل الآية)</h3><p>تدريب إكمال الآية التالية ضمن أي نطاق تختاره من الأجزاء أو الأحزاب أو السور.</p></article>
           <article class="rise" style="--d:2"><h3>الآيات المتشابهة</h3><p>استعراض الآيات المتشابهة في القرآن الكريم مع تمييز كلمات الاختلاف بالألوان والوصول لمتشابهات أي آية مباشرة من قائمة الآية.</p></article>
         </div>
-        <h2 class="cat">تطبيق أندرويد والعمل دون اتصال</h2>
+        <h2 class="cat write">تطبيق أندرويد والعمل دون اتصال</h2>
         <div class="feature-list">
           <article class="rise" style="--d:0"><h3>تطبيق أندرويد المستقل</h3><p>يعمل كاملًا دون اتصال بالإنترنت، ويدعم قفل دوران الشاشة وعدم إطفاء الشاشة وتنزيل التلاوات والخطوط.</p></article>
           <article class="rise" style="--d:1"><h3>التنزيلات دون اتصال</h3><p>تنزيل التلاوات ونطق الكلمات وخطوط المصاحف والتفاسير على الجهاز للعمل دون إنترنت.</p></article>
@@ -91,6 +95,6 @@
       </nav>
     </div>
   </footer>
-  <script src="/about/site.js" defer></script>
+  <script src="/about/site.js" defer onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TOTAL_PAGES } from './api'
 import type { MushafId } from './settings'
 
 // The printed Madinah mushafs are drawn with the King Fahd Complex page fonts (one font per page, each
@@ -15,14 +16,33 @@ export function url(m: MushafId, page: number) {
   return `${CDN}/${m}/woff2/p${page}.woff2`
 }
 
+const makeFace = (m: MushafId, page: number) =>
+  new FontFace(fontFamily(m, page), `url(${url(m, page)}) format('woff2')`, { display: 'block' })
+
+// All of a mushaf's fonts are made known at once, before any is downloaded: each addition makes the browser lay out
+// every word on screen again, and one font at a time that was a freeze at every page turned.
+const faces = new Map<MushafId, FontFace[]>()
+function faceOf(m: MushafId, page: number) {
+  let all = faces.get(m)
+  if (!all) {
+    all = Array.from({ length: TOTAL_PAGES }, (_, i) => makeFace(m, i + 1))
+    for (const f of all) document.fonts.add(f)
+    faces.set(m, all)
+  }
+  const face = all[page - 1]
+  if (face.status !== 'error') return face
+  // it failed before (offline): a face can't be asked twice
+  document.fonts.delete(face)
+  document.fonts.add(all[page - 1] = makeFace(m, page))
+  return all[page - 1]
+}
+
 export function loadPageFont(m: MushafId, page: number): Promise<void> {
   if (m === 'default') return Promise.resolve()
   const fam = fontFamily(m, page)
   let p = loaded.get(fam)
   if (!p) {
-    const face = new FontFace(fam, `url(${url(m, page)}) format('woff2')`, { display: 'block' })
-    p = face.load().then(f => {
-      document.fonts.add(f)
+    p = faceOf(m, page).load().then(() => {
       if (m === 'v4') paletteRules(fam)
       ready.add(fam)
     })

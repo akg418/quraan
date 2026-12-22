@@ -168,8 +168,19 @@ body {
 [data-base="light"] .spine-left::after { background: linear-gradient(-90deg, rgba(90,60,20,.12), transparent); }
 
 /* ---------- Page slide ---------- */
+/* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */
+.book { box-shadow: var(--shadow); }
+/* the corners are painted over the pages: rounding the scroller itself makes the browser ask the page's own thread what
+   a finger landed on before it scrolls, and a swipe made while a page is being built waited for up to half a second */
+.book.by-touch::after { content: ""; position: absolute; inset: 0; z-index: 25; pointer-events: none; border-radius: inherit; box-shadow: 0 0 0 30px var(--bg); clip-path: inset(0); }
+html.reading-phone .book.by-touch::after { box-shadow: 0 0 0 30px var(--reading-bg); } /* there the page colour is all around */
+.book-pages { background: var(--page); scroll-snap-type: x mandatory; overscroll-behavior-x: none; }
+.page-stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
+.book-pages .mushaf-page { border-radius: 0; box-shadow: none; }
+.book-pages.spread .spine-right { border-radius: 18px 0 0 18px; }
+.book-pages.spread .spine-left { border-radius: 0 18px 18px 0; }
 .grab-zone { cursor: grab; }
-.book.turning, .book.turning * { user-select: none; -webkit-user-select: none; }
+@media not all and (any-hover: hover) { .grab-zone { display: none; } }
 .grab-zone:active { cursor: grabbing; }
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 
@@ -220,6 +231,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* bookmark ribbon (book view) */
 .ribbon { width: 18px; clip-path: inset(0 0 100% 0); transition: clip-path 0.75s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.3s; opacity: 0; }
 .ribbon.on { clip-path: inset(0 -12px -2px -12px); opacity: 1; }
+.book.turning .ribbon { opacity: 0; transition-duration: 0.75s, 0.12s; } /* it hangs over the book, so it doesn't move with the page */
 .ribbon-cloth {
   position: absolute; inset: 0;
   background:
@@ -377,6 +389,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .mushaf-print .q-line.centered { gap: 0.2em; }
 /* a line off screen, still waiting to be drawn (prepare.ts): it keeps its place, and the browser skips its words */
 .q-line.q-wait { content-visibility: hidden; }
+/* and so does every line of a page just put in, until prepare() has taken it over: measuring one page (or a surah's
+   frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
+[data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--ink); line-height: 1; }
 /* the bismillah has no page-font glyph, so it is set in Amiri, whose letters sit low in a line-height-1 box and
    reached down into the first verse: lift it to the middle of its own line, a touch smaller than the glyphs */

@@ -10,6 +10,8 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="stylesheet" href="/about/site.css" />
   <script>
+    // what site.js reveals is hidden from the first paint on, not shown and then taken away
+    document.documentElement.classList.add('js')
     // pick the theme before paint: the reader's own choice if there is one, else the system's
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
@@ -17,6 +19,8 @@
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     } catch (e) {}
   </script>
+  <!-- the other pages are fetched as soon as the pointer rests on their link -->
+  <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/about/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
   <a class="skip" href="#main">تخطَّ إلى المحتوى</a>
@@ -38,8 +42,8 @@
   <main id="main">
     <div class="page-head">
       <div class="wrap">
-        <h1>التحميل</h1>
-        <p>المصحف يعمل من المتصفح مباشرة. وإن أردته تطبيقًا على جوالك فهذه الطريقة لكل جهاز.</p>
+        <h1><span class="ink" style="--i:0">التحميل</span></h1>
+        <p class="ink" style="--i:1">المصحف يعمل من المتصفح مباشرة. وإن أردته تطبيقًا على جوالك فهذه الطريقة لكل جهاز.</p>
       </div>
     </div>
     <section class="read">
@@ -91,6 +95,6 @@
       </nav>
     </div>
   </footer>
-  <script src="/about/site.js" defer></script>
+  <script src="/about/site.js" defer onerror="document.documentElement.classList.remove('js')"></script>
 </body>
 </html>

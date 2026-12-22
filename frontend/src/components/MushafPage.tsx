@@ -321,6 +321,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
         ) : (
         <div
           ref={linesRef}
+          data-hold={(glyph && !isShort) || undefined}
           className={`flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}
         >

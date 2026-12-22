@@ -18,9 +18,11 @@ const PATIENCE = 3000
 
 function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
   if (!nums.length) return
-  const lo = Math.max(1, Math.min(...nums) - AHEAD), hi = Math.min(TOTAL_PAGES, Math.max(...nums) + AHEAD)
+  // around each page, not from the first to the last: a far jump has both ends here, with hundreds of pages between them
+  const around = new Set<number>()
+  for (const n of nums) for (let i = Math.max(1, n - AHEAD); i <= Math.min(TOTAL_PAGES, n + AHEAD); i++) around.add(i)
   idle(() => {
-    for (let n = lo; n <= hi; n++) {
+    for (const n of around) {
       fetchPage(n, layout).catch(() => {})
       loadPageFont(mushaf, n).catch(() => {}) // printed mushafs: one font per page
     }

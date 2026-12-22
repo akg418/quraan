@@ -10,7 +10,7 @@ import Switch from './Switch'
 
 // first verse visible on screen in the reader (default start of the range)
 const firstOnScreen = (): VRef | null => {
-  const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 60 && r.top < innerHeight })
+  const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(e => { if (e.closest('.book [aria-hidden]')) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 60 && r.top < innerHeight })
   if (!el) return null
   const [s, a] = el.dataset.v!.split(':').map(Number)
   return { s, a }

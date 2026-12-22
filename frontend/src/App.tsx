@@ -90,7 +90,7 @@ function defaultRoute(): NonNullable<Route> {
 const resolveRoute = (): Route => parseHash() ?? (isSpecialHash() ? null : defaultRoute())
 
 function useViewport() {
-  const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
+  const [v, setV] = useState(() => ({ w: window.innerWidth, h: window.innerHeight })) // asked once: reading them makes the browser lay the page out
   useEffect(() => {
     // rotating the phone: some browsers report the new size a moment after the event, so measure again
     let t = 0
@@ -281,7 +281,7 @@ export default function App() {
   const follow = useRef<{ at: number; user: number; seek: number; prev: VerseRef | null }>({ at: 0, user: 0, seek: 0, prev: null })
   const reading = useRef(!!route)
   reading.current = !!route
-  // the open page or spread: in book view the neighbouring pages lie hidden in the same place, and don't count
+  // the open page or spread: in book view the neighbouring pages lie beside it, and don't count
   const openPages = useRef<number[]>([])
   openPages.current = spread ? [page % 2 === 0 ? page - 1 : page, page % 2 === 0 ? page : page + 1] : [page]
   const recitedWords = (v: VerseRef) => [...document.querySelectorAll<HTMLElement>(`.mushaf-page .q-word[data-v="${v.s}:${Math.max(1, v.a)}"]`)]
@@ -643,7 +643,7 @@ export default function App() {
   const closeNav = useCallback(() => setNavOpen(false), [])
   // header tafsir: the panel opens on the first verse on screen
   const openTafsirHere = () => {
-    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
+    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
     const [s, a] = (el?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
     openTafsir(s, a)
   }

@@ -7,7 +7,7 @@ import { daysWord, getHifz, gradePages, hideAll, reveal, setFrom, setTest, setUn
 
 // DOM helpers: the hidden words currently on screen, in reading order (right page before left).
 const keyOf = (el: HTMLElement) => `${el.dataset.v}:${el.dataset.p}`
-const onScreen = (el: Element) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }
+const onScreen = (el: Element) => { if (el.closest('.book [aria-hidden]')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight }
 const hiddenOnScreen = () => [...document.querySelectorAll<HTMLElement>('.q-word.q-hidden[data-p]')].filter(onScreen)
 
 function revealWord() {
