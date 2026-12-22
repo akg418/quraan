@@ -13,8 +13,8 @@ const FLICK = 24 // px a finger moves on the small bar to change its size
 const DROP = 90 // px the sheet is pulled down before letting go closes it
 const LEAVE = 240 // ms the sheet takes to go
 
-// The small bar. above: what the reader must see or answer, in a card of its own over it.
-export function Mini({ bar, bottom, name, onUp, onDown, above, alert, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; children: ReactNode } & Record<`data-${string}`, boolean>) {
+// The small bar. above: what the reader must see or answer, in a card of its own over it. done: a line under it, 0..100
+export function Mini({ bar, bottom, name, onUp, onDown, above, alert, done, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; done?: number; children: ReactNode } & Record<`data-${string}`, boolean>) {
   const card = useRef<HTMLDivElement>(null)
   const from = useRef<{ y: number; id: number } | null>(null)
   const moved = useRef(false)
@@ -29,7 +29,7 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, children, 
   return (
     <div ref={bar} className="fixed inset-x-2 z-40 mx-auto flex max-w-[30rem] flex-col gap-2" style={{ bottom }} role="region" aria-label={name} {...rest}>
       {above && <div className={`glass fade-in rounded-[20px] ${alert ? 'glass-alert' : ''}`}>{above}</div>}
-      <div ref={card} className="glass fade-in touch-none rounded-[22px] pb-1.5 transition-[translate] duration-200 select-none"
+      <div ref={card} className="glass fade-in touch-none rounded-[22px] pb-1 transition-[translate] duration-200 select-none"
         onPointerDown={e => { if (e.button) return; from.current = { y: e.clientY, id: e.pointerId }; moved.current = false }}
         onPointerMove={e => {
           if (!from.current) return
@@ -40,8 +40,9 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, children, 
         }}
         onPointerUp={e => end(e.clientY)} onPointerCancel={() => end(null)}
         onClickCapture={e => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false } }}>
-        <span className="mx-auto mt-1.5 block h-1 w-8 rounded-full bg-ink/20" aria-hidden />
+        <span className="mx-auto mt-1 block h-1 w-8 rounded-full bg-ink/20" aria-hidden />
         <div className="flex items-center gap-0.5 px-2">{children}</div>
+        {done !== undefined && <div className="mx-4 mt-0.5 h-0.5 overflow-hidden rounded-full bg-ink/10" aria-hidden><div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${done}%` }} /></div>}
       </div>
     </div>
   )

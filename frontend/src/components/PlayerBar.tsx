@@ -113,8 +113,8 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   )
   return (
     <>
-      <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} data-player>
-        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 px-2 py-1.5 text-right leading-snug">
+      <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} done={progress} data-player>
+        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug">
           <span className="block q-trunc text-[15px] font-semibold">سورة {name(at.s)}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
           <span className={`flex text-xs ${p.error ? 'text-[#e0626f]' : 'text-muted'}`}>
