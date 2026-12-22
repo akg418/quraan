@@ -108,12 +108,19 @@ const isCompact = (w: number, h: number) => h < 520 && w > h
 // phones (and short landscape screens): the page fills the screen and the bars float over it, hidden until a tap
 const isOverlay = (w: number, h: number) => isCompact(w, h) || w < 640
 
+// phones: empty space above and below the page's text, taken from the gaps between the lines. A line's font size comes
+// from the page's width as long as the 15 lines have 1.56 widths of height (the widest printed font); a screen too
+// short for that gives nothing up, so the text never shrinks for it
+const airFor = (w: number, h: number) => Math.floor(Math.max(0, Math.min(h * 0.019, (h * 0.948 - w * 1.711) / 2)))
+
 function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   if (mode === 'scroll') {
     const phone = w < 640 && !isCompact(w, h)
     const pageW = Math.floor(Math.min(phone ? w : w - 24, 720))
     const baseH = Math.floor(pageW / (w < 640 ? 0.6 : 0.68))
-    return { spread: false, pageW, pageH: phone ? Math.max(baseH, h) : baseH }
+    // the scroll leaves 10px above a page: the same below it shows the whole page at once
+    const air = phone && h > baseH ? airFor(w, h) : 0, gap = Math.min(10, air)
+    return { spread: false, pageW, pageH: phone ? Math.max(baseH, h - gap * 2) : baseH, air: air - gap }
   }
   const RATIO = 0.66
   const compact = isCompact(w, h)
@@ -126,7 +133,7 @@ function layoutFor(mode: Mode, w: number, h: number, barsHidden = false) {
   let pageW = pageH * RATIO
   const maxW = spread ? (w - 64) / 2 : phone ? (barsHidden || overlay ? w : w - 8) : w - 20
   if (pageW > maxW) { pageW = maxW; pageH = spread ? pageW / RATIO : availH }
-  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH) }
+  return { spread, pageW: Math.floor(pageW), pageH: Math.floor(pageH), air: phone ? airFor(w, h) : 0 }
 }
 
 // Copy selected Quran text as clean words (spans carry their text in data-w).
@@ -236,7 +243,7 @@ export default function App() {
   const immersive = !!route && overlay
   useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
   useEffect(() => () => setImmersive(false, false), [])
-  const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
+  const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
   useQuranCopy()
@@ -832,7 +839,7 @@ export default function App() {
               className={`absolute left-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:left-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
               className={`absolute right-2 z-40 hidden size-12 place-items-center rounded-full border border-line bg-bg-2/70 text-muted backdrop-blur transition-[color,opacity] duration-200 hover:text-accent disabled:opacity-25 md:grid lg:right-6 ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -840,7 +847,7 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEADER} padBottom={overlay ? 0 : FOOTER} pageW={pageW} pageH={pageH} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={overlay ? 0 : HEADER} padBottom={overlay ? 0 : FOOTER} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
         )}
       </main>
 

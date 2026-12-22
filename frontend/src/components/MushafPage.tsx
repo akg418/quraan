@@ -26,6 +26,7 @@ type Props = {
   side: 'single' | 'right' | 'left'
   width: number
   height: number
+  air?: number // px left empty above and below the text
   scope?: { first: VerseRef; last: VerseRef }
   zoom?: number
   autoHeight?: boolean // grow with content (scroll view at zoom > 100%)
@@ -133,7 +134,7 @@ function pageSpan(page?: PageData) {
   return span
 }
 
-function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHeight, hl }: Props) {
+function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
@@ -155,7 +156,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     const base = BASE_FONT * (isShort ? 1.12 : 1)
     // the fitted size, in container units, depends only on the page, the mushaf and the page's shape, so
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
-    const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}`
+    const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}:${air}`
     const hit = fitted.get(key)
     // a line whose words fill well under its width (the short last line of a surah or verse) is centred with
     // normal word gaps, instead of being stretched to the edges with wide holes between the words
@@ -220,7 +221,7 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
     fit()
     if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
     return () => { cancelled = true }
-  }, [page, width, height, isShort, reflow, glyph, fontReady, font])
+  }, [page, width, height, air, isShort, reflow, glyph, fontReady, font])
 
   const surah = surahs.find(s => s.id === pageSurahId(page))
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
@@ -292,7 +293,8 @@ function MushafPage({ page, surahs, side, width, height, scope, zoom = 1, autoHe
   return (
     <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
-      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}>
+      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
+        style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
         <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
           <span>{surah ? `سورة ${surah.name}` : ''}</span>
