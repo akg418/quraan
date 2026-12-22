@@ -45,8 +45,8 @@ a { color: inherit; }
   padding: .45rem; border-radius: 999px; color: var(--ink); background: var(--bar); border: 1px solid var(--bar-line); box-shadow: var(--shadow);
   -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3); }
 html { scroll-padding-top: 6rem; }
-.brand { display: flex; align-items: center; gap: .65rem; min-height: 44px; padding-inline: .2rem .9rem; border-radius: 999px; text-decoration: none; font-weight: 600; white-space: nowrap; }
-.brand img { width: 40px; height: 40px; border-radius: 50%; }
+.brand { display: flex; align-items: center; min-height: 44px; padding-inline: .7rem .5rem; border-radius: 999px; }
+.brand .logo { width: 45px; height: 46px; --mark: var(--gold-deep); }
 .bar nav { display: flex; gap: .15rem; }
 .brand, .bar .theme, .bar .btn { flex: none; }
 .bar nav a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 1.05rem; border-radius: 999px; text-decoration: none; white-space: nowrap;
@@ -129,21 +129,29 @@ footer a:hover { color: var(--gold); }
     .actions .btn { flex: 1 1 auto; }
 }
 
-/* narrow screens: the bar keeps one row, with the name and the button as icons */
+/* narrow screens: the bar keeps one row, with the open button as an icon */
 @media (max-width: 680px) {
   .bar .wrap { gap: .25rem; }
-  .brand { padding-inline: 0; }
-  .brand span, .bar .btn span { display: none; }
+  .brand { padding-inline: .4rem .2rem; }
+  .bar .btn span { display: none; }
   .bar .btn { width: 44px; padding: 0; }
   .bar .btn svg { display: block; }
+  .bar .btn:hover svg { transform: none; } /* alone in its circle, the icon stays in the middle */
   .bar nav a { padding-inline: .8rem; font-size: .92rem; }
 }
 @media (max-width: 400px) { .bar nav a { padding-inline: .5rem; font-size: .88rem; } }
-@media (max-width: 370px) {
+@media (max-width: 385px) {
   .bar .wrap { gap: .1rem; padding: .35rem; }
   .bar nav { gap: 0; }
   .bar nav a { padding-inline: .4rem; font-size: .84rem; }
-  .bar .brand img, .bar .theme, .bar .btn { width: 38px; height: 38px; min-height: 38px; }
+  .bar .theme, .bar .btn { width: 38px; height: 38px; min-height: 38px; }
+}
+
+@media (max-width: 350px) {
+  .brand { padding-inline: .3rem .1rem; }
+  .brand .logo { width: 37px; height: 38px; }
+  .bar nav a { padding-inline: .3rem; font-size: .82rem; }
+  .bar .theme { width: 32px; }
 }
 
 /* web-interface-guidelines pass */
