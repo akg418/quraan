@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useBack } from '../back'
+import { leaves } from '../leaves'
 import { CheckIcon, SearchIcon, SvgIcon } from './Icons'
 import { matches } from './Select'
 import type { Option } from './Select'
@@ -94,6 +95,19 @@ export function Sheet({ name, onClose, children }: { name: string; onClose: () =
   )
 }
 
+// The sheet on a wide screen: beside the page, which stays free to read, turn and press
+export function Side({ name, width, head, onClose, children }: { name: string; width: number; head: ReactNode; onClose: () => void; children: ReactNode }) {
+  useBack(true, onClose)
+  return (
+    <div ref={leaves} className="pointer-events-none fixed inset-0 z-[46]">
+      <aside role="complementary" aria-label={name} style={{ width }} className="tafsir-panel pointer-events-auto absolute inset-y-0 left-0 flex flex-col border-r border-line bg-bg-2">
+        {head}
+        <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 text-sm"><div className="mx-auto max-w-[28rem] has-[>.pick]:h-full [&>.pick]:h-full">{children}</div></div>
+      </aside>
+    </div>
+  )
+}
+
 // ---- what the sheets are made of ----
 export const Card = ({ children }: { children: ReactNode }) => <div className="sheet-card mb-3 rounded-2xl bg-ink/[0.055]">{children}</div>
 
@@ -168,7 +182,7 @@ export function PickList<T extends string | number>({ title, value, options, onP
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = options.filter(o => matches(o, q))
   return (
-    <div className="flex h-[min(70vh,34rem)] flex-col">
+    <div className="pick flex h-[min(70vh,34rem)] flex-col">
       <div className="mb-2 flex items-center">
         <button onClick={onBack} aria-label="رجوع" title="رجوع" className="grid size-11 place-items-center rounded-full text-muted transition hover:text-ink"><SvgIcon d="M9 6l6 6-6 6" /></button>
         <h2 className="flex-1 text-center text-base font-semibold">{title}</h2><span className="size-11" />

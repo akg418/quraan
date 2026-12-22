@@ -82,7 +82,7 @@ export default function MicroSession({
 
   const listenPassage = () => {
     if (!first || !last) return
-    openPlayer(true)
+    openPlayer(true, false)
     play({ s: first.s, a: first.a }, { s: last.s, a: last.a })
   }
 

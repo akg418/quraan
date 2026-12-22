@@ -36,6 +36,7 @@ export const RECITERS: Reciter[] = [
 export type VRef = { s: number; a: number }
 type State = {
   open: boolean // control bar visible
+  sheet: boolean // and everything it can do, over the page or beside it
   reciter: string
   from: VRef
   to: VRef
@@ -55,7 +56,7 @@ const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(
 const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* blocked */ } }
 
 let st: State = {
-  open: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
+  open: false, sheet: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
   cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
@@ -322,7 +323,11 @@ function start(v: VRef) {
 }
 
 // ---- controls ----
-export const openPlayer = (open = true) => set({ open })
+// sheet: whether it opens with everything, to choose what to hear. One already open stays as it is
+export const openPlayer = (open = true, sheet = !st.cur) => set({ open, sheet: open && (st.open ? st.sheet : sheet) })
+export const openSheet = (sheet: boolean) => set({ sheet })
+// beside the page: with nothing being recited, no bar is left behind
+export const closeSide = () => set({ sheet: false, open: !!st.cur })
 export function setRange(from: VRef, to: VRef) {
   if (cmp(from, to) > 0) [from, to] = [to, from]
   set({ from, to })
@@ -331,6 +336,7 @@ export function setReciter(id: string) {
   persist('player.reciter', id)
   set({ reciter: id })
   if (st.cur && st.playing) start(st.cur) // restart the verse in the new voice
+  else if (st.cur) halt() // paused: it goes on in the new voice, from the start of the verse
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
 export const toggleLoop = () => set({ loopAll: !st.loopAll })

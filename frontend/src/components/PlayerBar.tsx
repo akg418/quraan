@@ -3,13 +3,13 @@ import type { Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
 import { CloseButton, SvgIcon } from './Icons'
 import Listening from './Listening'
 import Seek from './Seek'
-import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
+import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, Side, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
 const firstOnScreen = (): VRef | null => {
@@ -30,16 +30,17 @@ const REPEATS = [1, 2, 3, 5, 10]
 const ar = toArabicDigits
 
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
-// folds: where it sits once folded
-export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
+// folds: where it sits once folded. side: on a wide screen its settings stand beside the mushaf, this wide (0: over it)
+export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; side: number; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
-  const [sheet, setSheet] = useState(!p.cur)
+  const sheet = p.sheet, setSheet = openSheet
   const [listen, setListen] = useState(false)
   const [tab, setTab] = useState<'quick' | 'range'>('quick')
   const [pick, setPick] = useState<'reciter' | 'from' | 'to' | null>(null)
   // paused, it waits longer: whoever stopped to think over a verse still gets the end of the page back
   const fold = useFold(!sheet && !listen && !!p.cur && !p.error, barsHidden, onFold, p.playing ? undefined : 8000)
+  useEffect(() => { if (!sheet) setPick(null) }, [sheet])
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
 
@@ -92,23 +93,84 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   const chosen = p.repeat > 1 || p.loopAll || !same || p.to.a !== count(p.to.s)
   const busy = p.loading && p.playing
   const spin = (c: string) => <span className={`size-4 animate-spin rounded-full border-2 ${c}`} />
-  const playBtn = (size: string, icon: string, onClick = toggle) => (
-    <button className={`grid shrink-0 place-items-center rounded-full bg-accent text-bg transition hover:opacity-90 ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
-      {busy ? spin('border-bg/40 border-t-bg') : <I d={p.playing ? PAUSE : PLAY} className={icon} />}
+  const playBtn = (size: string, icon: string, onClick = toggle, soft = false) => (
+    <button className={`grid shrink-0 place-items-center rounded-full transition ${soft ? 'bg-accent/18 text-accent hover:bg-accent/28' : 'bg-accent text-bg hover:opacity-90'} ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
+      {busy ? spin(soft ? 'border-accent/30 border-t-accent' : 'border-bg/40 border-t-bg') : <I d={p.playing ? PAUSE : PLAY} className={icon} />}
     </button>
   )
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
   const listenBtn = (className: string) => (
-    <button onClick={() => { setSheet(false); setListen(true) }} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
+    <button onClick={() => { if (!side) setSheet(false); setListen(true) }} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
       <SvgIcon d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" className="size-[1.1rem]" />
+    </button>
+  )
+  const locate = p.cur && !p.follow && (
+    <button onClick={() => setFollow(true)} aria-label="ارجع إلى موضع التلاوة" title="ارجع إلى موضع التلاوة" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
     </button>
   )
   // back to the page, which did not move meanwhile: it comes to the verse being recited
   const unlisten = () => { setListen(false); if (getPlayer().cur && getPlayer().follow) setTimeout(() => setFollow(true), 50) }
   const end = () => { stop(); openPlayer(false) }
   const reciter = RECITERS.find(r => r.id === p.reciter)?.name
+
+  const reciters = (back: () => void) => (
+    <PickList title="القارئ" value={p.reciter} onPick={setReciter} onBack={back}
+      options={RECITERS.map(r => ({ value: r.id, label: r.name, hint: hasWordSync(r.id) ? 'تتبع الكلمات' : undefined, text: `${r.name} ${r.alias.join(' ')}` }))} />
+  )
+
+  // everything it can do. close: what a start does to the sheet over the page
+  const settings = (close: () => void) => pick === 'reciter' ? reciters(() => setPick(null)) : pick ? (
+      <PickList title={pick === 'from' ? 'من سورة' : 'إلى سورة'} value={p[pick].s} onBack={() => setPick(null)}
+        onPick={s => (pick === 'from' ? setRange({ s, a: 1 }, p.to.s <= s ? { s, a: count(s) } : p.to) : setRange(p.from.s > s ? { s, a: 1 } : p.from, { s, a: count(s) }))}
+        options={surahs.map(s => ({ value: s.id, label: s.name, hint: ar(s.id), text: `${s.name} ${s.nameSimple} ${s.id}` }))} />
+    ) : (
+      <>
+        <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
+          {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
+          {!side && listenBtn('absolute top-0 -right-1.5')}
+          {/* the first press starts from the page, so the page is what to see */}
+          {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
+        </div>
+        <Seek surahs={surahs} className="mx-1 mb-2" />
+        {p.error && <p role="alert" className="mb-3 text-center text-xs text-[#e0626f]">{p.error}</p>}
+        <Card><Go title={reciter} does="تغيير القارئ" onClick={() => setPick('reciter')} /></Card>
+        <Tabs name="إعدادات المشغّل" value={tab} onChange={setTab} tabs={[['quick', 'تشغيل سريع'], ['range', 'التحفيظ والتكرار']]} />
+        {tab === 'quick' ? (
+          <>
+            <Field value={cmd} onChange={e => { setCmd(e.target.value); setCmdErr('') }} onKeyDown={e => { if (e.key === 'Enter') runCmd(close) }} enterKeyHint="go"
+              placeholder="اكتب: الدوسري البقرة ١–٥" aria-label="اكتب ما تريد سماعه">
+              {cmd.trim() && <button onClick={() => runCmd(close)} aria-label="شغّل ما كتبته" title="شغّل" className="fade-in grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-bg"><I d={PLAY} /></button>}
+            </Field>
+            {cmdErr && <p role="alert" className="-mt-1 mb-3 px-1 text-xs text-[#e0626f]">{cmdErr}</p>}
+            <Card>
+              <Toggle on={p.follow} title="تتبّع التلاوة" note="الصفحة تمشي مع القارئ" onClick={() => setFollow(!p.follow)} />
+              <Toggle on={p.wordSync} title="تظليل كلمة بكلمة" onClick={toggleWordSync}
+                note={hasWordSync(p.reciter) ? undefined : `غير متاح لهذا القارئ، ومتاح لـ${ar(WORD_SYNC_COUNT)} قارئًا في القائمة`} />
+            </Card>
+          </>
+        ) : (
+          <>
+            <Card>
+              {(['from', 'to'] as const).map(k => (
+                <div key={k} className="flex min-h-14 items-center gap-3 py-2 pr-4 pl-3">
+                  <span className="w-6 shrink-0 text-muted">{k === 'from' ? 'من' : 'إلى'}</span>
+                  <button onClick={() => setPick(k)} className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 text-right transition hover:text-accent"><span className="q-trunc">{name(p[k].s)}</span><svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg></button>
+                  <Stepper name={k === 'from' ? 'من آية' : 'إلى آية'} value={p[k].a} max={count(p[k].s)} onChange={a => (k === 'from' ? setRange({ s: p.from.s, a }, p.to) : setRange(p.from, { s: p.to.s, a }))} />
+                </div>
+              ))}
+            </Card>
+            <Card>
+              <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">تكرار الآية<Pills name="تكرار كل آية" value={p.repeat} onChange={setRepeat} items={REPEATS.map(n => [n, n === 1 ? 'مرة' : ar(n)])} /></div>
+              <Toggle on={p.loopAll} title="إعادة النطاق" note="يبدأ من الأول بعد آخر آية" onClick={toggleLoop} />
+            </Card>
+            <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
+          </>
+        )}
+      </>
+  )
 
   if (fold.folded) return (
     <Folded place={folds} name="المشغّل" dark onTap={fold.open} onOpen={fold.open}>{press => (
@@ -124,7 +186,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   )
   return (
     <>
-      <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="mx-4" />} data-player>
+      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="mx-4" />} data-player>
         <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug">
           <span className="block q-trunc text-[15px] font-semibold">سورة {name(at.s)}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
@@ -133,68 +195,26 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
             {!p.error && chosen && <span className="shrink-0 whitespace-pre">{same ? ` • ${ar(p.from.a)}–${ar(p.to.a)}` : ''}{p.repeat > 1 && ` ×${ar(p.repeat)}`}{p.loopAll && ' • إعادة'}</span>}
           </span>
         </button>
-        {p.cur && !p.follow && (
-          <button onClick={() => setFollow(true)} aria-label="ارجع إلى موضع التلاوة" title="ارجع إلى موضع التلاوة" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-          </button>
-        )}
+        {locate}
         {listenBtn(p.follow ? '' : 'max-[430px]:hidden')}
         {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<CloseButton label="إغلاق المشغّل" onClick={end} />
-      </Mini>
-      {listen && <Listening surahs={surahs} reciter={reciter} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7')} />}
-      {sheet && (
-        <Sheet name="المشغّل" onClose={() => { setSheet(false); setPick(null) }}>{close => pick === 'reciter' ? (
-          <PickList title="القارئ" value={p.reciter} onPick={setReciter} onBack={() => setPick(null)}
-            options={RECITERS.map(r => ({ value: r.id, label: r.name, hint: hasWordSync(r.id) ? 'تتبع الكلمات' : undefined, text: `${r.name} ${r.alias.join(' ')}` }))} />
-        ) : pick ? (
-          <PickList title={pick === 'from' ? 'من سورة' : 'إلى سورة'} value={p[pick].s} onBack={() => setPick(null)}
-            onPick={s => (pick === 'from' ? setRange({ s, a: 1 }, p.to.s <= s ? { s, a: count(s) } : p.to) : setRange(p.from.s > s ? { s, a: 1 } : p.from, { s, a: count(s) }))}
-            options={surahs.map(s => ({ value: s.id, label: s.name, hint: ar(s.id), text: `${s.name} ${s.nameSimple} ${s.id}` }))} />
-        ) : (
-          <>
-            <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
-              <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />
-              {listenBtn('absolute top-0 -right-1.5')}
-              {/* the first press starts from the page, so the page is what to see */}
-              {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
+      </Mini>}
+      {listen && <Listening surahs={surahs} reciter={reciter} reciters={reciters} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7', toggle, true)} />}
+      {sheet && (side
+        ? (
+          <Side name="المشغّل" width={side} onClose={closeSide} head={
+            <div className="flex items-center gap-1 border-b border-line px-3 py-3">
+              {/* as wide as the buttons across from it, so the name stands in the middle */}
+              <div className="flex w-[5.5rem] shrink-0">{listenBtn('')}{locate}</div>
+              <div className="min-w-0 flex-1 text-center">
+                <div className="q-trunc font-quran text-lg leading-[1.8]">سورة {name(at.s)}</div>
+                <div className="text-[11px] text-muted">آية {ar(Math.max(1, at.a))}</div>
+              </div>
+              <div className="flex w-[5.5rem] shrink-0 justify-end"><CloseButton label="إغلاق اللوحة" onClick={closeSide} /></div>
             </div>
-            <Seek surahs={surahs} className="mx-1 mb-2" />
-            {p.error && <p role="alert" className="mb-3 text-center text-xs text-[#e0626f]">{p.error}</p>}
-            <Card><Go title={reciter} does="تغيير القارئ" onClick={() => setPick('reciter')} /></Card>
-            <Tabs name="إعدادات المشغّل" value={tab} onChange={setTab} tabs={[['quick', 'تشغيل سريع'], ['range', 'التحفيظ والتكرار']]} />
-            {tab === 'quick' ? (
-              <>
-                <Field value={cmd} onChange={e => { setCmd(e.target.value); setCmdErr('') }} onKeyDown={e => { if (e.key === 'Enter') runCmd(close) }} enterKeyHint="go"
-                  placeholder="اكتب: الدوسري البقرة ١–٥" aria-label="اكتب ما تريد سماعه">
-                  {cmd.trim() && <button onClick={() => runCmd(close)} aria-label="شغّل ما كتبته" title="شغّل" className="fade-in grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-bg"><I d={PLAY} /></button>}
-                </Field>
-                {cmdErr && <p role="alert" className="-mt-1 mb-3 px-1 text-xs text-[#e0626f]">{cmdErr}</p>}
-                <Card>
-                  <Toggle on={p.follow} title="تتبّع التلاوة" note="الصفحة تمشي مع القارئ" onClick={() => setFollow(!p.follow)} />
-                  <Toggle on={p.wordSync} title="تظليل كلمة بكلمة" onClick={toggleWordSync}
-                    note={hasWordSync(p.reciter) ? undefined : `غير متاح لهذا القارئ، ومتاح لـ${ar(WORD_SYNC_COUNT)} قارئًا في القائمة`} />
-                </Card>
-              </>
-            ) : (
-              <>
-                <Card>
-                  {(['from', 'to'] as const).map(k => (
-                    <div key={k} className="flex min-h-14 items-center gap-3 py-2 pr-4 pl-3">
-                      <span className="w-6 shrink-0 text-muted">{k === 'from' ? 'من' : 'إلى'}</span>
-                      <button onClick={() => setPick(k)} className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 text-right transition hover:text-accent"><span className="q-trunc">{name(p[k].s)}</span><svg viewBox="0 0 24 24" className="size-3.5 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg></button>
-                      <Stepper name={k === 'from' ? 'من آية' : 'إلى آية'} value={p[k].a} max={count(p[k].s)} onChange={a => (k === 'from' ? setRange({ s: p.from.s, a }, p.to) : setRange(p.from, { s: p.to.s, a }))} />
-                    </div>
-                  ))}
-                </Card>
-                <Card>
-                  <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">تكرار الآية<Pills name="تكرار كل آية" value={p.repeat} onChange={setRepeat} items={REPEATS.map(n => [n, n === 1 ? 'مرة' : ar(n)])} /></div>
-                  <Toggle on={p.loopAll} title="إعادة النطاق" note="يبدأ من الأول بعد آخر آية" onClick={toggleLoop} />
-                </Card>
-                <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
-              </>
-            )}
-          </>
-        )}</Sheet>
+          }>{settings(() => {})}</Side>
+        )
+        : <Sheet name="المشغّل" onClose={() => { setSheet(false); setPick(null) }}>{settings}</Sheet>
       )}
     </>
   )
