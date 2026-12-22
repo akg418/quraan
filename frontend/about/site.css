@@ -110,8 +110,9 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.4; margin: 0 0 .6rem;
 .feature-list p { margin: 0; color: var(--body); font-size: .98rem; }
 .cat { margin: 3rem 0 .5rem; font-size: 1.35rem; color: var(--gold-deep); font-weight: 600; }
 .cat:first-of-type { margin-top: 0; }
-.page-head { background: var(--night); color: #e6dfcf; padding-block: 7.75rem 3.5rem; }
+.page-head { background: radial-gradient(60% 120% at 85% 30%, #1b2a44 0%, var(--night) 70%); color: #e6dfcf; padding-block: 7.75rem 6.5rem; }
 .page-head h1 { margin: 0 0 .4rem; font-size: clamp(2rem, 4.5vw, 2.8rem); font-weight: 600; }
+ol { list-style-type: arabic-indic; }
 .page-head p { margin: 0; color: #b9b2a3; max-width: 40em; }
 
 /* footer */
@@ -349,11 +350,11 @@ footer a { transition: color .25s; }
 .platform { padding: 1.8rem; }
 .platform[data-here] { outline: 0; box-shadow: var(--shadow), var(--edge), 0 0 0 2px var(--gold); }
 
-/* hero melts into the section below it instead of ending on a hard edge */
-.hero { position: relative; }
-.hero::after { content: ''; position: absolute; inset: auto 0 0; height: 110px; pointer-events: none;
+/* hero and the other pages' heads melt into the section below instead of ending on a hard edge */
+.hero, .page-head { position: relative; }
+.hero::after, .page-head::after { content: ''; position: absolute; inset: auto 0 0; height: 110px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--paper)); }
-.hero .wrap { position: relative; z-index: 1; }
+.hero .wrap, .page-head .wrap { position: relative; z-index: 1; }
 
 /* one entrance for everything that reveals on scroll: same speed, staggered by --d */
 .write, .rise, .fihris li { --d: 0; }
