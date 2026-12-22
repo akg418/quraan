@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>بالحق أنزلناه | مصحف المدينة على الشاشة</title>
-  <meta name="description" content="مصحف المدينة صفحةً بصفحة على الكمبيوتر والجوال، مع ٢١ قارئًا و٧ تفاسير والقراءات العشر وأدوات الحفظ والمراجعة. مجاني وبلا إعلانات." />
+  <meta name="description" content="مصحف المدينة صفحةً بصفحة على الكمبيوتر والجوال، مع ٢١ تلاوة و٧ تفاسير والقراءات العشر والتسميع بالصوت وأدوات الحفظ والمراجعة. مجاني وبلا إعلانات." />
   <meta name="theme-color" content="#08101c" />
   <meta property="og:title" content="بالحق أنزلناه" />
   <meta property="og:description" content="مصحف المدينة صفحةً بصفحة، مع التلاوات والتفاسير والقراءات العشر وأدوات الحفظ." />
@@ -25,7 +25,7 @@
     // pick the theme before paint: the reader's own choice if there is one, else the system's
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
-      var dark = t ? !/^(light|cream|white|green)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      var dark = t ? !/^(light|cream|white|green|blue)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     } catch (e) {}
   </script>
@@ -56,7 +56,7 @@
         <div>
           <h1 translate="no"><span class="ink" style="--i:0">بالحق</span> <span class="ink" style="--i:1">أنزلناه</span></h1>
           <p class="verse ink" style="--i:2">﴿وَبِالْحَقِّ أَنْزَلْنَاهُ وَبِالْحَقِّ نَزَلَ﴾<small>الإسراء ١٠٥</small></p>
-          <p class="lead ink" style="--i:3">مصحف المدينة كما طُبع، صفحةً بصفحة على شاشة الكمبيوتر والجوال. استمع لـ ٢١ قارئًا، واقرأ التفسير ومعاني الكلمات، وراجع حفظك، من غير إعلانات ولا حساب.</p>
+          <p class="lead ink" style="--i:3">مصحف المدينة كما طُبع، صفحةً بصفحة على شاشة الكمبيوتر والجوال. استمع لـ ١٨ قارئًا، واقرأ التفسير ومعاني الكلمات، وسمّع حفظك بصوتك، من غير إعلانات ولا حساب.</p>
           <div class="actions ink" style="--i:4">
             <a class="btn btn-gold" href="/#/">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14" /></svg>
@@ -81,9 +81,9 @@
           </a></li>
           <li style="--d:3"><a href="/about/features/">
             <span class="f-name">الاستماع</span>
-            <span class="f-items"><span>٢١ قارئًا مع تكرار الآيات</span><i aria-hidden="true">۞</i><span>نطق أي كلمة بلمسها</span><i aria-hidden="true">۞</i><span>تظليل كلمة بكلمة أثناء التلاوة</span></span>
+            <span class="f-items"><span>٢١ تلاوة لـ ١٨ قارئًا مع تكرار الآيات</span><i aria-hidden="true">۞</i><span>شاشة استماع للآية وحدها</span><i aria-hidden="true">۞</i><span>نطق أي كلمة بلمسها</span><i aria-hidden="true">۞</i><span>تظليل كلمة بكلمة أثناء التلاوة</span></span>
             <span class="f-lead" aria-hidden="true"></span>
-            <span class="f-n" aria-label="3 أدوات">٣</span>
+            <span class="f-n" aria-label="4 أدوات">٤</span>
           </a></li>
           <li style="--d:4"><a href="/about/features/">
             <span class="f-name">الفهم</span>
@@ -93,9 +93,9 @@
           </a></li>
           <li style="--d:5"><a href="/about/features/">
             <span class="f-name">الحفظ</span>
-            <span class="f-items"><span>اختبار الحفظ على الصفحة</span><i aria-hidden="true">۞</i><span>جدول المراجعة وسجل الأخطاء</span><i aria-hidden="true">۞</i><span>تسميع الآيات</span><i aria-hidden="true">۞</i><span>الآيات المتشابهة</span></span>
+            <span class="f-items"><span>التسميع بالصوت (بيتا)</span><i aria-hidden="true">۞</i><span>اختبار الحفظ على الصفحة</span><i aria-hidden="true">۞</i><span>جدول المراجعة وسجل الأخطاء</span><i aria-hidden="true">۞</i><span>إكمال الآيات</span><i aria-hidden="true">۞</i><span>الآيات المتشابهة</span></span>
             <span class="f-lead" aria-hidden="true"></span>
-            <span class="f-n" aria-label="4 أدوات">٤</span>
+            <span class="f-n" aria-label="5 أدوات">٥</span>
           </a></li>
         </ol>
         <a class="more" href="/about/features/">كل المميزات بالتفصيل</a>

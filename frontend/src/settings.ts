@@ -12,7 +12,7 @@ export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
   { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'طبعة ١٤٢٢هـ بألوان أحكام التجويد' },
 ]
 
-export type ThemeId = 'dark' | 'black' | 'navy' | 'light' | 'cream' | 'white' | 'green'
+export type ThemeId = 'dark' | 'black' | 'navy' | 'light' | 'cream' | 'white' | 'green' | 'blue'
 // base: whether the rest of the UI is dark or light; page/ink are shown on the swatch
 export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: string; ink: string; bg: string }[] = [
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
@@ -22,6 +22,7 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#1d1710', bg: '#e9dcc2' },
   { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#111111', bg: '#eeeeee' },
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#13301f', bg: '#d7e7d9' },
+  { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#111c26', bg: '#e7f1f8' },
 ]
 
 export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean }

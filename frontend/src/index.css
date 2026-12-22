@@ -94,6 +94,19 @@
   --shadow: 0 30px 70px -25px rgba(20, 60, 30, 0.3), 0 0 0 1px rgba(20, 60, 30, 0.06);
   color-scheme: light;
 }
+[data-theme="blue"] {
+  --bg: #e7f1f8;
+  --bg-2: #eff6fb;
+  --page: #fafdff;
+  --page-edge: #f0f6fb;
+  --ink: #111c26;
+  --muted: #586d7e;
+  --accent: #1a6da8;
+  --accent-soft: rgba(26, 109, 168, 0.12);
+  --line: #c8dce9;
+  --shadow: 0 30px 70px -25px rgba(20, 65, 105, 0.24), 0 0 0 1px rgba(26, 109, 168, 0.08);
+  color-scheme: light;
+}
 
 /* corners: buttons and fields 12px (xl), cards 18px (2xl), panels 24px (3xl) */
 @theme { --radius-2xl: 1.125rem; }
