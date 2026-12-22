@@ -8,7 +8,7 @@ import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
 import { CloseButton, SvgIcon } from './Icons'
 import Listening from './Listening'
-import Seek from './Seek'
+import Seek, { Ring } from './Seek'
 import Volume, { VolumeIcon } from './Volume'
 import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, Side, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
@@ -102,8 +102,8 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const chosen = p.repeat > 1 || p.loopAll || !same || p.to.a !== count(p.to.s)
   const busy = p.loading && p.playing
   const spin = (c: string) => <span className={`size-4 animate-spin rounded-full border-2 ${c}`} />
-  const playBtn = (size: string, icon: string, onClick = toggle, soft = false) => (
-    <button className={`grid shrink-0 place-items-center rounded-full transition ${soft ? 'bg-accent/18 text-accent ring-1 ring-accent/20 ring-inset hover:bg-accent/28' : 'bg-accent text-bg hover:opacity-90'} ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
+  const playBtn = (size: string, icon: string, onClick = toggle, soft = false, rim = true) => (
+    <button className={`grid shrink-0 place-items-center rounded-full transition ${soft ? `bg-accent/18 text-accent hover:bg-accent/28 ${rim ? 'ring-1 ring-accent/20 ring-inset' : ''}` : 'bg-accent text-bg hover:opacity-90'} ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
       {busy ? spin(soft ? 'border-accent/30 border-t-accent' : 'border-bg/40 border-t-bg') : <I d={p.playing ? PAUSE : PLAY} className={icon} />}
     </button>
   )
@@ -204,7 +204,7 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   )
   return (
     <>
-      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="is-thin absolute inset-x-8 bottom-0" />} data-player>
+      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} data-player>
         {/* only what is needed while reading: the rest is a press on the name, or a swipe up */}
         {loudness && louder ? <Volume onUse={() => setLouder(n => n + 1)} className="fade-in mx-3 h-11 flex-1" /> : <>
         <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug">
@@ -220,7 +220,8 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
         <CloseButton label="إغلاق المشغّل" onClick={end} className={`opacity-60 hover:opacity-100 [&>svg]:size-4 ${loudness ? '' : 'ml-2.5'}`} />
         </>}
         {loudness && <button onClick={() => setLouder(n => (n ? 0 : 1))} aria-expanded={!!louder} aria-label="مستوى الصوت" title="مستوى الصوت" className={`grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft ${louder ? 'text-accent' : 'text-muted hover:text-ink'}`}><VolumeIcon /></button>}
-        {playBtn('size-10.5', 'size-5', toggle, true)}
+        {/* the ring stands around the button, clear of it */}
+        <div className="relative grid size-10.5 shrink-0 place-items-center text-accent"><Ring surahs={surahs} />{playBtn('size-8.5 before:absolute before:inset-0 before:rounded-full', 'size-4.5', toggle, true, false)}</div>
       </Mini>}
       {listen && <Listening surahs={surahs} reciter={reciter} reciters={reciters} settings={settings} onSettled={() => setPick(null)} tafsir={tafsir} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7', toggle, true)} />}
       {sheet && (side

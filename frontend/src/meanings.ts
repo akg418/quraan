@@ -33,20 +33,27 @@ export function loadPageMeanings(page: number): Promise<PageMeanings> {
 }
 
 // ---- meanings on the page itself (opt-in) ----
-// word → its meaning, from السراج alone. The others are left to the tafsir panel, as they often comment on the verse
-// instead of giving the word's meaning.
+// word → its meaning, from السراج. The others are left to the tafsir panel, as they often comment on the verse
+// instead of giving the word's meaning; they stand in only where السراج's own copies are not clear.
 const ON_PAGE = 0
+const STAND_IN: Record<string, number> = { '27:65:13': 2, '31:32:21': 3, '33:37:44': 3 } // word → the book it is taken from
+// explained by none of the three: the words of a tafsir, as it has them (الوسيط here)
+const FROM_TAFSIR: Record<string, MeaningRow> = { '3:7': [25, 2, -1, 'وَابْتِغَاءَ تَأْوِيلِهِ', 'طلبا لتأويل آيات القرآن تأويلا باطلا، وتفسيرها تفسيرا فاسداً بعيداً عن الحق'] }
 type PageWords = Map<string, MeaningRow> // "s:a:p" → its row
 const words = new WeakMap<PageMeanings, PageWords>()
 function pageWords(d: PageMeanings): PageWords {
   let m = words.get(d)
   if (m) return m
   m = new Map()
-  for (const [v, rows] of Object.entries(d.v))
+  for (const [v, rows] of Object.entries(d.v)) {
+    const own = FROM_TAFSIR[v]
+    if (own) for (let p = own[0]; p < own[0] + own[1]; p++) m.set(`${v}:${p}`, own)
+    for (const r of rows) if (STAND_IN[`${v}:${r[0]}`] === r[2]) m.set(`${v}:${r[0]}`, r)
     for (const r of rows) {
       if (r[2] !== ON_PAGE || !r[0]) continue
       for (let p = r[0]; p < r[0] + r[1]; p++) if (!m.has(`${v}:${p}`)) m.set(`${v}:${p}`, r)
     }
+  }
   words.set(d, m)
   return m
 }
@@ -63,24 +70,25 @@ export function usePageMeanings(page?: number, enabled = false): PageWords | nul
   return k ? ready.get(k) ?? null : null
 }
 
-type WordTip = { text: string; meaning: string; say?: () => void; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
+type WordTip = { text: string; phrase: boolean; meaning: string; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
 let tip: WordTip = null
 const tipSubs = new Set<() => void>()
 export const useWordTip = () => useSyncExternalStore(f => { tipSubs.add(f); return () => { tipSubs.delete(f) } }, () => tip)
 export function closeWordTip(only?: WordTip) { if (tip && (!only || only === tip)) { tip = null; tipSubs.forEach(f => f()) } }
 // opens the card on a tapped word; the words it explains are shown as the page writes them
-// say: speaks the word. One with other readings opens those instead, as the recordings are Hafs only
-export function openWordTip(el: HTMLElement, say: () => void): boolean {
+export function openWordTip(el: HTMLElement): boolean {
   const pg = el.closest<HTMLElement>('[data-pg]')
   const m = ready.get(`${layoutOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
   const row = m?.get(`${el.dataset.v}:${el.dataset.p}`)
   if (!pg || !row) return false
-  const text = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)?.dataset.w ?? '').filter(Boolean).join(' ').replace(/\s*[\u06d6-\u06db]/g, '') // without the pause marks
-  const r = el.getBoundingClientRect()
-  tip = { text, meaning: row[4], say, x: r.left + r.width / 2, top: r.top, bottom: r.bottom }
+  const all = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)).filter(x => !!x)
+  const text = all.map(x => x.dataset.w).join(' ').replace(/\s*[\u06d6-\u06db]/g, '') // without the pause marks
+  // it points at the middle of what it explains, on the line that was pressed
+  const r = el.getBoundingClientRect(), row1 = all.map(x => x.getBoundingClientRect()).filter(q => Math.abs(q.top - r.top) < r.height / 2)
+  const left = Math.min(...row1.map(q => q.left), r.left), right = Math.max(...row1.map(q => q.right), r.right)
+  tip = { text, phrase: row[1] > 1, meaning: row[4], x: (left + right) / 2, top: r.top, bottom: r.bottom }
   if (el.classList.contains('q-qiraa')) {
     const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
-    tip.say = undefined
     tip.qiraat = { s, a, page: Number(pg.dataset.pg), p: Number(el.dataset.p) }
   }
   tipSubs.forEach(f => f())

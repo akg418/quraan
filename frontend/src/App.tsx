@@ -635,8 +635,16 @@ export default function App() {
       if (e.button !== 0 || e.defaultPrevented) return
       let mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
       if (!mark && (mark = markNear(e))) e.preventDefault()
+      // the room a verse number takes around it for the finger reaches over a short word beside it: a coloured word
+      // pressed clear of the number itself is the one that was meant
+      let under: HTMLElement | null = null
+      if (mark) {
+        const r = mark.getBoundingClientRect()
+        if (e.clientX < r.left - 6 || e.clientX > r.right + 6) under = document.elementsFromPoint(e.clientX, e.clientY).find((x): x is HTMLElement => x.matches('.q-gharib, .q-gharib-v4')) ?? null
+        if (under) mark = null
+      }
       if (mark) { const t = target(mark); if (t && tafsirRef.current) setTafsirVerse(t.s, t.a) /* the tafsir is open beside the page: it moves to this verse */; else if (!verseMenuOn(getFeatures())) setNavOpen('features') /* nothing to offer yet: show the switches */; else if (t) { const r = mark.getBoundingClientRect(); openVerseMenu({ ...t, x: r.left + r.width / 2, y: r.top + r.height / 2 }) } return }
-      const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
+      const el = under ?? (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el || document.querySelector('.book.turning')) return
       const sel = window.getSelection()
       if (sel && !sel.isCollapsed && sel.toString().trim()) return
@@ -648,13 +656,7 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
-      const say = () => {
-        // a recitation in progress pauses for the tapped word, then carries on
-        if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
-        playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
-          .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
-      }
-      if (getFeatures().gharib && openWordTip(el, say)) return // its meaning first: its sound and its readings are on the card
+      if (getFeatures().gharib && openWordTip(el)) return // a coloured word is there for its meaning; its readings open from the card
       // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
       // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
@@ -663,7 +665,10 @@ export default function App() {
         return
       }
       if (!getFeatures().wordAudio) return
-      say()
+      // a recitation in progress pauses for the tapped word, then carries on
+      if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
+      playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
+        .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
     }
     // hovering a word (or putting a finger on it) fetches its recording so the tap plays sooner
     const hover = (e: PointerEvent) => {

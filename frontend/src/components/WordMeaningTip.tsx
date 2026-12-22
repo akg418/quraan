@@ -3,12 +3,11 @@ import { useBack } from '../back'
 import { leaves } from '../leaves'
 import { closeWordTip, useWordTip } from '../meanings'
 import { openQiraat } from '../qiraat'
-import { SvgIcon } from './Icons'
 
-const GAP = 10 // px between the card and the word
+const GAP = 6 // px between the card and the word
 const EDGE = 12 // px kept free at the sides of the screen
 
-// The meaning of a rare word, on a small card above or below the word that was tapped.
+// The meaning of a rare word, on a small card that points at it, under the word that was tapped (over it where there is no room below).
 export default function WordMeaningTip() {
   const t = useWordTip()
   const box = useRef<HTMLDivElement>(null)
@@ -18,8 +17,13 @@ export default function WordMeaningTip() {
     const el = box.current
     if (!t || !el) return
     const w = el.offsetWidth, h = el.offsetHeight
-    const above = t.top - GAP - h >= 64 // clear of the top bar
-    el.style.left = `${Math.max(EDGE, Math.min(innerWidth - w - EDGE, t.x - w / 2))}px`
+    // the bars that stand at the bottom are not to be covered, nor to cover it
+    const floor = Math.min(innerHeight, ...[...document.querySelectorAll('[data-player], [data-voice-bar], footer.bar-page:not(.is-away)')].map(e => e.getBoundingClientRect().top)) - EDGE / 2
+    const above = t.bottom + GAP + h > floor && t.top - GAP - h >= EDGE
+    const left = Math.max(EDGE, Math.min(innerWidth - w - EDGE, t.x - w / 2))
+    el.style.left = `${left}px`
+    el.style.setProperty('--ax', `${Math.max(16, Math.min(w - 16, t.x - left))}px`) // where its arrow points
+    el.classList.toggle('is-above', above)
     el.style.top = `${above ? t.top - GAP - h : Math.min(innerHeight - h - EDGE, t.bottom + GAP)}px`
   }, [t])
 
@@ -49,14 +53,12 @@ export default function WordMeaningTip() {
   if (!t) return null
   return (
     <div key={`${t.x}:${t.top}`} ref={el => { box.current = el; return leaves(el) }} role="dialog" aria-label="معنى الكلمة" dir="rtl"
-      className="word-tip fixed z-[45] max-h-[40vh] w-max max-w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl border border-line px-4 py-2.5 text-[15px] leading-relaxed text-ink">
-      <div className="flex items-center gap-2">
-        <p className="min-w-0 flex-1"><span className="font-quran text-lg text-accent">{t.text}</span> : {t.meaning}</p>
-        {t.say && <button onClick={t.say} aria-label="اسمع الكلمة" title="اسمع الكلمة" className="-my-1.5 -ml-2.5 grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink">
-          <SvgIcon d="M4 9.5v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11" className="size-[1.1rem]" />
-        </button>}
+      className="word-tip fixed z-[45] w-max max-w-[min(17rem,calc(100vw-1.5rem))] rounded-xl px-3 text-[13px] leading-relaxed">
+      {/* a word alone is right over it, so it is said to screen readers only; what is explained together is written, else
+          it reads as the meaning of the one that was pressed */}
+      <div className="max-h-[40vh] overflow-y-auto overscroll-contain py-2 [scrollbar-width:none]"><span className={t.phrase ? 'font-quran text-[15px]' : 'sr-only'}>{t.text}: </span>{t.meaning.replace(/\.$/, '')}
+      {t.qiraat && <button onClick={() => { closeWordTip(); openQiraat(t.qiraat!) }} className="block min-h-9 text-xs underline underline-offset-4">أوجه القراءة في هذه الكلمة</button>}
       </div>
-      {t.qiraat && <button onClick={() => { closeWordTip(); openQiraat(t.qiraat!) }} className="block min-h-9 text-xs text-accent">أوجه القراءة في هذه الكلمة</button>}
     </div>
   )
 }
