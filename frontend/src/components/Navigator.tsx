@@ -280,10 +280,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     <div className={`fixed inset-0 z-[55] ${leaving ? 'nav-leaving pointer-events-none' : ''}`} inert={leaving || undefined} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="nav-dim fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
       <aside role={leaving ? undefined : 'dialog'} aria-label={tab === 'menu' ? 'القائمة' : 'انتقال سريع'}
-        className="nav-panel absolute inset-y-2 right-2 flex w-[min(380px,92vw)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-r-none max-sm:border-r-0">
+        className="nav-panel absolute top-[calc(0.5rem+var(--sys-top,0px))] right-2 bottom-[calc(0.5rem+var(--sys-bottom,0px))] flex w-[min(380px,calc(100vw-2.5rem))] max-[359px]:w-[calc(100vw-1.625rem)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150">
 
         {/* Top header: brand on the right (opens the index), close on the left */}
-        <div className="flex items-center justify-between gap-2 px-4 pt-[max(1.25rem,var(--sys-top,0px))] pb-4">
+        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
           <div className="flex items-center gap-3">
             {menu ? (
               <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس" className="shrink-0 rounded-xl transition hover:opacity-80">
