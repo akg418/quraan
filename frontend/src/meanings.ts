@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { layoutOf } from './api'
 import { getSettings } from './settings'
 
@@ -11,13 +11,18 @@ const pages = new Map<string, Promise<PageMeanings>>() // "layout:page": the v1 
 const verses = new Map<string, MeaningRow[]>() // "s:a" → rows, filled as pages load
 let books: string[] = []
 
+// كلمات القرآن was dropped: its source puts meanings on the wrong words in places. Data saved on the device before that
+// may still have it, as book 1; the other books keep their numbers
+const DROPPED = 1
+
 export function loadPageMeanings(page: number): Promise<PageMeanings> {
   const layout = layoutOf(getSettings().mushaf)
   const k = `${layout}:${page}`
   let p = pages.get(k)
   if (!p) {
     p = fetch(`/api/meanings/${page}${layout === 'v2' ? '?m=v2' : ''}`).then(r => r.json()).then((d: PageMeanings) => {
-      books = d.books
+      books = d.books.map((b, i) => (i === DROPPED ? '' : b))
+      for (const [k, rows] of Object.entries(d.v)) d.v[k] = rows.filter(r => r[2] !== DROPPED)
       for (const [k, rows] of Object.entries(d.v)) verses.set(k, rows)
       return d
     })
@@ -26,6 +31,60 @@ export function loadPageMeanings(page: number): Promise<PageMeanings> {
   }
   return p
 }
+
+// ---- meanings on the page itself (opt-in) ----
+// word → its meaning, from السراج alone. The others are left to the tafsir panel, as they often comment on the verse
+// instead of giving the word's meaning.
+const ON_PAGE = 0
+type PageWords = Map<string, MeaningRow> // "s:a:p" → its row
+const words = new WeakMap<PageMeanings, PageWords>()
+function pageWords(d: PageMeanings): PageWords {
+  let m = words.get(d)
+  if (m) return m
+  m = new Map()
+  for (const [v, rows] of Object.entries(d.v))
+    for (const r of rows) {
+      if (r[2] !== ON_PAGE || !r[0]) continue
+      for (let p = r[0]; p < r[0] + r[1]; p++) if (!m.has(`${v}:${p}`)) m.set(`${v}:${p}`, r)
+    }
+  words.set(d, m)
+  return m
+}
+const ready = new Map<string, PageWords>()
+export function usePageMeanings(page?: number, enabled = false): PageWords | null {
+  const k = page && enabled ? `${layoutOf(getSettings().mushaf)}:${page}` : ''
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (!k || !page || ready.has(k)) return
+    let live = true
+    loadPageMeanings(page).then(d => { ready.set(k, pageWords(d)); if (live) redraw(n => n + 1) }).catch(() => {})
+    return () => { live = false }
+  }, [k, page])
+  return k ? ready.get(k) ?? null : null
+}
+
+type WordTip = { text: string; meaning: string; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
+let tip: WordTip = null
+const tipSubs = new Set<() => void>()
+export const useWordTip = () => useSyncExternalStore(f => { tipSubs.add(f); return () => { tipSubs.delete(f) } }, () => tip)
+export function closeWordTip(only?: WordTip) { if (tip && (!only || only === tip)) { tip = null; tipSubs.forEach(f => f()) } }
+// opens the card on a tapped word; the words it explains are shown as the page writes them
+export function openWordTip(el: HTMLElement): boolean {
+  const pg = el.closest<HTMLElement>('[data-pg]')
+  const m = ready.get(`${layoutOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
+  const row = m?.get(`${el.dataset.v}:${el.dataset.p}`)
+  if (!pg || !row) return false
+  const text = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)?.dataset.w ?? '').filter(Boolean).join(' ')
+  const r = el.getBoundingClientRect()
+  tip = { text, meaning: row[4], x: r.left + r.width / 2, top: r.top, bottom: r.bottom }
+  if (el.classList.contains('q-qiraa')) {
+    const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
+    tip.qiraat = { s, a, page: Number(pg.dataset.pg), p: Number(el.dataset.p) }
+  }
+  tipSubs.forEach(f => f())
+  return true
+}
+
 export const bookName = (i: number) => books[i] ?? ''
 export const verseMeanings = (s: number, a: number) => verses.get(`${s}:${a}`)
 
@@ -42,13 +101,13 @@ export const TAFASIR = [
 export type PanelTab = 'tafsir' | 'asbab' | 'gharib'
 type Tafsir = { open: boolean; s: number; a: number; source: number; width: number; tab: PanelTab; gharib: number; over: boolean } // width: the panel, dragged by its edge. over: opened from the listening screen, above it
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load('gharib.book', 1), over: false }
+let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load<number>('gharib.book', 0) === DROPPED ? 0 : load<number>('gharib.book', 0), over: false }
 const subs = new Set<() => void>()
 const set = (p: Partial<Tafsir>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useTafsir = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export const openTafsir = (s: number, a: number, tab: PanelTab = 'tafsir', over = false) => set({ open: true, s, a, tab, over })
 export const setPanelTab = (tab: PanelTab) => set({ tab })
-// غريب القرآن book shown first (default: كلمات القرآن لحسنين مخلوف)
+// غريب القرآن book shown first (default: السراج)
 export const setGharibBook = (gharib: number) => { try { localStorage.setItem('gharib.book', String(gharib)) } catch { /* blocked */ } set({ gharib }) }
 export const bookCount = () => books.length
 

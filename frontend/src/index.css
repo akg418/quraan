@@ -108,6 +108,13 @@
   color-scheme: light;
 }
 
+/* A theme's sample. data-theme on it gives it that theme's own colours, so it always matches the real thing:
+   the paper, a little of the theme's lines in it so near-white papers can be told apart, and the accent */
+.theme-dot, .theme-card { display: grid; place-items: center; background-color: color-mix(in srgb, var(--line) 30%, var(--page)); line-height: 1; }
+.theme-dot { width: 100%; height: 100%; border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, .22); color: var(--accent); font-size: 0.8125rem; line-height: 0; }
+.theme-dot:not(:has(svg)) { padding-bottom: 22%; }
+.theme-card { width: 100%; height: 2.25rem; border-radius: 0.5rem; background-color: var(--page); background-image: linear-gradient(var(--accent), var(--accent)); background-size: 100% 3px; background-position: bottom; background-repeat: no-repeat; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); color: var(--ink); font-size: 0.875rem; }
+
 /* corners: buttons and fields 12px (xl), cards 18px (2xl), panels 24px (3xl) */
 @theme { --radius-2xl: 1.125rem; }
 @theme inline {
@@ -124,6 +131,7 @@
 }
 
 /* every panel comes and goes with these */
+:root { --gest: min(env(safe-area-inset-bottom, 0px), 8px); /* the phone's gesture line, where a browser draws the page under it: what floats at the bottom rises by this. The Android app has --sys-bottom instead (systemBars.ts) */ }
 :root { --dock: 0px; /* room taken by the tafsir beside the page (App.tsx) */ --go-in: .28s cubic-bezier(.2, .8, .2, 1); --go-out: .22s cubic-bezier(.4, 0, 1, 1); }
 html, body, #root { height: 100%; }
 body {
@@ -174,6 +182,10 @@ body {
 .reflow-p .q-word.q-qiraa {
   text-underline-offset: 0.52em;
 }
+/* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
+.q-word.q-gharib { color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+/* the tajweed letters keep their colours: a faint shade behind the word instead */
+.q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 .spine-right::after, .spine-left::after {
@@ -400,13 +412,20 @@ input[type="range"].page-range { accent-color: var(--accent); }
   font-size: 13px; color: var(--bg); background: var(--accent); pointer-events: none; }
 .seek.is-slim .seek-tip { bottom: 4.5rem; } /* clear of the small bar's buttons */
 /* the listening screen: the page's own colour, and a faint warm light behind the verse */
-.listen { padding: max(var(--sys-top, 0px), env(safe-area-inset-top)) 0 max(var(--sys-bottom, 0px), env(safe-area-inset-bottom)); color: var(--ink);
+/* its foot is still and full from the first moment: only what is on it moves, the room under it is the most the phone
+   takes (the inset itself changes as the browser's bars move), and its colour goes on past the edge */
+.listen { --edge: var(--page); padding: max(var(--sys-top, 0px), env(safe-area-inset-top)) 0 max(var(--sys-bottom, 0px), env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px))); color: var(--ink);
+  box-shadow: 0 5rem 0 var(--edge);
   background: radial-gradient(ellipse 75% 55% at 50% 48%, color-mix(in srgb, var(--accent) 5%, transparent), transparent) var(--page);
-  animation: listen-in var(--go-in); }
+  animation: fade-verse var(--go-in); }
+.listen > :is(header, div:not(.fixed), footer) { animation: listen-in var(--go-in); }
 /* gold on light paper would be a shade, not a light: there the middle is whiter and the edges take the warmth */
-:root[data-base='light'] .listen { background: radial-gradient(ellipse 78% 72% at 50% 46%, color-mix(in srgb, var(--page) 35%, white), var(--page) 48%, color-mix(in srgb, var(--page) 45%, var(--bg))); }
-@keyframes listen-in { from { opacity: 0; transform: translateY(1.5rem); } }
-.listen.is-leaving { opacity: 0; transform: translateY(1.5rem); transition: opacity var(--go-out), transform var(--go-out); pointer-events: none; }
+:root[data-base='light'] .listen { --edge: color-mix(in srgb, var(--page) 45%, var(--bg)); background: radial-gradient(ellipse 78% 72% at 50% 46%, color-mix(in srgb, var(--page) 35%, white), var(--page) 48%, color-mix(in srgb, var(--page) 45%, var(--bg))); }
+@keyframes listen-in { from { transform: translateY(1.5rem); } }
+.listen.is-leaving { opacity: 0; transition: opacity var(--go-out); pointer-events: none; }
+/* the small bar under it goes at once, else its glass shows through at the foot, and is drawn all along for nothing */
+[data-player] { transition: opacity .12s; }
+:root.is-listening [data-player] { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }
 .listen-verse { margin: auto; text-align: center; text-wrap: balance; animation: verse-rise .42s cubic-bezier(.2, .8, .2, 1); }
 /* it rises into place, and is whole well before it stops */
 @keyframes verse-rise { from { opacity: 0; transform: translateY(14px); } 45% { opacity: 1; } }
@@ -414,7 +433,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* seen only when the verse is late */
 .listen-wait { animation: spin 1s linear infinite, fade-verse .3s .7s ease-out backwards; }
 @keyframes fade-verse { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .listen, .listen-verse { animation: none; } .listen.is-leaving { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .listen, .listen > :is(header, div:not(.fixed), footer), .listen-verse { animation: none; } .listen.is-leaving { transition: none; } }
 /* folded: a dark button whose bars and ring follow the sound */
 .sound-dot { --c: var(--accent); position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; color: var(--c); background: var(--bg-2);
   box-shadow: 0 0 0 calc(var(--v, 0) * 4px) color-mix(in srgb, var(--c) 15%, transparent); }
@@ -483,6 +502,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
   color: var(--ink);
 }
 .word-tip { animation: tip-in 0.14s ease-out; }
+.word-tip { background: color-mix(in srgb, var(--ink) 6%, var(--bg-2)); box-shadow: 0 12px 32px -8px rgba(0, 0, 0, .45); }
+.going.word-tip { animation: nav-dim-out var(--go-out) forwards; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tafsir-panel, .word-tip { animation: none; } }
 
@@ -498,7 +519,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* and so does every line of a page just put in, until prepare() has taken it over: measuring one page (or a surah's
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
-.q-gmark { color: var(--ink); line-height: 1; }
+.q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
 /* the bismillah has no page-font glyph, so it is set in Amiri, whose letters sit low in a line-height-1 box and
    reached down into the first verse: lift it to the middle of its own line, a touch smaller than the glyphs */
 .mushaf-print .q-bsm { display: inline-block; font-size: 0.9em; transform: translateY(-0.3em); }

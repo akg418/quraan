@@ -7,11 +7,11 @@ import { useSyncExternalStore } from 'react'
 export type FeatureId =
   | 'display' | 'bookmark' | 'marks' | 'notes'
   | 'wordAudio' | 'recitation' | 'tafsir'
-  | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'similar' | 'qiraat' | 'downloads'
+  | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'similar' | 'qiraat' | 'gharib' | 'downloads'
 
 export const FEATURE_IDS: FeatureId[] = [
   'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
-  'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'similar', 'qiraat', 'downloads',
+  'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'similar', 'qiraat', 'gharib', 'downloads',
 ]
 
 const KEY = 'features'

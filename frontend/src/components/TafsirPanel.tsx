@@ -12,7 +12,7 @@ import { setPinnedVerse } from '../verseFocus'
 type V = { s: number; a: number; p: number; words: string[] }
 
 // Side panel: the verse, its tafsir (choice of 7 classical/modern works via quran.com) and the
-// meanings of its uncommon words from four غريب books.
+// meanings of its uncommon words from three غريب books.
 // dock: on a wide screen it stands beside the mushaf, this wide (up to dockMax), with the page free to read and press: a
 // press on a verse's number brings its tafsir. 0: it opens over the page.
 export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: { surahs: Surah[]; dock: number; dockMax: number; onScreen: (p: number) => boolean; onGo: (s: number, a: number, p: number) => void }) {
