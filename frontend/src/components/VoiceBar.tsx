@@ -6,7 +6,9 @@ import { MODEL_MB, VOICE_OLD_APP, beginVoice, findAgain, passWord, pickVerse, se
 import { micBands } from '../voice/mic'
 import { CheckIcon, ChevronUpIcon, CloseIcon, SvgIcon } from './Icons'
 import Switch from './Switch'
-import { DrillPanel, DrillStrip, SHUFFLE } from './VoiceDrill'
+import { DrillPanel, DrillStrip, SHUFFLE, drillAsks } from './VoiceDrill'
+import { Folded, useFold } from './Fold'
+import type { Place, Press } from './Fold'
 import { useBack } from '../back'
 
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
@@ -26,7 +28,8 @@ const REST = 700 // ms of silence before the microphone comes back
 
 // The voice itself while reciting, the microphone while silent (drawn directly: no re-render per sound). Pressed, it
 // closes the microphone and keeps the place; pressed again, it goes on.
-function Pulse({ stopped, paused, busy }: { stopped: boolean; paused: boolean; busy: boolean }) {
+// press, label: from the folded bar, whose button this is too
+function Pulse({ stopped, paused, busy, press, label }: { stopped: boolean; paused: boolean; busy: boolean; press?: Press; label?: string }) {
   const box = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     const el = box.current!, bars = [...el.querySelectorAll<HTMLElement>('i')], v = [0, 0, 0, 0, 0]
@@ -48,8 +51,8 @@ function Pulse({ stopped, paused, busy }: { stopped: boolean; paused: boolean; b
     return () => cancelAnimationFrame(id)
   }, [])
   return (
-    <button ref={box} disabled={busy} onClick={() => (paused ? resumeVoice() : pauseVoice())} aria-pressed={!paused}
-      aria-label={paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'} title={paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'} className={`voice-pulse ${paused ? 'is-paused' : stopped ? 'is-stopped' : ''}`}>
+    <button ref={box} disabled={busy} onClick={() => (paused ? resumeVoice() : pauseVoice())} {...press} aria-pressed={!paused}
+      aria-label={label ?? (paused ? 'افتح الميكروفون' : 'أغلق الميكروفون')} title={paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'} className={`voice-pulse ${paused ? 'is-paused' : stopped ? 'is-stopped' : ''}`}>
       <span className="voice-bars"><i /><i /><i /><i /><i /></span>
       <SvgIcon d={MIC} className="voice-mic size-5" />
     </button>
@@ -71,13 +74,17 @@ function HeardWords() {
   return <>{from > 0 && '… '}{words.slice(from).map((w, i) => <span key={from + i} className="fade-in">{w} </span>)}</>
 }
 
-export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: number }) {
+export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; bottom: number; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   const v = useVoice(), heard = useHeard()
   const [shown, setShown] = useState('') // the stopped-at word, uncovered on request
   const [panel, setPanel] = useState(false)
   const closed = useRef(false) // the microphone was closed for the panel, not by the reader
   const openPanel = () => { closed.current = !v.paused; pauseVoice(); setPanel(true) }
   const closePanel = useCallback(() => { setPanel(false); if (closed.current) resumeVoice(); closed.current = false }, [])
+  // folds while it only follows; looking for the verse, asking for one or an error keep it open. A mistake turns the
+  // folded button red, and opened to read about it, the bar stays longer.
+  const off = !!v.wrong || v.unsure
+  const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !drillAsks(v), barsHidden, onFold, off ? 9000 : undefined)
   const at = v.wrong ? `${v.wrong.at.s}:${v.wrong.at.a}:${v.wrong.at.p}` : ''
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>
@@ -87,8 +94,19 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
   const why = v.wrong && {
     skip: 'نسيت كلمة', word: 'كلمة غير مطابقة', extra: 'كلمة زائدة قبل هذا الموضع', verse: 'هذه ليست الآية التالية',
   }[v.wrong.kind]
+  if (fold.folded) {
+    const say = why || (v.unsure ? 'ما سمعته لا يوافق هذا الموضع' : '')
+    return (
+      <Folded place={folds} name="التسميع بالصوت" alert={off} onTap={() => { if (off) fold.open(); else if (v.paused) resumeVoice(); else pauseVoice() }} onOpen={fold.open}>{press => (
+        <>
+          <Pulse stopped={off} paused={v.paused && !off} busy={false} press={press} label={`${say ? `${say}، اضغط للتفاصيل` : v.paused ? 'افتح الميكروفون' : 'أغلق الميكروفون'}، اضغط مطولًا لفتح التسميع بالصوت`} />
+          <span className="sr-only" role="alert">{say}</span>
+        </>
+      )}</Folded>
+    )
+  }
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }} data-voice-bar role="region" aria-label="التسميع بالصوت">
+    <div ref={fold.bar} className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }} data-voice-bar role="region" aria-label="التسميع بالصوت">
       <div className={`rounded-2xl border bg-bg-2/95 shadow-2xl backdrop-blur ${v.wrong ? 'border-[#e0626f]/60' : 'border-accent/35'}`}>
         {panel ? <DrillPanel onClose={closePanel} /> : <DrillStrip />}
         {!panel && !v.drill && v.status === 'finding' && !heard && !v.hits.length && (
@@ -199,7 +217,7 @@ function Intro({ error }: { error: string }) {
             className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">حدّث التطبيق لاستخدام الميكروفون</button>
         ) : (
           <>
-            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">تنزيل وابدأ ({toArabicDigits(MODEL_MB)} ميجابايت)</button>
+            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">نزّل وابدأ ({toArabicDigits(MODEL_MB)} ميجابايت)</button>
             <p className="mt-2 text-center text-xs text-muted">مرة واحدة فقط، ويُفضّل على الواي فاي.</p>
           </>
         )}

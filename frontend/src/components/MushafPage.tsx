@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useRef } from 'react'
+import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
 import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
@@ -223,7 +224,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     return () => { cancelled = true }
   }, [page, width, height, air, isShort, reflow, glyph, fontReady, font])
 
-  const surah = surahs.find(s => s.id === pageSurahId(page))
+  const surah = page && surahs.find(s => s.id === pageSurahId(page))
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
   const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
@@ -278,7 +279,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
     const text = font ? w.g : w.t
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''}`}>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
       {/* the word being recited glows from a copy of it laid over it: only that copy's opacity fades, which
           the GPU does alone, instead of the line being painted again on every frame of a fading text-shadow */}
@@ -301,7 +302,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
           <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>
 
-        {reflow && page && glyph && !fontReady ? <div className="flex-1" /> : reflow && page ? (
+        {reflow && page && glyph && !fontReady ? <div className="flex-1"><Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" /></div> : reflow && page ? (
           <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner -mx-[3%] min-h-0 flex-1 overflow-y-auto px-[3%]'}`}
             style={{ fontSize: `${BASE_FONT * zoom}cqw` }}>
             {groupLines(page).map((b, i) =>
@@ -321,9 +322,11 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
         ) : (
         <div
           ref={linesRef}
+          data-hold={(glyph && !isShort) || undefined}
           className={`flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}
         >
+          {(!page || (glyph && !fontReady)) && <Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" />}
           {(!page || (glyph && !fontReady)) &&
             Array.from({ length: 15 }, (_, i) => (
               <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />

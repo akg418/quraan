@@ -164,7 +164,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                           {faceText.split(/(\([^)]+\))/).map((part, pi) =>
                             part.startsWith('(') && part.endsWith(')')
                               ? <span key={pi} className="font-quran text-lg text-accent">{part}</span>
-                              : <span key={pi}>{part}</span>,
+                              : <span key={pi}>{toArabicDigits(part)}</span>,
                           )}
                         </p>
                         {audio && (

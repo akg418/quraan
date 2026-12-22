@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { PageData } from './api'
 import { TOTAL_PAGES, cachedPage, fetchPage, layoutOf } from './api'
 import { loadPageFont } from './qcf'
+import { retryDelay } from './retry'
 import { useSettings, type MushafId } from './settings'
 
 // how many pages on each side of the ones on screen are fetched ahead, so turning a page never waits
@@ -18,9 +19,11 @@ const PATIENCE = 3000
 
 function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
   if (!nums.length) return
-  const lo = Math.max(1, Math.min(...nums) - AHEAD), hi = Math.min(TOTAL_PAGES, Math.max(...nums) + AHEAD)
+  // around each page, not from the first to the last: a far jump has both ends here, with hundreds of pages between them
+  const around = new Set<number>()
+  for (const n of nums) for (let i = Math.max(1, n - AHEAD); i <= Math.min(TOTAL_PAGES, n + AHEAD); i++) around.add(i)
   idle(() => {
-    for (let n = lo; n <= hi; n++) {
+    for (const n of around) {
       fetchPage(n, layout).catch(() => {})
       loadPageFont(mushaf, n).catch(() => {}) // printed mushafs: one font per page
     }
@@ -32,28 +35,38 @@ export function usePages(nums: number[], now = 1) {
   const mushaf = useSettings().mushaf
   const layout = layoutOf(mushaf)
   const [data, setData] = useState<{ layout: string; pages: Record<number, PageData> }>({ layout, pages: {} })
+  const [again, setAgain] = useState(0)
+  const fails = useRef(0) // rounds in a row that failed
   const key = nums.join(',')
   useEffect(() => {
     setData(d => (d.layout === layout ? d : { layout, pages: {} }))
     const wanted = nums.filter(n => n >= 1 && n <= TOTAL_PAGES)
     if (!wanted.length) return
     let live = true
+    let retry = 0
+    // a page that could not be fetched is asked for again after a while, or as soon as the connection is back
+    const retryNow = () => { if (retry && live) { clearTimeout(retry); retry = 0; setAgain(x => x + 1) } }
+    const failed = () => { if (live && !retry) retry = window.setTimeout(retryNow, retryDelay(fails.current++)) }
+    const online = () => { fails.current = 0; retryNow() }
+    window.addEventListener('online', online)
     const show = (n: number) => fetchPage(n, layout).then(p => setData(d => (d.layout !== layout || d.pages[n] ? d : { layout, pages: { ...d.pages, [n]: p } })))
     // a printed page needs its font too: both are asked for together, not the font once the text is here
-    const first = Promise.allSettled(wanted.slice(0, now).flatMap(n => [show(n), loadPageFont(mushaf, n)]))
+    const first = Promise.allSettled(wanted.slice(0, now).flatMap(n => [show(n).catch(failed), loadPageFont(mushaf, n)]))
     let timer = 0
     Promise.race([first, new Promise(r => { timer = window.setTimeout(r, PATIENCE) })]).then(() => {
       clearTimeout(timer)
       if (!live) return
       for (const n of wanted.slice(now)) {
-        show(n).catch(() => {})
+        show(n).catch(failed)
         loadPageFont(mushaf, n).catch(() => {})
       }
+      if (retry) return // the neighbours wait until these can be had
+      fails.current = 0
       prefetch(wanted, layout, mushaf)
     })
-    return () => { live = false; clearTimeout(timer) }
+    return () => { live = false; clearTimeout(timer); clearTimeout(retry); window.removeEventListener('online', online) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, layout, mushaf])
+  }, [key, layout, mushaf, again])
   const pages = data.layout === layout ? data.pages : {}
   // pages fetched earlier (prefetched, or seen before) are drawn at once instead of a frame later
   let extra: Record<number, PageData> | null = null

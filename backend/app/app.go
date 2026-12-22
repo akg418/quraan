@@ -210,6 +210,9 @@ func intParam(r *http.Request, k string, d int) int {
 	return d
 }
 
+// offsetParam is how many results to pass over: a negative one would index before the first.
+func offsetParam(r *http.Request) int { return max(0, intParam(r, "offset", 0)) }
+
 // timed wraps a result with how long the engine took, in microseconds.
 func timed[T any](start time.Time, v T) map[string]any {
 	b, _ := json.Marshal(v)
@@ -584,10 +587,10 @@ func build() http.Handler {
 		if q.Get("mode") == "words" {
 			res, err = index().Search(q.Get("q"), sc, search.Options{
 				Exact: q.Get("exact") == "1", Whole: q.Get("whole") == "1", Near: intParam(r, "near", 0), Exclude: exclude,
-				Offset: intParam(r, "offset", 0), Limit: intParam(r, "limit", 30),
+				Offset: offsetParam(r), Limit: intParam(r, "limit", 30),
 			})
 		} else { // default: exact letter sequence, inside and across words
-			res, err = index().TextSearch(q.Get("q"), sc, intParam(r, "offset", 0), intParam(r, "limit", 30), exclude)
+			res, err = index().TextSearch(q.Get("q"), sc, offsetParam(r), intParam(r, "limit", 30), exclude)
 		}
 		if err != nil {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
@@ -603,7 +606,7 @@ func build() http.Handler {
 			return
 		}
 		start := time.Now()
-		res, err := index().Count(q.Get("q"), q.Get("script"), q.Get("fold") != "0", sc, q.Get("sort"), intParam(r, "offset", 0), intParam(r, "limit", 30))
+		res, err := index().Count(q.Get("q"), q.Get("script"), q.Get("fold") != "0", sc, q.Get("sort"), offsetParam(r), intParam(r, "limit", 30))
 		if err != nil {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { TOTAL_PAGES } from './api'
+import { retryDelay } from './retry'
 import type { MushafId } from './settings'
 
 // The printed Madinah mushafs are drawn with the King Fahd Complex page fonts (one font per page, each
@@ -15,14 +17,33 @@ export function url(m: MushafId, page: number) {
   return `${CDN}/${m}/woff2/p${page}.woff2`
 }
 
+const makeFace = (m: MushafId, page: number) =>
+  new FontFace(fontFamily(m, page), `url(${url(m, page)}) format('woff2')`, { display: 'block' })
+
+// All of a mushaf's fonts are made known at once, before any is downloaded: each addition makes the browser lay out
+// every word on screen again, and one font at a time that was a freeze at every page turned.
+const faces = new Map<MushafId, FontFace[]>()
+function faceOf(m: MushafId, page: number) {
+  let all = faces.get(m)
+  if (!all) {
+    all = Array.from({ length: TOTAL_PAGES }, (_, i) => makeFace(m, i + 1))
+    for (const f of all) document.fonts.add(f)
+    faces.set(m, all)
+  }
+  const face = all[page - 1]
+  if (face.status !== 'error') return face
+  // it failed before (offline): a face can't be asked twice
+  document.fonts.delete(face)
+  document.fonts.add(all[page - 1] = makeFace(m, page))
+  return all[page - 1]
+}
+
 export function loadPageFont(m: MushafId, page: number): Promise<void> {
   if (m === 'default') return Promise.resolve()
   const fam = fontFamily(m, page)
   let p = loaded.get(fam)
   if (!p) {
-    const face = new FontFace(fam, `url(${url(m, page)}) format('woff2')`, { display: 'block' })
-    p = face.load().then(f => {
-      document.fonts.add(f)
+    p = faceOf(m, page).load().then(() => {
       if (m === 'v4') paletteRules(fam)
       ready.add(fam)
     })
@@ -46,9 +67,17 @@ export function usePageFont(m: MushafId, page?: number) {
   const [, tick] = useState(0)
   useEffect(() => {
     if (!page || m === 'default' || ready.has(fam)) return
-    let live = true
-    loadPageFont(m, page).then(() => live && tick(n => n + 1)).catch(() => {})
-    return () => { live = false }
+    let live = true, tries = 0, timer = 0
+    // without its font a printed page can't be drawn: asked for again until it comes, at once when back online
+    const ask = () => {
+      clearTimeout(timer)
+      timer = 0
+      loadPageFont(m, page).then(() => live && tick(n => n + 1), () => { if (live) timer = window.setTimeout(ask, retryDelay(tries++)) })
+    }
+    const online = () => { if (timer) { tries = 0; ask() } }
+    ask()
+    window.addEventListener('online', online)
+    return () => { live = false; clearTimeout(timer); window.removeEventListener('online', online) }
   }, [m, page, fam])
   return m === 'default' || (!!page && ready.has(fam))
 }

@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { surahAtPage, toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { NumBox } from './NumBox'
+import { useBack } from '../back'
 import Select from './Select'
 import Switch from './Switch'
+import { Folded, useFold } from './Fold'
+import type { Place } from './Fold'
 
-// first verse visible on screen in the reader (default start of the range)
+// first verse visible on screen in the reader (default start of the range); a page being left doesn't count
 const firstOnScreen = (): VRef | null => {
-  const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 60 && r.top < innerHeight })
+  const at = Number(location.hash.match(/^#\/\w+\/\d+\/(\d+)/)?.[1])
+  const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(e => { if (e.closest('.book [aria-hidden]')) return false; if (at && Math.abs(Number(e.closest<HTMLElement>('[data-pg]')?.dataset.pg) - at) > 1) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 30 && r.top < innerHeight })
   if (!el) return null
   const [s, a] = el.dataset.v!.split(':').map(Number)
   return { s, a }
@@ -20,18 +24,40 @@ const I = ({ d, fill }: { d: string; fill?: boolean }) => (
   <svg viewBox="0 0 24 24" className="size-5" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 )
 
+const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
-export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; juz: Division[]; bottom: number | string }) {
+// folds: where it sits once folded
+export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const [panel, setPanel] = useState(!p.cur)
+  useBack(panel, () => setPanel(false)) // the bar itself stays: only what covers the page closes
+  useEffect(() => {
+    if (!panel) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) setPanel(false) }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [panel])
+  const fold = useFold(!panel && !!p.cur && !p.error, barsHidden, onFold)
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
 
   useEffect(() => { // opening with nothing set: start from the verse on screen to its surah's end
     if (p.cur) return
-    const f = firstOnScreen()
-    if (f) { setRange(f, { s: f.s, a: surahs[f.s - 1]?.versesCount ?? f.a }); warm(f) }
+    let t = 0
+    let from = p.from
+    const start = () => {
+      if (getPlayer().cur || getPlayer().from !== from) return // already playing, or a start was picked
+      const f = firstOnScreen()
+      if (f) { setRange(f, { s: f.s, a: surahs[f.s - 1]?.versesCount ?? f.a }); warm(f) }
+      else { // the page is still loading: its surah for now, then the verse
+        const s = surahAtPage(surahs, Number(location.hash.match(/^#\/\w+\/\d+\/(\d+)/)?.[1]))
+        if (s && from.s !== s.id) { from = { s: s.id, a: 1 }; setRange(from, { s: s.id, a: s.versesCount }) }
+        t = window.setTimeout(start, 200)
+      }
+    }
+    start()
+    return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const name = (s: number) => surahs[s - 1]?.name ?? ''
@@ -69,8 +95,20 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
     return Math.max(0, Math.min(100, Math.round(((cur - lo + 1) / (hi - lo + 1)) * 100)))
   })()
 
+  if (fold.folded) return (
+    <Folded place={folds} name="المشغّل" onTap={toggle} onOpen={fold.open}>{press => (
+      <button {...press} className="relative grid size-10 place-items-center rounded-full bg-accent text-bg" aria-label={`${p.playing ? 'إيقاف مؤقت' : 'تشغيل'}، اضغط مطولًا لفتح المشغّل`}>
+        {/* how much of the range has been recited */}
+        <svg viewBox="0 0 40 40" className="absolute inset-0 -rotate-90" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <circle cx="20" cy="20" r="17" opacity=".25" />
+          <circle cx="20" cy="20" r="17" pathLength="100" strokeDasharray={`${progress} 100`} className="transition-[stroke-dasharray] duration-300" />
+        </svg>
+        {p.loading && p.playing ? <span className="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg" /> : <I fill d={p.playing ? PAUSE : PLAY} />}
+      </button>
+    )}</Folded>
+  )
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
+    <div ref={fold.bar} className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} role="region" aria-label="مشغّل التلاوة">
       <div className="relative rounded-2xl border border-accent/35 bg-bg-2/95 shadow-2xl backdrop-blur">
         {/* only the progress strip is clipped to the rounded corners: the dropdowns open above the card */}
         {progress > 0 && (
@@ -81,7 +119,7 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           </div>
         )}
         {panel && (
-          <div className="space-y-3 border-b border-line p-3 text-sm">
+          <div data-player-panel className="space-y-3 border-b border-line p-3 text-sm">
             <div>
               <div className="flex gap-2">
                 <input value={cmd} onChange={e => setCmd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') runCmd() }}
@@ -95,10 +133,10 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
             <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 gap-y-2">
               <span className="text-muted">من</span>
               <Select up wide className="min-w-0" value={p.from.s} onChange={s => setRange({ s, a: 1 }, p.to.s < s ? { s, a: count(s) } : p.to)} options={surahOpts} />
-              <span className="flex items-center gap-1.5 text-muted">آية <NumBox value={p.from.a} max={count(p.from.s)} onChange={a => setRange({ s: p.from.s, a }, p.to)} /></span>
+              <span className="flex items-center gap-1.5 text-muted">آية <NumBox label="من آية" value={p.from.a} max={count(p.from.s)} onChange={a => setRange({ s: p.from.s, a }, p.to)} /></span>
               <span className="text-muted">إلى</span>
               <Select up wide className="min-w-0" value={p.to.s} onChange={s => setRange(p.from, { s, a: count(s) })} options={surahOpts} />
-              <span className="flex items-center gap-1.5 text-muted">آية <NumBox value={p.to.a} max={count(p.to.s)} onChange={a => setRange(p.from, { s: p.to.s, a })} /></span>
+              <span className="flex items-center gap-1.5 text-muted">آية <NumBox label="إلى آية" value={p.to.a} max={count(p.to.s)} onChange={a => setRange(p.from, { s: p.to.s, a })} /></span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-muted">القارئ</span>
@@ -127,15 +165,20 @@ export default function PlayerBar({ surahs, juz, bottom }: { surahs: Surah[]; ju
           <button className={btn} onClick={() => skip(-1)} aria-label="الآية السابقة" title="الآية السابقة"><I d="M13 6l6 6-6 6M5 6l6 6-6 6" /></button>
           <button className={`${btn} size-10 bg-accent text-bg hover:bg-accent hover:opacity-90`} onClick={toggle} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
             {p.loading && p.playing ? <span className="size-4 animate-spin rounded-full border-2 border-bg/40 border-t-bg" />
-              : p.playing ? <I fill d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /> : <I fill d="M8 5v14l11-7z" />}
+              : p.playing ? <I fill d={PAUSE} /> : <I fill d={PLAY} />}
           </button>
           <button className={btn} onClick={() => skip(1)} aria-label="الآية التالية" title="الآية التالية"><I d="M11 6l-6 6 6 6M19 6l-6 6 6 6" /></button>
-          <div className="min-w-0 flex-1 px-2 leading-tight">
-            <div className="truncate text-sm">{p.cur ? <button onClick={() => setFollow(true)} title="اذهب إلى موضع التلاوة" className="max-w-full truncate transition hover:text-accent"><span className="max-sm:hidden">سورة </span>{ref(p.cur)}</button> : <span className="text-muted">من {ref(p.from)} إلى {ref(p.to)}</span>}</div>
-            <div className="truncate text-[11px] text-muted">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}{p.repeat > 1 ? ` · كل آية ${toArabicDigits(p.repeat)} مرات` : ''}{p.loopAll ? ' · إعادة النطاق' : ''}</div>
+          <div className="min-w-0 flex-1 px-2 leading-tight max-[419px]:px-1">
+            <div className="q-trunc text-sm">{p.cur ? <button onClick={() => setFollow(true)} title="اذهب إلى موضع التلاوة" className="q-trunc max-w-full align-bottom transition hover:text-accent"><span className="max-sm:hidden">سورة </span>{ref(p.cur)}</button> : <span className="text-muted">{p.from.s === p.to.s ? <>{ref(p.from)} – {toArabicDigits(p.to.a)}</> : <>من {ref(p.from)} إلى {ref(p.to)}</>}</span>}</div>
+            {/* a narrow phone cuts the reciter's name, never what is being repeated */}
+            <div className="mt-1 flex text-[11px] text-muted">
+              <span className="q-trunc min-w-0">{p.error || RECITERS.find(r => r.id === p.reciter)?.name}</span>
+              {!p.error && p.repeat > 1 && <span className="shrink-0 whitespace-pre" title="تكرار كل آية"> · ×{toArabicDigits(p.repeat)}</span>}
+              {!p.error && p.loopAll && <span className="shrink-0 whitespace-pre" title="إعادة النطاق عند انتهائه"> · إعادة</span>}
+            </div>
           </div>
           <button onClick={() => setFollow(!p.follow)} aria-pressed={p.follow} title={p.follow ? 'الصفحة تتبع التلاوة' : 'اذهب إلى موضع التلاوة وتتبّعه'}
-            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs transition max-[419px]:[&>svg]:hidden ${p.follow ? 'bg-accent-soft text-accent' : 'border border-accent/60 text-ink hover:bg-accent-soft'}`}>
+            className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-xs transition max-[419px]:px-1.5 max-[419px]:[&>svg]:hidden ${p.follow ? 'bg-accent-soft text-accent' : 'border border-accent/60 text-ink hover:bg-accent-soft'}`}>
             <I d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" />تتبّع
           </button>
           <button className={`${btn} ${panel ? 'text-accent' : 'text-muted'}`} onClick={() => setPanel(o => !o)} aria-label="اختيار المدى والقارئ" title="اختيار المدى والقارئ">

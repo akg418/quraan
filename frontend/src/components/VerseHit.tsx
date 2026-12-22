@@ -1,5 +1,5 @@
 import type { Seg, Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { timesWord, toArabicDigits } from '../api'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 
@@ -44,7 +44,7 @@ export default function Verse({ words, hl, segs, s, a, p, n, surahs, onOpen, bad
         ))}
         <span className="text-accent/80">﴿{toArabicDigits(a)}﴾</span>
       </p>
-      {n !== undefined && n > 1 && !badge && <div className="mt-1 text-[11px] text-muted">{toArabicDigits(n)} مرات في هذه الآية</div>}
+      {n !== undefined && n > 1 && !badge && <div className="mt-1 text-[11px] text-muted">{timesWord(n)} في هذه الآية</div>}
     </button>
   )
 }

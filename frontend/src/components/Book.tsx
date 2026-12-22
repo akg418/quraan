@@ -1,8 +1,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
-import { drawNow } from '../prepare'
+import { drawNow, drawSoon } from '../prepare'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
 
@@ -20,168 +19,245 @@ type Props = {
   onPageChange: (page: number) => void
 }
 
-type Slide = { dir: 1 | -1; to: number; progress: number; drag: boolean; cancel?: boolean }
-type Drag = { x: number; y: number; started: boolean; dir: 1 | -1; lastX: number; lastT: number; v: number }
+const GAP = 1 // the pages touch: only a thin line lies between them
 
-const GAP = 20
+// Touch: the browser itself scrolls the pages and settles on one, off the main thread, so a turn stays smooth and
+// follows the finger's speed even while a page is being built. Mouse: the edges are dragged and the keys turn, by script.
+const touch = matchMedia('(any-pointer: coarse)').matches
+const hasScrollEnd = 'onscrollend' in document
 
 // Spread k shows pages 2k+1 (right) and 2k+2 (left), like a printed mushaf.
 const unitOf = (p: number, spread: boolean) => (spread ? Math.floor((p - 1) / 2) : p - 1)
 const pagesOf = (u: number, spread: boolean) => (spread ? [2 * u + 1, 2 * u + 2] : [u + 1])
+const beside = (t: { to: number; from: number }) => (t.to > t.from ? t.to - 1 : t.to + 1)
 
 export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
   const unit = unitOf(page, spread)
   const minUnit = unitOf(scope.start, spread)
   const maxUnit = unitOf(scope.end, spread)
-  const [shown, setShownState] = useState(unit)
+  const [shown, setShown] = useState(unit)
   const shownRef = useRef(unit)
-  const [slide, setSlideState] = useState<Slide | null>(null)
-  const slideRef = useRef<Slide | null>(null)
-  const drag = useRef<Drag | null>(null)
+  const [ahead, setAhead] = useState<1 | -1>(1) // the way the reader is going
+  // a turn asked for from outside (keys, buttons, index, recitation). far: the open page is laid beside the one
+  // it goes to, so a jump of a hundred pages is one turn too
+  const [trip, setTrip] = useState<{ to: number; from: number; far: boolean } | null>(null)
+  const tripRef = useRef(trip)
+  // where the browser may settle: the open page and the ones beside it. A hard swipe can get past the next page before
+  // the browser picks a place to stop, and with a stop further on it would skip a page.
+  const [stops, setStops] = useState({ lo: unit - 1, hi: unit + 1 })
+  const held = useRef(false) // a finger came down during that turn
+  const root = useRef<HTMLDivElement>(null)
+  const pagesBox = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ x: number; left: number; lastX: number; lastT: number; v: number } | null>(null)
   const raf = useRef(0)
-  const lastSpread = useRef(spread)
-  const [grabbing, setGrabbing] = useState(false)
+  const quiet = useRef(0)
+  const touching = useRef(false) // a finger is down, or has just lifted
+  const lifted = useRef(0)
+  const seen = useRef(unit) // the last place the pages were seen at
 
   const totalW = spread ? pageW * 2 : pageW
   const stride = totalW + GAP
 
-  // The slide's progress moves the two pages straight in the DOM, once per frame, without a React render;
-  // state only changes when a slide starts, changes target or ends. The neighbouring units stay mounted but
-  // hidden, so a turn starts with its page already built and fitted.
-  const els = useRef(new Map<number, HTMLDivElement>())
-  const paint = () => {
-    const s = slideRef.current
-    const p = s?.progress ?? 0, d = s?.dir ?? 1
-    for (const [u, el] of els.current) {
-      const on = u === shownRef.current || u === s?.to
-      if (on && el.style.visibility) drawNow(el)
-      el.style.visibility = on ? '' : 'hidden'
-      el.style.transform = !s || !on ? '' : u === s.to ? `translate3d(${d * (p - 1) * stride}px, 0, 0)` : `translate3d(${d * p * stride}px, 0, 0)`
-    }
+  // every page has its place in one long strip; the next page lies to the left
+  const xOf = (u: number) => (maxUnit - u) * stride
+  const nearest = () => Math.min(maxUnit, Math.max(minUnit, maxUnit - Math.round(pagesBox.current!.scrollLeft / stride)))
+  const place = () => maxUnit - pagesBox.current!.scrollLeft / stride // between two pages: a fraction
+  const placeStops = (at = place()) => {
+    // almost there counts as there
+    const lo = Math.floor(at + 0.2) - 1, hi = Math.ceil(at - 0.2) + 1
+    setStops(o => (o.lo === lo && o.hi === hi ? o : { lo, hi }))
   }
-  const setSlide = (s: Slide | null) => {
-    const prev = slideRef.current
-    slideRef.current = s
-    if (!s || !prev || prev.to !== s.to || prev.dir !== s.dir) setSlideState(s)
-    paint()
+  const show = (u: number) => {
+    if (u !== shownRef.current) setAhead(u > shownRef.current ? 1 : -1)
+    shownRef.current = u
+    setShown(u)
   }
-  useLayoutEffect(paint)
-  const setShown = (u: number) => { shownRef.current = u; setShownState(u) }
-
-  // Ending a slide commits right away (not on React's next task): otherwise the arriving page is painted
-  // for a frame or more at its start position, off-screen, and the reader sees a blank flash.
-  const end = (to?: number) => {
-    slideRef.current = null
-    flushSync(() => { if (to !== undefined) setShown(to); setSlideState(null) })
-    paint()
-  }
-  const finish = () => {
-    const s = slideRef.current
-    if (!s) return
-    end(s.to)
-    if (s.drag) onPageChange(pagesOf(s.to, spread)[0])
+  const travel = (t: typeof trip) => { tripRef.current = t; held.current = touching.current; setTrip(t) }
+  // the reader turned to this page
+  const open = (u: number) => {
+    show(u)
+    if (u !== unit) onPageChange(pagesOf(u, spread)[0])
   }
 
-  const animate = (target: number, done: () => void) => {
+  const halt = () => {
     cancelAnimationFrame(raf.current)
-    const from = slideRef.current?.progress ?? 0
-    const dur = Math.max(150, Math.abs(target - from) * 280)
-    let t0 = performance.now()
+    raf.current = 0
+    clearTimeout(quiet.current)
+    if (pagesBox.current) pagesBox.current.style.scrollSnapType = ''
+  }
+  // by script: starts at the speed the page was let go with (px a ms) and slows down all the way
+  const glide = (x: number, v = 0) => {
+    halt()
+    const el = pagesBox.current!
+    el.style.scrollSnapType = 'none' // or every step would snap back to the page it leaves
+    const from = el.scrollLeft, way = x - from
+    const tau = Math.min(95, Math.max(55, v > 0 ? Math.abs(way) / v : 70))
+    const t0 = performance.now()
     const tick = (now: number) => {
-      const cur = slideRef.current
-      if (!cur) return
-      // a far jump mounts its page first: hold still until it's there rather than slide into a blank
-      if (!els.current.has(cur.to)) { t0 = now; raf.current = requestAnimationFrame(tick); return }
-      const k = Math.min(1, Math.max(0, (now - t0) / dur)) // a frame time can predate t0: never step backwards
-      const e = 1 - Math.pow(1 - k, 3)
-      setSlide({ ...cur, progress: from + (target - from) * e })
-      if (k < 1) raf.current = requestAnimationFrame(tick)
-      else done()
+      const left = way * Math.exp(-Math.max(0, now - t0) / tau)
+      el.scrollLeft = Math.abs(left) < 0.5 ? x : x - left
+      if (Math.abs(left) >= 0.5) raf.current = requestAnimationFrame(tick)
+      else {
+        raf.current = 0
+        el.style.scrollSnapType = ''
+        if (!tripRef.current) open(nearest()) // let go of by the mouse
+        rest()
+      }
     }
     raf.current = requestAnimationFrame(tick)
   }
 
-  // external navigation (keys, buttons, scrubber, index) → horizontal slide
-  useEffect(() => {
-    if (lastSpread.current !== spread) {
-      lastSpread.current = spread
-      cancelAnimationFrame(raf.current)
-      setSlide(null)
-      setShown(unit)
+  // the pages stopped moving
+  const rest = () => {
+    if (drag.current || raf.current) return // by script every step ends a scroll of its own
+    root.current?.classList.remove('turning')
+    const t = tripRef.current, el = pagesBox.current
+    if (!el) return
+    if (!touching.current) placeStops() // not the end of an earlier turn, heard of while the next one is under way
+    if (!t) return
+    const x = el.scrollLeft
+    if (Math.abs(x - xOf(t.to)) < 1) { show(t.to); travel(null); return }
+    // short of it: the reader took hold of the page and left it here, or it hasn't set off yet
+    const taken = held.current
+    clearTimeout(quiet.current)
+    quiet.current = window.setTimeout(() => {
+      if (tripRef.current !== t || el.scrollLeft !== x) return
+      if (taken) { travel(null); open(nearest()) }
+      else el.scrollTo({ left: xOf(t.to), behavior: 'instant' })
+    }, taken ? 150 : 800)
+  }
+
+  const onScroll = () => {
+    root.current?.classList.add('turning')
+    seen.current = place()
+    if (!hasScrollEnd) { clearTimeout(quiet.current); quiet.current = window.setTimeout(rest, 120) }
+    const t = tripRef.current
+    // moved by script, on the thread React works on: nothing is built until the pages are in place
+    if (t?.far || drag.current || raf.current) return
+    const u = nearest()
+    if (u === shownRef.current) return
+    if (t) show(u) // passing by on the way
+    else open(u)
+  }
+
+  // opened, resized, or the scope changed: straight to the page
+  useLayoutEffect(() => {
+    halt()
+    drag.current = null
+    travel(null)
+    show(unit)
+    seen.current = unit
+    placeStops(unit)
+    pagesBox.current!.scrollTo({ left: xOf(unit), behavior: 'instant' })
+  }, [stride, minUnit, maxUnit, spread]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useLayoutEffect(() => {
+    const at = tripRef.current?.to ?? shownRef.current
+    if (unit === at || drag.current) return
+    const far = Math.abs(unit - at) > 1 || !!tripRef.current?.far
+    show(at) // keys pressed quickly: the page passed on the way is there too
+    travel({ to: unit, from: at, far })
+  }, [unit]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the page it goes to is in place now
+  useLayoutEffect(() => {
+    const el = pagesBox.current
+    if (!trip || !el) return
+    halt()
+    if (trip.far) el.scrollTo({ left: xOf(beside(trip)), behavior: 'instant' })
+    const to = el.querySelector<HTMLElement>(`[data-unit="${trip.to}"]`)
+    if (to) (touch && !trip.far ? drawSoon : drawNow)(to)
+    if (touch) el.scrollTo({ left: xOf(trip.to), behavior: 'smooth' })
+    else glide(xOf(trip.to))
+  }, [trip]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => () => { halt(); clearTimeout(lifted.current) }, [])
+
+  // A finger coming down while a page still settles goes on from there. On a busy phone it is heard of late, with the
+  // page already moved by it, so the place is the one seen before (unless a whole turn went by unseen).
+  const onTouchStart = () => {
+    clearTimeout(lifted.current)
+    touching.current = true
+    const now = place()
+    placeStops(Math.abs(now - seen.current) < 0.6 ? seen.current : Math.round(now))
+  }
+  // after it lifts the page is left to slow down first: a stop added while it is fast would draw it on
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (e.touches.length) return
+    clearTimeout(lifted.current)
+    lifted.current = window.setTimeout(() => { touching.current = false; if (pagesBox.current) placeStops() }, 150)
+  }
+
+  // ---- mouse: drag the edges ---- (the rest of the page stays selectable)
+  const onPointerDown = (e: React.PointerEvent) => {
+    // a finger is down: the pages beside this one come first
+    if (e.pointerType !== 'mouse') {
+      held.current = true
+      for (const u of [shown - ahead, shown + ahead]) {
+        const el = pagesBox.current!.querySelector<HTMLElement>(`[data-unit="${u}"]`)
+        if (el) drawSoon(el)
+      }
       return
     }
-    if (drag.current?.started) return
-    const cur = slideRef.current
-    if (cur && !cur.cancel && cur.to === unit) return
-    const base = cur && !cur.cancel ? cur.to : shownRef.current
-    if (cur) { cancelAnimationFrame(raf.current); setShown(base); setSlide(null) }
-    if (unit === base) return
-    setSlide({ dir: unit > base ? 1 : -1, to: unit, progress: 0, drag: false })
-    animate(1, finish)
-  }, [unit, spread]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => () => cancelAnimationFrame(raf.current), [])
-
-  // ---- drag to slide ----
-  const onPointerDown = (e: React.PointerEvent) => {
-    if (e.button !== 0 || slideRef.current) return
-    // mouse: only the page edges/bottom grab (so text stays selectable); touch: anywhere
-    if (e.pointerType === 'mouse') {
-      if (!(e.target as HTMLElement).closest('[data-grab]')) return
-      e.preventDefault() // don't start a text selection while grabbing the page
-      document.getSelection()?.removeAllRanges()
-      e.currentTarget.setPointerCapture(e.pointerId)
+    if (e.button !== 0) return
+    if (!(e.target as HTMLElement).closest('[data-grab]')) {
+      // selecting text past the edge would scroll on to the next page
+      const el = pagesBox.current!
+      el.style.overflowX = 'hidden'
+      for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { el.style.overflowX = '' }, { once: true })
+      return
     }
-    drag.current = { x: e.clientX, y: e.clientY, started: false, dir: 1, lastX: e.clientX, lastT: e.timeStamp, v: 0 }
+    e.preventDefault() // don't start a text selection while grabbing the page
+    document.getSelection()?.removeAllRanges()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    halt()
+    if (tripRef.current) { show(tripRef.current.to); travel(null) }
+    const el = pagesBox.current!
+    el.style.scrollSnapType = 'none'
+    drag.current = { x: e.clientX, left: el.scrollLeft, lastX: e.clientX, lastT: e.timeStamp, v: 0 }
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current
     if (!d) return
-    const dx = e.clientX - d.x
-    const dy = e.clientY - d.y
-    if (!d.started) {
-      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) {
-        if (Math.abs(dy) > 14) drag.current = null
-        return
-      }
-      const dir: 1 | -1 = dx > 0 ? 1 : -1 // RTL: pull right → next page
-      const to = shownRef.current + dir
-      if (to < minUnit || to > maxUnit) { drag.current = null; return }
-      d.started = true
-      d.dir = dir
-      document.getSelection()?.removeAllRanges()
-      if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-        try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
-      }
-      flushSync(() => { setGrabbing(true); setSlide({ dir, to, progress: 0, drag: true }) })
-    }
-    const p = Math.min(1, Math.max(0, (dx * d.dir) / stride))
+    // no further than the pages beside the open one
+    pagesBox.current!.scrollLeft = d.left - Math.min(stride, Math.max(-stride, e.clientX - d.x))
     const dt = e.timeStamp - d.lastT
-    if (dt > 0) d.v = ((e.clientX - d.lastX) * d.dir) / dt
+    if (dt > 0) d.v = d.v * 0.4 + ((e.clientX - d.lastX) / dt) * 0.6
     d.lastX = e.clientX
     d.lastT = e.timeStamp
-    const cur = slideRef.current
-    if (cur) setSlide({ ...cur, progress: p })
   }
-  const onPointerUp = () => {
+  const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current
+    if (!d) return
     drag.current = null
-    setGrabbing(false)
-    if (!d?.started) return
-    const cur = slideRef.current
-    if (!cur) return
-    if (cur.progress > 0.25 || d.v > 0.4) animate(1, finish)
-    else { setSlide({ ...cur, cancel: true }); animate(0, () => end()) }
+    const v = e.timeStamp - d.lastT > 80 ? 0 : d.v, dx = e.clientX - d.x
+    const start = maxUnit - Math.round(d.left / stride)
+    const turn = Math.abs(dx) > stride * 0.25 || (Math.abs(v) > 0.4 && v * dx > 0) ? Math.sign(dx) : 0
+    glide(xOf(Math.min(maxUnit, Math.max(minUnit, start + turn))), Math.abs(v))
   }
 
   // ---- render ----
   const oldP = pagesOf(shown, spread)
-  const newP = slide ? pagesOf(slide.to, spread) : oldP
-  const ribbonOn = !slide && oldP.some(p => marks.includes(p))
-  const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2]
+  const newP = trip ? pagesOf(trip.to, spread) : oldP
+  const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2 * ahead, newP[0] - 2 * ahead]
   const data = usePages([...oldP, ...newP, ...pre], oldP.length)
-  const near = useDeferredValue(shown) // neighbours mount after the turn, at low priority
-  const units = [...new Set([near - 1, near + 1, shown, ...(slide ? [slide.to] : [])])].filter(u => u >= minUnit && u <= maxUnit)
+  // By script a turn shares the main thread with React, so the pages beside the open one wait until it is over. The
+  // browser's own scrolling doesn't, and there a quick reader would run past pages that are put off.
+  const settled = useDeferredValue(shown)
+  const near = touch ? shown : settled
+  // a far turn draws the page it leaves in the place just before the one it goes to
+  const placeOf = (u: number) => (trip?.far && u === trip.from ? beside(trip) : u)
+  // two pages each way, so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
+  // in pieces between frames (settled); if the reader gets there first, at once
+  const units = [...new Set([near - 1, near, near + 1, ...(spread ? [] : [settled - 2, settled + 2]), shown, ...(trip ? [trip.to] : [])])]
+    .filter(u => u >= minUnit && u <= maxUnit && !(trip?.far && u !== trip.from && u === beside(trip)))
+    .sort((a, b) => a - b) // always in one order: a page whose place among them changes is taken out and laid out again
+
+  const places = [...new Set([stops.lo, stops.lo + 1, stops.hi - 1, stops.hi, unit, shown, ...(trip ? [trip.to, beside(trip)] : [])])]
+    .filter(u => u >= minUnit && u <= maxUnit)
+
+  // on the first and last page a swipe towards nothing would be taken by the browser as its own "back": not allowed to start
+  const swipes = shown === maxUnit ? 'pan-right pan-y pinch-zoom' : shown === minUnit ? 'pan-left pan-y pinch-zoom' : undefined
 
   const P = (n: number, side: 'single' | 'right' | 'left') =>
     n < scope.start || n > scope.end ? (
@@ -203,34 +279,29 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
       P(pages[0], 'single')
     )
 
-  const zones = (
-    <>
-      <div data-grab className="grab-zone absolute inset-y-0 left-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
-      <div data-grab className="grab-zone absolute inset-y-0 right-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
-      <div data-grab className="grab-zone absolute inset-x-0 bottom-0 z-30" style={{ height: Math.max(22, pageH * 0.055) }} />
-    </>
-  )
-
-  const handlers = {
-    onPointerDown, onPointerMove, onPointerUp, onPointerCancel: onPointerUp,
-  }
-  const grab = { touchAction: 'pan-y' as const, cursor: grabbing ? 'grabbing' : undefined }
-
   return (
-    <div className={`book relative ${slide || grabbing ? 'turning' : ''}`} style={{ width: totalW, height: pageH, ...grab }} {...handlers}>
-      <div className={`absolute inset-0 ${slide ? 'overflow-hidden rounded-[18px]' : ''}`}>
-        {/* keyed by page unit: the page being read stays the same element when a slide starts and ends,
-            so it is never rebuilt (and re-measured) mid-swipe */}
-        {units.map(u => (
-          <div key={u} ref={el => { if (el) els.current.set(u, el); else els.current.delete(u) }}
-            aria-hidden={u !== shown || undefined}
-            className={`absolute inset-0 ${slide ? 'will-change-transform' : ''}`}>
-            {renderUnit(pagesOf(u, spread))}
-          </div>
-        ))}
+    <div ref={root} className={`book relative rounded-[18px] ${touch ? 'by-touch' : ''}`} style={{ width: totalW, height: pageH }}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+      <div ref={pagesBox} dir="ltr" onScroll={onScroll} onScrollEnd={rest}
+        className={`book-pages no-native-scroll absolute inset-0 overflow-y-hidden ${touch ? 'overflow-x-auto' : 'overflow-x-hidden rounded-[18px]'} ${spread ? 'spread' : ''}`}
+        onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
+        style={{ touchAction: swipes }}>
+        <div className="relative" style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
+          {places.map(u => <i key={u} className="page-stop" style={{ left: xOf(u) }} />)}
+          {/* keyed by page unit: a page stays the same element from before its turn until after it */}
+          {units.map(u => (
+            <div key={u} data-unit={u} dir="rtl" aria-hidden={u !== shown || undefined}
+              className="absolute top-0" style={{ left: xOf(placeOf(u)), width: totalW, height: pageH }}>
+              {renderUnit(pagesOf(u, spread))}
+              <div className="absolute inset-y-0 bg-line" style={{ left: -GAP, width: GAP }} />
+              <div data-grab className="grab-zone absolute inset-y-0 left-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
+              <div data-grab className="grab-zone absolute inset-y-0 right-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
+              <div data-grab className="grab-zone absolute inset-x-0 bottom-0 z-30" style={{ height: Math.max(22, pageH * 0.055) }} />
+            </div>
+          ))}
+        </div>
       </div>
-      {zones}
-      <Ribbon on={ribbonOn} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 34 }} />
+      <Ribbon on={oldP.some(p => marks.includes(p))} height={pageH} style={spread ? { left: '50%', marginLeft: -9 } : { right: 3, width: 10 }} /> {/* one page: in its side margin, clear of the words */}
     </div>
   )
 }

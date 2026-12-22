@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { toArabicDigits, versesWord } from '../api'
 import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
@@ -81,7 +81,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
       setHist(h => [{ s, a, p: q.verse.p }, ...h.filter(x => x.s !== s || x.a !== a)].slice(0, HIST_MAX))
       const n = stepIn(pool, g, 1) // the likely next question loads in the background
       if (n != null) { const r = ix.ref(n); fetchQ(r.s, r.a).catch(() => {}) }
-    } catch { if (my === seq.current) setNote('تعذّر التحميل، اتأكد من الاتصال') }
+    } catch { if (my === seq.current) setNote('تعذّر التحميل. تأكّد من اتصالك بالإنترنت.') }
   }, [ix, pool])
 
   const random = useCallback(() => {
@@ -119,7 +119,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
     return () => removeEventListener('keydown', onKey)
   }, [cur, shown, step, random])
 
-  const surahOpts = useMemo(() => surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: `${toArabicDigits(s.versesCount)} آية` })), [surahs])
+  const surahOpts = useMemo(() => surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: versesWord(s.versesCount) })), [surahs])
   const divOpts = (list: Division[], word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${toArabicDigits(d.number)} ${surahs[d.first.s - 1]?.name ?? ''}`, label: `${word} ${toArabicDigits(d.number)}`, hint: <span className="font-quran">{surahs[d.first.s - 1]?.name} {toArabicDigits(d.first.a)}</span> }))
   const juzOpts = useMemo(() => divOpts(juz, 'الجزء'), [juz, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
   const hizbOpts = useMemo(() => divOpts(hizb, 'الحزب'), [hizb, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -140,7 +140,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         <section className={`${card} mb-4`}>
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
             <h2 className="font-medium">نطاق التسميع</h2>
-            <span className="text-[11px] text-muted">{toArabicDigits(poolSize)} آية</span>
+            <span className="text-[11px] text-muted">{versesWord(poolSize)}</span>
           </header>
           <div className="divide-y divide-line/70">
             {cfg.segs.map((g, i) => (
@@ -256,7 +256,7 @@ function StartPicker({ pool, ix, surahs, surahOpts, onStart }: {
       <span className="text-muted">آية</span>
       <NumBox label="آية" value={a} max={surahs[s - 1]?.versesCount ?? 1} onChange={setA} />
       <button onClick={() => valid && onStart(g)} disabled={!valid} className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-40">ابدأ</button>
-      <span className={`basis-full text-[11px] ${valid ? 'text-muted' : 'text-[#e0626f]'}`}>{valid ? `الآيات المتاحة في السورة دي: ${within}` : `الآية دي برّه النطاق. المتاح: ${within || '—'}`}</span>
+      <span className={`basis-full text-[11px] ${valid ? 'text-muted' : 'text-[#e0626f]'}`}>{valid ? `الآيات المتاحة في هذه السورة: ${within}` : `هذه الآية خارج النطاق. المتاح: ${within || '—'}`}</span>
     </div>
   )
 }

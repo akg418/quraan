@@ -1,21 +1,22 @@
-import { lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
+import { lazyPage } from './lazyPage'
 import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
-const Search = lazy(() => import('./components/Search'))
+const Search = lazyPage(() => import('./components/Search'))
 import { playWord, preload } from './audio'
 import Navigator, { NAV_OUT } from './components/Navigator'
 import NoteEditor from './components/NoteEditor'
 import FindBar from './components/FindBar'
-const Similar = lazy(() => import('./components/Similar'))
-const Hifz = lazy(() => import('./components/Hifz'))
-const Recite = lazy(() => import('./components/Recite'))
-const Downloads = lazy(() => import('./components/Downloads'))
-const Usul = lazy(() => import('./components/Usul'))
+const Similar = lazyPage(() => import('./components/Similar'))
+const Hifz = lazyPage(() => import('./components/Hifz'))
+const Recite = lazyPage(() => import('./components/Recite'))
+const Downloads = lazyPage(() => import('./components/Downloads'))
+const Usul = lazyPage(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
-const Admin = lazy(() => import('./components/Admin'))
+const Admin = lazyPage(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
 import { setImmersive } from './systemBars'
@@ -48,6 +49,7 @@ import { replaceUrl } from './back'
 
 const HEADER = 64
 const FOOTER = 68
+const HIFZ_BAR = 100 // two rows of buttons and the space under them
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
 type Route = { kind: ScopeKind; id: number; page?: number; y?: number; v?: number } | null
@@ -90,7 +92,7 @@ function defaultRoute(): NonNullable<Route> {
 const resolveRoute = (): Route => parseHash() ?? (isSpecialHash() ? null : defaultRoute())
 
 function useViewport() {
-  const [v, setV] = useState({ w: window.innerWidth, h: window.innerHeight })
+  const [v, setV] = useState(() => ({ w: window.innerWidth, h: window.innerHeight })) // asked once: reading them makes the browser lay the page out
   useEffect(() => {
     // rotating the phone: some browsers report the new size a moment after the event, so measure again
     let t = 0
@@ -182,7 +184,7 @@ export default function App() {
   const settings = useSettings()
   const theme = baseOf(settings)
   const feat = useFeatures()
-  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', 'scroll'))
+  const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
   const [zoomOpen, setZoomOpen] = useState(false)
@@ -229,7 +231,7 @@ export default function App() {
   const tafsirState = useTafsir()
   // on a phone the side menu covers the screen, so every bar goes while it is open, ours and the phone's
   const menuCovers = !!navOpen && !!route && isOverlay(vp.w, vp.h)
-  const barsHidden = menuCovers || (barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test)
+  const barsHidden = menuCovers || (barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen)
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
@@ -243,6 +245,40 @@ export default function App() {
   const immersive = !!route && overlay
   useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
   useEffect(() => () => setImmersive(false, false), [])
+  // the page keeps its size whatever opens over it: a page that shrinks while being read is worse than a bar over its
+  // end. They fold into a button in the corner instead (Fold.tsx). The open player stands on the memorization test's
+  // buttons, and beside its folded one.
+  const [testFolded, setTestFolded] = useState(false)
+  const [playerFolded, setPlayerFolded] = useState(false)
+  const [voiceFolded, setVoiceFolded] = useState(false)
+  const testOn = hifz.test && !voiceOn && feat.hifzTest
+  const testBar = !testOn ? 0 : testFolded ? (vp.w < 800 ? 54 : 0) : slim ? HIFZ_BAR : 66
+  // once they are all folded the reader's bars go too, by themselves, and a tap on the page brings everything back.
+  // With a mouse the page grows into their room; on a touch screen it never changes size by itself, so where the bars
+  // have rows of their own (a tablet) only the footer fades.
+  const floating = player.open || testOn || voiceOn
+  const resting = floating && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
+  const mouse = matchMedia('(hover: hover)').matches
+  const quiet = resting && !overlay && !mouse
+  const hidByRest = useRef(false)
+  useEffect(() => {
+    if (!resting || (!overlay && !mouse)) return
+    let t = 0
+    const hide = () => {
+      if (mouse && document.querySelector('header:hover, footer:hover')) { t = window.setTimeout(hide, 1000); return }
+      hidByRest.current = true
+      setBarsHidden(true)
+    }
+    hide()
+    return () => clearTimeout(t)
+  }, [resting, overlay, mouse])
+  useEffect(() => {
+    if (floating || !hidByRest.current) return
+    hidByRest.current = false
+    if (!overlay) setBarsHidden(false)
+  }, [floating, overlay])
+  const edge = vp.w < 380 ? 8 : 14 // a small phone: clear of the page number
+  const corner = !overlay ? 14 : barsHidden ? 7 : 'calc(7px + var(--sys-bottom, 0px))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
   const roomy = (vp.w - dock - pageW) / 2 >= 170
@@ -281,7 +317,7 @@ export default function App() {
   const follow = useRef<{ at: number; user: number; seek: number; prev: VerseRef | null }>({ at: 0, user: 0, seek: 0, prev: null })
   const reading = useRef(!!route)
   reading.current = !!route
-  // the open page or spread: in book view the neighbouring pages lie hidden in the same place, and don't count
+  // the open page or spread: in book view the neighbouring pages lie beside it, and don't count
   const openPages = useRef<number[]>([])
   openPages.current = spread ? [page % 2 === 0 ? page - 1 : page, page % 2 === 0 ? page : page + 1] : [page]
   const recitedWords = (v: VerseRef) => [...document.querySelectorAll<HTMLElement>(`.mushaf-page .q-word[data-v="${v.s}:${Math.max(1, v.a)}"]`)]
@@ -501,6 +537,7 @@ export default function App() {
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
       if (e.key === 'Escape') {
+        if (document.querySelector('[data-player-panel]')) return // the player's settings close first, by themselves
         if (findOpen) { setFindOpen(false); return }
         if (barsHidden) { setBarsHidden(false); return }
         goHome()
@@ -643,7 +680,7 @@ export default function App() {
   const closeNav = useCallback(() => setNavOpen(false), [])
   // header tafsir: the panel opens on the first verse on screen
   const openTafsirHere = () => {
-    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
+    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
     const [s, a] = (el?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
     openTafsir(s, a)
   }
@@ -855,7 +892,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)' }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
@@ -916,16 +953,18 @@ export default function App() {
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {ready && <VoiceBar surahs={surahs} bottom={12} />}
+      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner, edge }} onFold={setVoiceFolded} barsHidden={barsHidden} />}
       {hifz.test && !voiceOn && feat.hifzTest && ready && (
-        <HifzBar bottom={12} surahs={surahs}
+        <HifzBar bottom={12} folds={{ bottom: corner, edge, bare: player.open && playerFolded }} onFold={setTestFolded} barsHidden={barsHidden} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
       {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOTER + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 'calc(66px + var(--sys-bottom, 0px))' : 12} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
+        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim } // on a phone it would stand on the text
+           : { bottom: corner, edge, slot: testOn ? 1 : 0 }} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}
@@ -935,11 +974,12 @@ export default function App() {
       <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
-      {wirdToast && (
+      {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"
-          className="fade-in fixed inset-x-0 bottom-6 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          style={{ top: `calc(${HEADER + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
+          className="fade-in fixed inset-x-0 z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
           <div className="min-w-0 text-right">
-            <p className="font-quran text-base leading-relaxed text-ink">
+            <p className="font-quran text-base leading-[2] text-ink">
               «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»
             </p>
             <p className="mt-0.5 text-xs text-muted">رواه البخاري ومسلم · تقبّل الله منك وثبّتك على وِردك</p>

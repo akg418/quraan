@@ -75,6 +75,8 @@ html { scroll-padding-top: 6rem; }
 
 /* ---- reading sections ---- */
 section.read { padding-block: 4.5rem; }
+/* what lies below the screen is laid out when the reader gets near it, not all of it before the first screen shows */
+.hero ~ section.read, .page-head ~ section.read { content-visibility: auto; contain-intrinsic-size: auto 46rem; }
 section.read + section.read { border-top: 1px solid var(--line); }
 h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.4; margin: 0 0 .6rem; font-weight: 600; }
 .intro { color: var(--muted); max-width: 40em; margin: 0 0 2.5rem; }
@@ -240,7 +242,8 @@ footer a { transition: color .25s; }
   .ink { display: inline-block; animation: ink 1.1s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i) * 160ms + 120ms); }
   p.ink, div.ink { display: block; }
   .actions.ink { display: flex; }
-  @keyframes ink { from { opacity: 0; filter: blur(10px); transform: translateY(.25em); } to { opacity: 1; filter: none; transform: none; } }
+  /* no blur in what moves: on a phone it halved the frames shown */
+  @keyframes ink { from { opacity: 0; transform: translateY(.25em); } to { opacity: 1; transform: none; } }
 
   /* headings are written right to left, the way the line runs */
   .js .write { clip-path: inset(0 0 0 100%); transition: clip-path 1.1s cubic-bezier(.16, 1, .3, 1); }
@@ -352,23 +355,15 @@ footer a { transition: color .25s; }
   background: linear-gradient(to bottom, transparent, var(--paper)); }
 .hero .wrap { position: relative; z-index: 1; }
 
-/* "what you'll find": the cards surface one after another, out of a soft blur */
-@media (prefers-reduced-motion: no-preference) {
-  .js .fihris li { opacity: 0; transform: translateY(26px) scale(.985); filter: blur(6px);
-    transition: opacity .9s ease-out, transform 1s cubic-bezier(.16, 1, .3, 1), filter .9s ease-out;
-    transition-delay: calc(var(--d) * 120ms + 150ms); }
-  .js .fihris li.in { opacity: 1; transform: none; filter: none; }
-}
-
-/* one entrance for everything that reveals on scroll: same speed, same blur, staggered by --d */
+/* one entrance for everything that reveals on scroll: same speed, staggered by --d */
 .write, .rise, .fihris li { --d: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .js .write, .js .rise, .js .fihris li {
-    clip-path: none; opacity: 0; transform: translateY(26px) scale(.985); filter: blur(6px);
-    transition: opacity .9s ease-out, transform 1s cubic-bezier(.16, 1, .3, 1), filter .9s ease-out;
+    clip-path: none; opacity: 0; transform: translateY(26px) scale(.985);
+    transition: opacity .9s ease-out, transform 1s cubic-bezier(.16, 1, .3, 1);
     transition-delay: calc(var(--d) * 120ms + 100ms);
   }
-  .js .write.in, .js .rise.in, .js .fihris li.in { clip-path: none; opacity: 1; transform: none; filter: none; }
+  .js .write.in, .js .rise.in, .js .fihris li.in { clip-path: none; opacity: 1; transform: none; }
 }
 
 /* once a card has finished its entrance (site.js marks it .settled) it goes back to its own hover lift */
@@ -393,3 +388,13 @@ footer a { transition: color .25s; }
 /* the other pages' heads too: a navy band under the light bar would clash */
 :root:not([data-theme="dark"]) .page-head { background: radial-gradient(55% 120% at 85% 40%, #f2e4c4 0%, #d9c39a 60%, #cdb588 100%); color: var(--ink); }
 :root:not([data-theme="dark"]) .page-head p { color: var(--body); }
+
+/* ---- from one page of the site to the next: the page fades over, the bar stays (browsers without it just open the page) ---- */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .bar { view-transition-name: site-bar; }
+  ::view-transition-old(root) { animation: page-out .2s ease-in both; }
+  ::view-transition-new(root) { animation: page-in .45s cubic-bezier(.16, 1, .3, 1) .08s both; }
+  @keyframes page-out { to { opacity: 0; } }
+  @keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+}

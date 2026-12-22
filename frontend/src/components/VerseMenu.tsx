@@ -59,7 +59,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
       <span className="leading-snug">
         <b className="text-accent">تلميح:</b>{' '}
         <span className="max-sm:hidden">اضغط على <b>أي كلمة</b> لنطقها · وعلى <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل</span>
-        <span className="sm:hidden">المس <b>أي كلمة</b> لنطقها · و<b>رقم الآية</b> للتفسير والمشاركة والفواصل</span>
+        <span className="sm:hidden">المس <b>أي كلمة</b> لنطقها · و<b>رقم الآية</b> للتفسير والمشاركة · و<b>أعلى الصفحة</b> لإظهار القائمة</span>
       </span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -133,7 +133,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a); close() } },
   ]
   const nq = quickItems.length
-  const quickGrid = nq >= 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
+  const quickGrid = nq >= 7 ? 'grid-cols-4' : nq === 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
 
   return (
     <>

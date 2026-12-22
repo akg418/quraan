@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { normalizeArabic, toArabicDigits, type Hit } from '../api'
+import { normalizeArabic, parseRef, toArabicDigits, versesWord, type Hit } from '../api'
 import Select, { type Option } from './Select'
 import { NumBox } from './NumBox'
 import Credit from './Credit'
@@ -27,16 +27,6 @@ const readHash = () => {
 const MIN_KEY = 'sim.min', FLOOR = { surah: 60, verse: 30 }
 const loadMin = () => { const n = Number(localStorage.getItem(MIN_KEY)); return n >= 30 && n <= 100 ? n : 60 }
 const score100 = (o: SimOther) => Math.round(o.score * 100)
-
-// "2:48" · "البقرة 48" → a verse; anything else is searched as verse text
-function parseRef(q: string, surahs: Surah[]): V | null {
-  const t = normalizeArabic(q).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-  const m = t.match(/^(?:سوره\s+)?(.+?)\s*(?:[:،,-]|\s)\s*(?:ايه\s*)?(\d+)$/)
-  if (!m) return null
-  const name = m[1].trim(), a = Number(m[2])
-  const su = /^\d+$/.test(name) ? surahs[Number(name) - 1] : surahs.find(x => normalizeArabic(x.name) === name || normalizeArabic(x.name) === `ال${name}`)
-  return su && a >= 1 && a <= su.versesCount ? { s: su.id, a } : null
-}
 
 // Pick a verse: by its words or reference, or by surah and number.
 function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; value: V | null; options: Option<number>[]; onPick: (v: V) => void }) {
@@ -175,7 +165,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     const diff = others.every(o => o.vdiff) ? [...new Set(others.flatMap(o => o.vdiff!))] : g.verse.diff
     return { verse: { ...g.verse, diff }, others }
   }).filter(g => g.others.length || tab === 'verse')
-  const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? `${toArabicDigits(res.bySurah[s.id])} آية` : toArabicDigits(s.id) }))
+  const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? versesWord(res.bySurah[s.id]) : toArabicDigits(s.id) }))
 
   return (
     <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
@@ -209,7 +199,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
             <button onClick={() => setTab('top')} className={`rounded-lg px-3 py-1.5 ${tab === 'top' ? 'bg-accent-soft text-accent' : 'text-muted'}`}>الأشد تشابهًا</button>
           </div>
           {tab === 'surah' && <Select className="w-56" wide value={surah} onChange={setSurah} options={surahOpts} />}
-          {tab === 'surah' && res && <span className="text-xs text-muted">{toArabicDigits(groups.length)} آية في سورة {name(surah)} لها متشابهات</span>}
+          {tab === 'surah' && res && <span className="text-xs text-muted">آيات لها متشابهات في سورة {name(surah)}: {toArabicDigits(groups.length)}</span>}
         </div>
 
         {tab === 'verse' && <VersePicker surahs={surahs} value={verse} options={surahOpts} onPick={setVerse} />}

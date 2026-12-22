@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadUsulChapter, loadUsulList, type QiraatSource, type UsulChapter, type UsulTocItem } from '../qiraat'
+import { toArabicDigits } from '../api'
 import TopNav from './TopNav'
 import { SvgIcon } from './Icons'
 
@@ -77,7 +78,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
               {chapter ? chapter.title : 'أصول القراءات — شرح طيبة النشر'}
             </h1>
             <p className="mt-1 text-xs text-muted">
-              {source ? `${source.name} · ${source.author}` : 'شرح طيبة النشر في القراءات العشر — أبو القاسم النويري (ت 857هـ)'}
+              {source ? toArabicDigits(`${source.name} · ${source.author}`) : 'شرح طيبة النشر في القراءات العشر — أبو القاسم النويري (ت ٨٥٧هـ)'}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -128,7 +129,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
             </div>
 
             <p className="mt-6 rounded-2xl border border-line/60 bg-bg-2/50 px-4 py-3 text-xs leading-relaxed text-muted">
-              المصدر: متن <b className="text-ink">شرح طيبة النشر في القراءات العشر</b> لأبي القاسم النويري (ت 857هـ) من أرشيف Quranpedia — حُذفت مقدمات التحقيق وهوامش المحقق بالكامل، وأُبقي على متن النويري فقط.
+              المصدر: متن <b className="text-ink">شرح طيبة النشر في القراءات العشر</b> لأبي القاسم النويري (ت ٨٥٧هـ) من أرشيف Quranpedia — حُذفت مقدمات التحقيق وهوامش المحقق بالكامل، وأُبقي على متن النويري فقط.
             </p>
           </>
         )}

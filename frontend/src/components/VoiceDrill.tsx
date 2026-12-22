@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HIZB, JUZ, SURAHS, toArabicDigits } from '../api'
+import { HIZB, JUZ, SURAHS, toArabicDigits, versesWord as verses } from '../api'
 import { CFG_KEY, loadCfg, ls, type Seg } from '../recitePool'
 import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, startDrill, usePast, useVoice, voicePool } from '../voice/voice'
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
@@ -14,10 +14,9 @@ const ar = toArabicDigits
 const name = (s: number) => SURAHS[s - 1]?.name ?? ''
 const count = (s: number) => SURAHS[s - 1]?.versesCount ?? 1
 const KINDS: [Seg['kind'], string][] = [['surah', 'سور'], ['juz', 'أجزاء'], ['hizb', 'أحزاب']]
-const surahOpts = SURAHS.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: `${ar(s.versesCount)} آية` }))
+const surahOpts = SURAHS.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: verses(s.versesCount) }))
 const divOpts = (list: typeof JUZ, word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${name(d.first.s)}`, label: `${word} ${ar(d.number)}`, hint: <span className="font-quran">{name(d.first.s)} {ar(d.first.a)}</span> }))
 const juzOpts = divOpts(JUZ, 'الجزء'), hizbOpts = divOpts(HIZB, 'الحزب')
-const verses = (n: number) => (n === 1 ? 'آية واحدة' : n === 2 ? 'آيتان' : n <= 10 ? `${ar(n)} آيات` : `${ar(n)} آية`)
 const pill = 'rounded-lg px-2.5 py-1.5 text-xs transition'
 const segBox = 'flex rounded-xl border border-line bg-bg/50 p-0.5'
 
@@ -115,13 +114,18 @@ export function DrillPanel({ onClose }: { onClose: () => void }) {
   )
 }
 
+type Asked = Pick<ReturnType<typeof useVoice>, 'drill' | 'said'>
+// well under way with the verse asked for: it gives its room back to the page
+const underWay = ({ drill: d, said }: Asked) => !!said && !!d?.from && (said.s !== d.from.s || said.a > d.from.a || said.p > 3)
+// the test is showing or asking something the reader needs to see
+export const drillAsks = (v: Asked) => !!v.drill && !(v.drill.phase === 'going' && (!v.drill.ask || underWay(v)))
+
 // above the bar during a test: the verse to go on from, how far along, and the ways to another
 export function DrillStrip() {
   const { drill: d, next, said } = useVoice()
   if (!d) return null
   const done = Math.max(0, d.said - (d.ask ? 0 : 1)), total = d.want
-  // once they are well under way the verse shown gives its room back to the page
-  const begun = !!said && !!d.from && (said.s !== d.from.s || said.a > d.from.a || said.p > 3)
+  const begun = underWay({ drill: d, said })
   const small = 'shrink-0 rounded-lg px-2.5 py-1.5 text-xs transition'
   return (
     <div className="border-b border-line px-3.5 py-2">

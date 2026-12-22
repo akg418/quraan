@@ -101,7 +101,7 @@ export default function FindBar({ surahs, here, top, onGo, onSurah, onClose }: {
                 <span className={`mt-1 w-8 shrink-0 text-center text-[10px] tabular-nums ${i === f.idx ? 'text-accent' : 'text-muted'}`}>{toArabicDigits(i + 1)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[11px] text-muted">سورة {surahs[o.s - 1]?.name} – آية {toArabicDigits(o.a)} · ص {toArabicDigits(o.p)}</span>
-                  <span className="block truncate font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
+                  <span className="block q-trunc font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
                 </span>
               </button>
             ))}

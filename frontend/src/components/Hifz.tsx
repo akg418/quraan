@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { surahAtPage, toArabicDigits } from '../api'
+import { surahAtPage, toArabicDigits, versesWord } from '../api'
 import { useFeatures } from '../features'
 import type { Card } from '../hifz'
-import { clearMark, daysWord, forgetPage, today, useHifz } from '../hifz'
+import { clearMark, daysWord, forgetPage, lateWord, marksWord, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import Select from './Select'
 import TopNav from './TopNav'
@@ -97,17 +97,17 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {tile('صفحات بتراجعها', cards.length)}
-          {tile('مستحقة النهارده', due.length)}
-          {tile('أخطاء متسجلة', marks.filter(([, m]) => m.kind === 'mistake').length)}
+          {tile('صفحات تراجعها', cards.length)}
+          {tile('مستحقة اليوم', due.length)}
+          {tile('أخطاء مسجّلة', marks.filter(([, m]) => m.kind === 'mistake').length)}
           {tile('مواضع تردد', marks.filter(([, m]) => m.kind === 'stuck').length)}
         </div>
 
         {/* due today */}
         <section className={`${card} mb-4`}>
           <header className="flex items-center justify-between border-b border-line px-5 py-3.5">
-            <h2 className="font-medium">مراجعة النهارده</h2>
-            {upcoming.length > 0 && <span className="text-[11px] text-muted">الجاي: {upcoming.map(c => `ص ${toArabicDigits(c.page)} ${daysWord(c.due - t)}`).join(' · ')}</span>}
+            <h2 className="font-medium">مراجعة اليوم</h2>
+            {upcoming.length > 0 && <span className="text-[11px] text-muted">القادم: {upcoming.map(c => `ص ${toArabicDigits(c.page)} ${daysWord(c.due - t)}`).join(' · ')}</span>}
           </header>
           {due.length ? (
             <div className="divide-y divide-line">
@@ -115,10 +115,10 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                 <div key={c.page} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <span className="grid size-10 place-items-center rounded-xl border border-accent/40 text-sm tabular-nums text-accent">{toArabicDigits(c.page)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block font-quran text-lg leading-tight">سورة {sname(c.page)}</span>
+                    <span className="block font-quran text-lg leading-[1.7]">سورة {sname(c.page)}</span>
                     <span className="block text-[11px] text-muted">
-                      آخر تقييم: {GRADE[c.grade]} · {c.due < t ? `متأخرة ${toArabicDigits(t - c.due)} يوم` : 'مستحقة النهارده'}
-                      {marksByPage.get(c.page) ? ` · ${toArabicDigits(marksByPage.get(c.page)!)} علامة` : ''}
+                      آخر تقييم: {GRADE[c.grade]} · {c.due < t ? lateWord(t - c.due) : 'مستحقة اليوم'}
+                      {marksByPage.get(c.page) ? ` · ${marksWord(marksByPage.get(c.page)!)}` : ''}
                     </span>
                   </span>
                   <button onClick={() => onOpenPage(c.page, true)} className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90">سمّع</button>
@@ -138,7 +138,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
             <div className="flex items-center gap-2">
               <SvgIcon d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M18 3v4h-4M6 21v-4h4" className="size-4 text-accent" />
               <h2 className="font-medium">اختبار مراجعة عشوائي</h2>
-              {quiz && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] tabular-nums text-accent">من {toArabicDigits(quiz.pool)} آية</span>}
+              {quiz && <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] tabular-nums text-accent">{versesWord(quiz.pool)}</span>}
             </div>
             <button onClick={() => loadQuiz(effectiveMode, qJuz, qSurah, myPages)} disabled={qLoading}
               className="rounded-xl bg-accent px-3.5 py-1.5 text-xs font-medium text-bg transition hover:opacity-90 disabled:opacity-50">
@@ -247,7 +247,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                     const m = marksByPage.get(p) ?? 0
                     return (
                       <button key={p} onClick={() => onOpenPage(p, true)}
-                        title={`ص ${p} · ${sname(p)}${c ? ` · المراجعة ${daysWord(c.due - t)}` : ''}${m ? ` · ${m} علامة` : ''}`}
+                        title={`ص ${toArabicDigits(p)} · ${sname(p)}${c ? ` · المراجعة ${daysWord(c.due - t)}` : ''}${m ? ` · ${marksWord(m)}` : ''}`}
                         className={`relative size-[18px] shrink-0 rounded-[4px] transition hover:scale-125 sm:size-5 ${shade(c)} ${c && c.due <= t ? 'ring-2 ring-ink/70' : ''}`}>
                         {m > 0 && <span className="absolute -top-0.5 -left-0.5 size-1.5 rounded-full bg-[#e0626f]" />}
                       </button>

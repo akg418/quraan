@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { toArabicDigits } from './api'
+import { countNoun, toArabicDigits } from './api'
 
 // Memorization: a test mode that hides the words on the mushaf page, per-word mistake marks, and a
 // spaced-repetition schedule per page (SM-2). Everything stays in this browser (localStorage).
@@ -96,4 +96,6 @@ export function forgetPage(page: number) {
 }
 
 export const dueCards = () => Object.values(st.cards).filter(c => c.due <= today()).sort((a, b) => a.due - b.due || a.page - b.page)
+export const lateWord = (n: number) => `متأخرة ${n === 1 ? 'يومًا' : n === 2 ? 'يومين' : `${toArabicDigits(n)} ${countNoun(n, 'يومًا', 'أيام')}`}`
+export const marksWord = (n: number) => (n === 1 ? 'علامة واحدة' : n === 2 ? 'علامتان' : `${toArabicDigits(n)} ${countNoun(n, 'علامة', 'علامات')}`)
 export const daysWord = (n: number) => (n <= 0 ? 'اليوم' : n === 1 ? 'غدًا' : n === 2 ? 'بعد يومين' : n <= 10 ? `بعد ${toArabicDigits(n)} أيام` : `بعد ${toArabicDigits(n)} يومًا`)

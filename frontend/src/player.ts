@@ -522,7 +522,7 @@ export function parseCommand(text: string): Parsed {
 
   function finish({ from, to }: { from: VRef; to: VRef }): Parsed {
     const bad = [from, to].find(v => v.a < 1 || v.a > count(v.s))
-    if (bad) return { error: `سورة ${surahs[bad.s - 1]?.name} فيها ${ar(count(bad.s))} آية بس` }
+    if (bad) return { error: `سورة ${surahs[bad.s - 1]?.name} عدد آياتها ${ar(count(bad.s))} فقط` }
     if (cmp(from, to) > 0) [from, to] = [to, from]
     return { from, to, reciter, repeat, loop }
   }
