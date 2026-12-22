@@ -249,8 +249,13 @@ export default function App() {
   // end. They fold into a button in the corner instead (Fold.tsx). The open player stands on the memorization test's
   // buttons, and beside its folded one.
   const [testFolded, setTestFolded] = useState(false)
+  const [playerFolded, setPlayerFolded] = useState(false)
+  const [voiceFolded, setVoiceFolded] = useState(false)
   const testOn = hifz.test && !voiceOn && feat.hifzTest
   const testBar = !testOn ? 0 : testFolded ? (vp.w < 800 ? 54 : 0) : slim ? HIFZ_BAR : 66
+  // where the footer has a row of its own it goes out of sight with the folded bars, keeping its room so the page stays
+  // as it is, and shows again under the mouse
+  const quiet = !overlay && (player.open || testOn || voiceOn) && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
   const corner = !overlay ? 14 : barsHidden ? 7 : 'calc(7px + var(--sys-bottom, 0px))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
   // scroll view: room beside the pages to put the title under the icons, clear of the pages
@@ -865,7 +870,7 @@ export default function App() {
       <footer
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 176 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${barsHidden ? 'translate-y-full opacity-0 pointer-events-none' : quiet ? 'opacity-0 has-[:focus-visible]:opacity-100 [@media(hover:hover)]:hover:opacity-100 [@media(hover:none)]:pointer-events-none' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (player.open && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOTER}px + var(--sys-bottom, 0px))`, paddingBottom: 'var(--sys-bottom, 0px)', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 176 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="min-w-0 text-right leading-tight">
@@ -926,7 +931,7 @@ export default function App() {
           onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
-      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner }} />}
+      {ready && <VoiceBar surahs={surahs} bottom={12} folds={{ bottom: corner }} onFold={setVoiceFolded} />}
       {hifz.test && !voiceOn && feat.hifzTest && ready && (
         <HifzBar bottom={12} folds={{ bottom: corner }} onFold={setTestFolded} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
@@ -935,7 +940,7 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || 12}px + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))` } : { bottom: corner, slot: testOn ? 1 : 0 }} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />

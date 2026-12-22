@@ -27,7 +27,7 @@ const I = ({ d, fill }: { d: string; fill?: boolean }) => (
 const PLAY = 'M8 5v14l11-7z', PAUSE = 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
 // folds: where it sits once folded; barsHidden: the reader's bars, whose coming back opens it again
-export default function PlayerBar({ surahs, juz, bottom, folds, barsHidden }: { surahs: Surah[]; juz: Division[]; bottom: number | string; folds: Place; barsHidden: boolean }) {
+export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const [panel, setPanel] = useState(!p.cur)
@@ -38,7 +38,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, barsHidden }: { 
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [panel])
-  const fold = useFold(!panel && !!p.cur && !p.error)
+  const fold = useFold(!panel && !!p.cur && !p.error, onFold)
   const [hid, setHid] = useState(barsHidden)
   if (hid !== barsHidden) { setHid(barsHidden); if (!barsHidden) fold.open() }
   const [cmd, setCmd] = useState('')

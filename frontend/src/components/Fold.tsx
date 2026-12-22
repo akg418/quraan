@@ -11,11 +11,12 @@ const mouseOver = (el: HTMLElement) => matchMedia('(hover: hover)').matches && e
 const inUse = (el: HTMLElement) => mouseOver(el) || !!el.querySelector('[aria-expanded="true"], :focus-visible')
 
 // can: whether the bar has nothing the reader must see or answer; while it does, it stays open.
-// bar: goes on the open bar, whose touches put the folding off.
-export function useFold<T extends HTMLElement = HTMLDivElement>(can: boolean, rest = REST): { folded: boolean; open: () => void; bar: RefObject<T | null> } {
+// bar: goes on the open bar, whose touches put the folding off. onFold: told each time it folds or opens.
+export function useFold<T extends HTMLElement = HTMLDivElement>(can: boolean, onFold: (folded: boolean) => void, rest = REST): { folded: boolean; open: () => void; bar: RefObject<T | null> } {
   const [folded, setFolded] = useState(false)
   const bar = useRef<T>(null)
   const shut = folded && can
+  useEffect(() => { onFold(shut); return () => onFold(false) }, [shut]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const el = bar.current
     if (!can || shut || !el) return
