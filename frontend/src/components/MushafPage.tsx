@@ -259,7 +259,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const marks = useMarks()
   // the verse under the mouse (its number) or open in the verse menu: shaded as a whole
   const vf = useVerseFocus()
-  const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return k === vf.sel ? 'q-sel' : k === vf.hov ? 'q-hov' : '' }
+  const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return k === vf.sel ? 'q-sel' : k === vf.pin ? 'q-now' : k === vf.hov ? 'q-hov' : '' }
   const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
   // a verse's colour: its highlight, else the colour of a فاصل sitting on it
   const markColor = (w: Word) => (feat.marks ? marks.hl[vkey(w.s, w.a)]?.color : undefined) ?? fasilOf(w)?.[0]

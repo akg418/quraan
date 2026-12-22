@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
@@ -7,13 +7,17 @@ import type { PanelTab } from '../meanings'
 import { CloseButton } from './Icons'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
+import { setPinnedVerse } from '../verseFocus'
 
 type V = { s: number; a: number; p: number; words: string[] }
 
 // Side panel: the verse, its tafsir (choice of 7 classical/modern works via quran.com) and the
 // meanings of its uncommon words from four غريب books.
-export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, a: number, p: number) => void }) {
+// dock: on a wide screen it stands beside the mushaf, this wide (up to dockMax), with the page free to read and press: a
+// press on a verse's number brings its tafsir. 0: it opens over the page.
+export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: { surahs: Surah[]; dock: number; dockMax: number; onScreen: (p: number) => boolean; onGo: (s: number, a: number, p: number) => void }) {
   const t = useTafsir()
+  const stepped = useRef(false) // moved by its own buttons, not by a press on the page
   const [verse, setVerse] = useState<V | null>(null)
   const [tafsir, setTafsir] = useState<{ html: string; verses: string[] } | null>(null)
   const [err, setErr] = useState('')
@@ -51,10 +55,17 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
     return () => { live = false }
   }, [t.source, t.s, t.a, t.tab, surahs])
   useEffect(() => {
+    if (dock) return // the reader's own Esc closes it (App)
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTafsir() }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [])
+  }, [!dock]) // eslint-disable-line react-hooks/exhaustive-deps
+  // beside the page: the verse it explains is softly shaded there, and the page follows when the next verse is on another
+  useEffect(() => {
+    setPinnedVerse(dock ? `${t.s}:${t.a}` : null)
+    return () => setPinnedVerse(null)
+  }, [!dock, t.s, t.a]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (dock && verse && stepped.current && !onScreen(verse.p)) onGo(verse.s, verse.a, verse.p); if (verse) stepped.current = false }, [verse]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useBack(true, closeTafsir)
 
@@ -62,13 +73,14 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
   useEffect(() => { const on = () => setVw(innerWidth); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])
   const phone = vw < 640
   // width limits: 320px up to 85% of the screen (and never past 1000px)
-  const clampW = (w: number) => Math.round(Math.max(320, Math.min(w, vw * 0.85, 1000)))
+  const clampW = (w: number) => Math.round(dock ? Math.max(340, Math.min(w, dockMax)) : Math.max(320, Math.min(w, vw * 0.85, 1000)))
   const count = (s: number) => surahs[s - 1]?.versesCount ?? 0
   const step = (d: 1 | -1) => {
     let { s, a } = t
     a += d
     if (a < 1) { if (s === 1) return; s--; a = count(s) }
     if (a > count(s)) { if (s === 114) return; s++; a = 1 }
+    stepped.current = true
     setTafsirVerse(s, a)
   }
   // group meanings by the words they explain, in verse order
@@ -83,10 +95,10 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
   const iconBtn = 'grid size-8 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30'
 
   return (
-    <div ref={leaves} className="fixed inset-0 z-[55]" onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
-      <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={closeTafsir} />
-      <aside role="dialog" aria-label="التفسير" style={phone ? undefined : { width: clampW(t.width) }}
-        className={`tafsir-panel absolute flex flex-col bg-bg-2/98 shadow-2xl backdrop-blur ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
+    <div ref={leaves} className={`fixed inset-0 ${dock ? 'pointer-events-none z-[46]' : 'z-[55]'}`} onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
+      {!dock && <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={closeTafsir} />}
+      <aside role={dock ? 'complementary' : 'dialog'} aria-label="التفسير" style={phone ? undefined : { width: dock || clampW(t.width) }}
+        className={`tafsir-panel absolute flex flex-col ${dock ? 'pointer-events-auto bg-bg-2' : 'bg-bg-2/98 shadow-2xl backdrop-blur'} ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
         {phone && <div className="mx-auto mt-2.5 mb-0.5 h-1 w-10 shrink-0 rounded-full bg-line/90" aria-hidden="true" />}
         {/* drag the edge to widen or narrow the panel (within limits); double-click resets */}
         {!phone && (

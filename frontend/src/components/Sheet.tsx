@@ -27,7 +27,7 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, chil
     else if (y - start.y > FLICK) onDown()
   }
   return (
-    <div ref={bar} className="fixed inset-x-2 z-40 mx-auto flex max-w-[30rem] flex-col gap-2" style={{ bottom }} role="region" aria-label={name} {...rest}>
+    <div ref={bar} className="fixed right-2 left-[calc(8px+var(--dock))] z-40 mx-auto flex max-w-[30rem] flex-col gap-2" style={{ bottom }} role="region" aria-label={name} {...rest}>
       {above && <div className={`glass fade-in rounded-2xl ${alert ? 'glass-alert' : ''}`}>{above}</div>}
       <div ref={card} className="glass fade-in touch-none rounded-3xl pb-1 transition-[translate] duration-200 select-none"
         onPointerDown={e => { if (e.button) return; from.current = { y: e.clientY, id: e.pointerId }; moved.current = false }}
