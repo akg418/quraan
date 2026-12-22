@@ -249,12 +249,13 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const span = pageSpan(page)
   const onPage = (v: VerseRef) => !!span && inRange(v, span)
   const { cur: rec, curWord, wordSync, reciter } = usePlayerOn(onPage)
-  const { wrong, remark, said, hide } = useVoiceOn(onPage)
+  const { wrong, remark, said, saying, hide } = useVoiceOn(onPage)
+  const lit = saying ?? said
   const recite = (w: Word) => {
     if (wrong && w.s === wrong.at.s && w.a === wrong.at.a && w.p === wrong.at.p) return 'q-wrong'
     if (remark && w.s === remark.at.s && w.a === remark.at.a && w.p === remark.at.p) return 'q-remark'
     // reciting by voice: what was said of the verse is lit (with the text hidden, showing it is enough)
-    if (said && !hide && w.s === said.s && w.a === said.a && !w.e && (w.p ?? 0) <= said.p) return w.p === said.p ? 'q-now q-recite-word' : 'q-now'
+    if (lit && !hide && w.s === lit.s && w.a === lit.a && !w.e && (w.p ?? 0) <= lit.p) return w.p === lit.p ? 'q-now q-recite-word' : 'q-now'
     if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
     if (curWord != null) return w.p === curWord ? 'q-now q-recite-word' : 'q-now'
     // word by word, the verse waits for its first word on the band alone: it would flash gold before it

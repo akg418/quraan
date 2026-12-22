@@ -1,12 +1,12 @@
-// Follows a reciter through the text. Each call gets the folded letters heard in the latest stretch of audio and lines
-// them up with the words expected next: which were said (along with their time spans for tashkeel/tajweed inspection),
-// which were skipped or said differently, or that the reciter is somewhere else.
+// Follows a reciter through the text. Each call gets the letters heard in the latest stretch of audio and lines them
+// up with the words expected next: which were said, which were skipped or said differently, or that the reciter is
+// somewhere else. It compares words only: their vowels and tajweed are looked at in phonetize.ts.
 export type Expected = { s: number; a: number; p: number; page: number; t: string; f: string; optional?: boolean } // optional: never a mistake (a basmala between surahs, the opening letters)
-export type Heard = { c: string; t: number } // a folded letter and when it was heard, in seconds
+export type Heard = { c: string; t: number } // a letter and when it was heard, in seconds
 export type Mistake = { i: number; kind: 'skip' | 'word' | 'extra' }
-export type DoneWord = { i: number; firstT: number; lastT: number }
 export type Step = {
-  done: DoneWord[] // words just confirmed, with their start/end timestamps in audio
+  done: number[] // words just confirmed
+  at: Map<number, [first: number, last: number]> // when the first and last letters of each word in this look were heard
   mistake: Mistake | null
   away: string | null // letters that don't belong here: the caller looks for their verse
   passed?: boolean // the word stopped at was let go, not heard
@@ -18,8 +18,20 @@ const SOFT = new Set(['ا', 'و', 'ي', 'ه', 'ء']) // weak letters: long vowel
 const NEAR = ['سصزث', 'تطد', 'دض', 'ذظزض', 'هح', 'خح', 'قكغ', 'اع', 'نم', 'لن'] // pairs a microphone confuses
 const near = (a: string, b: string) => NEAR.some(g => g.includes(a) && g.includes(b))
 const weight = (c: string) => (SOFT.has(c) ? 0.5 : 1)
+const TANWEEN = /[\u064B-\u064D][^\u0621-\u063A\u0641-\u0648]*$|\u064B[اى]/
+const SILENT = 0.1 // written and not said, before this next word
 // how much each letter of a word says about it: the article opens too many words to count for much
-const weights = (f: string) => [...f].map((c, i) => (i < 2 && f.length > 3 && f.startsWith('ال') ? 0.3 : weight(c)))
+function weights({ f, t }: Expected, next?: Expected): number[] {
+  const g: number[] = [...f].map((c, i) => (i < 2 && f.length > 3 && t.startsWith('ٱل') ? 0.3 : weight(c)))
+  const lam = f.indexOf('ال') + 1
+  if ((lam === 1 || lam === 2) && /ٱل[ء-كم-ي](?:\u064E|\u064F|\u0650)?\u0651/.test(t)) g[lam] = SILENT // «ٱلسُّوٓءَ»
+  if (/و\u0671?ا$/.test(f) && g.length > 2) g[g.length - 1] = SILENT // «قَالُوا۟»
+  if (/ة|ًۭ?ى/.test(t.slice(-6)) && g.length > 1) g[g.length - 1] = SILENT // «ءَايَةً», «هُدًى»: said one way going on and another stopping
+  if (next && /^ٱ/.test(next.t)) for (let i = g.length - 1; i > 0 && 'اوي'.includes(f[i]); i--) g[i] = SILENT // «تُؤْتُوا۟ ٱلسُّفَهَآءَ»
+  if (next && g.length > 1 && /[بتثدذرطظقكلمن][\u06D6-\u06DB]*$/.test(t) && /^.[\u064B-\u0650]?\u0651/.test(next.t)) g[g.length - 1] = SILENT // «إِذ ذَّهَبَ»
+  if (next && /ن[\u06D6-\u06DB]*$/.test(t) && /^[يو]/.test(next.t)) g[g.length - 1] = SILENT // «أَن يُحْمَدُوا۟»
+  return g
+}
 
 type Cell = { v: number; from: 0 | 1 | 2 | 3 } // 0 start, 1 both, 2 heard only, 3 expected only
 const BACK = 30, AHEAD = 16
@@ -41,6 +53,7 @@ export class Tracker {
   wrong: Mistake | null = null // where the reciter was stopped; cleared once that word is said
   saidTo = 0 // when the last confirmed word ended, in seconds
   private suspect = '' // a verdict is given quickly when strong, or when two looks in a row agree
+  private known: number[][] = [] // the weights of each word's letters
   private lost = 0
   private strange = 0
   private told = { i: -1, n: 0 } // how many times the reciter was stopped at the same word
@@ -52,25 +65,33 @@ export class Tracker {
   rewind(i: number) { this.cur = i; this.wrong = null; this.loose = true; this.lost = 0; this.suspect = '' }
   skip() { if (this.wrong) { this.cur = this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1); this.wrong = null } }
 
+  private weightsOf(w: number) {
+    if (this.known[w]) return this.known[w]
+    const g = weights(this.words[w], this.words[w + 1])
+    if (w + 1 < this.words.length) this.known[w] = g // more words may still come after the last
+    return g
+  }
+
   // quiet: the reciter has paused, so the last word heard is whole
   step(heard: Heard[], quiet: boolean): Step {
-    const none: Step = { done: [], mistake: null, away: null, from: null }
+    const none: Step = { done: [], at: new Map(), mistake: null, away: null, from: null }
     const H = heard, n = H.length
     if (n < 2) return none
     // after a stop they may start the verse over, however long it is
     let lo = Math.max(0, this.cur - BACK)
     if (this.wrong) while (lo > 0 && this.cur - lo < 140 && this.words[lo].p > 1) lo--
     const hi = Math.min(this.words.length, this.cur + AHEAD)
-    const X: { c: string; w: number; first: boolean; g: number }[] = []
-    for (let w = lo; w < hi; w++) { const g = weights(this.words[w].f); [...this.words[w].f].forEach((c, k) => X.push({ c, w, first: k === 0, g: g[k] })) }
+    const X: { c: string; w: number; first: boolean; g: number; nun?: boolean }[] = [] // nun: a tanween follows, whose nun is not among the letters
+    for (let w = lo; w < hi; w++) { const g = this.weightsOf(w); [...this.words[w].f].forEach((c, k) => X.push({ c, w, first: k === 0, g: g[k] })); if (g.length) X.at(-1)!.nun = TANWEEN.test(this.words[w].t) }
     const m = X.length
     if (!m) return none
     // cost of beginning at each expected letter: free at the current word and the two before it (kept as context)
     const begin = X.map((x, j) => {
       if (!x.first) return -99
-      const d = x.w - this.cur
-      if (d <= 0 && d >= -2) return 0
-      if (d < 0) return -1
+      const d = x.w - this.cur, { optional, p } = this.words[x.w]
+      if (d > 0 && optional && p > 1) return -1 // a basmala is begun at its beginning: «ٱلرَّحْمَـٰنُ» alone is the verse
+      if (d <= 0 && d >= -2) return 0.01 * d // the nearest of phrases alike
+      if (d < 0) return -1 + 0.01 * d
       if (this.loose && d <= 6) return 0
       let skipped = 0
       for (let k = j - 1; k >= 0 && X[k].w >= this.cur; k--) if (!this.words[X[k].w].optional) skipped += X[k].g
@@ -85,8 +106,8 @@ export class Tracker {
         const v = D[i - 1][j - 1].v + s
         if (v > best.v) best = { v, from: 1 }
       }
-      if (i) { const v = D[i - 1][j].v - (SOFT.has(H[i - 1].c) ? 0.3 : 0.8); if (v > best.v) best = { v, from: 2 } }
-      if (j) { const w = X[j - 1]; const v = D[i][j - 1].v - (this.words[w.w].optional ? 0.05 : SOFT.has(w.c) ? 0.35 : 0.9); if (v > best.v) best = { v, from: 3 } }
+      if (i) { const v = D[i - 1][j].v - (j && X[j - 1].nun && 'نم'.includes(H[i - 1].c) ? 0.1 : SOFT.has(H[i - 1].c) ? 0.3 : 0.8); if (v > best.v) best = { v, from: 2 } }
+      if (j) { const w = X[j - 1]; const v = D[i][j - 1].v - (this.words[w.w].optional || w.g === SILENT ? 0.05 : SOFT.has(w.c) ? 0.35 : 0.9); if (v > best.v) best = { v, from: 3 } }
       D[i][j] = best
     }
     let bi = 0, bj = 0, bv = -1e9
@@ -94,14 +115,16 @@ export class Tracker {
     // walk back: what was matched of each word
     type W = { got: number; all: number; first: number; last: number; extra: number; end: boolean }
     const at = new Map<number, W>()
-    const W = (w: number) => { let x = at.get(w); if (!x) at.set(w, x = { got: 0, all: weights(this.words[w].f).reduce((s, g) => s + g, 0), first: -1, last: -1, extra: 0, end: false }); return x }
+    const W = (w: number) => { let x = at.get(w); if (!x) at.set(w, x = { got: 0, all: this.weightsOf(w).reduce((s, g) => s + g, 0), first: -1, last: -1, extra: 0, end: false }); return x }
     let i = bi, j = bj, matched = 0
     while (D[i][j].from) {
       const f = D[i][j].from
       // letters between two words count as pushed in before the second
       if (f === 2) { if (j > 0 && i > 0) W((X[j]?.first && j < bj ? X[j] : X[j - 1]).w).extra += weight(H[i - 1].c); i--; continue }
       const x = X[j - 1], w = W(x.w)
-      if (j === m || X[j].w !== x.w) w.end = true
+      let k = j
+      while (k < m && X[k].w === x.w && X[k].g === SILENT) k++
+      if (k === m || X[k].w !== x.w) w.end = true
       if (f === 1) {
         const a = H[i - 1].c
         const g = a === x.c ? x.g : near(a, x.c) ? 0.6 * x.g : 0
@@ -114,40 +137,38 @@ export class Tracker {
     const start = j < m ? X[j].w : this.cur, end = X[bj - 1].w
     const sim = (w: number) => { const x = at.get(w); return x && x.all ? x.got / x.all : 0 }
     // a word being corrected is given the benefit of the doubt, or a misheard one would hold them for ever
-    const good = (w: number) => sim(w) >= (w === this.wrong?.i ? 0.4 : this.words[w].f.length > 3 ? 0.6 : 0.5)
+    const heardWell = (w: number) => sim(w) >= (w === this.wrong?.i ? 0.4 : this.words[w].f.length > 3 ? 0.6 : 0.5)
+    // «لَنَآ أَن نُّشْرِكَ»: a word that runs wholly into its neighbours can't be told to be missing
+    const faint = (w: number) => this.weightsOf(w).reduce((s, g) => s + g, 0) < 0.7
+    const good = (w: number) => heardWell(w) || (faint(w) && w < end && heardWell(w + 1))
     const total = H.slice(i).reduce((s, h) => s + weight(h.c), 0) // i: where the match begins; before it is what was said elsewhere
     const tail = H.slice(bi)
 
     // mostly letters that aren't from here
     const unlike = matched < 0.4 * total || matched < (i >= 8 ? 7 : 3)
     const out: Step = { ...none }
+    for (const [w, x] of at) if (x.first >= 0) out.at.set(w, [H[x.first].t, H[x.last].t])
     if (unlike && n >= FOREIGN) { this.lost++; return this.lost >= 2 || quiet ? { ...none, away: H.map(h => h.c).join('') } : none }
     if (tail.length < FOREIGN) this.lost = 0
 
     // strong enough to judge what lies between
     let found: Mistake | null = null
-    const proof = (w: number) => { let g = 0; for (let k = w + 1; k <= end; k++) if (good(k)) g += at.get(k)!.got; return g } // how much was heard rightly after word w
-    const spanOf = (w: number): DoneWord => {
-      const x = at.get(w)
-      const firstT = x && x.first >= 0 ? H[x.first].t : this.saidTo
-      const lastT = x && x.last >= 0 ? H[x.last].t : firstT
-      return { i: w, firstT, lastT }
-    }
+    const proof = (w: number) => { let g = 0; for (let k = w + 1; k <= end; k++) if (good(k)) g += at.get(k)?.got ?? 0; return g } // how much was heard rightly after word w
     if (this.loose && start > this.cur && matched >= 3) this.cur = start
     if (start > this.cur) {
       for (let w = this.cur; w < start && !found; w++) if (!this.words[w].optional && matched >= 3.5) found = { i: w, kind: 'skip' }
-      if (!found && matched >= 3.5) while (this.cur < start) out.done.push(spanOf(this.cur++)) // only optional words were passed
+      if (!found && matched >= 3.5) while (this.cur < start) out.done.push(this.cur++) // only optional words were passed
     }
     if (!found && start <= this.cur) {
       for (let w = this.cur; w <= end; w++) {
         const x = at.get(w), whole = !!x?.end && (w < end || quiet || sim(w) >= 0.72)
-        if (this.words[w].optional && !good(w)) { if (w < end) { out.done.push(spanOf(w)); this.cur = w + 1 } continue }
-        if (good(w) && whole) {
+        if (this.words[w].optional && !good(w)) { if (w < end) { out.done.push(w); this.cur = w + 1 } continue }
+        if (good(w) && (whole || (!x && w < end))) {
           // letters of another word pushed in before this one
-          if (x!.extra >= 3.5 && w > start) { if (proof(w) >= 2 || quiet) found = { i: w, kind: 'extra' }; break }
-          out.done.push(spanOf(w))
+          if (x && x.extra >= 3.5 && w > start) { if (proof(w) >= 2 || quiet) found = { i: w, kind: 'extra' }; break }
+          out.done.push(w)
           this.cur = w + 1
-          this.saidTo = H[x!.last].t
+          if (x && x.last >= 0) this.saidTo = H[x.last].t
           if (this.wrong && w >= this.wrong.i) this.wrong = null
           continue
         }
@@ -175,7 +196,7 @@ export class Tracker {
         this.wrong = null
         let last = found.i
         for (let w = found.i + 1; w <= end; w++) if (good(w) && (w < end || quiet)) last = w
-        for (this.cur = found.i; this.cur <= last; this.cur++) out.done.push(spanOf(this.cur)) // on to where they have got
+        for (this.cur = found.i; this.cur <= last; this.cur++) out.done.push(this.cur) // on to where they have got
         this.saidTo = at.get(last)?.last === undefined || at.get(last)!.last < 0 ? this.saidTo : H[at.get(last)!.last].t
         out.passed = true
       }

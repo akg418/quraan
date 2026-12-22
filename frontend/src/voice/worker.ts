@@ -9,7 +9,7 @@ const MODEL = 'https://huggingface.co/quran-program/practice-listener-models/res
 const SHA256 = '7e87e867afff6561a4238df33b84ddc9a685c6265eb5e6294693ed97c20be459'
 export const MODEL_SIZE = 25902589
 const CACHE = 'voice-model-2'
-const OLD_CACHE = 'voice-model-1' // old 174 MB FastConformer cache: drop it to free storage
+const OLD_CACHE = 'voice-model-1' // the model before this one: deleted to free its space
 
 export type ToWorker = { type: 'load' } | { type: 'read'; id: number; wave: Float32Array }
 export type FromWorker =

@@ -115,9 +115,9 @@ mushaf's «ٱلصَّلَوٰةَ» in 61 verses (64 times).
 `frontend/src/voice` turns speech into Quranic phonetic symbols in the browser with
 [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 matmul ONNX via
 [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), a one-time
-download of ~26 MB, Apache-2.0). Only the folded letters go to the API to find the verse they come from. It tracks
-words and flags tashkeel and basic tajweed remarks (madd, ghunnah, ikhfa, iqlab, qalqalah), and it can be wrong. It
-does not replace reciting to a teacher.
+download of ~26 MB, Apache-2.0). Only the folded letters go to the API to find the verse they come from. It follows
+the words and gives remarks on vowels and basic tajweed (madd, shaddah, ghunnah, ikhfa, iqlab, qalqalah). A remark
+never counts as a mistake, and it can be wrong. It does not replace reciting to a teacher.
 
 ### Numbers
 

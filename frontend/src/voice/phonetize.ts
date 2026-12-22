@@ -28,8 +28,9 @@ const TANWEEN_D = new Set(['\u064C', '\u08F1'])
 const TANWEEN_K = new Set(['\u064D', '\u08F2'])
 const SMALL_WAW = '\u06E5'
 const SMALL_YAA = '\u06E6'
-const SMALL_MEEM_HIGH = '\u06E2'
-const SMALL_MEEM_LOW = '\u06ED'
+const SMALL_HIGH_NOON = '\u06E8' // نُـۨجِى
+const SAKTAH = '\u06DC' // a stop without a breath: «مَنْ ۜ رَاقٍ» keeps its nun
+const SMALL_HIGH_YAA = '\u06E7' // the yaa left out of the writing: إِبْرَٰهِـۧمَ, ٱلنَّبِيِّـۧنَ
 
 // Convert a model phoneme symbol into the folded consonant used by backend /api/voice/find
 export function phonemeToFold(c: string): string {
@@ -63,7 +64,7 @@ export function heardToArabic(syms: RawSymbol[]): string {
 }
 
 export type MaddRule = 'natural' | 'munfasil' | 'muttasil' | 'lazim' | 'arid' | 'leen'
-export type UnitKind = 'madd' | 'qalqalah' | 'ikhfa' | 'iqlab' | 'ghunnah' | 'idgham_ghunnah' | 'idgham' | 'shadda'
+export type UnitKind = 'madd' | 'qalqalah' | 'ikhfa' | 'ikhfa_shafawi' | 'iqlab' | 'ghunnah' | 'idgham_ghunnah' | 'idgham' | 'shadda'
 
 export type TajweedUnit = {
   s: number // start in expected phonemes
@@ -93,6 +94,7 @@ const MADD_META: Record<MaddRule, { allowed: number[]; ar: string }> = {
 }
 
 const COUNT_AR: Record<number, string> = { 0: 'بلا مد', 1: 'حركة واحدة', 2: 'حركتان', 3: 'ثلاث حركات', 4: 'أربع حركات', 5: 'خمس حركات', 6: 'ست حركات' }
+const INSTEAD_AR: Record<number, string> = { 2: 'حركتين', 4: 'أربع حركات', 6: 'ست حركات' } // after «بدل»
 const VOWEL_AR: Record<string, string> = { 'َ': 'فتحة', 'ُ': 'ضمة', 'ِ': 'كسرة' }
 
 // Parse one Uthmani word into base letters with their attached diacritics
@@ -108,8 +110,12 @@ type Seg = {
   silentWasl: boolean
   smallWaw: boolean
   smallYaa: boolean
-  iqlabMark: boolean
+  saktah: boolean
 }
+const letter = (base: string): Seg => ({
+  base, vowel: '', tanween: '', shadda: false, sukun: false, maddah: false,
+  dagger: false, silentBoth: false, silentWasl: false, smallWaw: false, smallYaa: false, saktah: false,
+})
 
 function isBaseChar(c: string): boolean {
   if (c === 'ٱ' || c === 'أ' || c === 'إ' || c === 'آ' || c === 'ؤ' || c === 'ئ' || c === 'ى' || c === 'ة' || c === 'ا') return true
@@ -125,21 +131,16 @@ function parseWord(raw: string): Seg[] {
     if (c === '۞' || c === '۩' || (c >= '\u06D6' && c <= '\u06DC') || c === '\u06DE' || c === '\u06E9' || c === ' ') { sawTatweel = false; continue }
     if (isBaseChar(c)) {
       sawTatweel = false
-      segs.push({
-        base: c, vowel: '', tanween: '', shadda: false, sukun: false, maddah: false,
-        dagger: false, silentBoth: false, silentWasl: false, smallWaw: false, smallYaa: false, iqlabMark: false,
-      })
+      segs.push(letter(c))
       continue
     }
     // Uthmani hamza on a tatweel seat (e.g. أَنۢبِـُٔونِى, ٱلْـَٔاخِرَةِ, شَيْـًۭٔا) is its own consonant ء
     if ((c === '\u0654' || c === '\u0655') && (sawTatweel || !segs.length)) {
       sawTatweel = false
-      segs.push({
-        base: 'ء', vowel: '', tanween: '', shadda: false, sukun: false, maddah: false,
-        dagger: false, silentBoth: false, silentWasl: false, smallWaw: false, smallYaa: false, iqlabMark: false,
-      })
+      segs.push(letter('ء'))
       continue
     }
+    if (c === SMALL_HIGH_YAA || c === SMALL_HIGH_NOON) { sawTatweel = false; segs.push(letter(c === SMALL_HIGH_YAA ? 'ي' : 'ن')); continue }
     sawTatweel = false
     const last = segs.at(-1)
     if (!last) continue
@@ -155,19 +156,39 @@ function parseWord(raw: string): Seg[] {
     else if (c === SILENT_WASL) last.silentWasl = true
     else if (c === SMALL_WAW) last.smallWaw = true
     else if (c === SMALL_YAA) last.smallYaa = true
-    else if (c === SMALL_MEEM_HIGH || c === SMALL_MEEM_LOW) last.iqlabMark = true
+    // the small meems (ۢ ۭ) are passed over: with a tanween this mushaf writes them for every rule but izhar, so the
+    // letter that follows is what tells iqlab from ikhfa and idgham
   }
+  if (segs.length && raw.trimEnd().endsWith(SAKTAH)) segs.at(-1)!.saktah = true
   return segs
 }
 
 function normConsonant(base: string): string {
   if (base === 'أ' || base === 'إ' || base === 'آ' || base === 'ؤ' || base === 'ئ') return 'ء'
   if (base === 'ة') return 'ت'
+  if (base === 'ى') return 'ي'
   return base
 }
 
 // Determine the next spoken consonant across word boundaries (for noon/meem/madd rules)
 type FlatLetter = { seg: Seg; word: number; idx: number; isLastInWord: boolean; isFirstInWord: boolean }
+
+const bare = (s: Seg) => !s.vowel && !s.sukun && !s.shadda
+// A letter written with no mark at all before one with a shadda is not said: the lam of «ٱلشَّمْس», «قُل رَّبِّ», «قَد تَّبَيَّنَ»
+function merges(flat: FlatLetter[], i: number): boolean {
+  const s = flat[i].seg, next = flat[i + 1]?.seg
+  // «عَصَوا۟ وَّكَانُوا۟»: past the silent alif, a waw joins the waw after it
+  if (s.base === 'و' && bare(s) && !s.dagger && flat[i + 1]?.seg.silentBoth && flat[i + 2]?.seg.base === 'و' && flat[i + 2].seg.shadda && flat[i - 1]?.seg.vowel === FATHA) return true
+  return bare(s) && !!next?.shadda && !s.dagger && !s.maddah && !s.silentBoth && CONSONANTS.has(s.base) && !'نموي'.includes(s.base)
+}
+// Hamzat wasl comes next, past the silent alif of «قَالُوا۟»: the long vowel before it is not said
+function beforeWasl(flat: FlatLetter[], i: number): boolean {
+  let k = i + 1
+  while (flat[k]?.seg.silentBoth) k++
+  return flat[k]?.seg.base === 'ٱ'
+}
+// «ٱمْشُوا۟», «ٱسْم», «ٱبْن»…: they open with a kasra though the third letter has a damma, which is not its own
+const WASL_KASRA = /^ٱ(?:مش|قض|بن|ئت|مض|سم|مر|ثن)/
 
 function nextSoundLetter(flat: FlatLetter[], from: number): { c: string; shadda: boolean; sameWord: boolean; isWasl: boolean } | null {
   const curWord = flat[from].word
@@ -178,13 +199,10 @@ function nextSoundLetter(flat: FlatLetter[], from: number): { c: string; shadda:
       // Hamzat wasl is skipped in connected speech; look at the letter after it
       continue
     }
-    // Solar lam of "ال" is silent when followed by a shadda sun letter
-    if (s.base === 'ل' && !s.vowel && !s.sukun && !s.shadda && f.idx <= 2 && flat[i + 1]?.word === f.word && flat[i + 1].seg.shadda && SUN.has(normConsonant(flat[i + 1].seg.base))) {
-      continue
-    }
+    if (merges(flat, i)) continue
+    if (s.base === 'ا' || (s.base === 'ى' && bare(s))) return { c: 'ا', shadda: false, sameWord: f.word === curWord, isWasl: false }
     const c = normConsonant(s.base)
     if (CONSONANTS.has(c)) return { c, shadda: s.shadda, sameWord: f.word === curWord, isWasl: flat[from + 1]?.seg.base === 'ٱ' }
-    if (s.base === 'ا' || s.base === 'ى') return { c: 'ا', shadda: false, sameWord: f.word === curWord, isWasl: false }
   }
   return null
 }
@@ -218,10 +236,11 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     units.push({ s, e: ph.length, kind: 'madd', word: w, golden, allowed: MADD_META[rule].allowed, rule, char })
   }
 
-  const emitNoonSakinah = (w: number, next: ReturnType<typeof nextSoundLetter>, iqlabHint: boolean): boolean => {
+  const emitNoonSakinah = (w: number, next: ReturnType<typeof nextSoundLetter>): boolean => {
     // Returns true if the next consonant is consumed/handled via idgham (so we record the idgham unit on next)
     if (!next) { emit(w, 'ن'); return false }
-    if (next.c === 'ب' || iqlabHint) {
+    if (next.isWasl) { emit(w, 'نِ'); return false } // خَيْرًا ٱلْوَصِيَّةُ: khayrani l-waṣiyyah
+    if (next.c === 'ب') {
       const s = ph.length
       emit(w, '۾۾۾')
       units.push({ s, e: ph.length, kind: 'iqlab', word: w, golden: 3, allowed: [2, 3, 4], char: '۾' })
@@ -250,10 +269,23 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
 
   for (let i = 0; i < flat.length; i++) {
     const { seg, word: w, idx, isFirstInWord, isLastInWord } = flat[i]
-    const prev = i > 0 && flat[i - 1].word === w ? flat[i - 1].seg : null
+    let before = i - 1
+    while (flat[before]?.word === w && flat[before].seg.silentBoth) before--
+    const prev = flat[before]?.word === w ? flat[before].seg : null
     const nextInWord = i + 1 < flat.length && flat[i + 1].word === w ? flat[i + 1].seg : null
     const isFinalWord = w === words.length - 1
     const pauseHere = endOfBreath && isFinalWord && isLastInWord
+    // the tanween of «رَقِيبًا» and «هُدًى» when stopped on: its nun goes and the alif is said
+    const pauseAlif = endOfBreath && isFinalWord && seg.tanween === 'f' && i + 2 === flat.length && !!nextInWord && 'اى'.includes(nextInWord.base)
+    // stopped on, a long vowel with only one letter after it may be held 2, 4 or 6
+    const rest = endOfBreath && isFinalWord ? flat.slice(i + 1).filter(f => !f.seg.silentBoth) : []
+    const held = rest.length === 1 && rest[0].seg.base !== 'ا' && !(rest[0].seg.base === 'ى' && bare(rest[0].seg))
+    // how long a vowel with a madd sign is: by what follows it. Stopped on, «بِهِۦٓ» and «ٱلدُّنْيَآ» have nothing after them
+    const ruleOf = (maddah: boolean): MaddRule => {
+      const nxt = nextSoundLetter(flat, i)
+      if (maddah && nxt) return !nxt.sameWord ? 'munfasil' : nxt.c === 'ء' ? 'muttasil' : 'lazim'
+      return held ? 'arid' : 'natural'
+    }
 
     if (seg.silentBoth) continue
     if (seg.silentWasl && !pauseHere) continue
@@ -262,27 +294,20 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     if (seg.base === 'ٱ') {
       if (startOfBreath && w === 0 && idx === 0) {
         // Voiced at start of breath: "ٱل..." takes fatha; verbs take kasra or damma
-        const isArticle = nextInWord?.base === 'ل'
-        const third = flat[i + 2]?.word === w ? flat[i + 2].seg : null
-        const v = isArticle ? FATHA : third?.vowel === DAMMA ? DAMMA : KASRA
+        const after = flat[i + 2]?.word === w ? flat[i + 2].seg : null
+        const isArticle = nextInWord?.base === 'ل' && !(nextInWord.sukun && !!after && SUN.has(normConsonant(after.base))) // ٱلْتَقَى is a verb
+        const third = nextInWord?.shadda ? nextInWord : after // ٱتُّبِعُوا۟: the doubled letter is the second and the third
+        const v = isArticle ? FATHA : third?.vowel === DAMMA && !WASL_KASRA.test(words[w].replace(/[^ء-غف-يٱ]/g, '')) ? DAMMA : KASRA
         emit(w, 'ء' + v)
       }
       continue
     }
 
-    // Solar lam of ال (unvoweled lam followed by shadda sun letter in same word)
-    if (seg.base === 'ل' && !seg.vowel && !seg.sukun && !seg.shadda && idx <= 2 && nextInWord?.shadda && SUN.has(normConsonant(nextInWord.base))) {
-      continue
-    }
+    if (!pauseHere && merges(flat, i)) continue
 
     // Special Uthmani "وٰ" / "ىٰ" (e.g. ٱلصَّلَوٰةَ, هُدًى, عَلَىٰ): silent seat carrying dagger alif
     if ((seg.base === 'و' || seg.base === 'ى') && seg.dagger && !seg.vowel && !seg.shadda) {
-      const nxt = nextSoundLetter(flat, i)
-      const beforeWasl = flat[i + 1]?.seg.base === 'ٱ'
-      if (!beforeWasl || pauseHere) {
-        const rule: MaddRule = seg.maddah ? (nxt?.sameWord && nxt.shadda ? 'lazim' : nxt?.sameWord ? 'muttasil' : 'munfasil') : 'natural'
-        emitMadd(w, 'ا', rule)
-      }
+      if (pauseHere || !beforeWasl(flat, i)) emitMadd(w, 'ا', ruleOf(seg.maddah))
       continue
     }
 
@@ -291,51 +316,44 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     if ((seg.base === 'ا' || (seg.base === 'ى' && prev?.vowel !== KASRA)) && !seg.vowel && !seg.shadda && !seg.sukun) {
       // Alif after tanween fathah (e.g. مَثَلًۭا) is silent in wasl, pronounced as 2-count alif in waqf
       if (prev?.tanween === 'f') {
-        if (pauseHere) emitMadd(w, 'ا', 'natural')
+        if (endOfBreath && isFinalWord) emitMadd(w, 'ا', 'natural')
         continue
       }
       // Dropped before hamzat wasl in connected speech (فِى ٱلْأَرْضِ, عَلَى ٱللَّهِ)
-      if (!pauseHere && flat[i + 1]?.seg.base === 'ٱ') continue
-      if (prev?.vowel === FATHA || seg.maddah || seg.dagger) {
-        const nxt = nextSoundLetter(flat, i)
-        const rule: MaddRule = seg.maddah
-          ? (nxt?.sameWord && nxt.shadda ? 'lazim' : nxt?.sameWord ? 'muttasil' : 'munfasil')
-          : (pauseHere && nxt === null ? 'natural' : 'natural')
-        // Check if followed by final paused consonant in same word -> arid madd
-        const afterIsFinalPause = endOfBreath && isFinalWord && i + 1 === flat.length - 1
-        emitMadd(w, 'ا', !seg.maddah && afterIsFinalPause ? 'arid' : rule)
-      }
+      if (!pauseHere && beforeWasl(flat, i)) continue
+      if (prev?.vowel === FATHA || seg.maddah || seg.dagger) emitMadd(w, 'ا', ruleOf(seg.maddah))
       continue
     }
 
     // Madd waw (و without vowel/shadda after damma) or madd yaa (ي without vowel/shadda after kasra)
     if (seg.base === 'و' && !seg.vowel && !seg.shadda && !seg.sukun && prev?.vowel === DAMMA) {
-      if (!pauseHere && flat[i + 1]?.seg.base === 'ٱ') continue
-      const nxt = nextSoundLetter(flat, i)
-      const afterIsFinalPause = endOfBreath && isFinalWord && i + 1 === flat.length - 1
-      const rule: MaddRule = seg.maddah
-        ? (nxt?.sameWord && nxt.shadda ? 'lazim' : nxt?.sameWord ? 'muttasil' : 'munfasil')
-        : (afterIsFinalPause ? 'arid' : 'natural')
-      emitMadd(w, 'ۥ', rule)
+      if (!pauseHere && beforeWasl(flat, i)) continue
+      emitMadd(w, 'ۥ', ruleOf(seg.maddah))
       continue
     }
     if ((seg.base === 'ي' || seg.base === 'ى') && !seg.vowel && !seg.shadda && !seg.sukun && prev?.vowel === KASRA) {
-      if (!pauseHere && flat[i + 1]?.seg.base === 'ٱ') continue
-      const nxt = nextSoundLetter(flat, i)
-      const afterIsFinalPause = endOfBreath && isFinalWord && i + 1 === flat.length - 1
-      const rule: MaddRule = seg.maddah
-        ? (nxt?.sameWord && nxt.shadda ? 'lazim' : nxt?.sameWord ? 'muttasil' : 'munfasil')
-        : (afterIsFinalPause ? 'arid' : 'natural')
-      emitMadd(w, 'ۦ', rule)
+      if (!pauseHere && beforeWasl(flat, i)) continue
+      emitMadd(w, 'ۦ', ruleOf(seg.maddah))
       continue
     }
+
+    // Stopped on, the yaa of «نَسِىَ» and the waw of «هُوَ» lengthen the vowel before them
+    if (pauseHere && !seg.shadda && !seg.sukun && ((normConsonant(seg.base) === 'ي' && prev?.vowel === KASRA) || (seg.base === 'و' && prev?.vowel === DAMMA))) {
+      emitMadd(w, seg.base === 'و' ? 'ۥ' : 'ۦ', 'natural')
+      continue
+    }
+
+    // «قُرَيْشٍ», «خَوْفٍ» stopped on: مد اللين, any length of which is right
+    if (held && seg.sukun && prev?.vowel === FATHA && 'ويى'.includes(seg.base)) { emit(w, normConsonant(seg.base).repeat(4)); continue }
 
     // Consonant
     let c = normConsonant(seg.base)
     if (seg.base === 'ة' && pauseHere) c = 'ه'
 
     // Special case: "ٱللَّهِ" / "لِلَّهِ" has unwritten dagger alif after shadda lam
-    const isAllahLam = c === 'ل' && seg.shadda && nextInWord?.base === 'ه' && (i + 1 === flat.length - 1 || flat[i + 1].isLastInWord)
+    // (not «لَّهُۥ» or «كُلَّهُۥ», which have one lam, nor «ٱللَّهْوِ» and «ٱللَّهَبِ»)
+    const isAllahLam = c === 'ل' && seg.shadda && prev?.base === 'ل' && nextInWord?.base === 'ه' && !nextInWord.sukun
+      && (flat[i + 1].isLastInWord || (flat[i + 2].seg.base === 'م' && flat[i + 2].seg.shadda))
 
     // Handle pending idgham from previous word's noon/tanween
     if (pendingIdgham && isFirstInWord) {
@@ -351,14 +369,15 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
         units.push({ s, e: ph.length, kind: 'idgham', word: idg.fromWord, golden: 2, allowed: [2], char: c })
       }
       if (!pauseHere && seg.vowel) emit(w, seg.vowel)
-      if (seg.dagger) emitMadd(w, 'ا', seg.maddah ? 'munfasil' : 'natural')
+      if (seg.dagger) emitMadd(w, 'ا', ruleOf(seg.maddah))
+      if (!pauseHere && seg.smallWaw) emitMadd(w, 'ۥ', ruleOf(seg.maddah))
       continue
     }
 
     // Unvoweled/sakinah noon (not shadda, not end-of-breath pause): apply noon sakinah rules
     if (c === 'ن' && !seg.vowel && !seg.shadda && !pauseHere) {
-      const nxt = nextSoundLetter(flat, i)
-      const merged = emitNoonSakinah(w, nxt, seg.iqlabMark)
+      const nxt = seg.saktah ? null : nextSoundLetter(flat, i)
+      const merged = emitNoonSakinah(w, nxt)
       if (merged) pendingIdgham = { fromWord: w, ghunnah: !!nxt && IDGHAM_GHUNNAH.has(nxt.c) }
       continue
     }
@@ -369,7 +388,7 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
       if (nxt?.c === 'ب') {
         const s = ph.length
         emit(w, '۾۾۾')
-        units.push({ s, e: ph.length, kind: 'iqlab', word: w, golden: 3, allowed: [2, 3, 4], char: '۾' })
+        units.push({ s, e: ph.length, kind: 'ikhfa_shafawi', word: w, golden: 3, allowed: [2, 3, 4], char: '۾' })
         continue
       }
       if (nxt?.c === 'م') {
@@ -378,8 +397,8 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
       }
     }
 
-    // Shadda on consonant
-    if (seg.shadda) {
+    // Shadda on consonant. The one a verse opens with («مَّا يَوَدُّ») joins it to the verse before: begun with, it is not said
+    if (seg.shadda && !(startOfBreath && i === 0)) {
       const s = ph.length
       if (c === 'ن' || c === 'م') {
         emit(w, c.repeat(4))
@@ -396,7 +415,7 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     if (seg.base === 'آ') {
       emit(w, FATHA)
       const nxt = nextSoundLetter(flat, i)
-      emitMadd(w, 'ا', nxt?.sameWord && nxt.shadda ? 'lazim' : 'natural')
+      emitMadd(w, 'ا', nxt?.sameWord && (nxt.shadda || seg.maddah) ? 'lazim' : 'natural')
       continue
     }
 
@@ -417,7 +436,7 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     // Vowel (dropped on pause unless tanween fathah)
     if (!pauseHere) {
       if (seg.vowel) emit(w, seg.vowel)
-      if (isAllahLam) emitMadd(w, 'ا', 'natural')
+      if (isAllahLam) emitMadd(w, 'ا', ruleOf(false))
     } else if (seg.tanween === 'f' && seg.base !== 'ة') {
       emit(w, FATHA)
       if (!nextInWord) emitMadd(w, 'ا', 'natural')
@@ -425,21 +444,19 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
 
     // Dagger alif on consonant (e.g. ذَٰلِكَ, رَحْمَـٰنِ)
     if (seg.dagger) {
-      const nxt = nextSoundLetter(flat, i)
-      const rule: MaddRule = seg.maddah ? (nxt?.sameWord && nxt.shadda ? 'lazim' : nxt?.sameWord ? 'muttasil' : 'munfasil') : 'natural'
-      emitMadd(w, 'ا', rule)
+      if (pauseHere || !beforeWasl(flat, i)) emitMadd(w, 'ا', ruleOf(seg.maddah))
     }
 
     // Small waw / small yaa (silah: بِهِۦ, لَهُۥ)
-    if (!pauseHere && seg.smallWaw) emitMadd(w, 'ۥ', seg.maddah ? 'munfasil' : 'natural')
-    if (!pauseHere && seg.smallYaa) emitMadd(w, 'ۦ', seg.maddah ? 'munfasil' : 'natural')
+    if (!pauseHere && seg.smallWaw) emitMadd(w, 'ۥ', ruleOf(seg.maddah))
+    if (!pauseHere && seg.smallYaa) emitMadd(w, 'ۦ', ruleOf(seg.maddah))
 
     // Tanween noon sound in connected speech (not paused)
-    if (!pauseHere && seg.tanween) {
+    if (!pauseHere && !pauseAlif && seg.tanween) {
       // Skip following silent alif of tanween fathah when looking for next letter
-      const lookIdx = nextInWord?.base === 'ا' && !nextInWord.vowel ? i + 1 : i
+      const lookIdx = nextInWord && (nextInWord.base === 'ا' || nextInWord.base === 'ى') && !nextInWord.vowel ? i + 1 : i
       const nxt = nextSoundLetter(flat, lookIdx)
-      const merged = emitNoonSakinah(w, nxt, seg.iqlabMark)
+      const merged = emitNoonSakinah(w, nxt)
       if (merged) pendingIdgham = { fromWord: w, ghunnah: !!nxt && IDGHAM_GHUNNAH.has(nxt.c) }
     }
   }
@@ -510,102 +527,151 @@ function boundaries(ref: string, heard: string, ops: Op[]): number[] {
   return b
 }
 
-function runOf(heard: string, a: number, b: number, c: string): number {
+// the run of c in heard[a..b), grown over its neighbours
+function runOf(heard: string, a: number, b: number, c: string): { n: number; s: number; e: number } {
   let k = -1
   for (let i = a; i < b; i++) if (heard[i] === c) { k = i; break }
-  if (k < 0) return 0
+  if (k < 0) return { n: 0, s: a, e: a }
   let s = k, e = k
   while (s > 0 && heard[s - 1] === c) s--
   while (e < heard.length && heard[e] === c) e++
-  return e - s
+  return { n: e - s, s, e }
 }
 
-// Check confirmed word(s) for tashkeel (vowel) and tajweed mistakes, using model confidence thresholds from imam.py.
-// Only flags high-confidence mistakes to avoid false alarms on correct recitation.
-export function checkPronunciation(
-  words: string[],
-  heardSyms: RawSymbol[],
-  targetWordIdx: number,
-  opts: { startOfBreath?: boolean; endOfBreath?: boolean; minProb?: number; minProbJali?: number } = {},
-): Remark | null {
-  if (!words.length || !heardSyms.length) return null
-  const minProb = opts.minProb ?? 0.45
-  const minProbJali = opts.minProbJali ?? 0.72
-  const ref = phonetizeWords(words, { startOfBreath: opts.startOfBreath, endOfBreath: opts.endOfBreath })
-  const heard = heardSyms.map(x => x.c).join('')
-  if (!ref.phonemes || !heard) return null
+// Where the reciter took a breath. Each word is judged by how it is said there: stopped on, «ٱلْعَـٰلَمِينَ» may be held 4
+// or 6 and a tanween goes; begun with, a hamzat wasl is said.
+export type Around = { prev?: string; word: string; next?: string }
+type Said = { ref: PhonetizedRef; at: number; stopAfter: boolean }
 
-  const ops = opcodes(ref.phonemes, heard)
+function join(parts: PhonetizedRef[]): PhonetizedRef {
+  const out: PhonetizedRef = { words: [], phonemes: '', spans: [], units: [] }
+  for (const p of parts) {
+    const o = out.phonemes.length, w = out.words.length
+    out.words.push(...p.words)
+    out.spans.push(...p.spans.map(([a, b]): [number, number] => [a + o, b + o]))
+    out.units.push(...p.units.map(u => ({ ...u, s: u.s + o, e: u.e + o, word: u.word + w })))
+    out.phonemes += p.phonemes
+  }
+  return out
+}
+
+// The ways the word may have been said between its neighbours: on with them, or with a stop before or after it
+function waysOf({ prev, word, next }: Around, quiet: boolean): Said[] {
+  const ways: Said[] = []
+  for (const before of prev ? [false, true] : [true]) for (const after of next && !quiet ? [false, true] : [true]) {
+    const breaths: string[][] = [[]]
+    if (prev) breaths[0].push(prev)
+    if (prev && before) breaths.push([])
+    breaths.at(-1)!.push(word)
+    if (next && !quiet) { if (after) breaths.push([]); breaths.at(-1)!.push(next) }
+    const ref = join(breaths.map((b, k) => phonetizeWords(b, { startOfBreath: k > 0 || !prev, endOfBreath: k < breaths.length - 1 || quiet })))
+    ways.push({ ref, at: prev ? 1 : 0, stopAfter: after })
+  }
+  return ways
+}
+
+const costOf = (ops: Op[]) => ops.reduce((s, o) => s + (o.tag === 'eq' ? 0 : Math.max(o.i2 - o.i1, o.j2 - o.j1)), 0)
+
+// Words read in a way the marks can't tell, or in more than one: imalah, ishmam, tashil, and «فَٱدَّٰرَْٰٔتُمْ», «ءَاتَىٰنِۦَ»
+const APART = /[\u06EA-\u06EC]|\u0652\u0670|\u06E6\u064E/
+
+// The model writes a long vowel with 4 symbols at most, so a madd of 6 looks like one of 4: it is told by how long it
+// lasts, against the reciter's own natural madds. The short vowel before it is
+// timed with it, so a full 6 measures about 5 and a 4 about 3.5.
+const LAZIM_LEAST = 4.2
+export class Pace {
+  private natural: number[] = [] // seconds each natural madd of this recitation lasted
+  add(d: number) { if (d > 0.08 && d < 2) { this.natural.push(d); if (this.natural.length > 40) this.natural.shift() } }
+  counts(d: number): number | null { // null: too little heard yet to tell
+    if (this.natural.length < 3) return null
+    const s = [...this.natural].sort((a, b) => a - b)
+    return (2 * d) / s[s.length >> 1]
+  }
+}
+// from the short vowel before heard[s..e) to the sound after it
+const lasts = (syms: RawSymbol[], s: number, e: number) => (e < syms.length ? syms[e].t - syms[s > 0 && HARAKAT.has(syms[s - 1].c) ? s - 1 : s].t : 0)
+
+// Checks one word for its vowels and tajweed, against what was heard from the word before it to the one after.
+// quiet: the reciter has stopped on it. A remark is made only on what the model is sure of, and only when it holds for
+// every way of saying the word that fits what was heard equally well: better say nothing than correct one who is right.
+export function checkPronunciation(around: Around, heard: RawSymbol[], quiet: boolean, pace: Pace): Remark | null {
+  if (!heard.length || APART.test(around.word)) return null
+  const script = heard.map(x => x.c).join('')
+  const ways = waysOf(around, quiet).map(w => { const ops = opcodes(w.ref.phonemes, script); return { ...w, ops, cost: costOf(ops) } })
+  const least = Math.min(...ways.map(w => w.cost))
+  const fits = ways.filter(w => w.cost === least)
+  // too far from every way of saying it: the ear is at fault, or it is other words
+  if (least > 0.4 * fits[0].ref.phonemes.length) return null
+  let first: Remark | null = null
+  for (const w of fits) {
+    const r = judge(w.ref, w.at, w.ops, heard, script, pace, w.stopAfter, around.prev ? 0 : ONSET)
+    if (!r || (first && r.rule !== first.rule)) return null
+    first ??= r
+  }
+  return first
+}
+
+const ONSET = 3 // the first sounds of what was kept may be cut: not judged
+const MIN_PROB = 0.45, MIN_PROB_CLEAR = 0.72 // the second is asked of what would be a clear mistake
+
+function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], heard: string, pace: Pace, stopAfter: boolean, onset: number): Remark | null {
   const b = boundaries(ref.phonemes, heard, ops)
-  const [ws, we] = ref.spans[targetWordIdx] ?? [0, 0]
+  const [ws, we] = ref.spans[at]
   if (we <= ws) return null
-
-  const unsure = (hs: number, he: number, thr = minProb) => {
-    const lo = Math.max(0, hs - 1), hi = Math.min(heardSyms.length, he + 1)
+  const unsure = (hs: number, he: number, thr = MIN_PROB) => {
+    const lo = Math.max(0, hs - 1), hi = Math.min(syms.length, he + 1)
     if (lo >= hi) return true
-    for (let i = lo; i < hi; i++) if (heardSyms[i].p < thr) return true
+    for (let i = lo; i < hi; i++) if (syms[i].p < thr) return true
     return false
   }
 
-  // 1. Check clear vowel (tashkeel) swaps first — high priority & crystal clear
+  // clear vowel swaps come first
   for (const op of ops) {
-    if (op.tag !== 'rep') continue
-    if (op.i1 < ws || op.i2 > we) continue
-    // Ignore the very last vowel of a word if it could be a valid breath pause (waqf)
-    if (op.i2 === we) continue
-    const exp = ref.phonemes.slice(op.i1, op.i2)
-    const got = heard.slice(op.j1, op.j2)
-    if (exp.length === 1 && got.length === 1 && HARAKAT.has(exp) && HARAKAT.has(got)) {
-      if (unsure(op.j1, op.j2, minProbJali)) continue
-      return {
-        kind: 'tashkeel',
-        rule: 'vowel',
-        msg: `الحركة: ${VOWEL_AR[got]} بدل ${VOWEL_AR[exp]}`,
-      }
-    }
+    if (op.tag !== 'rep' || op.i1 < onset || op.i1 < ws || op.i2 >= we) continue // not the last vowel: it may be a stop
+    const exp = ref.phonemes.slice(op.i1, op.i2), got = heard.slice(op.j1, op.j2)
+    if (exp.length === 1 && got.length === 1 && HARAKAT.has(exp) && HARAKAT.has(got) && !unsure(op.j1, op.j2, MIN_PROB_CLEAR))
+      return { kind: 'tashkeel', rule: 'vowel', msg: `الحركة: ${VOWEL_AR[got]} بدل ${VOWEL_AR[exp]}` }
   }
 
-  // 2. Check tagged tajweed units belonging to this word
+  let found: Remark | null = null
+  const say = (rule: string, msg: string) => { found ??= { kind: 'tajweed', rule, msg } }
   for (const u of ref.units) {
-    if (u.word !== targetWordIdx) continue
+    if (u.word !== at || u.s < onset) continue
     const hs = b[u.s], he = b[u.e]
-    if (unsure(hs, he, minProb)) continue
-
+    const near = (c: string) => runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), c)
     if (u.kind === 'madd' && u.rule) {
-      const n = runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char)
+      const { n, s, e } = near(u.char)
+      const long = n ? lasts(syms, s, e) : 0
+      if (u.rule === 'natural' && n >= 1 && n <= 3 && !stopAfter) pace.add(long)
+      if (unsure(hs, he)) continue
       const meta = MADD_META[u.rule]
-      const near = u.allowed.reduce((best, x) => (Math.abs(x - n) < Math.abs(best - n) ? x : best), u.allowed[0])
-      if (n === 0 && u.rule !== 'leen') {
-        if (!unsure(hs, he, minProbJali)) return { kind: 'tajweed', rule: u.rule, msg: `${meta.ar}: المد محذوف` }
-      } else if (Math.abs(n - near) > 1) {
-        const want = u.allowed.includes(u.golden) ? u.golden : near
-        return { kind: 'tajweed', rule: u.rule, msg: `${meta.ar}: ${COUNT_AR[n] ?? `${n} حركات`} بدل ${COUNT_AR[want] ?? `${want} حركات`}` }
+      if (n === 0) { if (!unsure(hs, he, MIN_PROB_CLEAR)) say(u.rule, `${meta.ar}: المد محذوف`); continue }
+      if (u.rule === 'lazim') {
+        const c = n < 3 ? n : pace.counts(long)
+        if (c !== null && c < LAZIM_LEAST) say(u.rule, `${meta.ar}: أقصر من ست حركات`)
+        continue
       }
-    } else if (u.kind === 'ikhfa') {
-      const n = runOf(heard, hs, Math.max(he, hs + 1), 'ں')
-      if (n === 0 && heard.slice(hs, he + 1).includes('ن')) {
-        return { kind: 'tajweed', rule: 'ikhfa', msg: 'إخفاء: أظهرتَ النون، والصواب إخفاؤها مع الغنة' }
-      }
+      const best = u.allowed.reduce((m, x) => (Math.abs(x - n) < Math.abs(m - n) ? x : m), u.allowed[0])
+      if (Math.abs(n - best) > 1) say(u.rule, `${meta.ar}: ${COUNT_AR[n] ?? `${n} حركات`} بدل ${INSTEAD_AR[u.allowed.includes(u.golden) ? u.golden : best]}`)
+      continue
+    }
+    if (unsure(hs, he)) continue
+    const around = heard.slice(Math.max(0, hs - 1), he + 1)
+    if (u.kind === 'ikhfa') {
+      if (!around.includes('ں') && heard.slice(hs, he + 1).includes('ن')) say('ikhfa', 'إخفاء: أظهرتَ النون، والصواب إخفاؤها مع الغنة')
     } else if (u.kind === 'iqlab') {
-      if (!heard.slice(Math.max(0, hs - 1), he + 1).includes('۾')) {
-        return { kind: 'tajweed', rule: 'iqlab', msg: 'إقلاب: تُقلب النون ميمًا مخفاة مع الغنة' }
-      }
+      if (!around.includes('۾') && around.includes('ن')) say('iqlab', 'إقلاب: أظهرتَ النون، والصواب قلبها ميمًا مخفاة مع الغنة')
     } else if (u.kind === 'qalqalah') {
-      if (!heard.slice(Math.max(0, hs - 1), he + 1).includes('ڇ')) {
-        const letter = u.s > 0 ? ref.phonemes[u.s - 1] : ''
-        return { kind: 'tajweed', rule: 'qalqalah', msg: `القلقلة غير ظاهرة على «${letter}»` }
-      }
+      if (!around.includes('ڇ')) say('qalqalah', `القلقلة غير ظاهرة على «${ref.phonemes[u.s - 1] ?? ''}»`)
     } else if (u.kind === 'ghunnah' || u.kind === 'idgham_ghunnah') {
-      const n = runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char)
-      if (n > 0 && n <= u.golden - 2) {
-        return { kind: 'tajweed', rule: u.kind, msg: u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة' }
-      }
+      const { n } = near(u.char)
+      if (n > 0 && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
     } else if (u.kind === 'shadda') {
-      const n = runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), u.char)
-      if (n === 1 && !unsure(hs, he, minProbJali)) {
-        return { kind: 'tajweed', rule: 'shadda', msg: `الشدة على «${u.char}» غير ظاهرة` }
-      }
+      if (stopAfter && u.e >= we - 1) continue // «بِرَبِّ» stopped on: hardly told from a single letter
+      // another letter in place of one of the two is a mishearing, not a shadda left out
+      const other = ops.some(o => o.tag === 'rep' && o.i1 < u.e && o.i2 > u.s)
+      if (near(u.char).n === 1 && !other && !unsure(hs, he, MIN_PROB_CLEAR)) say('shadda', `الشدة على «${u.char}» غير ظاهرة`)
     }
   }
-  return null
+  return found
 }

@@ -54,7 +54,7 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
           {tab === 'say' ? (
             <Card>
               <Toggle on={hide} title="إخفاء النص" note="تظهر الكلمة بعد أن تقرأها" onClick={() => setHide(!hide)} />
-              <Toggle on={tajweed} title="تدقيق التشكيل والتجويد" note="تنبيه لطيف عند خطأ الحركة أو المد والغنة والقلقلة" onClick={() => setTajweed(!tajweed)} />
+              <Toggle on={tajweed} title="تدقيق التشكيل والتجويد" note="ملاحظات على الحركات والمدود والغنة وغيرها، لا توقفك وقد تخطئ" onClick={() => setTajweed(!tajweed)} />
               {!drill && <Go title="ابدأ من موضع آخر" note="اقرأ أي آية، فأجدها وأتابعك" onClick={() => { findAgain(); close() }} />}
             </Card>
           ) : tab === 'past' ? (

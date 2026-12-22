@@ -1,8 +1,8 @@
 // Listening: takes the microphone's audio, has the latest stretch of it turned into Quran phonetic symbols by
 // HisnLabs Tajweed v2, finds which verse is being recited, follows it word by word, and checks tashkeel & tajweed.
 import type { DecodeOut, RawSymbol } from './mel.ts'
-import { checkPronunciation, heardToArabic, phonemeToFold, type Remark } from './phonetize.ts'
-import { Tracker, fit, type Expected, type Heard, type Mistake } from './track.ts'
+import { Pace, checkPronunciation, heardToArabic, phonemeToFold, type Remark } from './phonetize.ts'
+import { Tracker, fit, type Expected, type Heard, type Mistake, type Step } from './track.ts'
 
 export type Hit = { s: number; a: number; p: number; page: number; score: number }
 export type Deps = {
@@ -18,11 +18,13 @@ export type Event =
   | { type: 'unsure' } // not the words due, and no verse either
   | { type: 'choose'; hits: Hit[] } // several verses begin this way
   | { type: 'done'; words: Expected[]; next: Expected | null; passed?: boolean }
+  | { type: 'saying'; at: Expected } // the word on the reciter's tongue: begun, not yet heard whole nor judged
   | { type: 'mistake'; at: Expected; kind: Mistake['kind'] | 'verse'; heard?: Hit }
   | { type: 'remark'; at: Expected; remark: Remark } // tashkeel or tajweed remark on a confirmed word
   | { type: 'finished' }
 
 const RATE = 16000, FRAME = 1600
+const AHEAD = 0.35 // seconds of voice after a word's last sound by which the next has begun
 
 // Fold the phonetic symbols emitted by Tajweed v2 into the consonant stream used for word alignment & /api/voice/find.
 // Repeated identical symbols (madd counts اااا, shadda لل, ghunnah نننن) are collapsed to match folded mushaf words.
@@ -67,7 +69,13 @@ export class Listener {
   private foundAt = ''
   private epoch = 0 // bumped when the place is set from outside: what was being read then is dropped
   private held = false
-  private checked = new Set<string>() // avoid repeating a remark on the same word in one pass
+  private due: number[] = [] // words said whose vowels and tajweed are still to be looked at
+  private pace = new Pace()
+  private breath = 0 // when the breath being read began
+  private half = false // the last look ended inside a word
+  private gap = { at: -1, inWord: false } // the last silence met: a voice may sink inside a word, as in «بِأَصْحَـٰبِ»
+  private begun = -1 // the last word told as begun
+  private readTo = 0 // everything before this was looked at with the reciter silent
   private deps: Deps
   private tell: (e: Event) => void
   constructor(deps: Deps, tell: (e: Event) => void) { this.deps = deps; this.tell = tell }
@@ -88,7 +96,7 @@ export class Listener {
   }
   private loud = (l: number) => l > Math.max(0.004, this.floor * 2.5)
   get speaking() { return this.levels.slice(-4).some(this.loud) }
-  // 23 MB Tajweed v2 runs in ~30-80 ms, so looking every 0.35 s keeps tracking & mistake feedback snappy
+  // often, so that the page keeps up with the voice: where a look takes longer than this the next begins as it ends
   get ready() { return this.fresh >= RATE * 0.35 }
 
   // stop taking anything in (the microphone is closed, or a test is between two questions); the place is kept
@@ -125,12 +133,13 @@ export class Listener {
     this.trusted = !keepAudio || place === this.foundAt
     this.foundAt = place
     this.said = 0
-    this.checked.clear()
+    this.begun = -1
+    this.due = []
     if (!keepAudio) this.keepFrom(this.now - 0.3)
     this.tell({ type: 'found', at: words[i] })
   }
-  restart() { this.epoch++; this.held = false; this.tracker = null; this.foundAt = ''; this.checked.clear(); this.keepFrom(this.now) }
-  skip() { this.tracker?.skip(); this.keepFrom(this.now - 0.3) }
+  restart() { this.epoch++; this.held = false; this.tracker = null; this.foundAt = ''; this.due = []; this.keepFrom(this.now) }
+  skip() { this.tracker?.skip(); this.due = []; this.keepFrom(this.now - 0.3) }
 
   private async extend() {
     const t = this.tracker!
@@ -150,7 +159,7 @@ export class Listener {
     const quiet = this.levels.length - 1 - lastSound >= 4 // 0.4 s of silence settles the phrase
     if (quiet && this.settled) return
     this.settled = quiet
-    // Shorter rolling window while following keeps inference super fast (~40 ms) without losing context
+    // the less sound in a look the sooner it ends: following needs only the last words, finding the place needs more
     const limit = this.tracker ? 5.5 : 10
     if (this.wave.length > limit * RATE) this.keepFrom(this.now - limit)
     // long silences confuse the model: only 0.3 s of them is kept on each side of speech
@@ -168,10 +177,30 @@ export class Listener {
       const idx = Math.max(0, Math.min(kept.length - 1, Math.floor(x.t * 10)))
       return { c: x.c, p: x.p, t: start + kept[idx] / 10 + (x.t - idx / 10) }
     })
-    const heard = foldHeard(raw)
     this.raw = raw
-    if (this.tracker) await this.follow(heard, quiet)
-    else await this.search(heard, quiet)
+    if (!this.tracker) { await this.search(foldHeard(raw), quiet); return }
+    // Each breath is read by itself: after one, a reciter often goes back a few words, and the same words twice in a row
+    // would look like words added or left out.
+    let sound = on.indexOf(true)
+    for (let i = sound, still = 0; i < on.length; i++) { if (on[i]) { if (still >= 4) sound = i; still = 0 } else still++ }
+    const breath = start + sound / 10 - 0.05, now = start + on.length / 10
+    let paused = on.indexOf(true) < sound
+    if (paused && this.readTo < breath) {
+      const t = this.tracker
+      this.readTo = breath
+      this.raw = raw.filter(x => x.t >= this.breath && x.t < breath)
+      await this.follow(foldHeard(this.raw), true)
+      if (epoch !== this.epoch || this.tracker !== t || t.wrong) return
+    }
+    if (paused && Math.abs(this.gap.at - breath) > 0.06) this.gap = { at: breath, inWord: this.half }
+    if (this.gap.inWord) paused = false
+    this.breath = paused ? breath : Math.max(this.breath, start)
+    this.raw = raw.filter(x => x.t >= this.breath)
+    await this.follow(foldHeard(this.raw), quiet)
+    if (epoch !== this.epoch) return
+    if (quiet) this.readTo = now
+    // the breath before is done with: less sound, a quicker look
+    if (paused && this.tracker && this.trusted && !this.due.length) this.keepFrom(breath - 0.25)
   }
 
   private showHeard(after = -1) {
@@ -222,50 +251,63 @@ export class Listener {
     return true
   }
 
+  private lettersAfter(time: number) { return foldHeard(this.raw).filter(h => h.t > time + 0.01) }
+
+  // The vowels and tajweed of the words said. A word is confirmed by its letters before its end is heard, so it waits here
+  // until the one after it is confirmed too, or the reciter stops.
+  private listenClosely(t: Tracker, r: Step, quiet: boolean) {
+    const later: number[] = []
+    let told = false
+    for (const i of this.due) {
+      const here = r.at.get(i), before = r.at.get(i - 1), after = i + 1 < t.cur ? r.at.get(i + 1) : undefined
+      // the next word is whole once a letter of the one after it is heard
+      if (!quiet && !(after && this.lettersAfter(after[1]).length)) { if (i >= t.cur - 2) later.push(i); continue }
+      // a word at the edge of what is kept of the sound may be cut, and one stopped on is the last thing heard
+      if (!here || (!before && this.breath <= this.start && here[0] - this.start < 0.4)) continue
+      if (!after && (i + 1 < t.cur || this.lettersAfter(here[1]).length > 2)) continue
+      // to the end of the next word: up to the first letter of the one after it
+      const from = before ? before[0] - 0.05 : -1, to = after && !quiet ? this.lettersAfter(after[1])[0].t : Infinity
+      const prev = before && t.words[i - 1], next = after && t.words[i + 1]
+      const remark = checkPronunciation({ prev: prev && prev.t, word: t.words[i].t, next: next && next.t }, this.raw.filter(x => x.t >= from && x.t < to), !after, this.pace)
+      if (remark && !told) { told = true; this.tell({ type: 'remark', at: t.words[i], remark }) } // one at a time
+    }
+    this.due = later
+  }
+
+  // The page lights a word as it begins, not once it is over. A look also ends some time after the sound it was given: if
+  // the voice has gone on past the last word heard, the next one has begun by now, unless a pause may come between them.
+  private ahead(t: Tracker, r: Step) {
+    const w = t.words[t.cur], before = t.words[t.cur - 1]
+    if (!w) return
+    const runsOn = !!before && w.p > 1 && !/[ۖ-ۛ]/.test(before.t) && r.at.has(t.cur - 1)
+    if (r.at.has(t.cur) || (runsOn && this.speaking && this.now - (this.raw.at(-1)?.t ?? this.now) > AHEAD)) this.reached(t, t.cur)
+  }
+  private reached(t: Tracker, i: number) {
+    if (i <= this.begun || t.words[i].a < 1) return
+    this.begun = i
+    this.tell({ type: 'saying', at: t.words[i] })
+  }
+
   private async follow(heard: Heard[], quiet: boolean) {
     const t = this.tracker!, epoch = this.epoch
     await this.extend()
     if (epoch !== this.epoch) return
     const r = t.step(heard, quiet)
+    this.half = !r.mistake && !r.away && r.at.has(t.cur)
     if ((r.mistake || r.away) && !this.trusted && this.said < 8) {
       if (await this.misplaced(heard, t)) return
       this.trusted = true
     }
     if (r.done.length) {
-      const said = r.done.map(d => t.words[d.i]).filter(w => w.a > 0)
+      const said = r.done.map(i => t.words[i]).filter(w => w.a > 0)
       this.said += said.length
       if (said.length) this.tell({ type: 'done', words: said, next: t.words[t.cur] ?? null, passed: r.passed })
-      // Check tashkeel & tajweed on each confirmed non-optional word (using full raw phonetic symbols & probabilities)
-      if (this.checkTajweed && !r.passed) {
-        const lastDone = r.done.at(-1)!.i
-        for (const d of r.done) {
-          const w = t.words[d.i]
-          if (!w || w.a <= 0 || w.optional) continue
-          const wk = `${w.s}:${w.a}:${w.p}`
-          if (this.checked.has(wk)) continue
-          this.checked.add(wk)
-          // Include neighboring word(s) so cross-word tajweed rules (ikhfa/iqlab/idgham/munfasil) evaluate properly
-          const lo = Math.max(0, d.i - 1)
-          const hi = Math.min(t.words.length - 1, d.i + 1)
-          const ctxWords = t.words.slice(lo, hi + 1).map(x => x.t)
-          const targetIdx = d.i - lo
-          const padLo = d.firstT - 0.35
-          const padHi = d.lastT + 0.35
-          const sliceRaw = this.raw.filter(s => s.t >= padLo && s.t <= padHi)
-          if (sliceRaw.length < 2) continue
-          const remark = checkPronunciation(ctxWords, sliceRaw, targetIdx, {
-            startOfBreath: d.i === 0 || (w.p === 1 && lo === d.i),
-            endOfBreath: quiet && d.i === lastDone,
-          })
-          if (remark) {
-            this.tell({ type: 'remark', at: w, remark })
-            break // one clear remark at a time so the reciter isn't overwhelmed
-          }
-        }
-      }
+      if (!r.passed) this.due.push(...r.done.filter(i => t.words[i].a > 0 && !t.words[i].optional))
       if (t.cur >= t.words.length) this.tell({ type: 'finished' })
       if (epoch !== this.epoch) return
     }
+    if (!r.mistake && !r.away && !t.wrong) this.ahead(t, r)
+    if (this.checkTajweed && !r.mistake && !r.passed) this.listenClosely(t, r, quiet)
     if (r.mistake || r.away) {
       const letters = r.away ?? heard.filter(h => h.t > t.saidTo + 0.01).map(h => h.c).join('')
       let hit = await this.elsewhere(letters, t)
@@ -277,7 +319,8 @@ export class Listener {
       // going back over what was recited is how a slip is corrected: not a slip itself
       if (back >= 0 && (t.wrong || t.cur - back <= 40)) {
         t.rewind(back)
-        this.checked.clear()
+        this.begun = -1
+        this.due = []
         this.settled = false
         this.tell({ type: 'back', at: t.words[back] })
         return
@@ -298,6 +341,8 @@ export class Listener {
       return
     }
     // until the place is certain keep what led to it, in case it has to be looked for again
-    if (r.from !== null && (this.trusted || this.said >= 8)) this.keepFrom(r.from)
+    if (r.from === null || (!this.trusted && this.said < 8)) return
+    const first = r.at.get(this.due[0] - 1) ?? r.at.get(this.due[0]) // and the word before one still to be looked at
+    this.keepFrom(first ? Math.min(r.from, first[0] - 0.25) : r.from)
   }
 }
