@@ -383,6 +383,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .listen { padding: max(var(--sys-top, 0px), env(safe-area-inset-top)) 0 max(var(--sys-bottom, 0px), env(safe-area-inset-bottom)); color: var(--ink);
   background: radial-gradient(ellipse 75% 55% at 50% 48%, color-mix(in srgb, var(--accent) 5%, transparent), transparent) var(--page);
   animation: listen-in var(--go-in); }
+/* gold on light paper would be a shade, not a light: there the middle is whiter and the edges take the warmth */
+:root[data-base='light'] .listen { background: radial-gradient(ellipse 78% 72% at 50% 46%, color-mix(in srgb, var(--page) 35%, white), var(--page) 48%, color-mix(in srgb, var(--page) 45%, var(--bg))); }
 @keyframes listen-in { from { opacity: 0; transform: translateY(1.5rem); } }
 .listen.is-leaving { opacity: 0; transform: translateY(1.5rem); transition: opacity var(--go-out), transform var(--go-out); pointer-events: none; }
 .listen-verse { margin: auto; text-align: center; text-wrap: balance; animation: verse-rise .42s cubic-bezier(.2, .8, .2, 1); }
