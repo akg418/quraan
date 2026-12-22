@@ -96,6 +96,11 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
+  const closeBtn = (look: string) => (
+    <button onClick={() => { stop(); openPlayer(false) }} aria-label="إغلاق المشغّل" title="إغلاق المشغّل" className={`grid shrink-0 place-items-center rounded-full text-muted transition hover:text-ink ${look}`}>
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
+    </button>
+  )
   const reciter = RECITERS.find(r => r.id === p.reciter)?.name
 
   if (fold.folded) return (
@@ -126,7 +131,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
           </button>
         )}
-        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}
+        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}{closeBtn('size-10 hover:bg-accent-soft')}
       </Mini>
       {sheet && (
         <Sheet name="المشغّل" onClose={() => { setSheet(false); setPick(null) }}>{close => pick === 'reciter' ? (
@@ -177,9 +182,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
                 <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
               </>
             )}
-            <button onClick={() => { stop(); openPlayer(false) }} aria-label="إغلاق المشغّل" title="إغلاق المشغّل" className="mx-auto mt-3 grid size-11 place-items-center rounded-full bg-ink/6 text-muted transition hover:bg-ink/10 hover:text-ink">
-              <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-            </button>
+            {closeBtn('mx-auto mt-3 size-11 bg-ink/6 hover:bg-ink/10')}
           </>
         )}</Sheet>
       )}
