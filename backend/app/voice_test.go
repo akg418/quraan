@@ -18,6 +18,10 @@ func TestVoiceFind(t *testing.T) {
 		{"يوم يشر المره من اخير وامه وابيه", 80, 34, 1}, // misheard letters
 		{"ٱلَّذِى هُمْ فِيهِ مُخْتَلِفُونَ كَلَّا سَيَعْلَمُونَ", 78, 3, 1},
 		{"وَمِنَ ٱلَّيْلِ فَتَهَجَّدْ بِهِۦ نَافِلَةًۭ", 17, 79, 1},
+		// folded outputs emitted from HisnLabs Tajweed v2 phonetic script (hamzat wasl & silent letters omitted in speech)
+		{"قلهولاهاحدالهصمد", 112, 1, 1},
+		{"ولذينيومنونبماانزلاليك", 2, 4, 1},
+		{"صراطلذينانعمتعليهمغيرلمغضوبعليهم", 1, 7, 1},
 	} {
 		w := httptest.NewRecorder()
 		Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/voice/find?q="+url.QueryEscape(c.q), nil))

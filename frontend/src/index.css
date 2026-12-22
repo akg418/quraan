@@ -381,6 +381,11 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .q-word.q-wrong::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.16em -0.2em; border-radius: 0.3em;
   background: color-mix(in srgb, #e0626f 24%, var(--page)); animation: now-in .3s ease-out; }
 .mushaf-print .q-word.q-wrong::after { inset: -0.12em -0.14em; }
+/* tashkeel / tajweed remark: warm amber highlight so it stands apart from a missed/wrong word */
+.q-word.q-remark { position: relative; color: #d8962c; }
+.q-word.q-remark::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.16em -0.2em; border-radius: 0.3em;
+  background: color-mix(in srgb, #e3a948 22%, var(--page)); animation: now-in .3s ease-out; }
+.mushaf-print .q-word.q-remark::after { inset: -0.12em -0.14em; }
 
 /* the player and the recitation by voice: frosted glass over the page */
 .glass { background: color-mix(in srgb, var(--bg-2) 62%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);

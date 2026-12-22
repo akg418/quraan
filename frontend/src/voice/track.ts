@@ -1,11 +1,12 @@
-// Follows a reciter through the text. Each call gets the letters heard in the latest stretch of audio and lines them
-// up with the words expected next: which were said, which were skipped or said differently, or that the reciter is
-// somewhere else. It compares words only, not vowels or tajweed.
+// Follows a reciter through the text. Each call gets the folded letters heard in the latest stretch of audio and lines
+// them up with the words expected next: which were said (along with their time spans for tashkeel/tajweed inspection),
+// which were skipped or said differently, or that the reciter is somewhere else.
 export type Expected = { s: number; a: number; p: number; page: number; t: string; f: string; optional?: boolean } // optional: never a mistake (a basmala between surahs, the opening letters)
-export type Heard = { c: string; t: number } // a letter and when it was heard, in seconds
+export type Heard = { c: string; t: number } // a folded letter and when it was heard, in seconds
 export type Mistake = { i: number; kind: 'skip' | 'word' | 'extra' }
+export type DoneWord = { i: number; firstT: number; lastT: number }
 export type Step = {
-  done: number[] // words just confirmed
+  done: DoneWord[] // words just confirmed, with their start/end timestamps in audio
   mistake: Mistake | null
   away: string | null // letters that don't belong here: the caller looks for their verse
   passed?: boolean // the word stopped at was let go, not heard
@@ -22,7 +23,7 @@ const weights = (f: string) => [...f].map((c, i) => (i < 2 && f.length > 3 && f.
 
 type Cell = { v: number; from: 0 | 1 | 2 | 3 } // 0 start, 1 both, 2 heard only, 3 expected only
 const BACK = 30, AHEAD = 16
-const FOREIGN = 8 // this many letters that don't fit are worth looking up
+const FOREIGN = 6 // this many letters that don't fit are worth looking up
 
 // the share of the letters found, in order, at the best place inside the text
 export function fit(q: string, text: string): number {
@@ -39,7 +40,7 @@ export class Tracker {
   cur = 0 // the next word expected
   wrong: Mistake | null = null // where the reciter was stopped; cleared once that word is said
   saidTo = 0 // when the last confirmed word ended, in seconds
-  private suspect = '' // a verdict is given only when two looks in a row agree
+  private suspect = '' // a verdict is given quickly when strong, or when two looks in a row agree
   private lost = 0
   private strange = 0
   private told = { i: -1, n: 0 } // how many times the reciter was stopped at the same word
@@ -126,26 +127,34 @@ export class Tracker {
     // strong enough to judge what lies between
     let found: Mistake | null = null
     const proof = (w: number) => { let g = 0; for (let k = w + 1; k <= end; k++) if (good(k)) g += at.get(k)!.got; return g } // how much was heard rightly after word w
+    const spanOf = (w: number): DoneWord => {
+      const x = at.get(w)
+      const firstT = x && x.first >= 0 ? H[x.first].t : this.saidTo
+      const lastT = x && x.last >= 0 ? H[x.last].t : firstT
+      return { i: w, firstT, lastT }
+    }
     if (this.loose && start > this.cur && matched >= 3) this.cur = start
     if (start > this.cur) {
-      for (let w = this.cur; w < start && !found; w++) if (!this.words[w].optional && matched >= 4.5) found = { i: w, kind: 'skip' }
-      if (!found && matched >= 4.5) while (this.cur < start) out.done = [...out.done, this.cur++] // only optional words were passed
+      for (let w = this.cur; w < start && !found; w++) if (!this.words[w].optional && matched >= 3.5) found = { i: w, kind: 'skip' }
+      if (!found && matched >= 3.5) while (this.cur < start) out.done.push(spanOf(this.cur++)) // only optional words were passed
     }
     if (!found && start <= this.cur) {
       for (let w = this.cur; w <= end; w++) {
-        const x = at.get(w), whole = !!x?.end && (w < end || quiet || (sim(w) >= 0.8))
-        if (this.words[w].optional && !good(w)) { if (w < end) { out.done = [...out.done, w]; this.cur = w + 1 } continue }
+        const x = at.get(w), whole = !!x?.end && (w < end || quiet || sim(w) >= 0.72)
+        if (this.words[w].optional && !good(w)) { if (w < end) { out.done.push(spanOf(w)); this.cur = w + 1 } continue }
         if (good(w) && whole) {
           // letters of another word pushed in before this one
           if (x!.extra >= 3.5 && w > start) { if (proof(w) >= 2 || quiet) found = { i: w, kind: 'extra' }; break }
-          out.done = [...out.done, w]
+          out.done.push(spanOf(w))
           this.cur = w + 1
           this.saidTo = H[x!.last].t
           if (this.wrong && w >= this.wrong.i) this.wrong = null
           continue
         }
-        if (this.loose && !good(w) && proof(w) >= 3) { this.cur = w + 1; continue } // it began after this word
-        if (!good(w) && proof(w) >= 3) found = { i: w, kind: !x || x.last < 0 || x.got + x.extra < 0.34 * x.all ? 'skip' : 'word' }
+        if (this.loose && !good(w) && proof(w) >= 2.5) { this.cur = w + 1; continue } // it began after this word
+        if (!good(w) && (proof(w) >= 2.2 || (quiet && w < end && proof(w) >= 1.2))) {
+          found = { i: w, kind: !x || x.last < 0 || x.got + x.extra < 0.34 * x.all ? 'skip' : 'word' }
+        }
         break
       }
     }
@@ -157,14 +166,16 @@ export class Tracker {
     if (this.strange >= 2 || (this.strange && quiet)) out.away ??= open
     out.foreign = like < 0.5
     const k = found ? `${found.i}:${found.kind}` : ''
-    if (found && (this.suspect === k || quiet)) {
+    // Report immediately when strong evidence follows (e.g. next word clearly heard), or on quiet, or when 2 consecutive looks agree
+    const clearEnough = found ? (proof(found.i) >= 4.2 || (found.kind === 'skip' && start > found.i && matched >= 4.5)) : false
+    if (found && (this.suspect === k || quiet || clearEnough)) {
       this.told = { i: found.i, n: this.told.i === found.i ? this.told.n + 1 : 1 }
       if (this.told.n < 3) { this.wrong = out.mistake = found; this.cur = found.i } else {
         // twice told and said the same: the ear may be at fault, and nobody is to be held at one word for ever
         this.wrong = null
         let last = found.i
         for (let w = found.i + 1; w <= end; w++) if (good(w) && (w < end || quiet)) last = w
-        for (this.cur = found.i; this.cur <= last; this.cur++) out.done = [...out.done, this.cur] // on to where they have got
+        for (this.cur = found.i; this.cur <= last; this.cur++) out.done.push(spanOf(this.cur)) // on to where they have got
         this.saidTo = at.get(last)?.last === undefined || at.get(last)!.last < 0 ? this.saidTo : H[at.get(last)!.last].t
         out.passed = true
       }

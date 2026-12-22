@@ -112,10 +112,12 @@ mushaf's «ٱلصَّلَوٰةَ» in 61 verses (64 times).
 
 ### Reciting by voice (beta)
 
-`frontend/src/voice` turns speech into letters in the browser with
-[quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar), a one-time download of
-174 MB. Only the recognized letters go to the API, to find the verse they come from. It compares words, not vowels or
-tajweed, and it can be wrong. It does not replace reciting to a teacher.
+`frontend/src/voice` turns speech into Quranic phonetic symbols in the browser with
+[HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 matmul ONNX via
+[quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), a one-time
+download of ~26 MB, Apache-2.0). Only the folded letters go to the API to find the verse they come from. It tracks
+words and flags tashkeel and basic tajweed remarks (madd, ghunnah, ikhfa, iqlab, qalqalah), and it can be wrong. It
+does not replace reciting to a teacher.
 
 ### Numbers
 
@@ -168,7 +170,7 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 - **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The
   qira'at explanations are from *Hujjat al-Qira'at* by Ibn Zanjala and *Sharh Tayyibat an-Nashr* by an-Nuwayri.
 - **Roots and lemmas:** Quranic Arabic Corpus, through [quran-morphology](https://github.com/mustafa0x/quran-morphology).
-- **Voice model:** mrmuminov, fine-tuned from NVIDIA FastConformer, CC BY 4.0.
+- **Voice model:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 ONNX via [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), distilled from `obadx/muaalem-model-v3_2` on `tarteel-ai/whisper-base-ar-quran`), Apache-2.0.
 - **Other fonts:** Amiri Quran and IBM Plex Sans Arabic, under the SIL Open Font License.
 
 ---

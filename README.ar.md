@@ -88,7 +88,7 @@ npm --prefix frontend run build
 
 **الصفحات.** كل كلمة في خطوط المصاحف المطبوعة رمز واحد في خط خاص بصفحتها، يُحمَّل عند فتح الصفحة.
 
-**التسميع بالصوت.** يحوّل المتصفح الصوت إلى حروف بنموذج [quran-fastconformer-ctc-ar](https://huggingface.co/mrmuminov/quran-fastconformer-ctc-ar)، ويُنزَّل مرة واحدة (١٧٤ ميجابايت). ولا يصل إلى الـ API إلا الحروف التي تعرّف عليها، ليجد الآية. يقارن الكلمات لا التشكيل ولا التجويد، وقد يخطئ، ولا يغني عن القراءة على معلّم.
+**التسميع بالصوت.** يحوّل المتصفح الصوت إلى رموز صوتية قرآنية بنموذج [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (نسخة ONNX عبر [practice-listener-models](https://huggingface.co/quran-program/practice-listener-models))، ويُنزَّل مرة واحدة (~٢٦ ميجابايت، برخصة Apache-2.0). ولا يصل إلى الـ API إلا الحروف المبسّطة ليجد الآية. يتابع الكلمات ويدقّق التشكيل وأحكام التجويد الأساسية (المدود، الغنة، الإخفاء، الإقلاب، القلقلة)، وقد يخطئ، ولا يغني عن القراءة على معلّم.
 
 **المراجعة.** جدول لكل صفحة بخوارزمية SM-2. الصفحة المنسية تعود غدًا، وغيرها بعد يوم، ثم ثلاثة أيام، ثم تتباعد المدة بحسب تقييمك.
 
@@ -119,7 +119,7 @@ make apk
 - **التلاوات:** [everyayah.com](https://everyayah.com).
 - **غريب القرآن وأسباب النزول وتعريف السور والقراءات:** [الموسوعة القرآنية](https://quranpedia.net). وتوجيه القراءات من «حجة القراءات» لابن زنجلة و«شرح طيبة النشر» للنويري.
 - **الجذور:** Quranic Arabic Corpus عن طريق [quran-morphology](https://github.com/mustafa0x/quran-morphology).
-- **نموذج الصوت:** mrmuminov، مبني على NVIDIA FastConformer، برخصة CC BY 4.0.
+- **نموذج الصوت:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (مقطّر من `obadx/muaalem-model-v3_2` على `tarteel-ai/whisper-base-ar-quran`)، برخصة Apache-2.0.
 - **الخطوط الأخرى:** Amiri Quran وIBM Plex Sans Arabic، برخصة SIL Open Font License.
 
 </div>
