@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
 import { lazyPage } from './lazyPage'
-import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits } from './api'
+import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits, versePage } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
 const Search = lazyPage(() => import('./components/Search'))
@@ -341,18 +341,6 @@ export default function App() {
     .filter(w => mode === 'scroll' || openPages.current.includes(Number(w.closest<HTMLElement>('[data-pg]')?.dataset.pg)))
   const inSight = (v: VerseRef) => recitedWords(v).some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
   const busyElsewhere = () => !reading.current || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
-  // the page each verse is on, asked for ahead of time so the page can move without waiting for the answer
-  const versePages = useRef(new Map<string, Promise<number>>()).current
-  const pageOf = (v: VerseRef) => {
-    const k = `${v.s}:${v.a}`
-    let p = versePages.get(k)
-    if (!p) {
-      p = fetch(`/api/verse?s=${v.s}&a=${v.a}`).then(r => r.json()).then(d => { if (!d?.verse) throw new Error('no verse'); return d.verse.p as number })
-      p.catch(() => versePages.delete(k))
-      versePages.set(k, p)
-    }
-    return p
-  }
   // Put a verse in view. Scrolling: the whole of it, number included, between the top bar and the player; one too long
   // for that starts at the top, and `at` (the word being recited) then leads the way down it. Book: its page.
   const bring = (verse: VerseRef, at?: HTMLElement, always = false) => { // always: whether or not the player follows
@@ -384,7 +372,7 @@ export default function App() {
     if (shown.some(w => { const r = w.getBoundingClientRect(); return r.left < innerWidth && r.right > 0 && r.top < innerHeight && r.bottom > 0 })) return
     fw.at = Date.now()
     const seek = getPlayer().seek
-    pageOf(v).then(p => {
+    versePage(v).then(p => {
       const now = getPlayer()
       if ((!now.follow && !always) || now.seek !== seek || busyElsewhere()) return
       fw.at = Date.now()
@@ -407,7 +395,7 @@ export default function App() {
     if (!player.playing || !player.follow) return
     const t = setInterval(() => {
       const p = getPlayer(), part = verseProgress(), fw = follow.current, next = upcoming()
-      if (next && next.v.a > 0 && next.left < 6) pageOf(next.v).catch(() => {})
+      if (next && next.v.a > 0 && next.left < 6) versePage(next.v).catch(() => {})
       if (!p.cur || part === null || busyElsewhere() || Date.now() - fw.at < 1000) return
       if (fw.user > fw.at && (Date.now() - fw.user < 4000 || !inSight(p.cur))) return // the reader is moving it
       if (next && (next.v.s !== p.cur.s || next.v.a !== p.cur.a) && next.left < (mode === 'scroll' ? 0.8 : 0.3)) { bring(next.v); return }

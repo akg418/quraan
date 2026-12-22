@@ -56,7 +56,7 @@ export function pageSurahId(page?: PageData) {
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
 type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; qiraaMark?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
-function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus = '' }: MarkProps) {
+export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus = '' }: MarkProps) {
   // a highlighted verse's marker is coloured with it
   const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>

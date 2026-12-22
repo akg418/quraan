@@ -60,6 +60,19 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
   return p
 }
 
+// the page each verse is on, asked for once
+const versePages = new Map<string, Promise<number>>()
+export function versePage(v: VerseRef): Promise<number> {
+  const k = `${v.s}:${v.a}`
+  let p = versePages.get(k)
+  if (!p) {
+    p = fetch(`/api/verse?s=${v.s}&a=${v.a}`).then(r => r.json()).then(d => { if (!d?.verse) throw new Error('no verse'); return d.verse.p as number })
+    p.catch(() => versePages.delete(k))
+    versePages.set(k, p)
+  }
+  return p
+}
+
 // The surah, juz and hizb lists ship in the bundle (the API's own data files), so they show at once
 export const SURAHS = surahsData as Surah[]
 export const JUZ = divisionsData.juz as Division[]

@@ -6,6 +6,9 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, getPlayer, hasWordSync, openPlayer, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
+import { SvgIcon } from './Icons'
+import Listening from './Listening'
+import Seek from './Seek'
 import { Card, End, Field, Go, Main, Mini, PickList, Pills, Sheet, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
@@ -32,10 +35,11 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const [sheet, setSheet] = useState(!p.cur)
+  const [listen, setListen] = useState(false)
   const [tab, setTab] = useState<'quick' | 'range'>('quick')
   const [pick, setPick] = useState<'reciter' | 'from' | 'to' | null>(null)
   // paused, it waits longer: whoever stopped to think over a verse still gets the end of the page back
-  const fold = useFold(!sheet && !!p.cur && !p.error, barsHidden, onFold, p.playing ? undefined : 8000)
+  const fold = useFold(!sheet && !listen && !!p.cur && !p.error, barsHidden, onFold, p.playing ? undefined : 8000)
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
 
@@ -96,6 +100,13 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
+  const listenBtn = (className: string) => (
+    <button onClick={() => { setSheet(false); setListen(true) }} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={`grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink ${className}`}>
+      <SvgIcon d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" className="size-[1.1rem]" />
+    </button>
+  )
+  // back to the page, which did not move meanwhile: it comes to the verse being recited
+  const unlisten = () => { setListen(false); if (getPlayer().cur && getPlayer().follow) setTimeout(() => setFollow(true), 50) }
   const end = () => { stop(); openPlayer(false) }
   const reciter = RECITERS.find(r => r.id === p.reciter)?.name
 
@@ -113,7 +124,7 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
   )
   return (
     <>
-      <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} done={progress} data-player>
+      <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="mx-4" />} data-player>
         <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug">
           <span className="block q-trunc text-[15px] font-semibold">سورة {name(at.s)}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
@@ -127,8 +138,10 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
             <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
           </button>
         )}
+        {listenBtn(p.follow ? '' : 'max-[430px]:hidden')}
         {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<End name="إغلاق المشغّل" onClick={end} />
       </Mini>
+      {listen && <Listening surahs={surahs} reciter={reciter} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7')} />}
       {sheet && (
         <Sheet name="المشغّل" onClose={() => { setSheet(false); setPick(null) }}>{close => pick === 'reciter' ? (
           <PickList title="القارئ" value={p.reciter} onPick={setReciter} onBack={() => setPick(null)}
@@ -141,10 +154,11 @@ export default function PlayerBar({ surahs, juz, bottom, folds, onFold, barsHidd
           <>
             <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
               <End name="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />
+              {listenBtn('absolute top-0 -right-1.5')}
               {/* the first press starts from the page, so the page is what to see */}
               {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
             </div>
-            <div className="mb-4 h-[3px] overflow-hidden rounded-full bg-ink/10" aria-hidden><div className="h-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} /></div>
+            <Seek surahs={surahs} className="mx-1 mb-2" />
             {p.error && <p role="alert" className="mb-3 text-center text-xs text-[#e0626f]">{p.error}</p>}
             <Card><Go title={reciter} does="تغيير القارئ" onClick={() => setPick('reciter')} /></Card>
             <Tabs name="إعدادات المشغّل" value={tab} onChange={setTab} tabs={[['quick', 'تشغيل سريع'], ['range', 'التحفيظ والتكرار']]} />

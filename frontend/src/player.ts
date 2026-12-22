@@ -344,6 +344,8 @@ export function play(from?: VRef, to?: VRef) {
   if (from) setRange(from, to ?? st.to)
   start(from ? st.from : st.cur && cmp(st.cur, st.from) >= 0 && cmp(st.cur, st.to) <= 0 ? st.cur : st.from)
 }
+// from this verse of the range on
+export const playFrom = (v: VRef) => start(v)
 export function toggle() {
   if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) }
   else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, seek: st.seek + 1, follow: true }) } // resume exactly where it paused

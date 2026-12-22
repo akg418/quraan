@@ -332,6 +332,29 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .sheet-card > * + * { border-top: 1px solid color-mix(in srgb, var(--ink) 5%, transparent); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--bg-2); } }
 @media (prefers-reduced-transparency: reduce) { .glass { background: var(--bg-2); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* the recitation's progress: a line with a knob to drag. What takes the finger is much taller than what is seen */
+.seek { --h: 4px; --k: 14px; display: flex; align-items: center; height: 28px; cursor: pointer; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
+.seek.is-slim { --h: 3px; --k: 9px; height: 14px; }
+.seek-line { --at: 0%; position: relative; flex: 1; height: var(--h); border-radius: 9px; background: color-mix(in srgb, var(--ink) 15%, transparent); }
+.seek-line > i { position: absolute; inset-block: 0; right: 0; width: var(--at); border-radius: inherit; background: var(--accent); }
+.seek-line > b { position: absolute; top: 50%; right: var(--at); width: var(--k); height: var(--k); translate: 50% -50%; border-radius: 99px; background: var(--accent); transition: scale .15s ease-out; }
+.seek.is-held b, .seek:focus-visible b { scale: 1.3; }
+@media (hover: hover) { .seek:hover b { scale: 1.3; } }
+.seek:focus-visible b { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent); }
+.seek-tip { position: absolute; bottom: 18px; right: clamp(1.6rem, var(--at), calc(100% - 1.6rem)); translate: 50% 0; padding: .15rem .7rem; border-radius: 99px; white-space: nowrap;
+  font-size: 13px; color: var(--bg); background: var(--accent); pointer-events: none; }
+.seek.is-slim .seek-tip { bottom: 4.5rem; } /* clear of the small bar's buttons */
+/* the listening screen: the page's own colour and nothing else */
+.listen { padding: max(var(--sys-top, 0px), env(safe-area-inset-top)) 0 max(var(--sys-bottom, 0px), env(safe-area-inset-bottom)); color: var(--ink); background: var(--page);
+  animation: listen-in .28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes listen-in { from { opacity: 0; transform: translateY(1.5rem); } }
+.listen.is-leaving { opacity: 0; transform: translateY(1.5rem); transition: opacity .2s ease-in, transform .2s ease-in; pointer-events: none; }
+.listen-verse { margin: auto; text-align: center; text-wrap: balance; animation: fade-verse .5s ease-out; }
+.listen-verse.is-print { line-height: 1.95; }
+/* seen only when the verse is late */
+.listen-wait { animation: spin 1s linear infinite, fade-verse .3s .7s ease-out backwards; }
+@keyframes fade-verse { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .listen, .listen-verse { animation: none; } .listen.is-leaving { transition: none; } }
 /* folded: a dark button whose bars and ring follow the sound */
 .sound-dot { --c: var(--accent); position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 999px; color: var(--c); background: var(--bg-2);
   box-shadow: 0 0 0 calc(var(--v, 0) * 6px) color-mix(in srgb, var(--c) 15%, transparent); }

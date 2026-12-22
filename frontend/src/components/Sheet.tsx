@@ -13,8 +13,8 @@ const FLICK = 24 // px a finger moves on the small bar to change its size
 const DROP = 90 // px the sheet is pulled down before letting go closes it
 const LEAVE = 240 // ms the sheet takes to go
 
-// The small bar. above: what the reader must see or answer, in a card of its own over it. done: a line under it, 0..100
-export function Mini({ bar, bottom, name, onUp, onDown, above, alert, done, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; done?: number; children: ReactNode } & Record<`data-${string}`, boolean>) {
+// The small bar. above: what the reader must see or answer, in a card of its own over it. foot: a line under it
+export function Mini({ bar, bottom, name, onUp, onDown, above, alert, foot, children, ...rest }: { bar: RefObject<HTMLDivElement | null>; bottom: number | string; name: string; onUp: () => void; onDown: () => void; above?: ReactNode; alert?: boolean; foot?: ReactNode; children: ReactNode } & Record<`data-${string}`, boolean>) {
   const card = useRef<HTMLDivElement>(null)
   const from = useRef<{ y: number; id: number } | null>(null)
   const moved = useRef(false)
@@ -42,7 +42,7 @@ export function Mini({ bar, bottom, name, onUp, onDown, above, alert, done, chil
         onClickCapture={e => { if (moved.current) { e.preventDefault(); e.stopPropagation(); moved.current = false } }}>
         <span className="mx-auto mt-1 block h-1 w-8 rounded-full bg-ink/20" aria-hidden />
         <div className="flex items-center gap-0.5 px-2">{children}</div>
-        {done !== undefined && <div className="mx-4 mt-0.5 h-0.5 overflow-hidden rounded-full bg-ink/10" aria-hidden><div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${done}%` }} /></div>}
+        {foot}
       </div>
     </div>
   )
