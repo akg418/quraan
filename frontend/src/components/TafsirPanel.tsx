@@ -4,6 +4,7 @@ import { toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
 import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
+import { useBack } from '../back'
 
 type V = { s: number; a: number; p: number; words: string[] }
 
@@ -52,6 +53,8 @@ export default function TafsirPanel({ surahs, onGo }: { surahs: Surah[]; onGo: (
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [])
+
+  useBack(true, closeTafsir)
 
   const [vw, setVw] = useState(innerWidth)
   useEffect(() => { const on = () => setVw(innerWidth); addEventListener('resize', on); return () => removeEventListener('resize', on) }, [])

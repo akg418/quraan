@@ -6,6 +6,7 @@ import { fetchTafsir } from '../meanings'
 import { CloseIcon, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
 import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
+import { useBack } from '../back'
 
 type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
 let target: ShareTarget = null
@@ -241,6 +242,8 @@ export default function ShareVerseModal() {
     return () => window.removeEventListener('keydown', onKey)
   }, [t, picking])
 
+  useBack(!!t, closeShare)
+  useBack(!!t && picking, () => setPicking(false))
   if (!t) return null
 
   const fileName = `quraan-${t.s}-${t.a}-${aspect}.png`

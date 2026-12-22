@@ -7,6 +7,7 @@ import { micBands } from '../voice/mic'
 import { CheckIcon, ChevronUpIcon, CloseIcon, SvgIcon } from './Icons'
 import Switch from './Switch'
 import { DrillPanel, DrillStrip, SHUFFLE } from './VoiceDrill'
+import { useBack } from '../back'
 
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
 export const Beta = ({ className = '' }: { className?: string }) => <span className={`rounded-full border border-accent/50 px-1.5 py-px text-[10px] leading-4 font-medium text-accent ${className}`}>بيتا</span>
@@ -87,7 +88,7 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
     skip: 'نسيت كلمة', word: 'كلمة غير مطابقة', extra: 'كلمة زائدة قبل هذا الموضع', verse: 'هذه ليست الآية التالية',
   }[v.wrong.kind]
   return (
-    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom }} data-voice-bar role="region" aria-label="التسميع بالصوت">
+    <div className="fade-in fixed left-1/2 z-40 w-[min(640px,calc(100vw-16px))] -translate-x-1/2" style={{ bottom: `calc(${bottom}px + var(--sys-bottom, 0px))` }} data-voice-bar role="region" aria-label="التسميع بالصوت">
       <div className={`rounded-2xl border bg-bg-2/95 shadow-2xl backdrop-blur ${v.wrong ? 'border-[#e0626f]/60' : 'border-accent/35'}`}>
         {panel ? <DrillPanel onClose={closePanel} /> : <DrillStrip />}
         {!panel && !v.drill && v.status === 'finding' && !heard && !v.hits.length && (
@@ -167,6 +168,7 @@ export default function VoiceBar({ surahs, bottom }: { surahs: Surah[]; bottom: 
 
 // first time: what it does, what it can't, and the one download it needs
 function Intro({ error }: { error: string }) {
+  useBack(true, stopVoice)
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') stopVoice() }
     addEventListener('keydown', k)

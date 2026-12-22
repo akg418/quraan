@@ -5,6 +5,7 @@ import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse
 import { CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { NumBox } from './NumBox'
 import Select from './Select'
+import { useBack } from '../back'
 
 // The test by voice: choose what to be tested on, be given a random verse (or say one), and go on from it.
 export const SHUFFLE = 'M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5'
@@ -42,6 +43,7 @@ export function DrillPanel({ onClose }: { onClose: () => void }) {
     addEventListener('keydown', k, true)
     return () => removeEventListener('keydown', k, true)
   }, [onClose])
+  useBack(true, onClose)
   const has = segs.some(g => JSON.stringify(g) === JSON.stringify(draft))
   const opts = draft.kind === 'juz' ? juzOpts : hizbOpts
   const start = (say: boolean) => { startDrill(pool, want, say); onClose() }

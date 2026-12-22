@@ -44,6 +44,7 @@ import { openQiraat } from './qiraat'
 import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
+import { replaceUrl } from './back'
 
 const HEADER = 64
 const FOOTER = 68
@@ -211,15 +212,18 @@ export default function App() {
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
-  const barsHidden = barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  // on a phone the side menu covers the screen, so every bar goes while it is open, ours and the phone's
+  const menuCovers = !!navOpen && !!route && isOverlay(vp.w, vp.h)
+  const barsHidden = menuCovers || (barsHiddenRaw && !voiceOn && !!route && !zoomOpen && !navOpen && !findOpen && !hifz.test)
   const dock = 0
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars: the menu on top, the previous/next surah as plain text below
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
-  // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The side menu,
-  // search and the other panels lay themselves out for the plain screen, so they bring the bars back for good
-  const immersive = !!route && overlay && !zoomOpen && !navOpen && !findOpen && !hifz.test
+  // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The page keeps the
+  // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
+  // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
+  const immersive = !!route && overlay
   useEffect(() => { setImmersive(immersive, barsHidden) }, [immersive, barsHidden])
   useEffect(() => () => setImmersive(false, false), [])
   const { spread, pageW, pageH } = layoutFor(mode, vp.w - dock, vp.h, barsHidden)
@@ -392,7 +396,7 @@ export default function App() {
     const l = { kind: route.kind, id: currentId, page, frac: posRef.current?.page === page ? posRef.current.frac : undefined }
     store.set('last', l)
     setLast(l)
-    history.replaceState(null, '', `#/${route.kind}/${currentId}/${page}`)
+    replaceUrl(`#/${route.kind}/${currentId}/${page}`)
   }, [page, route, currentId])
 
   // Record a page in the daily wird once the reader stays on it briefly
@@ -904,7 +908,7 @@ export default function App() {
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 66 : 12} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} bottom={hifz.test ? 'calc(66px + var(--sys-bottom, 0px))' : 12} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />
       {markAsk && <PageMarkAsk page={markAsk.page} old={bookmarks.map(b => b.page)} onCancel={cancelMark}

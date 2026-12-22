@@ -7,6 +7,7 @@ import SurahChart from './SurahChart'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import Verse from './VerseHit'
+import { replaceUrl } from '../back'
 
 type Tab = 'words' | 'count' | 'stats' | 'guide'
 type Props = {
@@ -116,7 +117,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
     if (q) p.set('q', q)
     if (scope) p.set('scope', scope)
     if (tab === 'words' && mode !== 'text') p.set('mode', mode)
-    history.replaceState(null, '', `#/search?${p.toString()}`)
+    replaceUrl(`#/search?${p.toString()}`)
   })
 
   // ---------- words ----------

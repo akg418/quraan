@@ -12,6 +12,7 @@ import { useFeatures } from '../features'
 import { openQiraat, usePageQiraat, verseHasAnyQiraat } from '../qiraat'
 import { hapticConfirm } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
+import { useBack } from '../back'
 
 // Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note and the فواصل (move one here or add a new one).
 type M = { s: number; a: number; page: number; x: number; y: number } | null
@@ -96,6 +97,7 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     addEventListener('scroll', scroll, true)
     return () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
   }, [m])
+  useBack(!!m, close)
   if (!m) return null
 
   const here = { s: m.s, a: m.a, page: m.page }

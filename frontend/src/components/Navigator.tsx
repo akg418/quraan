@@ -16,6 +16,7 @@ import Switch from './Switch'
 import { PageMarkChoice } from './PageMark'
 import { MIC } from './VoiceBar'
 import Logo from './Logo'
+import { useBack } from '../back'
 
 export type NavBookmark = { page: number; frac?: number; kind: ScopeKind; id: number }
 
@@ -105,6 +106,10 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
     return () => window.removeEventListener('keydown', key)
   }, [onClose])
 
+  // back returns to the section the drawer opened on, then closes it
+  useBack(true, onClose)
+  useBack(tab !== initial, () => setTab(initial))
+
   // bring the current surah / juz into view when a tab opens
   useEffect(() => {
     if (q) return
@@ -174,7 +179,7 @@ export default function Navigator({ tab: initial = 'surah', tabs, menu, surahs, 
         className="nav-panel absolute inset-y-2 right-2 flex w-[min(380px,92vw)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 max-sm:inset-y-0 max-sm:right-0 max-sm:rounded-r-none max-sm:border-r-0">
 
         {/* Top header: brand on the right, index + close on the left */}
-        <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+        <div className="flex items-center justify-between gap-2 px-4 pt-[max(1.25rem,var(--sys-top,0px))] pb-4">
           <div className="flex items-center gap-3">
             {menu ? (
               <button onClick={run(menu.onHome)} aria-label="الفهرس" title="الفهرس" className="shrink-0 rounded-xl transition hover:opacity-80">

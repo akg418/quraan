@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { toArabicDigits } from '../api'
 import { setFromMark, setPageMarkMode, useFromMark, usePageMarkMode, type FromMark } from '../pageMark'
 import { SvgIcon } from './Icons'
+import { useBack } from '../back'
 
 const RIBBON = 'M6 3h12v18l-6-4-6 4z'
 
@@ -51,6 +52,7 @@ export function PageMarkAsk({ page, old, onChoose, onCancel }: { page: number; o
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [onCancel])
+  useBack(true, onCancel)
   const choose = (m: 'one' | 'many') => { setPageMarkMode(m); onChoose(m) }
   return (
     <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>
@@ -80,6 +82,7 @@ export function PageMarkFromAsk({ page, from, onChoose, onCancel }: { page: numb
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [onCancel])
+  useBack(true, onCancel)
   const choose = (how: 'move' | 'new') => { if (remember) setFromMark(how); onChoose(how) }
   return (
     <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={onCancel}>

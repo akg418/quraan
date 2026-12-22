@@ -1,4 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { useBack } from '../back'
 
 // The app's own "are you sure?" before deleting, in place of window.confirm (which the Android app's WebView
 // does not show as a dialog). askConfirm resolves true only when the delete button is pressed.
@@ -21,6 +22,7 @@ export default function ConfirmHost() {
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
   }, [a])
+  useBack(!!a, () => answer(false))
   if (!a) return null
   return (
     <div className="fade-in fixed inset-0 z-[95] grid place-items-center bg-black/55 p-4" onClick={() => answer(false)}>

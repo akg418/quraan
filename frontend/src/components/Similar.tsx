@@ -6,6 +6,7 @@ import { NumBox } from './NumBox'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
+import { replaceUrl } from '../back'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean; vdiff?: number[] }
@@ -144,7 +145,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
     setJump('')
   }, [jump, res])
 
-  useEffect(() => { history.replaceState(null, '', tab === 'top' ? '#/similar?tab=top' : tab === 'surah' ? `#/similar?s=${surah}` : verse ? `#/similar?v=${verse.s}:${verse.a}` : '#/similar?tab=verse') }, [tab, surah, verse])
+  useEffect(() => { replaceUrl(tab === 'top' ? '#/similar?tab=top' : tab === 'surah' ? `#/similar?s=${surah}` : verse ? `#/similar?v=${verse.s}:${verse.a}` : '#/similar?tab=verse') }, [tab, surah, verse])
   useEffect(() => {
     const ctl = new AbortController()
     setRes(null); setErr('')
