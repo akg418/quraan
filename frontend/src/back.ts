@@ -15,6 +15,17 @@ let stale = '' // an address back came through that is out of date; its hashchan
 let going = false // our own history.go() has not landed yet
 let queued = 0
 
+// The app opens on the page last read, with nothing before it, so back would close the whole app. The index goes under it:
+// back leaves the page for the index, and only from there the app. Not in a browser, where back returns to the site
+// the reader came from.
+export function indexUnder() {
+  if (history.length > 1 || history.state || location.hash.startsWith('#/home')) return
+  const here = location.hash || '#/'
+  history.replaceState(null, '', '#/home')
+  history.pushState(null, '', here)
+  url = location.href
+}
+
 // history.replaceState for the current page's address, keeping the layer mark on the entry
 export function replaceUrl(hash: string) {
   history.replaceState(history.state, '', hash)

@@ -4,10 +4,12 @@ import './index.css'
 import App from './App.tsx'
 import UpdateNotice from './components/UpdateNotice'
 import Intro from './components/Intro'
-import { ping } from './app'
+import { IN_APP, ping } from './app'
+import { indexUnder } from './back'
 import ConfirmHost from './components/ConfirmDialog'
 
 ping()
+if (IN_APP || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) indexUnder()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
