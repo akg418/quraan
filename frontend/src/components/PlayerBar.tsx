@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
 import { CloseButton, SvgIcon } from './Icons'
 import Listening from './Listening'
 import Seek from './Seek'
+import Volume, { VolumeIcon } from './Volume'
 import { Card, Field, Go, Main, Mini, PickList, Pills, Sheet, Side, SoundBars, Stepper, Tabs, Toggle } from './Sheet'
 
 // first verse visible on screen in the reader (default start of the range); a page being left doesn't count
@@ -31,7 +32,7 @@ const ar = toArabicDigits
 
 // Recitation player: pick a reciter and a range (or type it as a sentence), then listen verse by verse.
 // folds: where it sits once folded. side: on a wide screen its settings stand beside the mushaf, this wide (0: over it)
-export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; side: number; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
+export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; side: number; phone: boolean; tafsir: boolean; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
   const sheet = p.sheet, setSheet = openSheet
@@ -39,7 +40,15 @@ export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, ba
   const [tab, setTab] = useState<'quick' | 'range'>('quick')
   const [pick, setPick] = useState<'reciter' | 'from' | 'to' | null>(null)
   // paused, it waits longer: whoever stopped to think over a verse still gets the end of the page back
-  const fold = useFold(!sheet && !listen && !!p.cur && !p.error, barsHidden, onFold, p.playing ? undefined : 8000)
+  const loudness = !phone && matchMedia('(hover: hover)').matches // phones and tablets have their own volume buttons
+  const heard = useRef(1) // the volume before it was silenced
+  const [louder, setLouder] = useState(0) // the volume in place of the name; counts its touches, 0: closed
+  useEffect(() => {
+    if (!louder) return
+    const t = setTimeout(() => setLouder(0), 3000)
+    return () => clearTimeout(t)
+  }, [louder])
+  const fold = useFold(!sheet && !listen && !louder && !!p.cur && !p.error, barsHidden, onFold, p.playing ? undefined : 8000)
   useEffect(() => { if (!sheet) setPick(null) }, [sheet])
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
@@ -94,7 +103,7 @@ export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, ba
   const busy = p.loading && p.playing
   const spin = (c: string) => <span className={`size-4 animate-spin rounded-full border-2 ${c}`} />
   const playBtn = (size: string, icon: string, onClick = toggle, soft = false) => (
-    <button className={`grid shrink-0 place-items-center rounded-full transition ${soft ? 'bg-accent/18 text-accent hover:bg-accent/28' : 'bg-accent text-bg hover:opacity-90'} ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
+    <button className={`grid shrink-0 place-items-center rounded-full transition ${soft ? 'bg-accent/18 text-accent ring-1 ring-accent/20 ring-inset hover:bg-accent/28' : 'bg-accent text-bg hover:opacity-90'} ${size}`} onClick={onClick} aria-label={p.playing ? 'إيقاف مؤقت' : 'تشغيل'} title={p.playing ? 'إيقاف مؤقت' : 'تشغيل'}>
       {busy ? spin(soft ? 'border-accent/30 border-t-accent' : 'border-bg/40 border-t-bg') : <I d={p.playing ? PAUSE : PLAY} className={icon} />}
     </button>
   )
@@ -128,13 +137,22 @@ export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, ba
         options={surahs.map(s => ({ value: s.id, label: s.name, hint: ar(s.id), text: `${s.name} ${s.nameSimple} ${s.id}` }))} />
     ) : (
       <>
-        <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
-          {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
-          {!side && listenBtn('absolute top-0 -right-1.5')}
-          {/* the first press starts from the page, so the page is what to see */}
-          {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
-        </div>
-        <Seek surahs={surahs} className="mx-1 mb-2" />
+        {/* over the listening screen, its own buttons are the ones to play with */}
+        {!listen && <>
+          <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
+            {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
+            {!side && listenBtn('absolute top-0 -right-1.5')}
+            {/* the first press starts from the page, so the page is what to see */}
+            {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
+          </div>
+          <Seek surahs={surahs} className="mx-1 mb-2" />
+        </>}
+        {loudness && (
+          <div className="mb-2 flex items-center gap-2">
+            <button onClick={() => { if (p.volume) heard.current = p.volume; setVolume(p.volume ? 0 : heard.current) }} aria-pressed={p.volume === 0} aria-label="كتم الصوت" title="كتم الصوت" className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink"><VolumeIcon /></button>
+            <Volume className="ml-1 flex-1" />
+          </div>
+        )}
         {p.error && <p role="alert" className="mb-3 text-center text-xs text-[#e0626f]">{p.error}</p>}
         <Card><Go title={reciter} does="تغيير القارئ" onClick={() => setPick('reciter')} /></Card>
         <Tabs name="إعدادات المشغّل" value={tab} onChange={setTab} tabs={[['quick', 'تشغيل سريع'], ['range', 'التحفيظ والتكرار']]} />
@@ -186,9 +204,11 @@ export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, ba
   )
   return (
     <>
-      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="mx-4" />} data-player>
-        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug">
-          <span className="block q-trunc text-[15px] font-semibold">سورة {name(at.s)}</span>
+      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setSheet(true)} onDown={fold.shut} foot={<Seek slim surahs={surahs} className="is-thin absolute inset-x-8 bottom-0" />} data-player>
+        {/* only what is needed while reading: the rest is a press on the name, or a swipe up */}
+        {loudness && louder ? <Volume onUse={() => setLouder(n => n + 1)} className="fade-in mx-3 h-11 flex-1" /> : <>
+        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="افتح إعدادات المشغّل" className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug">
+          <span className="flex text-[15px] font-semibold"><span className="min-w-0 q-trunc">سورة {name(at.s)}</span>{at.a > 0 && <span className="shrink-0 whitespace-pre font-normal text-muted"> · {ar(at.a)}</span>}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
           <span className={`flex text-xs ${p.error ? 'text-[#e0626f]' : 'text-muted'}`}>
             <span className="min-w-0 q-trunc">{p.error || reciter}</span>
@@ -196,10 +216,13 @@ export default function PlayerBar({ surahs, juz, side, bottom, folds, onFold, ba
           </span>
         </button>
         {locate}
-        {listenBtn(p.follow ? '' : 'max-[430px]:hidden')}
-        {skipBtn(-1)}{playBtn('size-11', 'size-5')}{skipBtn(1)}<CloseButton label="إغلاق المشغّل" onClick={end} />
+        {/* faint, and kept off the play button: it is not pressed by mistake */}
+        <CloseButton label="إغلاق المشغّل" onClick={end} className={`opacity-60 hover:opacity-100 [&>svg]:size-4 ${loudness ? '' : 'ml-2.5'}`} />
+        </>}
+        {loudness && <button onClick={() => setLouder(n => (n ? 0 : 1))} aria-expanded={!!louder} aria-label="مستوى الصوت" title="مستوى الصوت" className={`grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft ${louder ? 'text-accent' : 'text-muted hover:text-ink'}`}><VolumeIcon /></button>}
+        {playBtn('size-10.5', 'size-5', toggle, true)}
       </Mini>}
-      {listen && <Listening surahs={surahs} reciter={reciter} reciters={reciters} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7', toggle, true)} />}
+      {listen && <Listening surahs={surahs} reciter={reciter} reciters={reciters} settings={settings} onSettled={() => setPick(null)} tafsir={tafsir} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7', toggle, true)} />}
       {sheet && (side
         ? (
           <Side name="المشغّل" width={side} onClose={closeSide} head={

@@ -302,7 +302,7 @@ export default function App() {
   const wide = !!route && vp.w >= 1000 && spare >= DOCK_MIN
   // the player's settings take the same place, one of the two at a time: the last one opened
   const playerSide = wide && player.open && player.sheet && feat.recitation
-  const tafsirSide = wide && tafsirState.open && feat.tafsir
+  const tafsirSide = wide && tafsirState.open && !tafsirState.over && feat.tafsir
   const dock = playerSide || tafsirSide ? Math.min(Math.max(DOCK_MIN, tafsirState.width), spare) : 0
   const mini = player.open && !playerSide // its small bar stands over the footer
   useLayoutEffect(() => { if (playerSide) closeTafsir() }, [playerSide])
@@ -992,8 +992,8 @@ export default function App() {
       {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
       <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
-      {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={dock} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
-      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
+      {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={tafsirSide ? dock : 0} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
+      {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar || low}px + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
            : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />

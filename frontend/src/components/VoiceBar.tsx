@@ -5,7 +5,6 @@ import { fetchLatest, updateLink } from '../app'
 import { MODEL_MB, VOICE_OLD_APP, beginVoice, passWord, pickVerse, setHide, showWord, speaking, startVoice, stopVoice, useHeard, useVoice, pauseVoice, resumeVoice } from '../voice/voice'
 import { micBands } from '../voice/mic'
 import { CheckIcon, CloseButton, SvgIcon } from './Icons'
-import Switch from './Switch'
 import { DrillStrip, SHUFFLE, VoiceSheet, drillAsks } from './VoiceDrill'
 import { Mini, SoundBars } from './Sheet'
 import { Folded, useFold } from './Fold'
@@ -13,6 +12,8 @@ import type { Place, Press } from './Fold'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
+const EYE = 'M2 12c1.500-3 5-7 10-7s8.500 4 10 7c-1.500 3-5 7-10 7s-8.500-4-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z'
+const EYE_OFF = 'M3 3l18 18M10.600 10.600a2 2 0 002.800 2.800M9.900 5.100A9.800 9.800 0 0112 5c5 0 9 4.500 10 7a11 11 0 01-3 4.100M6.100 6.100A11.400 11.400 0 002 12c1 2.500 5 7 10 7a9.600 9.600 0 004.300-1'
 export const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM6 11v1a6 6 0 0012 0v-1M12 18v3'
 export const Beta = ({ className = '' }: { className?: string }) => <span className={`rounded-full border border-accent/50 px-1.5 py-px text-[10px] leading-4 font-medium text-accent ${className}`}>بيتا</span>
 
@@ -102,6 +103,8 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
     )
   }
   const finding = v.status === 'finding'
+  // where it follows, as the player says it; a random verse's surah is for the reader to know
+  const here = v.status === 'following' && !v.drill ? v.said ?? v.next : null
   // one thing at a time over the bar: a mistake first
   const above = v.wrong ? (
     <div className="p-4" role="alert">
@@ -145,12 +148,12 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   return (
     <>
       <Mini bar={fold.bar} bottom={`calc(${bottom}px + var(--sys-bottom, 0px))`} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} alert={!!v.wrong} data-voice-bar>
-        <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 px-2 py-0.5 text-right leading-snug" aria-live="polite">
-          <span className="flex items-center gap-1.5 text-[15px] font-semibold">
+        <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug" aria-live="polite">
+          <span className={`flex items-center text-[15px] font-semibold ${here ? '' : 'gap-1.5'}`}>
             <span className="q-trunc">{
               v.status === 'loading' ? (v.got ? `جارٍ التنزيل ${toArabicDigits(Math.round(v.got / 1e4 / MODEL_MB))}٪` : 'جارٍ التجهيز…')
-                : finding ? 'اقرأ من أي موضع…' : v.status === 'finished' ? 'ختمت، تقبّل الله' : 'التسميع'
-            }</span>{!finding && <Beta />}
+                : finding ? 'اقرأ من أي موضع…' : v.status === 'finished' ? 'ختمت، تقبّل الله' : here ? `سورة ${name(here.s)}` : 'التسميع'
+            }</span>{here ? <span className="shrink-0 whitespace-pre font-normal text-muted"> · {toArabicDigits(Math.max(1, here.a))}</span> : !finding && <Beta />}
           </span>
           <span className={`block q-trunc text-xs ${v.error ? 'text-[#e0626f]' : 'text-muted'}`}>{
             v.error || (v.paused && !panel ? 'الميكروفون مغلق' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : finding ? 'سأجد الآية وأتابعك'
@@ -159,9 +162,13 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
               : v.mistakes ? `تنبيهات: ${toArabicDigits(v.mistakes)}` : 'أتابع قراءتك')
           }</span>
         </button>
-        {v.status !== 'loading' && <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} className="flex h-11 shrink-0 items-center gap-1.5 px-1.5 text-[13px]" title="يبقى النص مخفيًا حتى تقرأه">إخفاء <Switch soft on={v.hide} /></button>}
+        {v.status !== 'loading' && (
+          <button role="switch" aria-checked={v.hide} onClick={() => setHide(!v.hide)} aria-label="إخفاء النص" title={v.hide ? 'النص مخفي حتى تقرأه' : 'أخفِ النص حتى تقرأه'} className={`grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft ${v.hide ? 'text-accent' : 'text-muted hover:text-ink'}`}>
+            <SvgIcon d={v.hide ? EYE_OFF : EYE} className="size-5" />
+          </button>
+        )}
+        <CloseButton label="إنهاء التسميع" onClick={stopVoice} className="ml-2.5 opacity-60 hover:opacity-100 [&>svg]:size-4" />
         <Pulse stopped={!!v.wrong} paused={v.paused} busy={v.status === 'loading'} />
-        <CloseButton label="إنهاء التسميع" onClick={stopVoice} />
       </Mini>
       {panel && <VoiceSheet first={panel} onClose={closePanel} />}
     </>

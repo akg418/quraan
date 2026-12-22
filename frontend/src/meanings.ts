@@ -40,13 +40,13 @@ export const TAFASIR = [
   { id: 93, name: 'الوسيط (طنطاوي)' },
 ]
 export type PanelTab = 'tafsir' | 'asbab' | 'gharib'
-type Tafsir = { open: boolean; s: number; a: number; source: number; width: number; tab: PanelTab; gharib: number } // width: the panel, dragged by its edge
+type Tafsir = { open: boolean; s: number; a: number; source: number; width: number; tab: PanelTab; gharib: number; over: boolean } // width: the panel, dragged by its edge. over: opened from the listening screen, above it
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load('gharib.book', 1) }
+let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load('gharib.book', 1), over: false }
 const subs = new Set<() => void>()
 const set = (p: Partial<Tafsir>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const useTafsir = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
-export const openTafsir = (s: number, a: number, tab: PanelTab = 'tafsir') => set({ open: true, s, a, tab })
+export const openTafsir = (s: number, a: number, tab: PanelTab = 'tafsir', over = false) => set({ open: true, s, a, tab, over })
 export const setPanelTab = (tab: PanelTab) => set({ tab })
 // غريب القرآن book shown first (default: كلمات القرآن لحسنين مخلوف)
 export const setGharibBook = (gharib: number) => { try { localStorage.setItem('gharib.book', String(gharib)) } catch { /* blocked */ } set({ gharib }) }

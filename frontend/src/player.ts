@@ -48,6 +48,7 @@ type State = {
   playing: boolean
   loading: boolean
   repeat: number // times to play each verse
+  volume: number // how loud, 0..1
   loopAll: boolean // start over at the end
   error: string
 }
@@ -57,7 +58,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, sheet: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), loopAll: false, error: '',
+  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), volume: load('player.volume', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -121,8 +122,10 @@ let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
 // Everything heard passes through here on its way out, to be measured.
 let meter: AnalyserNode | null = null
+let loud: GainNode | null = null // after the meter, whose bars follow the voice and not the volume
+const gainOf = (v: number) => v * v // the ear hears it as even steps
 const out = () => {
-  if (!meter) { meter = new AnalyserNode(ac(), { fftSize: 1024, smoothingTimeConstant: 0 }); meter.connect(ac().destination) }
+  if (!meter) { meter = new AnalyserNode(ac(), { fftSize: 1024, smoothingTimeConstant: 0 }); loud = new GainNode(ac(), { gain: gainOf(st.volume) }); meter.connect(loud).connect(ac().destination) }
   return meter
 }
 const wave = new Float32Array(1024), tones = new Float32Array(512)
@@ -302,7 +305,8 @@ function halt() {
   items.forEach(it => { try { it.src.stop() } catch { /* not started */ } })
   items = []
 }
-function start(v: VRef) {
+// basmala: false goes straight to a surah's first verse
+function start(v: VRef, basmala = true) {
   halt()
   warmed = ''
   const g = gen
@@ -312,7 +316,7 @@ function start(v: VRef) {
   clearInterval(ticker)
   ticker = window.setInterval(tick, 40)
   pending = true
-  schedule(withBasmala(v), 0, x.currentTime + 0.05, g)
+  schedule(basmala ? withBasmala(v) : v, 0, x.currentTime + 0.05, g)
     .catch(e => {
       if (g !== gen) return
       const net = isNetError(e)
@@ -339,6 +343,11 @@ export function setReciter(id: string) {
   else if (st.cur) halt() // paused: it goes on in the new voice, from the start of the verse
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
+export function setVolume(volume: number) {
+  persist('player.volume', volume)
+  set({ volume })
+  loud?.gain.setTargetAtTime(gainOf(volume), ac().currentTime, 0.02)
+}
 export const toggleLoop = () => set({ loopAll: !st.loopAll })
 export function toggleWordSync() {
   const next = !st.wordSync
@@ -376,7 +385,7 @@ export function stop() { halt(); clearInterval(ticker); set({ playing: false, lo
 export function skip(dir: 1 | -1) {
   const base = st.cur ?? st.from
   const n = dir > 0 ? nextRef(base) : prevRef(base)
-  if (n) { if (cmp(n, st.from) < 0) set({ from: n }); if (cmp(n, st.to) > 0) set({ to: n }); start(n) }
+  if (n) { if (cmp(n, st.from) < 0) set({ from: n }); if (cmp(n, st.to) > 0) set({ to: n }); start(n, dir < 0 || base.a > 0) } // on from the basmala, not to it again
 }
 // continue a recitation that was paused for a tapped word
 export const resumeRecitation = () => { if (!st.playing && st.cur && items.length && ctx) { ctx.resume(); set({ playing: true }) } }

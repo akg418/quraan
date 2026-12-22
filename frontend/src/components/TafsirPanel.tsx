@@ -95,7 +95,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
   const iconBtn = 'grid size-8 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30'
 
   return (
-    <div ref={leaves} className={`fixed inset-0 ${dock ? 'pointer-events-none z-[46]' : 'z-[55]'}`} onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
+    <div ref={leaves} className={`fixed inset-0 ${dock ? 'pointer-events-none z-[46]' : t.over ? 'z-[65]' : 'z-[55]'}`} onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
       {!dock && <div className="fade-in absolute inset-0 bg-black/35 backdrop-blur-[1px]" onClick={closeTafsir} />}
       <aside role={dock ? 'complementary' : 'dialog'} aria-label="التفسير" style={phone ? undefined : { width: dock || clampW(t.width) }}
         className={`tafsir-panel absolute flex flex-col ${dock ? 'pointer-events-auto bg-bg-2' : 'bg-bg-2/98 shadow-2xl backdrop-blur'} ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
@@ -134,7 +134,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
           {verse && (
-            <button onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition hover:border-accent/50" title="افتحها في المصحف">
+            <button disabled={t.over} onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition enabled:hover:border-accent/50" title={t.over ? undefined : 'افتحها في المصحف'}>
               {verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
             </button>
           )}
