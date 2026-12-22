@@ -111,11 +111,15 @@ export const Toggle = ({ on, title, note, onClick }: { on: boolean; title: React
 )
 
 export function Tabs<T extends string>({ value, tabs, onChange, name }: { value: T; tabs: [T, ReactNode][]; onChange: (v: T) => void; name: string }) {
+  const at = Math.max(0, tabs.findIndex(([v]) => v === value))
   return (
-    <div className="mb-3 flex rounded-xl bg-bg/60 p-1" role="tablist" aria-label={name}>
+    <div className="relative mb-3 grid rounded-2xl bg-ink/[0.055] p-1" role="tablist" aria-label={name} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+      {/* the chosen one's back: it slides, and keeps the same 4px from the frame on every side */}
+      <i aria-hidden className="absolute inset-y-1 right-1 rounded-xl bg-accent/15 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        style={{ width: `calc((100% - 8px) / ${tabs.length})`, transform: `translateX(${-100 * at}%)` }} />
       {tabs.map(([v, text]) => (
         <button key={v} role="tab" aria-selected={v === value} onClick={() => onChange(v)}
-          className={`h-10 min-w-0 flex-1 q-trunc rounded-lg px-1 text-[13px] font-medium transition ${v === value ? 'bg-ink/[0.08] text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
+          className={`relative h-10 truncate rounded-xl px-1 text-[13px] font-medium transition-colors ${v === value ? 'text-accent' : 'text-muted hover:text-ink'}`}>{text}</button>
       ))}
     </div>
   )
