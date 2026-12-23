@@ -149,7 +149,7 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
         {/* over the listening screen, its own buttons are the ones to play with */}
         {!listen && <>
           <div className="relative flex items-center justify-center pb-3">
-            {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className={`absolute! -top-0.5 left-0 ${corner}`} />}
+            {!side && <CloseButton label="إغلاق الإعدادات" onClick={close} className={`absolute! -top-0.5 left-0 ${corner}`} />}
             {/* the first press starts from the page, so the page is what to see */}
             {/* on the glass there is no disc under it */}
             {skipBig(-1)}{playBtn('size-17 bg-transparent! text-ink!', 'size-12', () => { if (!p.cur) close(); toggle() })}{skipBig(1)}

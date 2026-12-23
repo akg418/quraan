@@ -120,6 +120,10 @@ type Item = { v: VRef; rep: number; start: number; end: number; off: number; src
 
 let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
+// Opening the phone's sound for the first time holds the whole screen for a quarter of a second, and unpacking a file does
+// not need it. So a file made ready before play is pressed is unpacked without it, at the rate nearly every device has.
+const unpack = (b: ArrayBuffer) => (ctx ?? new OfflineAudioContext(1, 1, 48000)).decodeAudioData(b)
+let opening = 0
 // Everything heard passes through here on its way out, to be measured.
 let meter: AnalyserNode | null = null
 let loud: GainNode | null = null // after the meter, whose bars follow the voice and not the volume
@@ -235,13 +239,15 @@ export function warm(v: VRef) {
     warmed = u
     clip(first).catch(() => {})
   }
+  // and the sound is opened once what was pressed has come up and is still, so that play answers at once
+  if (!ctx) { clearTimeout(opening); opening = window.setTimeout(ac, 1000) }
   prefetchSegments(st.reciter, v)
 }
 function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)
   if (!c) {
-    c = bytes(v).then(b => { early.delete(u); return ac().decodeAudioData(b) }).then(trim)
+    c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(trim)
     c.catch(() => clips.delete(u))
     clips.set(u, c)
     if (clips.size > 12) clips.delete(clips.keys().next().value!) // small LRU-ish cache

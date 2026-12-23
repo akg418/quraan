@@ -469,6 +469,12 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* it rises into place, and is whole well before it stops */
 @keyframes verse-rise { from { opacity: 0; transform: translateY(14px); } 45% { opacity: 1; } }
 .listen-verse.is-print { line-height: 1.95; }
+/* its meaning, under a line that fades to both sides. A long one scrolls and fades out at its foot */
+.listen-tafsir { flex: 0 1 auto; min-height: 6.5rem; width: 100%; max-width: 40rem; margin: 1rem auto 0; padding: 1.1rem .25rem 1.25rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  color: var(--muted); font-size: clamp(.95rem, .85rem + .4vw, 1.1rem); line-height: 1.95; text-align: center; text-wrap: pretty;
+  background: linear-gradient(to left, transparent, color-mix(in srgb, var(--accent) 60%, transparent), transparent) 50% 0 / min(14rem, 60%) 1px no-repeat;
+  mask-image: linear-gradient(#000 calc(100% - 1.25rem), transparent); }
+.listen-tafsir p { display: inline; }
 /* seen only when the verse is late */
 .listen-wait { animation: spin 1s linear infinite, fade-verse .3s .7s ease-out backwards; }
 @keyframes fade-verse { from { opacity: 0; } }
