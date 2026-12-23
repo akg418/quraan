@@ -42,27 +42,6 @@ export function phonemeToFold(c: string): string {
   return ''
 }
 
-// Readable Arabic text (no phonetic control symbols) for showing "what was heard" in the UI
-export function heardToArabic(syms: RawSymbol[]): string {
-  let out = ''
-  for (let i = 0; i < syms.length; i++) {
-    const c = syms[i].c
-    if (c === 'ڇ' || c === 'ـ' || c === '۪' || c === 'ۜ' || c === 'ؙ') continue
-    if (c === 'ں') { if (!out.endsWith('ن')) out += 'ن'; continue }
-    if (c === '۾') { if (!out.endsWith('م')) out += 'م'; continue }
-    if (c === 'ا' || c === 'ٲ') { if (!out.endsWith('ا')) out += 'ا'; continue }
-    if (c === 'ۥ') { if (!out.endsWith('و')) out += 'و'; continue }
-    if (c === 'ۦ') { if (!out.endsWith('ي')) out += 'ي'; continue }
-    if (HARAKAT.has(c)) continue
-    if (c === 'ء') { out += 'أ'; continue }
-    if (CONSONANTS.has(c)) {
-      if (out.endsWith(c) && syms[i - 1]?.c === c) continue // collapse shadda/ghunnah repeats
-      out += c
-    }
-  }
-  return out
-}
-
 export type MaddRule = 'natural' | 'munfasil' | 'muttasil' | 'lazim' | 'arid' | 'leen'
 export type UnitKind = 'madd' | 'qalqalah' | 'ikhfa' | 'ikhfa_shafawi' | 'iqlab' | 'ghunnah' | 'idgham_ghunnah' | 'idgham' | 'shadda'
 
