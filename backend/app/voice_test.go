@@ -50,7 +50,7 @@ func TestVoiceStart(t *testing.T) {
 		{"فاذاجاتطامت", 79, 34, 1},
 		{"الحاقهملحاقه", 69, 1, 1},
 		{"ملكناسالاهن", 114, 2, 1},
-		{"منشرماخلق", 113, 2, 1},     // a first word of two letters
+		{"منشرماخلق", 113, 2, 1},      // a first word of two letters
 		{"وجوهيوماذمسفره", 80, 38, 1}, // a tanween that runs into the next word, and letters misheard
 		{"انللمتقينمفاز", 78, 31, 1},
 		{"اعوذبللاهمنشيطانرجيمبسمللاهرحمانرحيمتباركلذيبيدهلملك", 67, 1, 1},
