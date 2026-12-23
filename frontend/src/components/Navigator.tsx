@@ -513,7 +513,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                           })}
                         </div>
                       ) : (
-                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط زر العلامة بجانب الفهرس.</p>
+                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط زر العلامة أعلى الصفحة.</p>
                       )}
                     </div>
                   )}

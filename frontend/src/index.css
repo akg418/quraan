@@ -134,6 +134,7 @@
 :root { --gest: min(env(safe-area-inset-bottom, 0px), 8px); /* the phone's gesture line, where a browser draws the page under it: what floats at the bottom rises by this. The Android app has --sys-bottom instead (systemBars.ts) */ }
 :root { --dock: 0px; --dock-r: 0px; /* room taken by the tafsir on the left of the page, or the player's settings on its right (App.tsx) */ --go-in: .28s cubic-bezier(.2, .8, .2, 1); --go-out: .22s cubic-bezier(.4, 0, 1, 1); }
 html, body, #root { height: 100%; }
+.in-pages #root { padding: var(--sys-top, 0px) 0 var(--sys-bottom, 0px); }
 body {
   margin: 0;
   background:
@@ -256,6 +257,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .drawer-enter { animation: drawerIn .28s cubic-bezier(.2,.8,.2,1); }
 @keyframes drawerIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 .fade-in { animation: fadeIn .25s ease; }
+/* the index's sections, each from the side its tab is on */
+.tab-pane.has-side { animation: tab-in .3s cubic-bezier(.2, .8, .2, 1); }
+@keyframes tab-in { from { opacity: 0; transform: translateX(calc(var(--side, 0) * 1.75rem)); } }
+@media (prefers-reduced-motion: reduce) { .tab-pane.has-side { animation: none; } }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
 
 /* bookmark ribbon (book view) */

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
 import { lazyPage } from './lazyPage'
@@ -199,6 +200,7 @@ export default function App() {
   const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
   const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
+  const textZoom = useDeferredValue(zoom) // the panel answers at once, and the pages are laid out again after it
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   // the side menu stays drawn a moment after it closes, to slide out
@@ -257,11 +259,15 @@ export default function App() {
   // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The page keeps the
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
-  const immersive = !!route && overlay
+  // The index and the other pages keep the whole screen too, clear of those bars by a margin of their own (index.css
+  // .in-pages): with a screen of another size, going from one to the other stretched the page for a moment
+  const immersive = overlay, paging = !route
   const room = slim ? roomFor(vp.w, vp.h) : Infinity
-  useEffect(() => {
-    setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_HEADER), bottom: Math.max(0, room - APP_FOOTER) })
-  }, [immersive, barsHidden, room])
+  useLayoutEffect(() => {
+    if (paging) setImmersive(immersive, false)
+    else setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_HEADER), bottom: Math.max(0, room - APP_FOOTER) })
+    document.documentElement.classList.toggle('in-pages', paging)
+  }, [immersive, barsHidden, room, paging])
   useEffect(() => () => setImmersive(false, false), [])
   // the page keeps its size whatever opens over it: a page that shrinks while being read is worse than a bar over its
   // end. They fold into a button in the corner instead (Fold.tsx). The open player stands on the memorization test's
@@ -490,7 +496,7 @@ export default function App() {
   }, [route, page])
 
   useEffect(() => {
-    const on = () => {
+    const change = () => {
       const r = resolveRoute()
       setSearching(isSearchHash())
       setSimilar(isSimilarHash())
@@ -501,9 +507,18 @@ export default function App() {
       setUsulPage(isUsulHash())
       setAdmin(isAdminHash())
       setRoute(r)
+      if (!r) setBarsHidden(isOverlay(window.innerWidth, window.innerHeight)) // as the page is to open again
       const v = r?.v ? { s: r.id, a: r.v } : null
       setHl(v)
       if (r) go(r.page ?? 0, false, { frac: r.y, verse: v ?? undefined })
+    }
+    // Between the page and the index the new one comes up softly. Not a view transition: taking its pictures of the two
+    // screens held the phone for longer than drawing them.
+    const home = (url: string) => url.includes('#/home')
+    const on = (e: HashChangeEvent) => { 
+      if (home(e.oldURL) === home(e.newURL)) return change()
+      flushSync(change)
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('root')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
@@ -518,7 +533,6 @@ export default function App() {
     open(b.id ? b.kind : 'surah', b.id || (surahAtPage(surahs, b.page)?.id ?? 1), b.page, b.frac)
   }
   const goHome = () => {
-    setBarsHidden(false)
     setMarkFrom(0)
     // remember the exact scroll spot for "continue reading"
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
@@ -853,10 +867,6 @@ export default function App() {
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
               <Icon d="M4 6h16M4 12h16M10 18h10" className="size-5" />
             </button>
-            {/* the way to any surah, juz or page. Where the reader is stands on the page itself, not here */}
-            <button className={slimBtn} onClick={() => setNavOpen('surah')} aria-haspopup="dialog" aria-label="الفهرس" title="الفهرس">
-              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[18px]" />
-            </button>
           </div>
           {/* the text size is in the panel the last button opens */}
           <div className="flex items-center">
@@ -873,14 +883,10 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-1">
-          {/* every reader tool lives in the menu; only the index, the page mark and search in the mushaf get buttons of their own */}
+          {/* every reader tool lives in the menu, the index too; only the page mark and search in the mushaf get buttons of their own */}
           <button className={`${iconBtn} size-10 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
-          </button>
-          <button className={`${iconBtn} size-10`}
-            onClick={goHome} aria-label="الفهرس" title="الفهرس">
-            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           </button>
           {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={`${iconBtn} size-10`} />}
           {feat.find && (
@@ -920,7 +926,7 @@ export default function App() {
               className={`ink !absolute left-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!left-0 !w-7' : 'lg:left-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute right-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!right-0 !w-7' : 'lg:right-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -928,7 +934,7 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={zoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
         )}
       </main>
 

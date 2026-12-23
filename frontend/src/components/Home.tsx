@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, startTransition, useEffect, useMemo, useState } from 'react'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, parseRef, searchText, surahAtPage, toArabicDigits } from '../api'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import TopNav from './TopNav'
+import { Tabs } from './Sheet'
 
 type PageMark = { page: number; frac?: number; kind: ScopeKind; id: number }
 type Props = {
@@ -39,6 +40,26 @@ const surahGrid = 'grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-
 const divGrid = 'grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8'
 const toLatin = (s: string) => s.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
+type Open = (kind: ScopeKind, id: number, page?: number, frac?: number) => void
+const DivCard = memo(({ d, kind, from, onOpen }: { d: Division; kind: 'juz' | 'hizb'; from: string; onOpen: Open }) => (
+    <button onClick={() => onOpen(kind, d.number)} className={tile}>
+      <span className="block text-[11px] text-muted">{kind === 'juz' ? 'الجزء' : 'الحزب'}</span>
+      <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
+      <span className="block text-[10px] text-muted">{kind === 'hizb' && <>ج {toArabicDigits(Math.ceil(d.number / 2))} · </>}ص {toArabicDigits(d.startPage)}</span>
+      <span className="block truncate text-[10px] text-muted">من سورة {from}</span>
+    </button>
+))
+
+const SurahCard = memo(({ s: x, onOpen }: { s: Surah; onOpen: Open }) => (
+    <button onClick={() => onOpen('surah', x.id)} className={tile}>
+      <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(x.id)}</span> · {x.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
+      <span className="block truncate text-lg leading-normal">سورة {x.name}</span>
+      <span className="block text-[10px] text-muted">آياتها {toArabicDigits(x.versesCount)} · ص {toArabicDigits(x.startPage)}</span>
+    </button>
+))
+
+const FIRST = 24 // surahs drawn at once, more than a phone shows; the rest a moment later, so that the index opens without a wait
+
 export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
@@ -70,24 +91,12 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
     return () => ctl.abort()
   }, [atKey])
   const [tab, setTab] = useState<Tab>('surah')
+  const [side, setSide] = useState(0) // where the section comes in from: 1 the right, -1 the left, 0 the page has just opened
+  const tabs: [Tab, string][] = [['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب']]
+  if (showMarks) tabs.push(['marks', 'العلامات'])
+  const [all, setAll] = useState(false)
+  useEffect(() => { const t = setTimeout(() => startTransition(() => setAll(true)), 450); return () => clearTimeout(t) }, []) // once it has come in
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
-
-  const DivCard = ({ d, kind }: { d: Division; kind: 'juz' | 'hizb' }) => (
-    <button onClick={() => onOpen(kind, d.number)} className={tile}>
-      <span className="block text-[11px] text-muted">{kind === 'juz' ? 'الجزء' : 'الحزب'}</span>
-      <span className="block text-lg tabular-nums">{toArabicDigits(d.number)}</span>
-      <span className="block text-[10px] text-muted">{kind === 'hizb' && <>ج {toArabicDigits(Math.ceil(d.number / 2))} · </>}ص {toArabicDigits(d.startPage)}</span>
-      <span className="block truncate text-[10px] text-muted">من سورة {name(d.first.s)}</span>
-    </button>
-  )
-
-  const SurahCard = ({ s: x }: { s: Surah }) => (
-    <button onClick={() => onOpen('surah', x.id)} className={tile}>
-      <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(x.id)}</span> · {x.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
-      <span className="block truncate text-lg leading-normal">سورة {x.name}</span>
-      <span className="block text-[10px] text-muted">آياتها {toArabicDigits(x.versesCount)} · ص {toArabicDigits(x.startPage)}</span>
-    </button>
-  )
 
   const results = useMemo(() => {
     const raw = toLatin(q.trim())
@@ -162,9 +171,9 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
             <>
               {at && verse?.key === atKey && <Section title="الآية"><div className="mx-auto max-w-3xl"><Verse words={verse.words} s={at.s} a={at.a} p={verse.p} surahs={surahs} onOpen={onOpenVerse} /></div></Section>}
-              {results.s.length > 0 && <Section title="السور"><div className={surahGrid}>{results.s.map(x => <SurahCard key={x.id} s={x} />)}</div></Section>}
-              {results.j.length > 0 && <Section title="الأجزاء"><div className={divGrid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div></Section>}
-              {results.h.length > 0 && <Section title="الأحزاب"><div className={divGrid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div></Section>}
+              {results.s.length > 0 && <Section title="السور"><div className={surahGrid}>{results.s.map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></Section>}
+              {results.j.length > 0 && <Section title="الأجزاء"><div className={divGrid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></Section>}
+              {results.h.length > 0 && <Section title="الأحزاب"><div className={divGrid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></Section>}
               {results.page && (() => {
                 const s = surahAtPage(surahs, results.page!)
                 return s && (
@@ -197,25 +206,20 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           )
         ) : (
           <>
-            <div className="mb-5 flex items-center justify-between">
-              <div className={`inline-grid ${showMarks ? 'grid-cols-4' : 'grid-cols-3'} rounded-xl bg-bg-2 p-1 text-sm`}>
-                {([['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب'], ['marks', 'العلامات']] as const).filter(([k]) => k !== 'marks' || showMarks).map(([k, label]) => (
-                  <button key={k} onClick={() => setTab(k)}
-                    className={`rounded-lg px-3 py-1.5 transition sm:px-5 ${tab === k ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:text-ink'}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {tab === 'surah' && <div className={surahGrid}>{surahs.map(x => <SurahCard key={x.id} s={x} />)}</div>}
-            {tab === 'juz' && <div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" />)}</div>}
-            {tab === 'hizb' && <div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" />)}</div>}
+            <div className="sm:max-w-md"><div className="mb-5 rounded-2xl bg-bg-2 [&>div]:mb-0">
+              <Tabs name="أقسام الفهرس" value={tab} tabs={tabs} onChange={k => { setSide(tabs.findIndex(x => x[0] === k) > tabs.findIndex(x => x[0] === tab) ? -1 : 1); setTab(k) }} />
+            </div></div>
+            {/* a section once drawn stays, so going back to it is at once; it comes in from its tab's side */}
+            <div style={{ '--side': side } as React.CSSProperties} className="overflow-x-clip">
+            <div hidden={tab !== 'surah'} className={`tab-pane ${side ? 'has-side' : ''}`}><div className={surahGrid}>{(all ? surahs : surahs.slice(0, FIRST)).map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></div>
+            {(all || tab === 'juz') && <div hidden={tab !== 'juz'} className="tab-pane has-side"><div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
+            {(all || tab === 'hizb') && <div hidden={tab !== 'hizb'} className="tab-pane has-side"><div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
             {tab === 'marks' && showMarks && (
-              <div className="grid items-start gap-5 lg:grid-cols-2">
+              <div className="tab-pane has-side grid items-start gap-5 lg:grid-cols-2">
                 <section aria-label="علامات الصفحات" className="rounded-3xl bg-bg-2/60 p-3 sm:p-4">
                   <h2 className="px-2 pb-3 font-medium">علامات الصفحات</h2>
                   {bookmarks.length === 0
-                    ? <p className="px-3 py-6 text-center text-sm leading-relaxed text-muted">لا توجد علامات صفحات بعد. أثناء القراءة اضغط زر العلامة بجانب الفهرس لحفظ الصفحة.</p>
+                    ? <p className="px-3 py-6 text-center text-sm leading-relaxed text-muted">لا توجد علامات صفحات بعد. أثناء القراءة اضغط زر العلامة أعلى الصفحة لحفظ الصفحة.</p>
                     : <div className="space-y-2">{bookmarks.map(b => {
                         const s = surahAtPage(surahs, b.page)
                         return s && (
@@ -237,6 +241,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                 </section>
               </div>
             )}
+            </div>
           </>
         )}
         <Credit />
