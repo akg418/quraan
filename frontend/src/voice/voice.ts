@@ -6,7 +6,7 @@ import { indexOf, loadCfg, ls, poolOf, type Pool } from '../recitePool'
 import { openPlayer, stop as stopPlayer } from '../player'
 import { hapticConfirm, hapticTick } from '../haptics'
 import { fold } from './fold'
-import { Listener, type Event, type Hit } from './listen'
+import { Listener, type Event, type Hit, type Start } from './listen'
 import type { DecodeOut } from './mel'
 import { openMic } from './mic'
 import { openers } from './openers'
@@ -31,7 +31,7 @@ type State = {
   next: Expected | null
   wrong: Stop | null
   remark: RemarkNote | null // latest tashkeel / tajweed remark (non-blocking)
-  hits: Hit[] // several verses begin with what was heard: the reader picks
+  hits: Start[] // several verses begin with what was heard: the reader picks
   mistakes: number
   unsure: boolean // what was heard is neither the words due nor a verse that could be found
   right: boolean // a slip has just been corrected
@@ -72,20 +72,26 @@ const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { r
 const EMPTY: DecodeOut = { symbols: [], endT: 0 }
 let worker: Worker | null = null, loaded: Promise<void> | null = null, ids = 0
 const waiting = new Map<number, (out: DecodeOut) => void>()
+const ONE_THREAD = 'voice.oneThread' // the threads did not start in this browser: not tried again
 function loadModel() {
-  return (loaded ??= new Promise<void>((ok, fail) => {
-    worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-    const dead = (why: string) => { worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f(EMPTY)); waiting.clear(); fail(new Error(why)) }
-    worker.onerror = e => dead(e.message)
-    worker.onmessage = (e: MessageEvent<FromWorker>) => {
-      const m = e.data
-      if (m.type === 'progress') set({ got: m.got })
-      else if (m.type === 'ready') { try { localStorage.setItem(HAVE, '1') } catch { /* blocked */ } ok() }
-      else if (m.type === 'failed') dead(m.why)
-      else { waiting.get(m.id)?.(m.type === 'heard' ? m.out : EMPTY); waiting.delete(m.id) }
-    }
-    worker.postMessage({ type: 'load' } satisfies ToWorker)
-  }))
+  return (loaded ??= new Promise<void>((ok, fail) => open(!ls.get<boolean>(ONE_THREAD, false), ok, fail)))
+}
+function open(threads: boolean, ok: () => void, fail: (e: Error) => void) {
+  let slow = 0
+  worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
+  const again = () => { if (!threads) return; clearTimeout(slow); worker?.terminate(); ls.set(ONE_THREAD, true); open(false, ok, fail) }
+  const dead = (why: string) => { clearTimeout(slow); worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f(EMPTY)); waiting.clear(); fail(new Error(why)) }
+  worker.onerror = e => dead(e.message)
+  worker.onmessage = (e: MessageEvent<FromWorker>) => {
+    const m = e.data
+    if (m.type === 'progress') set({ got: m.got })
+    else if (m.type === 'opening') slow = window.setTimeout(again, 25000)
+    else if (m.type === 'stuck') again()
+    else if (m.type === 'ready') { clearTimeout(slow); try { localStorage.setItem(HAVE, '1') } catch { /* blocked */ } ok() }
+    else if (m.type === 'failed') dead(m.why)
+    else { waiting.get(m.id)?.(m.type === 'heard' ? m.out : EMPTY); waiting.delete(m.id) }
+  }
+  worker.postMessage({ type: 'load', threads } satisfies ToWorker)
 }
 const read = (wave: Float32Array) => new Promise<DecodeOut>(done => {
   if (!worker) { done(EMPTY); return }
@@ -112,11 +118,12 @@ async function words(s: number, a: number): Promise<Expected[]> {
     ...v.w.map((t, i) => openers({ s: v.s, a: v.a, p: i + 1, page: v.page, t, f: fold(t) })),
   ])
 }
-async function find(letters: string): Promise<Hit[]> {
-  const r = await fetch(`/api/voice/find?q=${encodeURIComponent(letters)}`)
+async function search<T>(letters: string, more = ''): Promise<T[]> {
+  const r = await fetch(`/api/voice/find?q=${encodeURIComponent(letters)}${more}`)
   if (!r.ok) throw new Error(String(r.status))
   return (await r.json()).hits
 }
+const find = (letters: string) => search<Hit>(letters), begins = (letters: string) => search<Start>(letters, '&start=1')
 
 // the words of the open page and a little after it, where the reciter most likely is
 let around: { page: number; w: Promise<Expected[]> } | null = null
@@ -209,7 +216,7 @@ async function ask(g: number) {
 let asking = -1, round: Drill | null = null // the question about to begin, until the listener is at its place
 function roundOver() {
   const d = st.drill
-  if (!d || d.phase !== 'going' || !d.want) return
+  if (!d || d.phase !== 'going' || !d.want || st.wrong) return
   listener?.hold(true)
   set({ drill: { ...d, phase: 'done' } })
   nextTimer = window.setTimeout(() => { if (!st.paused) askRandom() }, 2200) // paused meanwhile: when it is resumed
@@ -280,7 +287,10 @@ function on(e: Event) {
         if (st.drill) set({ drill: { ...st.drill, said: now.verses.size } })
       }
       const to = st.drill?.to
-      if (to && ended.some(w => ix.gi(w.s, w.a) >= ix.gi(to.s, to.a))) roundOver()
+      if (to && ended.some(w => ix.gi(w.s, w.a) >= ix.gi(to.s, to.a))) { // its last word is still to be listened to closely
+        clearTimeout(nextTimer)
+        nextTimer = window.setTimeout(roundOver, 1500)
+      }
     }
   } else if (e.type === 'remark') {
     if (st.wrong) return // the stop comes first
@@ -308,7 +318,7 @@ function on(e: Event) {
     chime(220, 0.12)
     hapticConfirm()
   } else if (e.type === 'choose') set({ hits: e.hits })
-  else if (e.type === 'finished' && st.drill?.phase !== 'done') set({ status: 'finished', next: null })
+  else if (e.type === 'finished' && st.drill?.phase !== 'done') { listener?.hold(true); set({ status: 'finished', next: null }) }
 }
 
 // said once, the first time: what the recitation check can and can't be relied on for
@@ -346,7 +356,7 @@ export async function beginVoice() {
   try {
     // both ready before the first words are heard
     near().catch(() => {})
-    find('الحمدللهربالعالمين').catch(() => {})
+    for (const f of [begins, find]) f('الحمدللهربالعالمين').catch(() => {})
     navigator.storage?.persist?.().catch(() => {}) // ask the browser not to drop the model when space is short
     await loadModel()
   } catch {
@@ -354,7 +364,7 @@ export async function beginVoice() {
     return
   }
   if (my !== run) return
-  l = listener = new Listener({ read, find, words, near }, e => { if (my === run) on(e) })
+  l = listener = new Listener({ read, find, begins, words, near }, e => { if (my === run) on(e) })
   l.checkTajweed = st.tajweed
   if (have()) early.splice(0).forEach(x => l!.push(x))
   set({ status: 'finding', got: 0 })
@@ -406,7 +416,7 @@ export function setTajweed(tajweed: boolean) {
   if (listener) listener.checkTajweed = tajweed
   set({ tajweed, ...(tajweed ? {} : { remark: null }) })
 }
-export const pickVerse = (h: Hit) => { listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
+export const pickVerse = (h: { s: number; a: number; p: number }) => { listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
 // recite from anywhere again
 export function findAgain() { listener?.restart(); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, remark: null, said: null, saying: null, next: null, hits: [], error: '', unsure: false }); resumeVoice() }
 const showWord = () => { const w = st.wrong?.at; if (w) reveal([key(w.s, w.a, w.p)]) }

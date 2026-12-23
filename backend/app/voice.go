@@ -186,6 +186,11 @@ func (ix *voiceIndex) find(q []rune) []voiceHit {
 func voiceRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/voice/find", func(w http.ResponseWriter, r *http.Request) {
 		q := []rune(fold(r.URL.Query().Get("q")))
+		if r.URL.Query().Get("start") != "" {
+			w.Header().Set("Cache-Control", "no-store")
+			writeJSON(w, 200, map[string]any{"hits": starts().find(q), "letters": len(q)})
+			return
+		}
 		q = dropOpening(q, "أعوذ بالله من الشيطان الرجيم")
 		if rest := dropOpening(q, "بسم الله الرحمن الرحيم"); len(rest) != len(q) {
 			q = rest // the basmala alone opens every surah: wait for what follows

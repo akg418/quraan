@@ -41,6 +41,42 @@ func TestVoiceFind(t *testing.T) {
 	}
 }
 
+// the first letters heard, as the model writes them: the right place first and nothing as near to it, or no place yet
+func TestVoiceStart(t *testing.T) {
+	for _, c := range []struct {
+		q       string
+		s, a, p int
+	}{
+		{"فاذاجاتطامت", 79, 34, 1},
+		{"الحاقهملحاقه", 69, 1, 1},
+		{"ملكناسالاهن", 114, 2, 1},
+		{"منشرماخلق", 113, 2, 1},     // a first word of two letters
+		{"وجوهيوماذمسفره", 80, 38, 1}, // a tanween that runs into the next word, and letters misheard
+		{"انللمتقينمفاز", 78, 31, 1},
+		{"اعوذبللاهمنشيطانرجيمبسمللاهرحمانرحيمتباركلذيبيدهلملك", 67, 1, 1},
+		{"اعوذبللاهمنش", 0, 0, 0}, // the formulas alone, whole or not, open every surah
+		{"بسمللاهرحما", 0, 0, 0},
+		{"بسمللاهرحمانرحيم", 0, 0, 0},
+		{"اعوذبللاهمنشيطانرجيمبسمللاهرح", 0, 0, 0},
+	} {
+		w := httptest.NewRecorder()
+		Handler().ServeHTTP(w, httptest.NewRequest("GET", "/api/voice/find?start=1&q="+url.QueryEscape(c.q), nil))
+		var d struct{ Hits []startHit }
+		if err := json.Unmarshal(w.Body.Bytes(), &d); err != nil {
+			t.Fatal(err)
+		}
+		if c.s == 0 {
+			if len(d.Hits) > 0 {
+				t.Errorf("%s: guessed %+v", c.q, d.Hits[0])
+			}
+			continue
+		}
+		if len(d.Hits) < 2 || d.Hits[0].S != c.s || d.Hits[0].A != c.a || d.Hits[0].P != c.p || d.Hits[1].Off < d.Hits[0].Off+0.7 {
+			t.Errorf("%s: want %d:%d word %d, got %+v", c.q, c.s, c.a, c.p, d.Hits[:min(len(d.Hits), 3)])
+		}
+	}
+}
+
 func TestFold(t *testing.T) {
 	for in, want := range map[string]string{"ٱلصَّلَوٰةَ": "الصلاه", "هُدًۭى": "هدي", "ٱلرَّحْمَـٰنِ": "الرحمان", "ءَامَنُوا۟": "امنوا", "شَىْءٍۢ": "شي"} {
 		if got := fold(in); got != want {

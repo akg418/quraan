@@ -169,6 +169,10 @@ function beforeWasl(flat: FlatLetter[], i: number): boolean {
 // «ٱمْشُوا۟», «ٱسْم», «ٱبْن»…: they open with a kasra though the third letter has a damma, which is not its own
 const WASL_KASRA = /^ٱ(?:مش|قض|بن|ئت|مض|سم|مر|ثن)/
 
+// The «يا» of calling and the «ها» of pointing are words of their own, though written joined to the next: «يَـٰٓأَيُّهَا» and
+// «هَـٰٓؤُلَآءِ» open with a munfasil, which may be held 2 (monfasel_tanbih_regs in obadx/quran-transcript)
+const CALLING = /^(?:۞ ?)?[وفأ]?َ?[يه]َـ?ٰٓ/
+
 function nextSoundLetter(flat: FlatLetter[], from: number): { c: string; shadda: boolean; sameWord: boolean; isWasl: boolean } | null {
   const curWord = flat[from].word
   for (let i = from + 1; i < flat.length; i++) {
@@ -262,7 +266,7 @@ export function phonetizeWords(words: string[], opts: { startOfBreath?: boolean;
     // how long a vowel with a madd sign is: by what follows it. Stopped on, «بِهِۦٓ» and «ٱلدُّنْيَآ» have nothing after them
     const ruleOf = (maddah: boolean): MaddRule => {
       const nxt = nextSoundLetter(flat, i)
-      if (maddah && nxt) return !nxt.sameWord ? 'munfasil' : nxt.c === 'ء' ? 'muttasil' : 'lazim'
+      if (maddah && nxt) return !nxt.sameWord || (nxt.c === 'ء' && idx <= 1 && CALLING.test(words[w])) ? 'munfasil' : nxt.c === 'ء' ? 'muttasil' : 'lazim'
       return held ? 'arid' : 'natural'
     }
 
@@ -552,7 +556,10 @@ function waysOf({ prev, word, next }: Around, quiet: boolean): Said[] {
 const costOf = (ops: Op[]) => ops.reduce((s, o) => s + (o.tag === 'eq' ? 0 : Math.max(o.i2 - o.i1, o.j2 - o.j1)), 0)
 
 // Words read in a way the marks can't tell, or in more than one: imalah, ishmam, tashil, and «فَٱدَّٰرَْٰٔتُمْ», «ءَاتَىٰنِۦَ»
-const APART = /[\u06EA-\u06EC]|\u0652\u0670|\u06E6\u064E/
+// Also those that the model's own phonetizer (obadx/quran-transcript, moshaf_attributes.py) takes in two ways for Hafs:
+// «ءَآلذَّكَرَيْنِ» with a long madd or a light hamza (tasheel_or_madd), «ضَعْفٍ» in 30:54 with a damma (harakat_daaf), a sad or a sin in
+// «يَبْصُۜطُ», «بَصْۜطَةًۭ», «ٱلْمُصَۣيْطِرُونَ», «بِمُصَيْطِرٍ» (yabsut, bastah, almusaytirun, bimusaytir), and «نَخْلُقكُّم» (idgham_nakhluqkum)
+const APART = /[\u06EA-\u06EC]|\u0652\u0670|\u06E6\u064E|^\u0621\u064E\u0627\u0653\u0644|\u0636\u064E\u0639\u0652\u0641(?!.* )|\u0635[\u064E-\u0652]?[\u06DC\u06E3]|\u0645\u064F\u0635\u064E\u064A\u0652\u0637\u0650\u0631|\u0646\u064E\u062E\u0652\u0644\u064F\u0642\u0643/
 
 // The model writes a long vowel with 4 symbols at most, so a madd of 6 looks like one of 4: it is told by how long it
 // lasts, against the reciter's own natural madds. The short vowel before it is
@@ -567,8 +574,17 @@ export class Pace {
     return (2 * d) / s[s.length >> 1]
   }
 }
+// A letter with a shadda, from the vowel before it to the one after, takes about as long as a natural madd (2 counts);
+// a single letter about half of that. The model may write a long one once
+const DOUBLE_LEAST = 1.5, DOUBLE_SEC = 0.45 // the seconds: until the reciter's pace is known
 // from the short vowel before heard[s..e) to the sound after it
 const lasts = (syms: RawSymbol[], s: number, e: number) => (e < syms.length ? syms[e].t - syms[s > 0 && HARAKAT.has(syms[s - 1].c) ? s - 1 : s].t : 0)
+
+// the sounds due in every way they may be said, and which of them are the word's own
+export function soundsDue(around: Around, quiet: boolean): { phonemes: string; start: number; end: number }[] {
+  if (APART.test(around.word)) return []
+  return waysOf(around, quiet).map(({ ref, at }) => ({ phonemes: ref.phonemes, start: ref.spans[at][0], end: ref.spans[at][1] }))
+}
 
 // Checks one word for its vowels and tajweed, against what was heard from the word before it to the one after.
 // quiet: the reciter has stopped on it. A remark is made only on what the model is sure of, and only when it holds for
@@ -617,6 +633,7 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
   for (const u of ref.units) {
     if (u.word !== at || u.s < onset) continue
     const hs = b[u.s], he = b[u.e]
+    if (hs < onset) continue // the start of the word was cut from what was kept
     const near = (c: string) => runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), c)
     if (u.kind === 'madd' && u.rule) {
       const { n, s, e } = near(u.char)
@@ -624,6 +641,8 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
       if (u.rule === 'natural' && n >= 1 && n <= 3 && !stopAfter) pace.add(long)
       if (unsure(hs, he)) continue
       const meta = MADD_META[u.rule]
+      // another long vowel in its place was not left out: it is misheard
+      if (n === 0 && [...heard.slice(hs, he)].some(c => LONG.has(c))) continue
       if (n === 0) { if (!unsure(hs, he, MIN_PROB_CLEAR)) say(u.rule, `${meta.ar}: المد محذوف`); continue }
       if (u.rule === 'lazim') {
         const c = n < 3 ? n : pace.counts(long)
@@ -641,15 +660,20 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
     } else if (u.kind === 'iqlab') {
       if (!around.includes('۾') && around.includes('ن')) say('iqlab', 'إقلاب: أظهرتَ النون، والصواب قلبها ميمًا مخفاة مع الغنة')
     } else if (u.kind === 'qalqalah') {
-      if (!around.includes('ڇ')) say('qalqalah', `القلقلة غير ظاهرة على «${ref.phonemes[u.s - 1] ?? ''}»`)
+      // the bounce is at times written as a short vowel: «قَبَلَهُ»
+      if (!around.includes('ڇ') && !ops.some(o => o.tag === 'rep' && o.i1 <= u.s && o.i2 > u.s && HARAKAT.has(heard[hs]))) say('qalqalah', `القلقلة غير ظاهرة على «${ref.phonemes[u.s - 1] ?? ''}»`)
     } else if (u.kind === 'ghunnah' || u.kind === 'idgham_ghunnah') {
-      const { n } = near(u.char)
-      if (n > 0 && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
+      // the waw or yaa of an idgham, held, is at times written as a long vowel: «أَتْرَابًا وَكَأْسًا»
+      const { n, e } = near(u.char), as = u.char === 'و' ? 'ۥ' : u.char === 'ي' ? 'ۦ' : ''
+      if (n > 0 && as !== heard[e] && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
     } else if (u.kind === 'shadda') {
       if (stopAfter && u.e >= we - 1) continue // «بِرَبِّ» stopped on: hardly told from a single letter
       // another letter in place of one of the two is a mishearing, not a shadda left out
       const other = ops.some(o => o.tag === 'rep' && o.i1 < u.e && o.i2 > u.s)
-      if (near(u.char).n === 1 && !other && !unsure(hs, he, MIN_PROB_CLEAR)) say('shadda', `الشدة على «${u.char}» غير ظاهرة`)
+      const { n, s, e } = near(u.char)
+      const time = s > 0 && e < syms.length ? syms[e].t - syms[s - 1].t : 0, held = pace.counts(time)
+      const long = held === null ? time > DOUBLE_SEC : held >= DOUBLE_LEAST
+      if (n === 1 && !long && !other && !unsure(hs, he, MIN_PROB_CLEAR)) say('shadda', `الشدة على «${u.char}» غير ظاهرة`)
     }
   }
   return found

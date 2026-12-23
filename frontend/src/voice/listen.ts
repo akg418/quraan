@@ -1,13 +1,16 @@
 // Listening: takes the microphone's audio, has the latest stretch of it turned into Quran phonetic symbols by
 // HisnLabs Tajweed v2, finds which verse is being recited, follows it word by word, and checks tashkeel & tajweed.
-import type { DecodeOut, RawSymbol } from './mel.ts'
-import { Pace, checkPronunciation, phonemeToFold, phonetizeWords, type Remark } from './phonetize.ts'
+import { against, otherWord, type Other } from './letters.ts'
+import { LEAD_SEC, type DecodeOut, type RawSymbol } from './mel.ts'
+import { Pace, checkPronunciation, soundsDue, phonemeToFold, phonetizeWords, type Remark } from './phonetize.ts'
 import { Tracker, fit, places, type Expected, type Heard, type Mistake, type Step } from './track.ts'
 
 export type Hit = { s: number; a: number; p: number; page: number; score: number }
+export type Start = Omit<Hit, 'score'> & { off: number } // off: how many letters disagree
 export type Deps = {
   read: (wave: Float32Array) => Promise<DecodeOut> // speech to Quran phonetic symbols
   find: (letters: string) => Promise<Hit[]>
+  begins: (letters: string) => Promise<Start[]> // the places these letters may begin at, best first
   words: (s: number, a: number) => Promise<Expected[]> // from this verse on
   near?: () => Promise<Expected[]> // the words of the page that is open: what is recited is likely there
 }
@@ -16,7 +19,7 @@ export type Event =
   | { type: 'lost' } // the place found was a wrong guess: looking again
   | { type: 'back'; at: Expected } // the reciter went back to repeat from here
   | { type: 'unsure' } // not the words due, and no verse either
-  | { type: 'choose'; hits: Hit[] } // several verses begin this way
+  | { type: 'choose'; hits: Start[] } // several verses begin this way
   | { type: 'done'; words: Expected[]; next: Expected | null }
   | { type: 'saying'; at: Expected } // the word on the reciter's tongue: begun, not yet heard whole nor judged
   | { type: 'mistake'; at: Expected; kind: Mistake['kind'] | 'verse'; heard?: Hit; again?: boolean } // again: gone on past it, or the verse not begun again
@@ -24,6 +27,7 @@ export type Event =
   | { type: 'finished' }
 
 const RATE = 16000, FRAME = 1600
+const PAST = 20 // seconds of sound kept after they are read: a breath is heard whole at its end
 const LEAD = 1, LATE = 0.15 // the words the page may go on by itself past the last one heard, and the seconds it waits: early looks worse than late
 const sounds = new Map<string, number>()
 const soundsIn = ({ t }: Expected) => { // how long a word is, a long vowel counting for its length
@@ -59,10 +63,26 @@ export function foldHeard(raw: RawSymbol[]): Heard[] {
   return out
 }
 
+// The same for a word with one other letter, and with more, in each of the times it is heard. Right words of five reciters
+// came to 8.9 and 12.1.
+const LETTER = 10, LETTERS = 14
+const SPEEDS = [1.03, 1.07, 0.94] // none as it was heard at first: that would only say the same again
+const HELD = 0.6 // seconds of voice past the last sound written
+const BEHIND = 3 // seconds of sound that may be left waiting while a word is heard again
+const DOUBT = 10 // how much likelier (natural log) what the model wrote must be than the text for it to be a mistake
+type Said = { i: number; from: number; before?: number } // when a word began, and the one before it in the same breath
+type Sound = { lp: Float32Array; at: number[] } // at: the time of each frame
+
 export class Listener {
+  private odds: Sound | null = null // of the last look
+  private recent: Said[] = [] // the words said since the last breath
+  private sure = new Map<number, number>() // the best each word was heard
+  private plain = new Set<number>() // words heard once with every letter they should have
+  private doubt = new Map<number, number>() // words with another letter in them, and in how many looks running
   tracker: Tracker | null = null
   checkTajweed = true // check tashkeel & tajweed rules on confirmed words
   private wave = new Float32Array(0) // the stretch being looked at
+  private past = { wave: new Float32Array(0), levels: [] as number[] } // the seconds before it, for a word that has to be heard again
   private start = 0 // its time since listening began, in seconds
   private fresh = 0 // samples since the last look
   private levels: number[] = [] // loudness of each 0.1 s of the stretch
@@ -85,6 +105,9 @@ export class Listener {
   private speeds: number[] = [] // seconds a sound took in the last words
   private timed = -1 // the words up to this one are in them
   private begun = -1 // the last word told as begun
+  private end = 0 // when the sound of the last look ended: more comes in while the model reads it
+  private voiced = false // the voice was still going on there
+  private phrase = Infinity // the end of the breath being judged, when the next one has begun
   private readTo = 0 // everything before this was looked at with the reciter silent
   private deps: Deps
   private tell: (e: Event) => void
@@ -116,6 +139,7 @@ export class Listener {
     this.epoch++
     this.start = this.now
     this.wave = new Float32Array(0)
+    this.past = { wave: new Float32Array(0), levels: [] }
     this.levels = []
     this.fresh = 0
     this.settled = false
@@ -124,9 +148,18 @@ export class Listener {
   private keepFrom(seconds: number) {
     const cut = Math.min(this.wave.length, Math.max(0, Math.round(((seconds - this.start) * RATE) / FRAME) * FRAME))
     if (!cut) return
+    const wave = new Float32Array(this.past.wave.length + cut), from = Math.max(0, Math.floor(wave.length / FRAME) - PAST * 10)
+    wave.set(this.past.wave); wave.set(this.wave.subarray(0, cut), this.past.wave.length)
+    this.past = { wave: wave.slice(from * FRAME), levels: [...this.past.levels, ...this.levels.slice(0, cut / FRAME)].slice(from) }
     this.wave = this.wave.slice(cut)
     this.levels = this.levels.slice(cut / FRAME)
     this.start += cut / RATE
+  }
+  // the sound kept, up to the end of the last look, and the time it begins at
+  private kept() {
+    const n = this.past.wave.length, size = Math.max(0, Math.round((this.end - this.start) * RATE)), wave = new Float32Array(n + Math.min(this.wave.length, size))
+    wave.set(this.past.wave); wave.set(this.wave.subarray(0, size), n)
+    return { wave, first: this.start - n / RATE, on: [...this.past.levels, ...this.levels].slice(0, Math.floor(wave.length / FRAME)).map(this.loud) }
   }
   private get now() { return this.start + this.wave.length / RATE }
 
@@ -149,18 +182,82 @@ export class Listener {
     if (!keepAudio) this.keepFrom(this.now - 0.3)
     this.tell({ type: 'found', at: words[i] })
   }
-  private forget() { this.begun = this.timed = -1; this.heardAt = null }
+  private forget() { this.begun = this.timed = -1; this.heardAt = null; this.plain.clear(); this.doubt.clear(); this.sure.clear(); this.recent = [] }
   restart() { this.epoch++; this.held = false; this.tracker = null; this.foundAt = ''; this.due = []; this.keepFrom(this.now) }
-  skip() { this.tracker?.skip(); this.due = []; this.keepFrom(this.now - 0.3) }
+  skip() { this.epoch++; this.tracker?.skip(); this.due = []; this.keepFrom(this.now - 0.3) }
 
   private async extend() {
     const t = this.tracker!
-    if (this.more || t.cur < t.words.length - 60) return
+    if (t.cur < t.words.length - 60) return
     const last = t.words.at(-1)!
     if (last.s === 114 && last.a === 6) return
-    this.more = this.deps.words(last.s, last.a).then(more => { t.words.push(...more.slice(more.findIndex(w => w.s === last.s && w.a === last.a && w.p === last.p) + 1)) })
+    // fetched well before they are needed: a slow connection must not hold the following up
+    this.more ??= this.deps.words(last.s, last.a).then(more => { t.words.push(...more.slice(more.findIndex(w => w.s === last.s && w.a === last.a && w.p === last.p) + 1)) })
       .catch(() => {}).finally(() => { this.more = null })
-    await this.more
+    if (t.cur >= t.words.length - 20) await this.more
+  }
+
+  // the symbols in this sound, which began at start, and how likely each was all along it. slower: it is played so much slower
+  private async hear(wave: Float32Array, on: boolean[], start: number, slower = 1): Promise<{ raw: RawSymbol[]; odds: Sound | null } | null> {
+    // long silences confuse the model: only 0.3 s of them is kept on each side of speech
+    const kept: number[] = []
+    for (let i = 0, last = -9; i < on.length; i++) {
+      if (on[i]) last = i
+      if (i - last <= 3 || on.slice(i, i + 4).includes(true)) kept.push(i)
+    }
+    const speech = new Float32Array(kept.length * FRAME)
+    kept.forEach((f, k) => speech.set(wave.subarray(f * FRAME, (f + 1) * FRAME), k * FRAME))
+    if (speech.length < RATE * 0.4) return null
+    let said = speech
+    if (slower !== 1) {
+      said = new Float32Array(Math.floor(speech.length * slower))
+      for (let k = 0; k < said.length; k++) { const x = k / slower, f = Math.floor(x); said[k] = speech[f] * (1 - x + f) + (speech[f + 1] ?? 0) * (x - f) }
+    }
+    const { symbols, odds } = await this.deps.read(said)
+    const when = (slow: number) => { const t = slow / slower, idx = Math.max(0, Math.min(kept.length - 1, Math.floor(t * 10))); return start + kept[idx] / 10 + (t - idx / 10) }
+    return { raw: symbols.map(x => ({ c: x.c, p: x.p, t: when(x.t) })), odds: odds ? { lp: odds.lp, at: Array.from({ length: odds.frames }, (_, f) => when((f + 0.5) * odds.step - LEAD_SEC)) } : null }
+  }
+  // The word a breath begins with is heard without the ones before it, and often badly: before stopping the reciter at it,
+  // it is heard again along with them. What was heard, if there is then nothing wrong with it and the word itself is plain:
+  // one left out must not be made up from the ends of those around it.
+  private async again(t: Tracker, quiet: boolean, i: number): Promise<{ heard: Heard[]; r: Step } | null> {
+    const { wave, first, on } = this.kept()
+    const skip = Math.max(0, Math.round((t.saidTo - 2 - first) * 10))
+    const got = await this.hear(wave.subarray(skip * FRAME), on.slice(skip), first + skip / 10)
+    if (!got) return null
+    const { raw, odds } = got
+    const heard = foldHeard(raw), stop = t.save()
+    t.undo()
+    const r = t.step(heard, quiet)
+    if (r.mistake || r.away || t.cur <= i || (r.like?.get(i) ?? 0) < 0.8) { t.load(stop); return null }
+    this.raw = raw
+    this.odds = odds
+    return { heard, r }
+  }
+
+  // Before a mistake is told, the text itself is weighed against the sound. The model writes one letter for each sound, and
+  // one or two of them wrong can look like another word; if the text is nearly as likely as what was written, it was said.
+  private asWritten(t: Tracker, r: Step, quiet: boolean): { heard: Heard[]; r: Step } | null {
+    const o = this.odds, i = r.mistake!.i
+    if (!o) return null
+    let s = i
+    while (s > 0 && s > i - 2 && r.at.has(s - 1)) s--
+    const from = s < i ? r.at.get(s)![0] - 0.05 : (this.raw[0]?.t ?? 0) - 0.1, last = this.raw.at(-1)
+    const a = o.at.findIndex(x => x >= from), z = last ? o.at.findIndex(x => x >= last.t + 0.4) : 0, end = z < 0 ? o.at.length : z
+    if (a < 0 || end - a < 4) return null
+    const size = o.lp.length / o.at.length, lp = o.lp.subarray(a * size, end * size), wrote = this.raw.filter(x => x.t >= from).map(x => x.c).join('')
+    let best: ReturnType<typeof against> = null
+    for (let k = i; k <= Math.min(i + 5, t.words.length - 1); k++) { // said to here and stopped, or on past it
+      const due = phonetizeWords(t.words.slice(s, k + 1).map(w => w.t), { startOfBreath: !s, endOfBreath: k < i + 5 })
+      const x = against(lp, end - a, wrote, due.phonemes, due.spans[i - s][1])
+      if (x && (!best || x.over < best.over)) best = x
+    }
+    if (!best || best.over > DOUBT) return null
+    const stop = t.save(), heard = foldHeard([...this.raw.filter(x => x.t < from), ...best.at.map(x => ({ c: x.c, p: 1, t: o.at[a + x.frame] }))])
+    t.undo()
+    const again = t.step(heard, quiet)
+    if (again.mistake || again.away || t.cur <= i) { t.load(stop); return null }
+    return { heard, r: again }
   }
 
   async look() {
@@ -173,23 +270,16 @@ export class Listener {
     this.settled = quiet
     // the less sound in a look the sooner it ends: following needs only the last words, finding the place needs more
     const limit = this.tracker ? 5.5 : 10
-    if (this.wave.length > limit * RATE) this.keepFrom(this.now - limit)
-    // long silences confuse the model: only 0.3 s of them is kept on each side of speech
-    const start = this.start, kept: number[] = [], on = this.levels.map(this.loud)
-    for (let i = 0, last = -9; i < on.length; i++) {
-      if (on[i]) last = i
-      if (i - last <= 3 || on.slice(i, i + 4).includes(true)) kept.push(i)
-    }
-    const speech = new Float32Array(kept.length * FRAME)
-    kept.forEach((f, k) => speech.set(this.wave.subarray(f * FRAME, (f + 1) * FRAME), k * FRAME))
-    if (speech.length < RATE * 0.4) return
-    const { symbols } = await this.deps.read(speech)
-    if (epoch !== this.epoch) return
-    const raw: RawSymbol[] = symbols.map(x => {
-      const idx = Math.max(0, Math.min(kept.length - 1, Math.floor(x.t * 10)))
-      return { c: x.c, p: x.p, t: start + kept[idx] / 10 + (x.t - idx / 10) }
-    })
-    this.raw = raw
+    // but what came in while the last one was being weighed has not been looked at yet, and is not thrown away. Nor is the
+    // word due, drawn out or read while the model was slow: cut at its beginning it would be taken for another.
+    const due = this.tracker && !this.tracker.waiting ? Math.max(this.tracker.saidTo - 1, this.now - 8) : Infinity
+    if (this.wave.length > limit * RATE) this.keepFrom(Math.min(this.now - limit, Math.max(this.now - 10, this.end - 1), due))
+    this.end = this.now
+    this.voiced = this.levels.slice(-3).some(this.loud)
+    const start = this.start, on = this.levels.map(this.loud), got = await this.hear(this.wave, on, start)
+    if (!got || epoch !== this.epoch) return
+    const raw = this.raw = got.raw
+    this.odds = got.odds
     if (!this.tracker) { await this.search(foldHeard(raw), quiet); return }
     // Each breath is read by itself: after one, a reciter often goes back a few words, and the same words twice in a row
     // would look like words added or left out.
@@ -199,7 +289,7 @@ export class Listener {
     let paused = on.indexOf(true) < sound
     if (paused && this.readTo < breath) {
       const t = this.tracker
-      this.readTo = breath
+      this.readTo = this.phrase = breath
       this.raw = raw.filter(x => x.t >= this.breath && x.t < breath)
       await this.follow(foldHeard(this.raw), true)
       if (epoch !== this.epoch || this.tracker !== t || t.waiting) return
@@ -208,6 +298,7 @@ export class Listener {
     if (this.gap.inWord) paused = false
     this.breath = paused ? breath : Math.max(this.breath, start)
     this.raw = raw.filter(x => x.t >= this.breath)
+    this.phrase = Infinity
     await this.follow(foldHeard(this.raw), quiet)
     if (epoch !== this.epoch) return
     if (quiet) this.readTo = now
@@ -227,15 +318,17 @@ export class Listener {
       if (alone && first.score >= 0.8 && letters.length >= (w.p === 1 ? 6 : 9)) { await this.settle(w, heard, quiet); return }
     }
     if (letters.length < 8) return
-    const found = await this.deps.find(letters)
+    const found = await this.deps.begins(letters)
     if (epoch !== this.epoch) return
     // reciters begin at the head of a verse more often than inside one
-    const hits = found.map(h => ({ ...h, score: h.score + (h.p === 1 ? 0.04 : 0) })).sort((a, b) => b.score - a.score)
-    const best = hits[0]
-    if (!best || best.score < 0.7) return
-    const rivals = hits.filter(h => h.score > best.score - Math.max(0.08, 2.5 / heard.length))
+    const off = (h: Start) => h.off + (h.p === 1 ? 0 : 0.5)
+    const hits = found.sort((a, b) => off(a) - off(b)), best = hits[0]
+    if (!best || best.off > 0.2 * letters.length) return
+    // how much worse the next place must fit: more when little was heard, or was not heard well
+    const clear = (letters.length < 12 ? 1.6 : 1) + 0.35 * best.off
+    const rivals = hits.filter(h => h === best || (off(h) < off(best) + clear && !(h.s === best.s && h.a === best.a && Math.abs(h.p - best.p) <= 2)))
     if (rivals.length === 1) { await this.settle(best, heard, quiet); return }
-    if (quiet && heard.length >= 12) this.tell({ type: 'choose', hits: rivals })
+    if (quiet && heard.length >= 12) this.tell({ type: 'choose', hits: rivals.slice(0, 5) })
   }
   private async settle(at: { s: number; a: number; p: number }, heard: Heard[], quiet: boolean) {
     await this.goTo(at, true)
@@ -246,7 +339,7 @@ export class Listener {
   private async elsewhere(letters: string, t: Tracker, cur: number): Promise<Hit | null> {
     letters = letters.slice(-60)
     if (letters.length < 8) return null
-    const hits = await this.deps.find(letters), best = hits[0]
+    const hits = await this.deps.find(letters).catch(() => []), best = hits[0] // no connection: the slip is told all the same
     if (!best || best.score < (letters.length < 14 ? 0.88 : 0.75)) return null
     const here = fit(letters, t.words.slice(Math.max(0, cur - 12), cur + 12).map(w => w.f).join(''))
     if (here > best.score - 0.15 || (letters.length < 14 && here > 0.6)) return null
@@ -261,7 +354,7 @@ export class Listener {
   private async misplaced(heard: Heard[], t: Tracker): Promise<boolean> {
     const head = heard.filter(h => h.t <= t.saidTo + 0.01).length
     if (head >= 8) {
-      const epoch = this.epoch, best = (await this.deps.find(heard.slice(0, head + 16).map(h => h.c).join('')))[0]
+      const epoch = this.epoch, best = (await this.deps.find(heard.slice(0, head + 16).map(h => h.c).join('')).catch(() => []))[0]
       if (epoch !== this.epoch) return true
       const i = best && best.score >= 0.8 ? t.words.findIndex(w => w.s === best.s && w.a === best.a) : -2
       if (i === -2 || (i >= 0 && i <= t.cur)) return false
@@ -288,10 +381,116 @@ export class Listener {
       // to the end of the next word: up to the first letter of the one after it
       const from = before ? before[0] - 0.05 : -1, to = after && !quiet ? this.lettersAfter(after[1])[0].t : Infinity
       const prev = before && t.words[i - 1], next = after && t.words[i + 1]
-      const remark = checkPronunciation({ prev: prev && prev.t, word: t.words[i].t, next: next && next.t }, this.raw.filter(x => x.t >= from && x.t < to), !after, this.pace)
+      const around = { prev: prev && prev.t, word: t.words[i].t, next: next && next.t }, heard = this.raw.filter(x => x.t >= from && x.t < to)
+      const remark = this.checkTajweed && checkPronunciation(around, heard, !after, this.pace)
       if (remark && !told) { told = true; this.tell({ type: 'remark', at: t.words[i], remark }) } // one at a time
     }
     this.due = later
+  }
+  // The word among the last ones that was said with other letters, or -1. Each is weighed in every look that has it whole:
+  // heard right once, it was said right.
+  private async misread(t: Tracker, r: Step, quiet: boolean): Promise<number> {
+    const o = this.odds, raw = this.raw, cur = t.cur, epoch = this.epoch
+    // the voice has gone on well past what the model wrote: a long vowel is still being held, and the word is not over
+    const held = !quiet && this.voiced && this.end - (raw.at(-1)?.t ?? this.end) > HELD
+    for (const [i, like] of r.like ?? []) this.sure.set(i, Math.max(like, this.sure.get(i) ?? 0))
+    for (const { i, from: began } of this.recent) {
+      if (!o || held || this.plain.has(i)) continue
+      const here = r.at.get(i), before = r.at.get(i - 1), after = r.at.get(i + 1), like = (k: number) => r.like?.get(k) ?? 0
+      if (!after && !(here && quiet && this.lettersAfter(here[1]).length <= 2)) continue
+      const word = (k: number) => t.words[k]?.t
+      if (!before && (!here || this.breath <= this.start || began < this.breath - 0.1)) continue // what is looked at may begin inside a word: left for review
+      const from = before ? before[0] - 0.05 : -1
+      const due = soundsDue({ prev: before && word(i - 1), word: word(i), next: after && word(i + 1) }, !after)
+      const found = this.weigh(raw, o, from, due)
+      if (found === undefined) continue
+      if (!found) { this.plain.add(i); continue }
+      // it may also be no more than a likeness, with the words around it somewhere else
+      const placed = !before ? like(i) >= 0.5 : found.changed > 1 ? like(i - 1) >= 0.7 : (this.sure.get(i - 1) ?? 0) >= 0.6
+      const limit = found.changed > 1 ? LETTERS : LETTER
+      if (!placed || found.over <= limit) { this.doubt.delete(i); continue }
+      const looks = (this.doubt.get(i) ?? 0) + 1
+      this.doubt.set(i, looks)
+      if (looks < 2 && !(after ? like(i + 1) >= 0.6 : before)) continue
+      const other = await this.heardSo(before ? before[0] : this.breath, before ? from : this.breath - 0.05, due)
+      if (epoch !== this.epoch || this.tracker !== t || t.cur !== cur) return -1
+      if (other) return i
+      this.plain.add(i)
+    }
+    return -1
+  }
+  // The model was made to hear a phrase whole, with silence on both sides, and a look is a piece cut out of one: good enough to
+  // follow by, but a word drawn out, or the last of a verse, may leave it before it can be judged. So when the reciter takes
+  // a breath, those words are heard once more in the phrase they were said in. The first with other letters, or -1.
+  private async review(t: Tracker): Promise<number> {
+    // the look may hold the next breath too: its words wait for its own end
+    // and of those said long ago, in a recitation with hardly a pause, the sound is no longer kept
+    const over = this.phrase, { wave, first, on } = this.kept(), oldest = first > 0 ? first + 2 : 0
+    const left = this.recent.filter(x => x.from > oldest && x.from < over && !this.plain.has(x.i)), epoch = this.epoch, cur = t.cur
+    const said = new Map(this.recent.map(x => [x.i, x]))
+    this.recent = this.recent.filter(x => x.from >= over)
+    if (!left.length || this.now - this.end > 1) return -1
+    const frame = (s: number) => Math.min(on.length - 1, Math.max(0, Math.round((s - first) * 10)))
+    // the phrase: from the silence before the first of them to the one after the last
+    let a = frame(Math.min(...left.map(x => x.from))), z = frame(Math.max(...left.map(x => x.from)))
+    while (a > 0 && on.slice(Math.max(0, a - 4), a).includes(true)) a--
+    while (z < Math.min(on.length, frame(over) + 1) && on.slice(z, z + 4).includes(true)) z++
+    const starts = first + a / 10, ends = first + z / 10, skip = Math.max(0, a - 3, frame((left[0].before ?? left[0].from) - 2)), stop = Math.min(on.length, z + 3)
+    const got = await this.hear(wave.subarray(skip * FRAME, stop * FRAME), on.slice(skip, stop), first + skip / 10)
+    const gone = () => epoch !== this.epoch || this.tracker !== t || t.cur !== cur
+    if (gone() || !got?.odds || !got.raw.length) return -1
+    for (const { i, from: began, before: known } of left) {
+      const before = known ?? said.get(i - 1)?.from, next = said.get(i + 1), joined = before !== undefined && before >= starts - 0.2
+      if (joined ? (this.sure.get(i - 1) ?? 0) < 0.6 : began - starts > 0.5) continue // where it began is not known well enough
+      const word = (k: number) => t.words[k].t, after = !!next && next.from < ends + 1 // a short stop may be none: «وَلَلْـَٔاخِرَةُ خَيْرٌ» is still said with its ta
+      const due = soundsDue({ prev: joined ? word(i - 1) : undefined, word: word(i), next: after ? word(i + 1) : undefined }, !after)
+      const from = joined ? before - 0.05 : starts - 0.05, found = this.weigh(got.raw, got.odds, from, due)
+      if (!found || found.over <= (found.changed > 1 ? LETTERS : LETTER)) continue
+      const other = await this.heardSo(joined ? before : starts, from, due, ends + 0.3)
+      if (gone()) return -1
+      if (other) return i
+    }
+    return -1
+  }
+  // A letter the model names wrong it seldom names wrong again when the same sound is a little slower or faster, or begins
+  // elsewhere; one that was said is there each time. So a word is heard three times more before the reciter is stopped at it.
+  private async heardSo(at: number, from: number, due: ReturnType<typeof soundsDue>, to = Infinity): Promise<boolean> {
+    const { wave, first, on } = this.kept()
+    // with what was said before it, in the breath before too: a word cut off from it is heard badly, and each time alike
+    const near = Math.max(0, Math.round((at - 2 - first) * 10)), stop = Math.min(on.length, Math.round((to - first) * 10))
+    // and at last in its whole breath, as the model was made to hear: cut at one place, a letter may be named wrong each time
+    let whole = Math.max(0, Math.min(on.length - 1, Math.round((at - first) * 10)))
+    while (whole > 0 && on.slice(Math.max(0, whole - 4), whole).includes(true)) whole--
+    let agreed = 0
+    for (const slower of [...SPEEDS, 1]) {
+      const last = slower === 1, skip = last ? Math.max(0, whole - 3) : near
+      if (last && Math.abs(skip - near) < 3) break
+      if (this.now - this.end > BEHIND) return false // too slow a phone for it: falling behind the voice loses more
+      const got = await this.hear(wave.subarray(skip * FRAME, stop * FRAME), on.slice(skip, stop), first + skip / 10, slower)
+      if (!got?.odds || !got.raw.length) return false
+      const found = this.weigh(got.raw, got.odds, from, due)
+      if (found === undefined) continue // nothing can be told from this one, for or against
+      if (!found || found.over <= (found.changed > 1 ? LETTERS : LETTER)) return false
+      if (!last) agreed++
+    }
+    return agreed >= SPEEDS.length - 1
+  }
+  // what was said in the place of a word, against the nearest of the ways it may be said
+  private weigh(raw: RawSymbol[], o: Sound, from: number, due: ReturnType<typeof soundsDue>): Other | null | undefined {
+    const heard = raw.filter(x => x.t >= from)
+    if (!heard.length) return undefined
+    // what was heard after it, in another breath, is no part of these words
+    const a = o.at.findIndex(x => x >= Math.max(from, raw[0].t - 0.1)), z = o.at.findIndex(x => x >= heard.at(-1)!.t + 0.4), end = z < 0 ? o.at.length : z
+    if (a < 0 || end - a < 4) return undefined
+    const size = o.lp.length / o.at.length, last = o.at[end - 1]
+    const wrote = heard.filter(x => x.t <= last + 0.01).map(x => ({ c: x.c, frame: Math.max(0, o.at.findLastIndex(f => f <= x.t + 0.005) - a) }))
+    let least: Other | undefined
+    for (const d of due) {
+      const x = otherWord(o.lp.subarray(a * size, end * size), end - a, d.phonemes, d.start, d.end, wrote)
+      if (x === null) return null
+      if (x && (!least || x.over < least.over)) least = x
+    }
+    return least
   }
 
   // The page lights a word as it begins, not once it is over. A look also ends some time after the sound it was given: if
@@ -338,7 +537,17 @@ export class Listener {
     const t = this.tracker!, epoch = this.epoch, stopped = t.waiting, was = t.cur
     await this.extend()
     if (epoch !== this.epoch) return
-    const r = t.step(heard, quiet)
+    const saidTo = t.saidTo
+    let r = t.step(heard, quiet)
+    if (r.mistake && !stopped && !r.done.length && saidTo > 0 && this.breath > saidTo - 0.1) {
+      const better = await this.again(t, quiet, r.mistake.i)
+      if (epoch !== this.epoch || this.tracker !== t) return
+      if (better) ({ heard, r } = better)
+    }
+    if (r.mistake && !stopped) {
+      const said = this.asWritten(t, r, quiet)
+      if (said) ({ heard, r } = said)
+    }
     this.half = !r.mistake && !r.away && r.at.has(t.cur)
     if ((r.mistake || r.away) && !this.trusted && this.said < 8) {
       if (await this.misplaced(heard, t)) return
@@ -348,13 +557,26 @@ export class Listener {
       const said = r.done.map(i => t.words[i]).filter(w => w.a > 0)
       this.said += said.length
       if (said.length) this.tell({ type: 'done', words: said, next: t.words[t.cur] ?? null })
-      this.due.push(...r.done.filter(i => t.words[i].a > 0 && !t.words[i].optional))
-      if (t.cur >= t.words.length) this.tell({ type: 'finished' })
+      const whole = r.done.filter(i => t.words[i].a > 0 && !t.words[i].optional)
+      this.due.push(...whole)
+      this.recent = [...this.recent, ...whole.map(i => ({ i, from: r.at.get(i)?.[0] ?? 0, before: r.at.get(i - 1)?.[0] }))].slice(-60)
       if (epoch !== this.epoch) return
     }
     if (r.mistake || r.away || t.waiting) this.heardAt = null
     else { this.learn(t, r); this.ahead(t, r) }
-    if (this.checkTajweed && !r.mistake) this.listenClosely(t, r, quiet)
+    let other = r.mistake || t.waiting ? -1 : await this.misread(t, r, quiet)
+    if (quiet && other < 0 && !r.mistake && !t.waiting && epoch === this.epoch && this.tracker === t) other = await this.review(t)
+    if (epoch !== this.epoch || this.tracker !== t) return
+    if (other >= 0) {
+      this.tell({ type: 'mistake', at: t.words[other], kind: t.refuse(other).kind })
+      this.forget()
+      this.due = []
+      this.keepFrom(this.now - 0.2) // what follows is the correction
+      return
+    }
+    if (!r.mistake && !t.waiting) this.listenClosely(t, r, quiet)
+    // told once the last word too has been listened to: nothing is after it
+    if (t.cur >= t.words.length && !t.waiting && (quiet || !r.done.length)) { this.tell({ type: 'finished' }); return }
     if (r.mistake || r.away) {
       const letters = r.away ?? heard.filter(h => h.t > t.saidTo + 0.01).map(h => h.c).join('')
       const edge = stopped ? t.cur : was // stopped, only a verse before this one is going back
@@ -392,7 +614,9 @@ export class Listener {
     }
     // until the place is certain keep what led to it, in case it has to be looked for again
     if (r.from === null || (!this.trusted && this.said < 8)) return
-    const first = r.at.get(this.due[0] - 1) ?? r.at.get(this.due[0]) // and the word before one still to be looked at
+    // and the word before one whose vowels are still to be looked at, or that was not yet heard with its own letters
+    const open = this.recent.find(({ i }) => i >= t.cur - 3 && !this.plain.has(i) && r.at.has(i))?.i ?? Infinity, next = Math.min(this.due[0] ?? Infinity, open)
+    const first = r.at.get(next - 1) ?? r.at.get(next)
     this.keepFrom(first ? Math.min(r.from, first[0] - 0.25) : r.from)
   }
 }
