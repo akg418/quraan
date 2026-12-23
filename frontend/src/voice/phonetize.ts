@@ -568,9 +568,12 @@ const LAZIM_LEAST = 4.2
 export class Pace {
   private natural: number[] = [] // seconds each natural madd of this recitation lasted
   add(d: number) { if (d > 0.08 && d < 2) { this.natural.push(d); if (this.natural.length > 40) this.natural.shift() } }
+  private here: number[] = [] // those of the phrase being judged: two of them tell its pace better than all before it
+  phrase(ds: number[]) { this.here = ds.filter(d => d > 0.08 && d < 2); this.here.forEach(d => this.add(d)) }
   counts(d: number): number | null { // null: too little heard yet to tell
-    if (this.natural.length < 3) return null
-    const s = [...this.natural].sort((a, b) => a - b)
+    const of = this.here.length >= 2 ? this.here : this.natural
+    if (of.length < 2 || (of === this.natural && of.length < 3)) return null
+    const s = [...of].sort((a, b) => a - b)
     return (2 * d) / s[s.length >> 1]
   }
 }
@@ -589,7 +592,7 @@ export function soundsDue(around: Around, quiet: boolean): { phonemes: string; s
 // Checks one word for its vowels and tajweed, against what was heard from the word before it to the one after.
 // quiet: the reciter has stopped on it. A remark is made only on what the model is sure of, and only when it holds for
 // every way of saying the word that fits what was heard equally well: better say nothing than correct one who is right.
-export function checkPronunciation(around: Around, heard: RawSymbol[], quiet: boolean, pace: Pace): Remark | null {
+function checkPronunciation(around: Around, heard: RawSymbol[], quiet: boolean, pace: Pace, clear: boolean): Remark | null {
   if (!heard.length || APART.test(around.word)) return null
   const script = heard.map(x => x.c).join('')
   const ways = waysOf(around, quiet).map(w => { const ops = opcodes(w.ref.phonemes, script); return { ...w, ops, cost: costOf(ops) } })
@@ -599,11 +602,32 @@ export function checkPronunciation(around: Around, heard: RawSymbol[], quiet: bo
   if (least > 0.4 * fits[0].ref.phonemes.length) return null
   let first: Remark | null = null
   for (const w of fits) {
-    const r = judge(w.ref, w.at, w.ops, heard, script, pace, w.stopAfter, around.prev ? 0 : ONSET)
+    const r = judge(w.ref, w.at, w.ops, heard, script, pace, w.stopAfter, around.prev || clear ? 0 : ONSET)
     if (!r || (first && r.rule !== first.rule)) return null
     first ??= r
   }
   return first
+}
+
+// The same for every word of a phrase heard whole, from one silence to the next: it is laid along what the words should
+// sound like, and each is judged between the words around it.
+// clear: silence was heard before it, so the first sounds are judged too
+export function checkPhrase(words: string[], heard: RawSymbol[], pace: Pace, clear = false): (Remark | null)[] {
+  if (!words.length || !heard.length) return words.map(() => null)
+  const ref = phonetizeWords(words, { startOfBreath: true, endOfBreath: true }), ops = opcodes(ref.phonemes, heard.map(x => x.c).join(''))
+  if (costOf(ops) > 0.4 * ref.phonemes.length) return words.map(() => null) // other words than these, or a poor sound
+  const script = heard.map(x => x.c).join(''), b = boundaries(ref.phonemes, script, ops), last = ops.at(-1)
+  // the reciter's pace: how long the natural madds are, but for the last word, whose madd may be drawn out
+  pace.phrase(ref.units.filter(u => u.rule === 'natural' && u.word < words.length - 1).flatMap(u => {
+    const { n, s, e } = runOf(script, Math.max(0, b[u.s] - 1), Math.min(script.length, b[u.e] + 1), u.char)
+    return n >= 1 && n <= 3 ? [lasts(heard, s, e)] : []
+  }))
+  const more = !!last && last.tag === 'ins' && last.j2 - last.j1 > 3 // a word was begun after them: the last one is not stopped on
+  return words.map((word, i) => {
+    const stop = i === words.length - 1
+    if (stop && more) return null
+    return checkPronunciation({ prev: words[i - 1], word, next: words[i + 1] }, heard.slice(i ? b[ref.spans[i - 1][0]] : 0, stop ? heard.length : b[ref.spans[i + 1][1]]), stop, pace, clear)
+  })
 }
 
 const ONSET = 3 // the first sounds of what was kept may be cut: not judged
@@ -636,13 +660,16 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
     if (hs < onset) continue // the start of the word was cut from what was kept
     const near = (c: string) => runOf(heard, Math.max(0, hs - 1), Math.min(heard.length, he + 1), c)
     if (u.kind === 'madd' && u.rule) {
+      if (ops.some(o => o.tag === 'del' && o.i1 <= u.s - 2 && o.i2 >= u.s - 1)) continue // nor was the letter it is on: the word was cut
       const { n, s, e } = near(u.char)
+      if (n && e >= heard.length && u.e < ref.phonemes.length) continue // what comes after it was not heard: «فَذُو» of «فَذُوقُوا۟»
       const long = n ? lasts(syms, s, e) : 0
-      if (u.rule === 'natural' && n >= 1 && n <= 3 && !stopAfter) pace.add(long)
       if (unsure(hs, he)) continue
       const meta = MADD_META[u.rule]
       // another long vowel in its place was not left out: it is misheard
       if (n === 0 && [...heard.slice(hs, he)].some(c => LONG.has(c))) continue
+      // on the last word of a breath, another letter in its place: they went on, «وَلَا ٱلضَّآلِّينَ», and it is not said long
+      if (n === 0 && stopAfter && u.e >= we && /[^\u064E-\u0650]/.test(heard.slice(hs))) continue
       if (n === 0) { if (!unsure(hs, he, MIN_PROB_CLEAR)) say(u.rule, `${meta.ar}: المد محذوف`); continue }
       if (u.rule === 'lazim') {
         const c = n < 3 ? n : pace.counts(long)
@@ -654,27 +681,45 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
       continue
     }
     if (unsure(hs, he)) continue
+    // «مِن رَّبِّهِمْ» with its nun said: one more nun there than there should be
+    if ((u.kind === 'idgham' || u.kind === 'idgham_ghunnah') && u.char !== 'ن') {
+      // where the nun would be, not another letter misheard as one: «لَيَالٍۢ» with its lam written nun
+      const at = ops.flatMap(o => o.tag === 'ins' && o.i1 >= u.s - 1 && o.i1 < u.e || o.tag === 'rep' && o.i1 < u.e && o.i2 > u.s ? [...Array(o.j2 - o.j1)].map((_, k) => o.j1 + k) : [])
+      if (at.some(j => heard[j] === 'ن' && syms[j].p >= MIN_PROB_CLEAR)) { say('idgham', `إدغام: أظهرتَ النون، والصواب إدغامها في «${u.char}»`); continue }
+    }
     const around = heard.slice(Math.max(0, hs - 1), he + 1)
     if (u.kind === 'ikhfa') {
       if (!around.includes('ں') && heard.slice(hs, he + 1).includes('ن')) say('ikhfa', 'إخفاء: أظهرتَ النون، والصواب إخفاؤها مع الغنة')
+      else if (near('ں').n === 1 && !/[نم۾]/.test(around) && !((pace.counts(lasts(syms, near('ں').s, near('ں').e)) ?? 2) >= DOUBLE_LEAST)) say('ikhfa', 'إخفاء: الغنة قصيرة')
     } else if (u.kind === 'iqlab') {
       if (!around.includes('۾') && around.includes('ن')) say('iqlab', 'إقلاب: أظهرتَ النون، والصواب قلبها ميمًا مخفاة مع الغنة')
     } else if (u.kind === 'qalqalah') {
       // the bounce is at times written as a short vowel: «قَبَلَهُ»
-      if (!around.includes('ڇ') && !ops.some(o => o.tag === 'rep' && o.i1 <= u.s && o.i2 > u.s && HARAKAT.has(heard[hs]))) say('qalqalah', `القلقلة غير ظاهرة على «${ref.phonemes[u.s - 1] ?? ''}»`)
+      if (!around.includes('ڇ') && !unsure(hs, he, MIN_PROB_CLEAR) && !ops.some(o => o.tag === 'rep' && o.i1 <= u.s && o.i2 > u.s && HARAKAT.has(heard[hs]))) say('qalqalah', `القلقلة غير ظاهرة على «${ref.phonemes[u.s - 1] ?? ''}»`)
     } else if (u.kind === 'ghunnah' || u.kind === 'idgham_ghunnah') {
       // the waw or yaa of an idgham, held, is at times written as a long vowel: «أَتْرَابًا وَكَأْسًا»
       const { n, e } = near(u.char), as = u.char === 'و' ? 'ۥ' : u.char === 'ي' ? 'ۦ' : ''
-      if (n > 0 && as !== heard[e] && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
+      // nor is one short that is written with the other nasal too: «ننممن»
+      const other = u.char === 'ن' ? 'م' : u.char === 'م' ? 'ن' : ''
+      if (n > 0 && as !== heard[e] && (!other || !around.includes(other)) && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
     } else if (u.kind === 'shadda') {
       if (stopAfter && u.e >= we - 1) continue // «بِرَبِّ» stopped on: hardly told from a single letter
       // another letter in place of one of the two is a mishearing, not a shadda left out
       const other = ops.some(o => o.tag === 'rep' && o.i1 < u.e && o.i2 > u.s)
       const { n, s, e } = near(u.char)
+      if (e >= heard.length && u.e < ref.phonemes.length) continue // what comes after it was not heard
+      // a madd held six for the shadda after it: it was said, «ٱلصَّآخَّةُ»
+      if (ref.units.some(m => m.rule === 'lazim' && m.e === u.s && runOf(heard, b[m.s], b[m.e], m.char).n > 3)) continue
       const time = s > 0 && e < syms.length ? syms[e].t - syms[s - 1].t : 0, held = pace.counts(time)
       const long = held === null ? time > DOUBLE_SEC : held >= DOUBLE_LEAST
       if (n === 1 && !long && !other && !unsure(hs, he, MIN_PROB_CLEAR)) say('shadda', `الشدة على «${u.char}» غير ظاهرة`)
     }
+  }
+  // a vowel lengthened where nothing lengthens it
+  if (!found) for (const op of ops) {
+    if (op.tag !== 'ins' || op.i1 < onset || op.i1 <= ws || op.i1 >= we || op.j2 - op.j1 < 2) continue
+    const got = heard.slice(op.j1, op.j2)
+    if ([...got].every(c => LONG.has(c)) && !ref.units.some(u => u.kind === 'madd' && u.s <= op.i1 && u.e >= op.i1 && [...got].every(c => c === u.char)) && !unsure(op.j1, op.j2)) say('added', 'مد زائد في غير موضعه')
   }
   return found
 }

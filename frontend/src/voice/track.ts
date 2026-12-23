@@ -266,7 +266,9 @@ export class Tracker {
       let best: Cell = { v: j < m ? begin[j] - 0.35 * i : -99, from: 0 } // letters before the beginning: noise, or words already passed
       if (i && j) {
         const a = H[i - 1].c, b = X[j - 1].c
-        const s = a === b ? 1.5 * X[j - 1].g : near(a, b) ? -0.2 : -1.2
+        // what was already taken for the words before is not said again for one still due: «لَمْ يَلِدْ وَلَمْ يُـ» is not «وَلَمْ يُولَدْ وَلَمْ يَـ»
+        const spent = X[j - 1].w >= was && H[i - 1].t < said - 0.15 && !this.waiting && !this.loose
+        const s = a === b ? (spent ? 0 : 1.5 * X[j - 1].g) : near(a, b) ? -0.2 : -1.2
         const v = D[i - 1][j - 1].v + s
         if (v > best.v) best = { v, from: 1 }
       }
@@ -311,6 +313,8 @@ export class Tracker {
     // mostly letters that aren't from here
     const unlike = matched < 0.4 * total || matched < (i >= 8 ? 7 : 3)
     const out: Step = { ...none }
+    // the sound taken for a word is not the one it was heard in before: «إِنَّهُمْ هُمُ» cut at its beginning gives one «هُمْ» for the other
+    const moved = new Set([...at].filter(([w, x]) => x.last >= 0 && H[x.last].t > (this.ends[w] ?? Infinity) + 0.25).map(([w]) => w))
     for (const [w, x] of at) if (x.first >= 0) { out.at.set(w, [H[x.first].t, H[x.last].t]); this.ends[w] = H[x.last].t }
     out.like = new Map([...at.keys()].map(w => [w, sim(w)])) // how much of each word was heard
     if (unlike && n >= FOREIGN) { this.lost++; return this.lost >= 2 || quiet ? { ...none, away: H.map(h => h.c).join('') } : none }
@@ -358,7 +362,7 @@ export class Tracker {
       let passed: Mistake | null = null
       for (let w = Math.max(this.from + 1, this.cur - 3); w <= this.cur && !passed; w++) {
         const fresh = H[0].t > (this.ends[w - 1] ?? Infinity) + 0.25
-        if ((fresh || good(w - 1) && at.get(w - 1)?.end && sim(w - 1) >= 0.6) && (!found || w < found.i)) passed = this.false(h, w, fresh)
+        if ((fresh || !moved.has(w - 1) && good(w - 1) && at.get(w - 1)?.end && sim(w - 1) >= 0.6) && (!found || w < found.i)) passed = this.false(h, w, fresh)
       }
       if (passed) found = passed
     }

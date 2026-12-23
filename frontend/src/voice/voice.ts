@@ -250,10 +250,16 @@ function corrected() {
   clearTimeout(rightTimer)
   rightTimer = window.setTimeout(() => set({ right: false }), 2500)
 }
-export function dismissRemark() {
+// Those of one breath come together, and are shown one after the other
+type Note = Omit<RemarkNote, 'id'>
+let notes: Note[] = []
+function showRemark() {
   clearTimeout(remarkTimer)
-  set({ remark: null })
+  const n = notes.shift()
+  set({ remark: n ? { ...n, id: ++remarkSeq } : null })
+  if (n) remarkTimer = window.setTimeout(showRemark, notes.length ? 4000 : 6500)
 }
+export const dismissRemark = () => showRemark()
 
 function on(e: Event) {
   if (e.type === 'lost') set({ status: 'finding', said: null, saying: null, next: null, wrong: null, remark: null, hits: [], unsure: false, ...(st.drill ? { drill: { ...st.drill, phase: 'say' as const, ask: null } } : {}) })
@@ -294,10 +300,9 @@ function on(e: Event) {
     }
   } else if (e.type === 'remark') {
     if (st.wrong) return // the stop comes first
-    const id = ++remarkSeq
-    set({ remark: { at: e.at, kind: e.remark.kind, rule: e.remark.rule, msg: e.remark.msg, id } })
-    clearTimeout(remarkTimer)
-    remarkTimer = window.setTimeout(() => { if (st.remark?.id === id) set({ remark: null }) }, 6500)
+    if (!st.remark) notes = []
+    notes.push({ at: e.at, kind: e.remark.kind, rule: e.remark.rule, msg: e.remark.msg })
+    if (!st.remark) showRemark()
     if (Date.now() - chimed >= 2500) {
       chimed = Date.now()
       chime(330, 0.08) // gentler, higher tone than a hard word stop

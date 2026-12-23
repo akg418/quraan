@@ -7,7 +7,7 @@ import { PHONEMES } from './mel.ts'
 const SIZE = PHONEMES.length + 1 // 0 is the blank
 const ID = new Map<string, number>(PHONEMES.map((c, i) => [c, i + 1]))
 const CONSONANTS = [...'ءبتثجحخدذرزسشصضطظعغفقكلمنه'].map(c => ID.get(c)!)
-const JIM = ID.get('ج')!, DAL = ID.get('د')!
+const JIM = ID.get('ج')!, DAL = ID.get('د')!, LIKELY = -2 // natural log
 const plus = (a: number, b: number) => (a === -Infinity ? b : b === -Infinity ? a : a > b ? a + Math.log1p(Math.exp(b - a)) : b + Math.log1p(Math.exp(a - b)))
 
 // CTC over the text with a blank before, between and after its symbols: how likely it is, or its best path.
@@ -113,8 +113,12 @@ export function otherWord(lp: Float32Array, frames: number, text: string, start:
   const after = path[last + 1]?.[0] ?? path[last][1] + 3, before = path[first - 1]?.[1] ?? path[first][0] - 3
   const said = wrote.filter(x => x.frame > before && x.frame < after).map(x => ID.get(x.c)!)
   const single = (c: number, i: number, all: number[]) => c !== all[i - 1], due = letters(y.slice(first, last + 1))
-  // a jim begins as a dal does, and the model may write it so, sure of itself, in the whole verse too: «يَرْجُونَ» by Alafasy, 78:27
-  const heard = letters(said.filter(single)).filter((c, i, all) => !(c === DAL && all[i + 1] === JIM && due[i] === JIM)).map((c, i) => (c === DAL && due[i] === JIM ? JIM : c))
+  // A jim begins as a dal does, and the model may write it so, sure of itself, in the whole verse too: «يَرْجُونَ» by Alafasy, 78:27.
+  // But where a jim was said it leaves the jim likely there, and where a dal was, hardly ever.
+  const jim = (frame: number) => { for (let t = Math.max(0, frame - 5); t < Math.min(frames, frame + 8); t++) if (lp[t * SIZE + JIM] > LIKELY) return true; return false }
+  const within = wrote.filter(x => x.frame > before && x.frame < after), sounds = within.map(x => (x.c === 'د' && jim(x.frame) ? -JIM : ID.get(x.c)!))
+  const heard = sounds.filter(single).filter(c => c === -JIM || CONSONANTS.includes(c))
+    .filter((c, i, all) => !(c === -JIM && all[i + 1] === JIM && due[i] === JIM)).map((c, i) => (c !== -JIM ? c : due[i] === JIM ? JIM : DAL))
   const changed = differ(heard, due)
   if (!changed) return null
   if (last === y.length - 1 && heard.length < due.length) return undefined // the voice sank inside the word: its end is still to come
