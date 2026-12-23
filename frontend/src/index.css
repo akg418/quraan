@@ -145,9 +145,8 @@ body {
   overflow: hidden;
 }
 
-/* theme switch: the whole screen cross-fades at once (settings.ts recolor) */
+/* theme switch: the whole screen changes at once (settings.ts recolor) */
 .recoloring, .recoloring *, .recoloring *::before, .recoloring *::after { transition: none !important; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .38s; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
 
 /* ---------- Mushaf page ---------- */
 .mushaf-page {

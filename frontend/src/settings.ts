@@ -25,11 +25,16 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#111c26', bg: '#e7f1f8' },
 ]
 
-export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean }
+type Look = Pick<Settings, 'theme' | 'page' | 'ink'>
+// kept: the last look chosen among the dark themes and among the light ones, for the switch between the two
+export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean; kept?: { dark?: Look; light?: Look } }
+export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? THEMES[0] }
+export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
 const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, autoTheme: false }
-const systemTheme = (): ThemeId => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+const systemBase = () => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' as const : 'light' as const)
+const lookFor = (s: Settings, base: 'dark' | 'light'): Look => s.kept?.[base] ?? { theme: base, page: null, ink: null }
 
 function read(): Settings {
   try {
@@ -43,7 +48,7 @@ function read(): Settings {
         localStorage.setItem(V2_KEY, '1')
         localStorage.setItem(KEY, JSON.stringify(saved))
       }
-      if (saved.autoTheme) saved.theme = systemTheme()
+      if (saved.autoTheme && baseOf(saved) !== systemBase()) Object.assign(saved, lookFor(saved, systemBase()))
       return saved
     }
     localStorage.setItem(V2_KEY, '1')
@@ -61,11 +66,8 @@ export function setSettings(p: Partial<Settings>) {
   const next: Settings = { ...st, ...p }
   // Manually choosing a theme turns off auto-theme unless autoTheme is explicitly being turned on
   if ('theme' in p && p.autoTheme === undefined) next.autoTheme = false
-  if (p.autoTheme === true) {
-    next.theme = systemTheme()
-    next.page = null
-    next.ink = null
-  }
+  if (p.autoTheme === true && baseOf(next) !== systemBase()) Object.assign(next, lookFor(st, systemBase()))
+  next.kept = { ...st.kept, [baseOf(st)]: { theme: st.theme, page: st.page, ink: st.ink }, [baseOf(next)]: { theme: next.theme, page: next.page, ink: next.ink } }
   st = next
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
   const commit = () => { apply(); subs.forEach(f => f()) }
@@ -74,21 +76,18 @@ export function setSettings(p: Partial<Settings>) {
 }
 export const setAutoTheme = (on: boolean) => setSettings({ autoTheme: on })
 
-// Colour change as one smooth cross-fade of the whole screen. Each element's own CSS transition is
-// switched off meanwhile, otherwise every button, card and border would fade on its own clock.
-type VT = { finished: Promise<void> }
+// Colour change at once over the whole screen, which then comes up softly. Each element's own CSS transition is switched
+// off meanwhile, otherwise every button, card and border would fade on its own clock. Not a view transition: taking its
+// pictures of the two screens held them for twice as long as the change itself.
 function recolor(commit: () => void) {
   const root = document.documentElement
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => VT }
   root.classList.add('recoloring')
-  const done = () => requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('recoloring')))
-  if (!doc.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { commit(); done(); return }
-  doc.startViewTransition(() => flushSync(commit)).finished.finally(done)
+  flushSync(commit)
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('root')?.animate([{ opacity: 0.6 }, { opacity: 1 }], { duration: 180, easing: 'ease-out' })
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove('recoloring')))
 }
-export const themeOf = (id: ThemeId) => THEMES.find(t => t.id === id) ?? THEMES[0]
-export const baseOf = (s: Settings) => themeOf(s.theme).base
-// header sun/moon: flip between the default dark and light themes, dropping custom colours and auto-theme
-export const toggleBase = () => setSettings({ theme: baseOf(st) === 'dark' ? 'light' : 'dark', page: null, ink: null, autoTheme: false })
+// header sun/moon: between the last dark look and the last light one; auto-theme goes off
+export const toggleBase = () => setSettings({ ...lookFor(st, baseOf(st) === 'dark' ? 'light' : 'dark'), autoTheme: false })
 
 const HEX = /^#[0-9a-f]{6}$/i
 // put the theme on <html>: data-theme picks the palette in index.css; custom colours apply to the mushaf
@@ -112,6 +111,6 @@ apply()
 if (typeof matchMedia !== 'undefined') {
   const mq = matchMedia('(prefers-color-scheme: dark)')
   mq.addEventListener('change', () => {
-    if (st.autoTheme) setSettings({ theme: systemTheme(), autoTheme: true })
+    if (st.autoTheme) setSettings({ autoTheme: true })
   })
 }
