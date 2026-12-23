@@ -1,29 +1,36 @@
 import { useSyncExternalStore } from 'react'
-import { HIZB, JUZ, SURAHS, type VerseRef } from '../api'
+import { HIZB, JUZ, SURAHS, fetchPage, type VerseRef } from '../api'
 import { APP_BUILD, IN_APP } from '../app'
 import { key, reveal, setFrom, setTest } from '../hifz'
 import { indexOf, loadCfg, ls, poolOf, type Pool } from '../recitePool'
 import { openPlayer, stop as stopPlayer } from '../player'
-import { hapticConfirm } from '../haptics'
+import { hapticConfirm, hapticTick } from '../haptics'
 import { fold } from './fold'
 import { Listener, type Event, type Hit } from './listen'
+import type { DecodeOut } from './mel'
 import { openMic } from './mic'
 import { openers } from './openers'
 import type { Expected } from './track'
-import type { FromWorker, ToWorker } from './worker'
+import { MODEL_SIZE, type FromWorker, type ToWorker } from './worker'
 
 // Recitation by voice (beta): press the microphone, recite from anywhere; the verse is found and followed word by
-// word, the text can stay hidden until it is said, and a wrong or missed word stops you. Speech never leaves the device.
-export const MODEL_MB = 174
+// word, the text can stay hidden until it is said, and a wrong or missed word stops you. Remarks on vowels and tajweed
+// may be wrong: they are advice, never counted as slips. Speech never leaves the device.
+export const MODEL_MB = Math.round(MODEL_SIZE / 1e6)
+export { MODEL_SIZE }
 export type Stop = { at: Expected; kind: 'skip' | 'word' | 'extra' | 'verse'; heard?: Hit }
+export type RemarkNote = { at: Expected; kind: 'tashkeel' | 'tajweed'; rule: string; msg: string; id: number }
 type State = {
   status: 'off' | 'intro' | 'loading' | 'finding' | 'following' | 'finished'
   got: number // bytes of the model downloaded; 0 when it only has to be opened
   error: string
   hide: boolean // the words ahead stay covered until they are said
+  tajweed: boolean // check tashkeel & tajweed rules on confirmed words
   said: Expected | null // the last word recited rightly
+  saying: Expected | null // the word begun after it, lit before it is over
   next: Expected | null
   wrong: Stop | null
+  remark: RemarkNote | null // latest tashkeel / tajweed remark (non-blocking)
   hits: Hit[] // several verses begin with what was heard: the reader picks
   mistakes: number
   unsure: boolean // what was heard is neither the words due nor a verse that could be found
@@ -40,51 +47,48 @@ export type Drill = {
   to: VerseRef | null // and the last, when their number is set
   said: number // verses of it recited
 }
-const idle: State = { status: 'off', got: 0, error: '', hide: false, said: null, next: null, wrong: null, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
+const TAJWEED_KEY = 'voice.tajweed'
+const loadTajweed = () => ls.get<boolean>(TAJWEED_KEY, true)
+const idle: State = { status: 'off', got: 0, error: '', hide: false, tajweed: loadTajweed(), said: null, saying: null, next: null, wrong: null, remark: null, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
 let st = idle
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const getVoice = () => st
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useVoice = () => useSyncExternalStore(subscribe, () => st)
-// For a mushaf page: what was said and the wrong word only while they are on the page (`on`), so a page
-// elsewhere is not drawn again with every word heard
-const QUIET: Pick<State, 'said' | 'wrong' | 'hide'> = { said: null, wrong: null, hide: false }
-export const useVoiceOn = (on: (v: VerseRef) => boolean): Pick<State, 'said' | 'wrong' | 'hide'> =>
-  useSyncExternalStore(subscribe, () => ((st.said && on(st.said)) || (st.wrong && on(st.wrong.at)) ? st : QUIET))
+// For a mushaf page: what was said, the wrong word and any active tajweed remark only while they are on the page (`on`)
+const QUIET: Pick<State, 'said' | 'saying' | 'wrong' | 'remark' | 'hide'> = { said: null, saying: null, wrong: null, remark: null, hide: false }
+export const useVoiceOn = (on: (v: VerseRef) => boolean): Pick<State, 'said' | 'saying' | 'wrong' | 'remark' | 'hide'> =>
+  useSyncExternalStore(subscribe, () => ((st.said && on(st.said)) || (st.saying && on(st.saying)) || (st.wrong && on(st.wrong.at)) || (st.remark && on(st.remark.at)) ? st : QUIET))
 
-// what is being heard, apart from the rest: it changes about every second, and the page need not be drawn again for it
-let heard = ''
-const heardSubs = new Set<() => void>()
-const setHeard = (x: string) => { if (x !== heard) { heard = x; heardSubs.forEach(f => f()) } }
-export const useHeard = () => useSyncExternalStore(f => { heardSubs.add(f); return () => { heardSubs.delete(f) } }, () => heard)
 
 export const VOICE_OLD_APP = IN_APP && (APP_BUILD ?? 0) < 23 // the app before build 23 can't pass the microphone on
 const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && 'caches' in window
 
-const HAVE = 'voice.ready'
+const HAVE = 'voice.ready.v2'
 const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { return false } }
 
 // ---- the model, loaded once per visit ----
+const EMPTY: DecodeOut = { symbols: [], endT: 0 }
 let worker: Worker | null = null, loaded: Promise<void> | null = null, ids = 0
-const waiting = new Map<number, (letters: { c: string; t: number }[]) => void>()
+const waiting = new Map<number, (out: DecodeOut) => void>()
 function loadModel() {
   return (loaded ??= new Promise<void>((ok, fail) => {
     worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
-    const dead = (why: string) => { worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f([])); waiting.clear(); fail(new Error(why)) }
+    const dead = (why: string) => { worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f(EMPTY)); waiting.clear(); fail(new Error(why)) }
     worker.onerror = e => dead(e.message)
     worker.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data
       if (m.type === 'progress') set({ got: m.got })
       else if (m.type === 'ready') { try { localStorage.setItem(HAVE, '1') } catch { /* blocked */ } ok() }
       else if (m.type === 'failed') dead(m.why)
-      else { waiting.get(m.id)?.(m.type === 'letters' ? m.letters : []); waiting.delete(m.id) }
+      else { waiting.get(m.id)?.(m.type === 'heard' ? m.out : EMPTY); waiting.delete(m.id) }
     }
     worker.postMessage({ type: 'load' } satisfies ToWorker)
   }))
 }
-const read = (wave: Float32Array) => new Promise<{ c: string; t: number }[]>(done => {
-  if (!worker) { done([]); return }
+const read = (wave: Float32Array) => new Promise<DecodeOut>(done => {
+  if (!worker) { done(EMPTY); return }
   const id = ++ids
   waiting.set(id, done)
   worker.postMessage({ type: 'read', id, wave } satisfies ToWorker, [wave.buffer as ArrayBuffer])
@@ -112,6 +116,22 @@ async function find(letters: string): Promise<Hit[]> {
   const r = await fetch(`/api/voice/find?q=${encodeURIComponent(letters)}`)
   if (!r.ok) throw new Error(String(r.status))
   return (await r.json()).hits
+}
+
+// the words of the open page and a little after it, where the reciter most likely is
+let around: { page: number; w: Promise<Expected[]> } | null = null
+function near(): Promise<Expected[]> {
+  const page = Number(location.hash.match(/^#\/\w+\/\d+\/(\d+)/)?.[1])
+  if (!page) return Promise.resolve([])
+  if (around?.page !== page) {
+    const w = fetchPage(page).then(p => {
+      const first = p.lines.flatMap(l => (l.type === 'text' ? l.words : [])).find(x => x.a > 0)
+      return first ? words(first.s, first.a) : []
+    })
+    const mine = around = { page, w }
+    w.catch(() => { if (around === mine) around = null })
+  }
+  return around!.w
 }
 
 // ---- listening ----
@@ -145,7 +165,7 @@ export const canAsk = (p: Pool) => askable(p) > 0
 export function startDrill(p: Pool, want: number, say = false) {
   pool = p
   asked = []
-  set({ mistakes: 0, drill: { want, phase: 'loading', ask: null, from: null, to: null, said: 0 } })
+  set({ mistakes: 0, remark: null, drill: { want, phase: 'loading', ask: null, from: null, to: null, said: 0 } })
   if (say) sayVerse()
   else askRandom()
 }
@@ -174,9 +194,8 @@ async function ask(g: number) {
   const my = run, mine = g
   asking = g
   listener?.hold(true)
-  setHeard('')
   if (!st.hide) set({ hide: true }) // what comes next must not be read off the page
-  set({ drill: { ...st.drill!, phase: 'loading', ask: null, said: 0 }, error: '', wrong: null, hits: [], unsure: false })
+  set({ drill: { ...st.drill!, phase: 'loading', ask: null, said: 0 }, error: '', wrong: null, remark: null, hits: [], unsure: false })
   const at = ix.ref(g), first = ix.ref(g + 1)
   try {
     const text = (await textFrom(at.s, at.a))[0].w.join(' ')
@@ -196,7 +215,7 @@ function roundOver() {
   nextTimer = window.setTimeout(() => { if (!st.paused) askRandom() }, 2200) // paused meanwhile: when it is resumed
 }
 // recite again from a verse of the history
-export const reciteFrom = (v: VerseRef) => { endDrill(); set({ mistakes: 0 }); if (st.paused) resumeVoice(); listener?.goTo({ ...v, p: 1 }).catch(() => set({ error: 'تعذّر التحميل' })) }
+export const reciteFrom = (v: VerseRef) => { endDrill(); set({ mistakes: 0, remark: null }); if (st.paused) resumeVoice(); listener?.goTo({ ...v, p: 1 }).catch(() => set({ error: 'تعذّر التحميل' })) }
 
 // cover everything from this verse on, but what was already said of it
 function cover(at: Expected, saidUpTo = 0) {
@@ -205,33 +224,35 @@ function cover(at: Expected, saidUpTo = 0) {
   reveal(Array.from({ length: saidUpTo }, (_, i) => key(at.s, at.a, i + 1)))
 }
 
-function chime() { // a low, short tone: the eyes may be off the screen
+function chime(freq = 220, peak = 0.12) { // a low, short tone: the eyes may be off the screen
   try {
     const c = new AudioContext(), o = c.createOscillator(), g = c.createGain()
-    o.frequency.value = 220
+    o.frequency.value = freq
     g.gain.setValueAtTime(0.0001, c.currentTime)
-    g.gain.exponentialRampToValueAtTime(0.12, c.currentTime + 0.02)
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.28)
+    g.gain.exponentialRampToValueAtTime(peak, c.currentTime + 0.02)
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.25)
     o.connect(g).connect(c.destination)
-    o.start(); o.stop(c.currentTime + 0.3)
+    o.start(); o.stop(c.currentTime + 0.28)
     o.onended = () => { c.close().catch(() => {}) }
   } catch { /* no sound */ }
 }
 
-let rightTimer = 0, chimed = 0
+let rightTimer = 0, remarkTimer = 0, chimed = 0, remarkSeq = 0
 function corrected() {
   set({ right: true })
   clearTimeout(rightTimer)
   rightTimer = window.setTimeout(() => set({ right: false }), 2500)
 }
+export function dismissRemark() {
+  clearTimeout(remarkTimer)
+  set({ remark: null })
+}
 
 function on(e: Event) {
-  if (e.type === 'heard') setHeard(e.text)
-  else if (e.type === 'lost') set({ status: 'finding', said: null, next: null, wrong: null, hits: [], unsure: false, ...(st.drill ? { drill: { ...st.drill, phase: 'say' as const, ask: null } } : {}) })
+  if (e.type === 'lost') set({ status: 'finding', said: null, saying: null, next: null, wrong: null, remark: null, hits: [], unsure: false, ...(st.drill ? { drill: { ...st.drill, phase: 'say' as const, ask: null } } : {}) })
   else if (e.type === 'unsure') set({ unsure: true })
-  else if (e.type === 'back') set({ said: null, next: e.at, wrong: null, unsure: false, hits: [] })
+  else if (e.type === 'back') set({ said: null, saying: null, next: e.at, wrong: null, remark: null, unsure: false, hits: [] })
   else if (e.type === 'found') {
-    setHeard('')
     begin(e.at)
     if (st.drill) {
       const from = { s: e.at.s, a: Math.max(1, e.at.a) }, want = st.drill.want
@@ -239,14 +260,15 @@ function on(e: Event) {
       set({ drill: round ?? { ...st.drill, phase: 'going', ask: null, from, to: want ? ix.ref(Math.min(ix.total - 1, ix.gi(from.s, from.a) + want)) : null, said: 0 } })
       round = null
     }
-    set({ status: 'following', next: e.at, said: null, wrong: null, hits: [], unsure: false, error: '' })
+    set({ status: 'following', next: e.at, said: null, saying: null, wrong: null, remark: null, hits: [], unsure: false, error: '' })
     if (st.hide) cover(e.at, e.at.p - 1)
-  } else if (e.type === 'done') {
+  } else if (e.type === 'saying') set({ saying: e.at })
+  else if (e.type === 'done') {
     const last = e.words.at(-1)!, w = st.wrong?.at
     const fixed = !!w && !listener?.tracker?.wrong // words before the one stopped at may be said again on the way to it
-    setHeard('')
-    set({ said: last, next: e.next, unsure: false, error: '', ...(fixed ? { wrong: null } : {}) })
-    if (fixed && !e.passed) corrected()
+    const ahead = st.saying && (st.saying.s - last.s || st.saying.a - last.a || st.saying.p - last.p) > 0
+    set({ said: last, saying: ahead ? st.saying : null, next: e.next, unsure: false, error: '', ...(fixed ? { wrong: null } : {}) })
+    if (fixed) corrected()
     if (st.hide) reveal(e.words.map(w => key(w.s, w.a, w.p)))
     // verses whose last word has now been said
     const ended = e.words.filter((w, i) => { const n = e.words[i + 1] ?? e.next; return !n || n.s !== w.s || n.a !== w.a })
@@ -260,20 +282,37 @@ function on(e: Event) {
       const to = st.drill?.to
       if (to && ended.some(w => ix.gi(w.s, w.a) >= ix.gi(to.s, to.a))) roundOver()
     }
+  } else if (e.type === 'remark') {
+    if (st.wrong) return // the stop comes first
+    const id = ++remarkSeq
+    set({ remark: { at: e.at, kind: e.remark.kind, rule: e.remark.rule, msg: e.remark.msg, id } })
+    clearTimeout(remarkTimer)
+    remarkTimer = window.setTimeout(() => { if (st.remark?.id === id) set({ remark: null }) }, 6500)
+    if (Date.now() - chimed >= 2500) {
+      chimed = Date.now()
+      chime(330, 0.08) // gentler, higher tone than a hard word stop
+      hapticTick()
+    }
   } else if (e.type === 'mistake') {
     const w = st.wrong?.at, again = !!w && w.s === e.at.s && w.a === e.at.a && w.p === e.at.p
-    set({ wrong: { at: e.at, kind: e.kind, heard: e.heard }, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
+    if (e.again) { // still stopped
+      if (Date.now() - chimed >= 5000) { chimed = Date.now(); chime() }
+      return
+    }
+    clearTimeout(remarkTimer)
+    set({ saying: null, wrong: { at: e.at, kind: e.kind, heard: e.heard }, remark: null, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
+    if (st.hide) showWord() // with the text hidden, a wrong word is uncovered too, in red
     if (!again) note(true)
     if (again && Date.now() - chimed < 5000) return // reminded, not nagged
     chimed = Date.now()
-    chime()
+    chime(220, 0.12)
     hapticConfirm()
   } else if (e.type === 'choose') set({ hits: e.hits })
   else if (e.type === 'finished' && st.drill?.phase !== 'done') set({ status: 'finished', next: null })
 }
 
 export function startVoice() {
-  if (VOICE_OLD_APP || !have() || !supported()) { set({ ...idle, status: 'intro', error: supported() || VOICE_OLD_APP ? '' : 'هذا المتصفح لا يدعم التسميع بالصوت' }); return }
+  if (VOICE_OLD_APP || !have() || !supported()) { set({ ...idle, tajweed: st.tajweed, status: 'intro', error: supported() || VOICE_OLD_APP ? '' : 'هذا المتصفح لا يدعم التسميع بالصوت' }); return }
   beginVoice()
 }
 
@@ -281,7 +320,7 @@ export async function beginVoice() {
   const my = ++run
   stopPlayer()
   openPlayer(false)
-  set({ ...idle, status: 'loading', hide: st.hide })
+  set({ ...idle, status: 'loading', hide: st.hide, tajweed: st.tajweed })
   const early: Float32Array[] = [] // said while the model was still opening
   let l: Listener | null = null, looking = false
   const pump = async () => {
@@ -296,10 +335,13 @@ export async function beginVoice() {
     if (my !== run) { close(); return }
     closeMic = close
   } catch (e) {
-    if (my === run) set({ ...idle, status: 'intro', error: (e as Error).name === 'NotAllowedError' ? 'اسمح باستخدام الميكروفون لهذا الموقع ثم أعد المحاولة' : 'تعذّر فتح الميكروفون' })
+    if (my === run) set({ ...idle, tajweed: st.tajweed, status: 'intro', error: (e as Error).name === 'NotAllowedError' ? 'اسمح باستخدام الميكروفون لهذا الموقع ثم أعد المحاولة' : 'تعذّر فتح الميكروفون' })
     return
   }
   try {
+    // both ready before the first words are heard
+    near().catch(() => {})
+    find('الحمدللهربالعالمين').catch(() => {})
     navigator.storage?.persist?.().catch(() => {}) // ask the browser not to drop the model when space is short
     await loadModel()
   } catch {
@@ -307,7 +349,8 @@ export async function beginVoice() {
     return
   }
   if (my !== run) return
-  l = listener = new Listener({ read, find, words }, e => { if (my === run) on(e) })
+  l = listener = new Listener({ read, find, words, near }, e => { if (my === run) on(e) })
+  l.checkTajweed = st.tajweed
   if (have()) early.splice(0).forEach(x => l!.push(x))
   set({ status: 'finding', got: 0 })
   pump()
@@ -339,13 +382,13 @@ export function stopVoice() {
   run++
   opening++
   clearTimeout(nextTimer)
+  clearTimeout(rightTimer)
+  clearTimeout(remarkTimer)
   round = now = null
   closeMic?.()
   closeMic = listener = null
   if (st.hide) setTest(false)
-  clearTimeout(rightTimer)
-  setHeard('')
-  set(idle)
+  set({ ...idle, tajweed: st.tajweed })
 }
 
 export function setHide(hide: boolean) {
@@ -353,15 +396,20 @@ export function setHide(hide: boolean) {
   if (!hide) setTest(false)
   else if (st.next) cover(st.next, st.next.p - 1)
 }
+export function setTajweed(tajweed: boolean) {
+  ls.set(TAJWEED_KEY, tajweed)
+  if (listener) listener.checkTajweed = tajweed
+  set({ tajweed, ...(tajweed ? {} : { remark: null }) })
+}
 export const pickVerse = (h: Hit) => { listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
 // recite from anywhere again
-export function findAgain() { listener?.restart(); setHeard(''); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, said: null, next: null, hits: [], error: '', unsure: false }); resumeVoice() }
-export const showWord = () => { const w = st.wrong?.at; if (w) reveal([key(w.s, w.a, w.p)]) }
+export function findAgain() { listener?.restart(); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, remark: null, said: null, saying: null, next: null, hits: [], error: '', unsure: false }); resumeVoice() }
+const showWord = () => { const w = st.wrong?.at; if (w) reveal([key(w.s, w.a, w.p)]) }
 export function passWord() {
   showWord()
   listener?.skip()
   const t = listener?.tracker
   const next = t?.words[t.cur] ?? null, to = st.drill?.to
-  set({ wrong: null, unsure: false, next })
+  set({ wrong: null, remark: null, unsure: false, next })
   if (to && (!next || ix.gi(next.s, Math.max(1, next.a)) > ix.gi(to.s, to.a))) roundOver() // it was the last word asked for
 }

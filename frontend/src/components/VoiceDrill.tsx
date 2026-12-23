@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { HIZB, JUZ, SURAHS, toArabicDigits, versesWord as verses } from '../api'
 import { CFG_KEY, loadCfg, ls, type Seg } from '../recitePool'
-import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, setHide, startDrill, stopVoice, usePast, useVoice, voicePool } from '../voice/voice'
+import { askRandom, canAsk, clearPast, endDrill, findAgain, reciteFrom, sayVerse, setHide, setTajweed, startDrill, stopVoice, usePast, useVoice, voicePool } from '../voice/voice'
 import { CloseButton, CheckIcon, CloseIcon, SvgIcon } from './Icons'
 import { Card, Go, Line, Main, PickList, Pills, Sheet, Stepper, Tabs, Toggle } from './Sheet'
 
@@ -25,7 +25,7 @@ function label(g: Seg) {
 type Tab = 'say' | 'ask' | 'past'
 // Everything about reciting by voice: how it goes, the test, and what was recited before.
 export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void }) {
-  const { drill, hide } = useVoice()
+  const { drill, hide, tajweed } = useVoice()
   const [tab, setTab] = useState<Tab>(first)
   const [pick, setPick] = useState<'s' | 'from' | 'to' | null>(null)
   const [segs, setSegs] = useState<Seg[]>(() => loadCfg().segs)
@@ -54,6 +54,7 @@ export function VoiceSheet({ first, onClose }: { first: Tab; onClose: () => void
           {tab === 'say' ? (
             <Card>
               <Toggle on={hide} title="إخفاء النص" note="تظهر الكلمة بعد أن تقرأها" onClick={() => setHide(!hide)} />
+              <Toggle on={tajweed} title="تدقيق التشكيل والتجويد" note="ملاحظات على الحركات والمدود والغنة وغيرها، لا توقفك وقد تخطئ" onClick={() => setTajweed(!tajweed)} />
               {!drill && <Go title="ابدأ من موضع آخر" note="اقرأ أي آية، فأجدها وأتابعك" onClick={() => { findAgain(); close() }} />}
             </Card>
           ) : tab === 'past' ? (

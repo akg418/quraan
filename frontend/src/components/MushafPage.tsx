@@ -133,6 +133,17 @@ function pageSpan(page?: PageData) {
   return span
 }
 
+// A word's glyphs in the page font, with those that are not the word (a pause sign, the star of a quarter, the sign of a
+// sajda or the line over it) in a span of their own: they keep the ink's colour when the word is coloured.
+function glyphs(g: string, t: string): React.ReactNode {
+  const all = [...g], from = t.startsWith('۞') ? 1 : 0, to = from + t.split(' ').filter(x => /[\u0621-\u064A\u0671]/.test(x)).length
+  if (!from && to >= all.length) return g
+  const sign = (x: string[]) => x.length > 0 && <span className="q-sign">{x.join('')}</span>
+  return <>{sign(all.slice(0, from))}{all.slice(from, to).join('')}{sign(all.slice(to))}</>
+}
+// The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
+const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }
+
 function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
@@ -238,11 +249,13 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const span = pageSpan(page)
   const onPage = (v: VerseRef) => !!span && inRange(v, span)
   const { cur: rec, curWord, wordSync, reciter } = usePlayerOn(onPage)
-  const { wrong, said, hide } = useVoiceOn(onPage)
+  const { wrong, remark, said, saying, hide } = useVoiceOn(onPage)
+  const lit = saying ?? said
   const recite = (w: Word) => {
     if (wrong && w.s === wrong.at.s && w.a === wrong.at.a && w.p === wrong.at.p) return 'q-wrong'
+    if (remark && w.s === remark.at.s && w.a === remark.at.a && w.p === remark.at.p) return 'q-remark'
     // reciting by voice: what was said of the verse is lit (with the text hidden, showing it is enough)
-    if (said && !hide && w.s === said.s && w.a === said.a && !w.e && (w.p ?? 0) <= said.p) return w.p === said.p ? 'q-now q-recite-word' : 'q-now'
+    if (lit && !hide && w.s === lit.s && w.a === lit.a && !w.e && (w.p ?? 0) <= lit.p) return w.p === lit.p ? 'q-now q-recite-word' : 'q-now'
     if (!rec || w.s !== rec.s || w.a !== rec.a) return ''
     if (curWord != null) return w.p === curWord ? 'q-now q-recite-word' : 'q-now'
     // word by word, the verse waits for its first word on the band alone: it would flash gold before it
@@ -278,9 +291,12 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     const rc = recite(w)
     // the tajweed font draws its letters in its own colours: the glow's copy takes the see-through palette
     if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
-    const text = font ? w.g : w.t
+    const text = font && w.g ? glyphs(w.g, w.t) : w.t
+    // in this print the line over a verse of sajda is drawn in the word's own glyph
+    const lined = hasG && mushaf === 'v1' ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
+    if (lined) style['--cut'] = lined
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
       {/* the word being recited glows from a copy of it laid over it: only that copy's opacity fades, which
           the GPU does alone, instead of the line being painted again on every frame of a fading text-shadow */}

@@ -52,7 +52,7 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
   const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
 
   return (
-    <div ref={leaves} role="search" className={`fade-in fixed left-[calc(50%+var(--dock)/2)] z-[45] -translate-x-1/2 ${inBar ? 'w-[min(560px,calc(100vw-var(--dock)-430px))]' : 'w-[min(560px,calc(100vw-24px))]'}`} style={{ top: inBar ? 4 : `calc(${top}px + var(--sys-top, 0px))` }}>
+    <div ref={leaves} role="search" className={`fade-in fixed left-[calc(50%+(var(--dock)-var(--dock-r))/2)] z-[45] -translate-x-1/2 ${inBar ? 'w-[min(560px,calc(100vw-var(--dock)-var(--dock-r)-430px))]' : 'w-[min(560px,calc(100vw-24px))]'}`} style={{ top: inBar ? 4 : `calc(${top}px + var(--sys-top, 0px))` }}>
       <div className={`rounded-2xl border ${inBar ? `border-line bg-bg-2 px-2 ${list || (surahHits.length && !moved) ? 'pb-2 shadow-2xl' : ''}` : 'border-accent/35 bg-bg-2/95 p-2 shadow-2xl backdrop-blur'}`}>
         <div className="flex items-center gap-1.5">
           <svg viewBox="0 0 24 24" className="mr-1 size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
