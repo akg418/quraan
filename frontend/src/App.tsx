@@ -308,17 +308,21 @@ export default function App() {
   const mini = player.open && !playerSide // its small bar stands over the footer
   useLayoutEffect(() => { if (playerSide) closeTafsir() }, [playerSide])
   useLayoutEffect(() => { if (tafsirSide && getPlayer().sheet) closeSide() }, [tafsirSide])
-  const dockRef = useRef(0)
+  // the tafsir stands on the left, the player's settings on the right
+  const dockL = playerSide ? 0 : dock, dockR = playerSide ? dock : 0
+  const dockRef = useRef(0), rightRef = useRef(false)
   const tafsirRef = useRef(false)
   useLayoutEffect(() => {
-    const was = dockRef.current
+    const was = dockRef.current, right = dock ? playerSide : rightRef.current
     dockRef.current = dock
+    rightRef.current = right
     tafsirRef.current = tafsirSide
-    document.documentElement.style.setProperty('--dock', `${dock}px`)
+    document.documentElement.style.setProperty('--dock', `${dockL}px`)
+    document.documentElement.style.setProperty('--dock-r', `${dockR}px`)
     if (!was === !dock || matchMedia('(prefers-reduced-motion: reduce)').matches) return // its edge is being dragged
     for (const el of document.querySelectorAll<HTMLElement>('[data-slide]'))
-      el.animate([{ transform: `translateX(${(was - dock) * Number(el.dataset.slide)}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' })
-  }, [dock, tafsirSide])
+      el.animate([{ transform: `translateX(${(was - dock) * (right ? Number(el.dataset.slide) - 1 : Number(el.dataset.slide))}px)` }, { transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.2, .8, .2, 1)' })
+  }, [dock, dockL, dockR, playerSide, tafsirSide])
   const tight = dock > 0 && spare - dock < 110 // the page arrows stand in the page's own margin
   useQuranCopy()
 
@@ -836,7 +840,7 @@ export default function App() {
   const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-9 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
 
   return (
-    <div className="flex h-full flex-col" style={{ paddingLeft: dock }}>
+    <div className="flex h-full flex-col" style={{ paddingLeft: dockL, paddingRight: dockR }}>
       <ReaderChrome />
       <header
         data-close={inApp || undefined}
@@ -1019,7 +1023,7 @@ export default function App() {
       {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"
           style={{ top: `calc(${HEAD + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
-          className="fade-in fixed right-0 left-[var(--dock)] z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          className="fade-in fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
           <div className="min-w-0 text-right">
             <p className="font-quran text-base leading-[2] text-ink">
               «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»

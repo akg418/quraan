@@ -83,7 +83,7 @@ export function Folded({ place, name, alert, dark, onTap, onOpen, children }: { 
     onOpen()
   }
   return (
-    <div data-folded={name} className={`fade-in fixed z-40 flex items-center gap-1 select-none ${place.away ? 'invisible' : ''}`} style={{ bottom: place.bottom, right: (place.edge ?? 14) + (place.slot ?? 0) * 44, WebkitTouchCallout: 'none' }}>
+    <div data-folded={name} className={`fade-in fixed z-40 flex items-center gap-1 select-none ${place.away ? 'invisible' : ''}`} style={{ bottom: place.bottom, right: `calc(${(place.edge ?? 14) + (place.slot ?? 0) * 44}px + var(--dock-r))`, WebkitTouchCallout: 'none' }}>
       <div className={`rounded-full shadow-lg transition duration-300 hover:opacity-100 has-[:focus-visible]:opacity-100 [&>button]:touch-none ${held ? 'scale-125' : ''} ${lit || held || alert ? '' : dark ? 'opacity-85' : 'opacity-50'}`}>
         {children({
           onPointerDown: e => { if (e.button) return; setLit(n => n + 1); drop(); timer.current = window.setTimeout(() => setHeld(true), HOLD) },

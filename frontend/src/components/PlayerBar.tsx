@@ -6,7 +6,7 @@ import type { Division } from '../api'
 import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
-import { CloseButton } from './Icons'
+import { CloseButton, SvgIcon } from './Icons'
 import Listening from './Listening'
 import Seek, { Ring } from './Seek'
 import Volume, { VolumeIcon } from './Volume'
@@ -110,6 +110,12 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
+  const small = 'grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink'
+  const listenBtn = (
+    <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={small}>
+      <SvgIcon d="M14 4h6v6M20 4l-6.500 6.500M10 20H4v-6M4 20l6.500-6.500" className="size-[1.1rem]" />
+    </button>
+  )
   const locate = p.cur && !p.follow && (
     <button onClick={() => setFollow(true)} aria-label="ارجع إلى موضع التلاوة" title="ارجع إلى موضع التلاوة" className="grid size-10 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
       <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden><path d="M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
@@ -137,7 +143,8 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
           <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
             {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
             {/* the first press starts from the page, so the page is what to see */}
-            {skipBtn(-1)}{playBtn('size-15', 'size-7', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
+            {/* on the glass there is no disc under it */}
+            {skipBtn(-1)}{playBtn('size-15 bg-transparent! text-ink!', 'size-11', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
           </div>
           <Seek surahs={surahs} className="mx-1 mb-2" />
         </>}
@@ -198,10 +205,12 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   )
   return (
     <>
-      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setListen(true)} onDown={fold.shut} data-player>
-        {/* only what is needed while reading: a press on the name, or a swipe up, opens the listening screen, and the rest is there */}
+      {!(sheet && side) && <Mini bar={fold.bar} bottom={bottom} name="مشغّل التلاوة" onUp={() => setListen(true)} onDown={fold.shut} wide={!phone} data-player>
+        {/* the ring stands around the button, clear of it */}
+        <div className="relative grid size-10.5 shrink-0 place-items-center text-accent"><Ring surahs={surahs} />{playBtn('size-8.5 before:absolute before:inset-0 before:rounded-full', 'size-4.5', toggle, true, false)}</div>
+        {/* only what is needed while reading: a press on the name opens the settings, the arrows or a swipe up the listening screen */}
         {loudness && louder ? <Volume onUse={() => setLouder(n => n + 1)} className="fade-in mx-3 h-11 flex-1" /> : <>
-        <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label={`سورة ${name(at.s)}، افتح شاشة الاستماع`} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug">
+        <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label={`سورة ${name(at.s)}، افتح إعدادات المشغّل`} className="min-w-0 flex-1 px-2.5 text-right leading-snug">
           <span className="flex text-[15px] font-semibold"><span className="min-w-0 q-trunc">سورة {name(at.s)}</span>{at.a > 0 && <span className="shrink-0 whitespace-pre font-normal text-muted"> · {ar(at.a)}</span>}</span>
           {/* a narrow phone cuts the reciter's name, never what is being repeated */}
           <span className={`flex text-xs ${p.error ? 'text-[#e0626f]' : 'text-muted'}`}>
@@ -210,20 +219,23 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
           </span>
         </button>
         {locate}
-        {/* faint, and kept off the play button: it is not pressed by mistake */}
-        <CloseButton label="إغلاق المشغّل" onClick={end} className={`opacity-60 hover:opacity-100 [&>svg]:size-4 ${loudness ? '' : 'ml-2.5'}`} />
         </>}
         {loudness && <button onClick={() => setLouder(n => (n ? 0 : 1))} aria-expanded={!!louder} aria-label="مستوى الصوت" title="مستوى الصوت" className={`grid size-10 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft ${louder ? 'text-accent' : 'text-muted hover:text-ink'}`}><VolumeIcon /></button>}
-        {/* the ring stands around the button, clear of it */}
-        <div className="relative grid size-10.5 shrink-0 place-items-center text-accent"><Ring surahs={surahs} />{playBtn('size-8.5 before:absolute before:inset-0 before:rounded-full', 'size-4.5', toggle, true, false)}</div>
+        {/* a phone has no room for it: there the name opens them */}
+        {!phone && <button onClick={() => setSheet(true)} aria-haspopup="dialog" aria-label="إعدادات المشغّل" title="إعدادات المشغّل" className={small}>
+          <SvgIcon d="M4 7h9M18 7h2M4 17h2M11 17h9M15.500 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM8.500 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z" className="size-[1.15rem]" />
+        </button>}
+        {listenBtn}
+        {/* faint, and at the far end from the play button: it is not pressed by mistake */}
+        <CloseButton label="إغلاق المشغّل" onClick={end} className="opacity-60 hover:opacity-100 [&>svg]:size-4" />
       </Mini>}
       {listen && <Listening surahs={surahs} reciter={reciter} reciters={reciters} settings={settings} onSettled={() => setPick(null)} tafsir={tafsir} onClose={unlisten} prev={skipBtn(-1)} next={skipBtn(1)} play={playBtn('size-16', 'size-7', toggle, true)} />}
       {sheet && (side
         ? (
           <Side name="المشغّل" width={side} onClose={closeSide} head={
-            <div className="flex items-center gap-1 border-b border-line px-3 py-3">
+            <div className="flex items-center gap-1 px-3 py-3">
               {/* as wide as the buttons across from it, so the name stands in the middle */}
-              <div className="flex w-[5.5rem] shrink-0">{locate}</div>
+              <div className="flex w-[5.5rem] shrink-0">{listenBtn}{locate}</div>
               <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label={`سورة ${name(at.s)}، افتح شاشة الاستماع`} title="شاشة الاستماع" className="min-w-0 flex-1 rounded-xl text-center transition hover:bg-accent-soft">
                 <span className="block q-trunc font-quran text-lg leading-[1.8]">سورة {name(at.s)}</span>
                 <span className="block text-[11px] text-muted">آية {ar(Math.max(1, at.a))}</span>

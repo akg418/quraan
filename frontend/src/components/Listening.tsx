@@ -218,7 +218,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
       }}>
       <header className="relative shrink-0 px-16 pt-3 pb-2 text-center">
         <button onClick={close} aria-label="ارجع إلى المصحف" title="ارجع إلى المصحف" className={`absolute top-2.5 left-3 ${corner} ${fades}`}>
-          <SvgIcon d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" className="size-5" />
+          <SvgIcon d="M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500" className="size-5" />
         </button>
         {tafsir && (
           <button onClick={explain} aria-haspopup="dialog" aria-label="تفسير الآية" title="تفسير الآية" className={`absolute top-2.5 right-3 ${corner} ${fades}`}>
