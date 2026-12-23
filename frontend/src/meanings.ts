@@ -70,13 +70,14 @@ export function usePageMeanings(page?: number, enabled = false): PageWords | nul
   return k ? ready.get(k) ?? null : null
 }
 
-type WordTip = { text: string; phrase: boolean; meaning: string; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
+type WordTip = { text: string; phrase: boolean; meaning: string; say: () => void; x: number; top: number; bottom: number; qiraat?: { s: number; a: number; page: number; p: number } } | null
 let tip: WordTip = null
 const tipSubs = new Set<() => void>()
 export const useWordTip = () => useSyncExternalStore(f => { tipSubs.add(f); return () => { tipSubs.delete(f) } }, () => tip)
 export function closeWordTip(only?: WordTip) { if (tip && (!only || only === tip)) { tip = null; tipSubs.forEach(f => f()) } }
-// opens the card on a tapped word; the words it explains are shown as the page writes them
-export function openWordTip(el: HTMLElement): boolean {
+// opens the card on a tapped word; the words it explains are shown as the page writes them. say: speaks the word, on the
+// card's own button
+export function openWordTip(el: HTMLElement, say: () => void): boolean {
   const pg = el.closest<HTMLElement>('[data-pg]')
   const m = ready.get(`${layoutOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
   const row = m?.get(`${el.dataset.v}:${el.dataset.p}`)
@@ -86,7 +87,7 @@ export function openWordTip(el: HTMLElement): boolean {
   // it points at the middle of what it explains, on the line that was pressed
   const r = el.getBoundingClientRect(), row1 = all.map(x => x.getBoundingClientRect()).filter(q => Math.abs(q.top - r.top) < r.height / 2)
   const left = Math.min(...row1.map(q => q.left), r.left), right = Math.max(...row1.map(q => q.right), r.right)
-  tip = { text, phrase: row[1] > 1, meaning: row[4], x: (left + right) / 2, top: r.top, bottom: r.bottom }
+  tip = { text, phrase: row[1] > 1, meaning: row[4], say, x: (left + right) / 2, top: r.top, bottom: r.bottom }
   if (el.classList.contains('q-qiraa')) {
     const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
     tip.qiraat = { s, a, page: Number(pg.dataset.pg), p: Number(el.dataset.p) }

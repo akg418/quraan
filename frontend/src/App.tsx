@@ -600,6 +600,7 @@ export default function App() {
     const el = e.target as Element
     if (el.closest('button, a, input, textarea, select, [role="button"], .rail, [data-mark]')) return
     if (el.closest('.q-word[data-p]') && (getHifz().test || getFeatures().wordAudio)) return
+    if (el.closest('.q-gharib, .q-gharib-v4, .q-qiraa')) return // it opens its card
     setBarsHidden(h => !h)
   }
 
@@ -674,7 +675,13 @@ export default function App() {
         else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
-      if (getFeatures().gharib && openWordTip(el)) return // a coloured word is there for its meaning; its readings open from the card
+      const say = () => {
+        // a recitation in progress pauses for the tapped word, then carries on
+        if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
+        return playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
+      }
+      // a coloured word is there for its meaning; it is heard, and its readings open, from the card
+      if (getFeatures().gharib && openWordTip(el, say)) return
       // a word with readings opens them without saying it: the word recordings are Hafs only, so playing one
       // beside the other readings would pass Hafs off as theirs; each reading plays its own riwayah in the modal
       if (getFeatures().qiraat && el.classList.contains('q-qiraa')) {
@@ -683,10 +690,7 @@ export default function App() {
         return
       }
       if (!getFeatures().wordAudio) return
-      // a recitation in progress pauses for the tapped word, then carries on
-      if (getPlayer().playing) { resumeAfter = true; pauseRecitation() }
-      playWord(s, a, p, el, () => { if (resumeAfter) { resumeAfter = false; resumeRecitation() } })
-        .then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
+      say().then(() => { if (document.querySelector(`.q-word[data-v="${s}:${a}"][data-p="${p + 1}"]`)) preload(s, a, p + 1) }) // likely tapped next
     }
     // hovering a word (or putting a finger on it) fetches its recording so the tap plays sooner
     const hover = (e: PointerEvent) => {
