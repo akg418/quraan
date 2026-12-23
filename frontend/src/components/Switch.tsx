@@ -2,8 +2,8 @@
 // soft: for the sheets, quiet enough not to compete with their main button.
 export default function Switch({ on, slim, soft }: { on: boolean; slim?: boolean; soft?: boolean }) {
   if (soft) return (
-    <span className={`relative inline-flex h-[25px] w-[42px] shrink-0 rounded-full transition-colors ${on ? 'bg-accent/35' : 'bg-ink/15'}`}>
-      <span className={`absolute top-[3px] size-[19px] rounded-full shadow-sm transition-all ${on ? 'left-[3px] bg-accent' : 'left-[20px] bg-ink/70'}`} />
+    <span className={`relative inline-flex h-[22px] w-[38px] shrink-0 rounded-full transition-colors ${on ? 'bg-accent' : 'bg-ink/20'}`}>
+      <span className={`absolute top-[2px] size-[18px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/.28)] transition-all ${on ? 'left-[2px]' : 'left-[18px]'}`} />
     </span>
   )
   if (slim) return (

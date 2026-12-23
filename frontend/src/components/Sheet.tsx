@@ -78,17 +78,17 @@ export function Sheet({ name, onClose, children }: { name: string; onClose: () =
   }
   return (
     <div className="fixed inset-0 z-50" data-sheet>
-      <div className={`fade-in absolute inset-0 bg-black/10 transition-opacity duration-200 ${leaving ? 'opacity-0' : ''}`} onClick={close} />
+      <div className={`sheet-dim fade-in absolute inset-0 bg-black/12 transition-opacity duration-200 ${leaving ? 'opacity-0' : ''}`} onClick={close} />
       {/* keys stay in the sheet: the arrows would turn the page under it */}
       <div ref={box} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation() }}
         className={`sheet sheet-up glass absolute inset-x-2 bottom-[calc(8px+max(var(--sys-bottom,0px),env(safe-area-inset-bottom)))] mx-auto flex max-h-[min(86%,44rem)] max-w-[30rem] flex-col overflow-hidden rounded-[2.25rem] outline-none ${leaving ? 'is-leaving' : ''}`}>
-        <div className="shrink-0 cursor-grab touch-none pt-2.5 pb-2" data-grip
+        <div className="mx-16 shrink-0 cursor-grab touch-none pt-2.5 pb-2" data-grip
           onPointerDown={e => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) }}
           onPointerMove={e => { if (from.current !== null) pull(e.clientY) }}
           onPointerUp={e => drop(e.clientY)} onPointerCancel={() => drop(-1)}>
           <span className="mx-auto block h-1 w-10 rounded-full bg-ink/20" aria-hidden />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 [scrollbar-width:none] text-sm">{children(close)}</div>
+        <div className="-mt-2 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4 [scrollbar-width:none] text-sm">{children(close)}</div>
       </div>
     </div>
   )
@@ -108,7 +108,7 @@ export function Side({ name, width, head, onClose, children }: { name: string; w
 }
 
 // ---- what the sheets are made of ----
-export const Card = ({ children }: { children: ReactNode }) => <div className="sheet-card mb-3 rounded-2xl">{children}</div>
+export const Card = ({ children }: { children: ReactNode }) => <div className="sheet-card mb-4 rounded-2xl">{children}</div>
 
 const line = 'flex min-h-14 w-full items-center gap-3 px-4 py-2 text-right'
 const Text = ({ title, note }: { title: ReactNode; note?: ReactNode }) => <span className="min-w-0 flex-1">{title}{note && <span className="block text-[11.5px] leading-normal text-muted">{note}</span>}</span>
@@ -126,7 +126,7 @@ export const Toggle = ({ on, title, note, onClick }: { on: boolean; title: React
 export function Tabs<T extends string>({ value, tabs, onChange, name }: { value: T; tabs: [T, ReactNode][]; onChange: (v: T) => void; name: string }) {
   const at = Math.max(0, tabs.findIndex(([v]) => v === value))
   return (
-    <div className="relative mb-3 grid rounded-2xl p-1" role="tablist" aria-label={name} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+    <div className="relative mb-4 grid rounded-2xl p-1" role="tablist" aria-label={name} style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
       {/* the chosen one's back: it slides, and keeps the same 4px from the frame on every side */}
       <i aria-hidden className="absolute inset-y-1 right-1 rounded-xl bg-accent/15 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
         style={{ width: `calc((100% - 8px) / ${tabs.length})`, transform: `translateX(${-100 * at}%)` }} />
@@ -163,7 +163,7 @@ export function Stepper({ value, max, onChange, name }: { value: number; max: nu
 export const Main = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...p} className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-accent font-medium text-bg transition hover:opacity-90 disabled:opacity-40">{children}</button>
 
 export const Field = ({ children, ...p }: React.InputHTMLAttributes<HTMLInputElement>) => (
-  <label className="mb-3 flex h-[3.1rem] items-center gap-2.5 rounded-2xl bg-bg/35 pr-3.5 pl-1.5 text-muted inset-ring inset-ring-ink/10 focus-within:inset-ring-accent/50">
+  <label className="mb-4 flex h-[3.1rem] items-center gap-2.5 rounded-2xl bg-bg/35 pr-3.5 pl-1.5 text-muted inset-ring inset-ring-ink/10 focus-within:inset-ring-accent/50">
     <SearchIcon /><input {...p} className="h-full min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted/80" />{children}
   </label>
 )

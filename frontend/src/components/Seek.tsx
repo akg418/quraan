@@ -40,7 +40,7 @@ export function Ring({ surahs }: { surahs: Surah[] }) {
 
 // How far the recitation is in what was chosen to be heard, from the right to the left like the mushaf. The knob is
 // dragged, or the line tapped, to move elsewhere: always to the start of a verse, never into the middle of one.
-export default function Seek({ surahs, className = '' }: { surahs: Surah[]; className?: string }) {
+export default function Seek({ surahs, className = '', ends }: { surahs: Surah[]; className?: string; ends?: boolean }) {
   const { p, count, total, at } = usePlace(surahs)
   const line = useRef<HTMLDivElement>(null)
   const [held, setHeld] = useState<number | null>(null) // where the finger has it, 0..1
@@ -65,9 +65,9 @@ export default function Seek({ surahs, className = '' }: { surahs: Surah[]; clas
   const spot = (x: number) => { const r = line.current!.getBoundingClientRect(); return Math.min(1, Math.max(0, (r.right - x) / r.width)) }
   const to = held === null ? null : verseAt(held)
   const say = (v: VRef) => `${p.from.s === p.to.s ? '' : `${surahs[v.s - 1]?.name ?? ''} `}آية ${toArabicDigits(Math.max(1, v.a))}`
-  return (
+  const bar = (
     <div role="slider" tabIndex={0} aria-label="موضع التلاوة" aria-valuemin={1} aria-valuemax={total} aria-valuenow={at + 1} aria-valuetext={say(p.cur ?? p.from)}
-      className={`seek ${held !== null ? 'is-held' : ''} ${className}`}
+      className={`seek ${held !== null ? 'is-held' : ''} ${ends ? '' : className}`}
       onKeyDown={e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault(); e.stopPropagation(); skip(e.key === 'ArrowLeft' ? 1 : -1) }}
       onPointerDown={e => { if (e.button) return; e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); setHeld(spot(e.clientX)) }}
       onPointerMove={e => { if (held !== null) setHeld(spot(e.clientX)) }}
@@ -77,4 +77,5 @@ export default function Seek({ surahs, className = '' }: { surahs: Surah[]; clas
       <div ref={line} className="seek-line"><i /><b />{to && <span className="seek-tip">{say(to)}</span>}</div>
     </div>
   )
+  return ends ? <div className={className}>{bar}<div className="seek-ends" aria-hidden><span>{say(to ?? p.cur ?? p.from)}</span><span>{say(p.to)}</span></div></div> : bar
 }

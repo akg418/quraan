@@ -110,6 +110,14 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const skipBtn = (dir: 1 | -1) => (
     <button className="grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}><I d={dir > 0 ? NEXT : PREV} /></button>
   )
+  // on the card: larger, filled and round at the corners, close to the play button
+  const skipBig = (dir: 1 | -1) => (
+    <button className="grid size-13 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft active:scale-90" onClick={() => skip(dir)} aria-label={dir > 0 ? 'الآية التالية' : 'الآية السابقة'} title={dir > 0 ? 'الآية التالية' : 'الآية السابقة'}>
+      <svg viewBox="0 0 24 24" className="size-7.5" fill="currentColor" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={dir > 0 ? 'M17 7.500v9l-7-4.500zM6.500 7v10' : 'M7 7.500v9l7-4.500zM17.500 7v10'} /></svg>
+    </button>
+  )
+  // a small round one in the corner; the finger reaches past what is drawn
+  const corner = 'size-8! bg-ink/[0.07] before:absolute before:-inset-1.5 [&>svg]:size-4'
   const small = 'grid size-10 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink'
   const listenBtn = (
     <button onClick={() => setListen(true)} aria-haspopup="dialog" aria-label="شاشة الاستماع" title="شاشة الاستماع" className={small}>
@@ -140,16 +148,16 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
       <>
         {/* over the listening screen, its own buttons are the ones to play with */}
         {!listen && <>
-          <div className="relative flex items-center justify-center gap-6 pt-1 pb-5">
-            {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className="absolute top-0 -left-1.5" />}
+          <div className="relative flex items-center justify-center pb-3">
+            {!side && <CloseButton label="إغلاق المشغّل" onClick={end} className={`absolute! -top-0.5 left-0 ${corner}`} />}
             {/* the first press starts from the page, so the page is what to see */}
             {/* on the glass there is no disc under it */}
-            {skipBtn(-1)}{playBtn('size-15 bg-transparent! text-ink!', 'size-11', () => { if (!p.cur) close(); toggle() })}{skipBtn(1)}
+            {skipBig(-1)}{playBtn('size-17 bg-transparent! text-ink!', 'size-12', () => { if (!p.cur) close(); toggle() })}{skipBig(1)}
           </div>
-          <Seek surahs={surahs} className="mx-1 mb-2" />
+          <Seek surahs={surahs} ends className="mx-1 mb-4" />
         </>}
         {loudness && (
-          <div className="mb-2 flex items-center gap-2">
+          <div className="mb-4 flex items-center gap-2">
             <button onClick={() => { if (p.volume) heard.current = p.volume; setVolume(p.volume ? 0 : heard.current) }} aria-pressed={p.volume === 0} aria-label="كتم الصوت" title="كتم الصوت" className="-mr-1.5 grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-accent-soft hover:text-ink"><VolumeIcon /></button>
             <Volume className="ml-1 flex-1" />
           </div>
@@ -240,7 +248,7 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
                 <span className="block q-trunc font-quran text-lg leading-[1.8]">سورة {name(at.s)}</span>
                 <span className="block text-[11px] text-muted">آية {ar(Math.max(1, at.a))}</span>
               </button>
-              <div className="flex w-[5.5rem] shrink-0 justify-end"><CloseButton label="إغلاق اللوحة" onClick={closeSide} /></div>
+              <div className="flex w-[5.5rem] shrink-0 justify-end"><CloseButton label="إغلاق اللوحة" onClick={closeSide} className={`relative ${corner}`} /></div>
             </div>
           }>{settings(() => {})}</Side>
         )
