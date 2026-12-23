@@ -21,7 +21,7 @@ export { MODEL_SIZE }
 export type Stop = { at: Expected; kind: 'skip' | 'word' | 'extra' | 'verse'; heard?: Hit }
 export type RemarkNote = { at: Expected; kind: 'tashkeel' | 'tajweed'; rule: string; msg: string; id: number }
 type State = {
-  status: 'off' | 'intro' | 'loading' | 'finding' | 'following' | 'finished'
+  status: 'off' | 'notice' | 'intro' | 'loading' | 'finding' | 'following' | 'finished'
   got: number // bytes of the model downloaded; 0 when it only has to be opened
   error: string
   hide: boolean // the words ahead stay covered until they are said
@@ -311,7 +311,12 @@ function on(e: Event) {
   else if (e.type === 'finished' && st.drill?.phase !== 'done') set({ status: 'finished', next: null })
 }
 
+// said once, the first time: what the recitation check can and can't be relied on for
+const NOTICE = 'voice.notice'
 export function startVoice() {
+  try {
+    if (!localStorage.getItem(NOTICE)) { localStorage.setItem(NOTICE, '1'); set({ ...idle, tajweed: st.tajweed, status: 'notice' }); return }
+  } catch { /* blocked: it can't be known whether it was said */ }
   if (VOICE_OLD_APP || !have() || !supported()) { set({ ...idle, tajweed: st.tajweed, status: 'intro', error: supported() || VOICE_OLD_APP ? '' : 'هذا المتصفح لا يدعم التسميع بالصوت' }); return }
   beginVoice()
 }

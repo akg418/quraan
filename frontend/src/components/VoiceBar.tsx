@@ -64,10 +64,11 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   // folds while it only follows; looking for the verse, asking for one, a mistake or a remark keep it open.
   const off = !!v.wrong || v.unsure
   const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !v.remark && !drillAsks(v), barsHidden, onFold, off ? 9000 : v.paused ? 8000 : undefined)
-  useBack(v.status !== 'off' && v.status !== 'intro', stopVoice) // back ends the recitation, and the page stays
+  useBack(!['off', 'notice', 'intro'].includes(v.status), stopVoice) // back ends the recitation, and the page stays
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>
   if (v.status === 'off') return null
+  if (v.status === 'notice') return <Notice />
   if (v.status === 'intro') return <Intro error={v.error} />
   const btn = 'min-h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium transition'
   const why = v.wrong && {
@@ -157,6 +158,31 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
       </Mini>
       {panel && <VoiceSheet first={panel} onClose={closePanel} />}
     </>
+  )
+}
+
+function Notice() {
+  useBack(true, stopVoice)
+  const ok = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    ok.current?.focus({ preventScroll: true })
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') stopVoice() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+  return (
+    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="voice-notice" aria-describedby="voice-notice-text">
+      <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
+      <div className="sheet glass sheet-up relative w-full rounded-t-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom),calc(1rem+var(--sys-bottom,0px)))] text-center sm:max-w-sm sm:rounded-3xl">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-accent-soft text-accent"><SvgIcon d={MIC} className="size-6" /></span>
+        <h2 id="voice-notice" className="mt-3 font-semibold">قبل أن تبدأ التسميع</h2>
+        <div id="voice-notice-text" className="mt-2 space-y-2 text-sm leading-relaxed text-ink/90">
+          <p>القرآن لا يؤخذ إلا بالمشافهة، فاقرأ على شيخ متقن.</p>
+          <p className="text-muted">هذا التسميع مساعد على المراجعة فقط، وقد يخطئ: فينبّهك على قراءة صحيحة، أو تفوته غلطة.</p>
+        </div>
+        <button ref={ok} onClick={startVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">فهمت، ابدأ</button>
+      </div>
+    </div>
   )
 }
 

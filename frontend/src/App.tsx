@@ -233,7 +233,7 @@ export default function App() {
   const [surahs, setSurahs] = useState<Surah[]>(SURAHS)
   const player = usePlayer()
   const voice = useVoice()
-  const voiceOn = voice.status !== 'off' && voice.status !== 'intro'
+  const voiceOn = !['off', 'notice', 'intro'].includes(voice.status)
   useEffect(() => setPlayerSurahs(surahs), [surahs])
   const [juz, setJuz] = useState<Division[]>(JUZ)
   const [hizb, setHizb] = useState<Division[]>(HIZB)
