@@ -19,7 +19,8 @@ export const PHONEMES = [
 ] as const
 
 export type RawSymbol = { c: string; p: number; t: number }
-export type DecodeOut = { symbols: RawSymbol[]; endT: number }
+export type DecodeOut = { symbols: RawSymbol[]; endT: number; odds?: Odds }
+export type Odds = { lp: Float32Array; frames: number; step: number } // the log likelihood of each symbol in each frame, step seconds long
 
 // Periodic Hann window of length 400 (matches torch.hann_window(400) / faster-whisper)
 const WIN = Float64Array.from({ length: N_FFT }, (_, i) => 0.5 * (1 - Math.cos((2 * Math.PI * i) / N_FFT)))
@@ -111,7 +112,9 @@ const BANDS: Band[] = (() => {
 // Reusable scratch buffers (safe: worker runs one inference at a time)
 const aRe = new Float64Array(M)
 const aIm = new Float64Array(M)
-const power = new Float64Array(BINS)
+const power = new Float64Array(BINS), power2 = new Float64Array(BINS)
+// past either end the sound is mirrored
+const inside = (k: number, n: number) => (k < 0 ? Math.min(n - 1, -k) : k >= n ? Math.max(0, 2 * (n - 1) - k) : k)
 
 export function features(wave: Float32Array): { data: Float32Array; frames: number; paddedLen: number } {
   const padded = new Float32Array(wave.length + LEAD * 2)
@@ -123,17 +126,15 @@ export function features(wave: Float32Array): { data: Float32Array; frames: numb
   if (frames === 0) return { data, frames: 0, paddedLen }
 
   let maxVal = -Infinity
-  for (let t = 0; t < frames; t++) {
+  // the sound is real, so each transform takes two frames, one in each part (their number is even)
+  for (let t = 0; t < frames; t += 2) {
     aRe.fill(0)
     aIm.fill(0)
     const base = t * HOP - HALF
     for (let i = 0; i < N_FFT; i++) {
-      let k = base + i
-      if (k < 0) k = Math.min(paddedLen - 1, -k)
-      else if (k >= paddedLen) k = Math.max(0, 2 * (paddedLen - 1) - k)
-      const s = padded[k] * WIN[i]
-      aRe[i] = s * CHIRP_RE[i]
-      aIm[i] = s * CHIRP_IM[i]
+      const s = padded[inside(base + i, paddedLen)] * WIN[i], z = padded[inside(base + HOP + i, paddedLen)] * WIN[i]
+      aRe[i] = s * CHIRP_RE[i] - z * CHIRP_IM[i]
+      aIm[i] = s * CHIRP_IM[i] + z * CHIRP_RE[i]
     }
     fft(aRe, aIm, false)
     for (let i = 0; i < M; i++) {
@@ -143,18 +144,24 @@ export function features(wave: Float32Array): { data: Float32Array; frames: numb
       aIm[i] = q
     }
     fft(aRe, aIm, true)
-    for (let k = 0; k < BINS; k++) {
+    for (let k = 0; k < N_FFT; k++) {
       const r = aRe[k] * CHIRP_RE[k] - aIm[k] * CHIRP_IM[k]
-      const q = aRe[k] * CHIRP_IM[k] + aIm[k] * CHIRP_RE[k]
-      power[k] = r * r + q * q
+      aIm[k] = aRe[k] * CHIRP_IM[k] + aIm[k] * CHIRP_RE[k]
+      aRe[k] = r
+    }
+    for (let k = 0; k < BINS; k++) {
+      const n = (N_FFT - k) % N_FFT, a = aRe[k] + aRe[n], b = aIm[k] - aIm[n], c = aIm[k] + aIm[n], d = aRe[n] - aRe[k]
+      power[k] = (a * a + b * b) / 4
+      power2[k] = (c * c + d * d) / 4
     }
     for (let m = 0; m < MELS; m++) {
       const b = BANDS[m]
-      let sum = 0
-      for (let i = 0; i < b.weights.length; i++) sum += b.weights[i] * power[b.start + i]
-      const lg = Math.log10(sum > 1e-10 ? sum : 1e-10)
+      let sum = 0, sum2 = 0
+      for (let i = 0; i < b.weights.length; i++) { sum += b.weights[i] * power[b.start + i]; sum2 += b.weights[i] * power2[b.start + i] }
+      const lg = Math.log10(Math.max(sum, 1e-10)), lg2 = Math.log10(Math.max(sum2, 1e-10))
       data[m * frames + t] = lg
-      if (lg > maxVal) maxVal = lg
+      data[m * frames + t + 1] = lg2
+      maxVal = Math.max(maxVal, lg, lg2)
     }
   }
 
@@ -192,5 +199,5 @@ export function decode(lp: Float32Array, frames: number, paddedLen: number): Dec
     prev = best
   }
   const endT = lastNonBlank >= 0 ? (lastNonBlank + 1) * step - LEAD_SEC : 0
-  return { symbols, endT }
+  return { symbols, endT, odds: { lp: lp.slice(0, frames * size), frames, step } }
 }

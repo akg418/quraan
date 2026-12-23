@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 // The speech model, off the page's thread: downloaded once, kept in the browser, and run on the device.
 import * as ort from 'onnxruntime-web/wasm'
+import mjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.mjs?url'
 import wasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { decode, features, type DecodeOut } from './mel.ts'
 
@@ -11,9 +12,11 @@ export const MODEL_SIZE = 25902589
 const CACHE = 'voice-model-2'
 const OLD_CACHE = 'voice-model-1' // the model before this one: deleted to free its space
 
-export type ToWorker = { type: 'load' } | { type: 'read'; id: number; wave: Float32Array }
+export type ToWorker = { type: 'load'; threads: boolean } | { type: 'read'; id: number; wave: Float32Array }
 export type FromWorker =
   | { type: 'progress'; got: number }
+  | { type: 'opening' } // downloaded, now being opened on several threads
+  | { type: 'stuck' } // its threads can't be started here
   | { type: 'ready' }
   | { type: 'failed'; why: string }
   | { type: 'heard'; id: number; out: DecodeOut }
@@ -46,11 +49,20 @@ async function model(): Promise<ArrayBuffer> {
   return bytes
 }
 
-async function load() {
-  ort.env.wasm.numThreads = 1 // threads need a page isolated from other sites, which would block the recitation audio
-  ort.env.wasm.wasmPaths = { wasm: wasmUrl }
+async function load(threads: boolean) {
+  // Threads need a page isolated from other sites (the headers in vercel.json); a browser that does not isolate it has one
+  const n = threads && self.crossOriginIsolated ? Math.min(4, Math.max(1, navigator.hardwareConcurrency >> 1)) : 1
+  ort.env.wasm.numThreads = n
+  ort.env.wasm.wasmPaths = { mjs: mjsUrl, wasm: wasmUrl } // a file of its own for its threads: packed in with this one, they never start
   const bytes = await model()
+  if (n > 1) { // some browsers let no worker start another from a file, and the model would wait for its threads for ever
+    tell({ type: 'opening' })
+    const one = new Worker(mjsUrl, { type: 'module' })
+    one.onerror = () => tell({ type: 'stuck' })
+    setTimeout(() => one.terminate(), 5000)
+  }
   session = await ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: ['wasm'] })
+  await read(new Float32Array(16000 * 2)) // the first run is the slowest: not left for the first words
   tell({ type: 'ready' })
 }
 
@@ -67,6 +79,6 @@ async function read(wave: Float32Array): Promise<DecodeOut> {
 
 me.onmessage = (e: MessageEvent<ToWorker>) => {
   const m = e.data
-  if (m.type === 'load') load().catch(err => tell({ type: 'failed', why: String(err?.message ?? err) }))
+  if (m.type === 'load') load(m.threads).catch(err => tell({ type: 'failed', why: String(err?.message ?? err) }))
   else read(m.wave).then(out => tell({ type: 'heard', id: m.id, out }), () => tell({ type: 'unread', id: m.id }))
 }

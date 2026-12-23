@@ -12,6 +12,7 @@ export default defineConfig({
   },
   server: {
     host: true,
+    headers: { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' }, // as in vercel.json: the speech model runs on threads
     port: 5310,
     strictPort: true,
     fs: { allow: ['..'] }, // the surah lists are imported from backend/app/data

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Surah, Word } from '../api'
 import { TOTAL_PAGES, toArabicDigits, cachedPage, fetchPage, layoutOf, versePage } from '../api'
 import { useBack } from '../back'
-import { closeTafsir, openTafsir, useTafsir } from '../meanings'
+import { closeTafsir, fetchTafsir, openTafsir, useTafsir } from '../meanings'
 import type { VRef } from '../player'
 import { getPlayer, pauseRecitation, setRepeat, skip, toggle, usePlayer, verseProgress } from '../player'
 import { SURAH_FONT, fontFamily, loadPageFont, surahGlyph, usePageFont, useSurahFont } from '../qcf'
@@ -60,34 +60,55 @@ function useVerseText(v: VRef, count: number): Text | null {
 // the height of a line as it came out: the marks of the mushaf's fonts make it taller than what was asked for
 const lineOf = (el: HTMLElement) => el.offsetHeight / Math.max(1, new Set([...el.querySelectorAll<HTMLElement>('.q-word')].map(w => Math.round(w.getBoundingClientRect().top / 8))).size)
 
+// what a verse means, from al-Muyassar: null while it loads, '' for the basmala before a surah
+const MUYASSAR = 16
+function useMuyassar({ s, a }: VRef, verses: number, on: boolean): string | null {
+  const [got, setGot] = useState({ key: '', html: '' })
+  const key = `${s}:${a}`
+  useEffect(() => {
+    if (!on || a < 1) return
+    let live = true, timer = 0, tries = 0
+    const load = () => fetchTafsir(MUYASSAR, s, a).then(t => {
+      if (live) setGot({ key, html: t.html })
+      if (a < verses) fetchTafsir(MUYASSAR, s, a + 1).catch(() => {}) // ready before its verse is
+    }).catch(() => { if (live) timer = window.setTimeout(load, retryDelay(tries++)) })
+    load()
+    return () => { live = false; clearTimeout(timer) }
+  }, [key, s, a, verses, on])
+  return a < 1 ? '' : got.key === key ? got.html : null
+}
+const TAFSIR_KEY = 'listen.tafsir' // under the verse unless it was switched off
+
 // The verse, as large as the room allows. One too long for that at a readable size scrolls, led by the recited word.
-function Verse({ text }: { text: Text }) {
+// under: what stands below it, which gets the room it leaves, and no less than a third of the screen
+function Verse({ text, under }: { text: Text; under?: ReactNode }) {
   const p = usePlayer()
   const settings = useSettings(), { mushaf } = settings
   const ready = usePageFont(mushaf, text.page)
   const font = mushaf === 'default' ? undefined : fontFamily(mushaf, text.page)
   const dark = baseOf(settings) === 'dark'
   const space = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null), par = useRef<HTMLParagraphElement>(null)
+  const shared = !!under
   const touched = useRef(0) // when the listener last scrolled by hand
 
   useLayoutEffect(() => {
     const all = space.current, box = room.current, el = par.current
     if (!all || !box || !el || !ready) return
     const fit = () => {
-      const w = all.clientWidth, h = all.clientHeight
+      const w = all.clientWidth, h = all.clientHeight * (shared ? 0.62 : 1)
       let lo = Math.round(Math.min(34, Math.max(22, w * 0.068))), hi = Math.round(Math.min(60, Math.max(lo, w * 0.105)))
       const fits = (n: number) => { el.style.fontSize = `${n}px`; return el.offsetHeight <= h && el.scrollWidth <= w }
       while (lo < hi) { const mid = Math.ceil((lo + hi) / 2); if (fits(mid)) lo = mid; else hi = mid - 1 }
       el.style.fontSize = `${lo}px`
       // whole lines only: none is cut at the edge
       const line = lineOf(el)
-      box.style.height = el.offsetHeight > h ? `${Math.max(1, Math.floor(h / line)) * line}px` : '100%'
+      box.style.height = el.offsetHeight > h ? `${Math.max(1, Math.floor(h / line)) * line}px` : shared ? `${el.offsetHeight}px` : '100%'
     }
     fit()
     const o = new ResizeObserver(fit)
     o.observe(all)
     return () => o.disconnect()
-  }, [ready, text])
+  }, [ready, text, shared])
 
   // the word is known for some reciters, else judged from how far the verse's audio is
   useEffect(() => {
@@ -107,8 +128,8 @@ function Verse({ text }: { text: Text }) {
 
   const touch = () => { touched.current = Date.now() }
   return (
-    <div ref={space} className="min-h-0 flex-1">
-    <div ref={room} onWheel={touch} onTouchMove={touch} className="listen-room flex h-full overflow-y-auto overscroll-contain [scrollbar-width:none]">
+    <div ref={space} className="flex min-h-0 flex-1 flex-col justify-center">
+    <div ref={room} onWheel={touch} onTouchMove={touch} className="listen-room flex h-full shrink-0 overflow-y-auto overscroll-contain [scrollbar-width:none]">
       {ready && (
         <p ref={par} className={`listen-verse reflow-p w-full ${font ? 'is-print' : ''}`}>
           {text.words.map((w, i) => {
@@ -123,6 +144,7 @@ function Verse({ text }: { text: Text }) {
         </p>
       )}
     </div>
+    {ready && under}
     </div>
   )
 }
@@ -177,6 +199,9 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
   const { open: explained, over: above } = useTafsir()
   const reading = explained && above
   const waits = useRef(false)
+  const [meant, setMeant] = useState(() => { try { return localStorage.getItem(TAFSIR_KEY) !== '0' } catch { return true } })
+  const showMeant = () => { try { localStorage.setItem(TAFSIR_KEY, meant ? '0' : '1') } catch { /* blocked */ } setMeant(!meant) }
+  const meaning = useMuyassar(at, surah?.versesCount ?? 0, tafsir && meant)
   const explain = () => { waits.current = p.playing; pauseRecitation(); openTafsir(at.s, Math.max(1, at.a), 'tafsir', true) }
   useEffect(() => {
     if (reading) return
@@ -203,7 +228,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
       }}
       onTouchStart={e => {
         if ((e.target as Element).closest('[data-sheet]')) return
-        const long = (e.target as Element).closest('.listen-room')
+        const long = (e.target as Element).closest('.listen-room, .listen-tafsir')
         const t = e.touches[0]
         from.current = e.touches.length > 1 || t.clientX < EDGE || t.clientX > innerWidth - EDGE ? null : { x: t.clientX, y: t.clientY, long: !!long && long.scrollHeight > long.clientHeight + 4 }
       }}
@@ -221,7 +246,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
           <SvgIcon d="M20 10h-6V4M14 10l6.500-6.500M4 14h6v6M10 14l-6.500 6.500" className="size-5" />
         </button>
         {tafsir && (
-          <button onClick={explain} aria-haspopup="dialog" aria-label="تفسير الآية" title="تفسير الآية" className={`absolute top-2.5 right-3 ${corner} ${fades}`}>
+          <button onClick={showMeant} aria-pressed={meant} aria-label="التفسير الميسّر تحت الآية" title="التفسير الميسّر تحت الآية" className={`absolute top-2.5 right-3 ${corner} ${meant ? 'bg-accent-soft !text-accent' : ''} ${fades}`}>
             <SvgIcon d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5c-3.5-.5-6.500 0-8.500 1.500zM12 6.500v13" className="size-5" />
           </button>
         )}
@@ -235,7 +260,11 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
         </button>
       </header>
       <div className="mx-auto flex min-h-0 w-full max-w-[60rem] flex-1 flex-col px-6 py-2 sm:px-12">
-        {text ? <Verse key={text.key} text={text} />
+        {text ? <Verse key={text.key} text={text} under={tafsir && meant && meaning !== '' && (
+          <div className="listen-tafsir" onWheel={wait}>
+            {meaning && <div role="button" tabIndex={0} onClick={explain} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); explain() } }} aria-haspopup="dialog" title="التفسير الميسّر، اضغط لبقية التفاسير" className="fade-in cursor-pointer" dangerouslySetInnerHTML={{ __html: meaning }} />}
+          </div>
+        )} />
           : <span role="status" aria-label="جارٍ تحميل الآية" className="listen-wait m-auto size-7 animate-spin rounded-full border-2 border-accent/25 border-t-accent" />}
       </div>
       <footer className={`mx-auto w-full max-w-[26rem] shrink-0 px-8 pt-3 pb-5 ${fades}`}>

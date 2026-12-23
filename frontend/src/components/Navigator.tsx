@@ -221,7 +221,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
             </button>
           </div>
           <div className="nav-leaf justify-between gap-1.5">
-            {THEMES.map(t => {
+            {/* the plain dark one is what the night switch above gives; it is in the display panel with the rest */}
+            {THEMES.filter(t => t.id !== 'dark').map(t => {
               const active = settings.theme === t.id && !customColors
               return (
                 <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
@@ -512,7 +513,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                           })}
                         </div>
                       ) : (
-                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط زر العلامة بجانب الفهرس.</p>
+                        <p className="px-4 py-3 text-center text-xs text-muted">لا توجد علامات صفحات بعد. اضغط زر العلامة أعلى الصفحة.</p>
                       )}
                     </div>
                   )}

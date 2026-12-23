@@ -4,7 +4,7 @@
 export type Expected = { s: number; a: number; p: number; page: number; t: string; f: string; optional?: boolean } // optional: never a mistake (a basmala between surahs, the opening letters)
 export type Heard = { c: string; t: number } // a letter and when it was heard, in seconds
 export type Mistake = { i: number; kind: 'skip' | 'word' | 'extra' }
-export type Step = {
+export type Step = { like?: Map<number, number>;
   done: number[] // words just confirmed
   at: Map<number, [first: number, last: number]> // when the first and last letters of each word in this look were heard
   mistake: Mistake | null
@@ -14,8 +14,8 @@ export type Step = {
 }
 
 const SOFT = new Set(['ا', 'و', 'ي', 'ه', 'ء']) // weak letters: long vowels, easily lost or added
-const NEAR = ['سصزث', 'تطد', 'دض', 'ذظزض', 'هح', 'خح', 'قكغ', 'اع', 'نم', 'لن'] // pairs a microphone confuses
-const near = (a: string, b: string) => NEAR.some(g => g.includes(a) && g.includes(b))
+const NEAR = ['سصزث', 'تطد', 'دض', 'ذظزض', 'هح', 'خح', 'قكغ', 'اع', 'نم', 'لن', 'رغ', 'بم'] // pairs a microphone, or the model, confuses
+export const near = (a: string, b: string) => NEAR.some(g => g.includes(a) && g.includes(b))
 const weight = (c: string) => (SOFT.has(c) ? 0.5 : 1)
 const TANWEEN = /[\u064B-\u064D][^\u0621-\u063A\u0641-\u0648]*$|\u064B[اى]/
 const SILENT = 0.1 // written and not said, before this next word
@@ -66,21 +66,81 @@ export function places(q: string, words: Expected[]): { i: number; score: number
   return [...best].map(([i, d]) => ({ i, score: 1 - d / q.length })).sort((a, b) => b.score - a.score)
 }
 
+// the letters as they run on in speech: «مِّن نُّطْفَةٍۢ ثُمَّ» is heard «منطفتنثم»
+const once = (s: string) => s.replace(/(.)\1+/gu, '$1')
+const spoken = (ws: Expected[]) => once(ws.map(({ f, t }) => (/ة/.test(t.slice(-6)) ? f.slice(0, -1) + 'ت' : f) + (TANWEEN.test(t) && !/\u064B[اى]/.test(t) ? 'ن' : '')).join(''))
+// how badly the letters fit a text from its beginning
+function apart(q: string, text: string): number {
+  let prev = [0]
+  for (const c of text) prev.push(prev.at(-1)! + weight(c))
+  for (const a of q) {
+    const cur = [prev[0] + weight(a)]
+    for (let j = 1; j <= text.length; j++) {
+      const b = text[j - 1]
+      cur.push(Math.min(prev[j - 1] + (a === b ? 0 : near(a, b) ? 0.4 : 1), prev[j] + weight(a), cur[j - 1] + weight(b)))
+    }
+    prev = cur
+  }
+  return Math.min(...prev)
+}
+
+type Letter = { c: string; g: number; or?: string; more?: string } // or: said this way going on. more: what may be heard after it, not being a letter of its own
+// how badly the end of what was heard fits these letters, up to each of them. It may begin at any of the first few.
+// open: from and to which of them anything may have been said
+function misfit(h: string, X: Letter[], first: number, open = [0, 0]): number[] {
+  let row = new Array<number>(h.length + 1).fill(0)
+  const out = [0]
+  X.forEach((x, j) => {
+    const free = j >= open[0] && j < open[1], cur: number[] = [], g = X[j - 1]?.c === x.c ? SILENT : x.g // «إِلَّآ أَسَـٰطِيرُ»: one alif is heard for the two
+    for (let i = 0; i <= h.length; i++) {
+      let v = Math.min(row[i] + (free ? 0 : g), j < first ? 0 : Infinity)
+      if (i) {
+        const a = h[i - 1]
+        v = Math.min(v, row[i - 1] + (free || a === x.c || a === x.or ? 0 : near(a, x.c) ? 0.35 : SOFT.has(a) && SOFT.has(x.c) ? 0.4 : 1),
+          cur[i - 1] + (free ? 0 : x.more?.includes(a) || a === x.c ? 0.1 : weight(a)))
+      }
+      cur.push(v)
+    }
+    row = cur
+    out.push(row[h.length])
+  })
+  return out
+}
+
+// What was heard without the first of two like stretches that follow each other, the longest first. The second may be cut short
+// by the end of what was heard. One that the text itself has twice is no sign of it.
+function twice(H: Heard[], text: string): Heard[][] {
+  const out: Heard[][] = []
+  for (let len = Math.min(30, H.length - 4); len >= 4 && out.length < 6; len--) {
+    for (let k = H.length - 4; k >= len && out.length < 6; k--) {
+      const n = Math.min(len, H.length - k)
+      let off = 0, same = n
+      for (let i = 0; i < n && off <= 0.2 * n; i++) if (H[k + i].c !== H[k - len + i].c && !off++) same = i
+      const said = once(H.slice(k, k + same).map(h => h.c).join(''))
+      if (off <= 0.2 * n && same >= 4 && text.indexOf(said) === text.lastIndexOf(said)) { out.push([...H.slice(0, k - len), ...H.slice(k)]); k -= n }
+    }
+  }
+  return out
+}
+
 export class Tracker {
   cur = 0 // the next word expected
   wrong: Mistake | null = null // where the reciter was stopped; cleared once that word is said
   saidTo = 0 // when the last confirmed word ended, in seconds
+  private agreed = 0 // looks in a row with the same verdict
   private suspect = '' // a verdict is given quickly when strong, or when two looks in a row agree
   private known: number[][] = [] // the weights of each word's letters
   private lost = 0
   private strange = 0
   private redo = -1 // after a stop the verse is recited again from here, its first word; -1: under way
   private loose: boolean // found by ear: the first word may be a little further on than where the match began
+  private ends: number[] = [] // when each word was last heard to end
+  private from: number // what comes before it was not recited
   words: Expected[]
-  constructor(words: Expected[], cur = 0, loose = false) { this.words = words; this.cur = cur; this.loose = loose }
+  constructor(words: Expected[], cur = 0, loose = false) { this.words = words; this.from = this.cur = cur; this.loose = loose }
 
   // the reciter went back to this word
-  rewind(i: number) { this.cur = i; this.wrong = null; this.redo = -1; this.loose = true; this.lost = 0; this.suspect = '' }
+  rewind(i: number) { this.cur = this.from = i; this.wrong = null; this.redo = -1; this.loose = true; this.lost = 0; this.suspect = '' }
   // stopped at a word: nothing goes on until its verse is recited again from its first word
   private halt(m: Mistake): Mistake {
     const { s, a } = this.words[m.i]
@@ -92,7 +152,7 @@ export class Tracker {
   }
   // stopped, and the verse not begun again yet
   get waiting() { return !!this.wrong && this.redo >= 0 }
-  skip() { this.redo = -1; if (this.wrong) { this.cur = this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1); this.wrong = null } }
+  skip() { this.redo = -1; if (this.wrong) { this.cur = this.from = this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1); this.wrong = null } }
 
   private weightsOf(w: number) {
     if (this.known[w]) return this.known[w]
@@ -101,10 +161,87 @@ export class Tracker {
     return g
   }
 
+  private letters(w: number): Letter[] {
+    const { f, t } = this.words[w], g = this.weightsOf(w)
+    return [...f].map((c, k) => {
+      const last = k === f.length - 1, nun = last && (TANWEEN.test(t) || /\u064B[\u06D6-\u06ED]*[اى]/.test(t)) // «لَيًّۢا», «قَوْمًۭا»
+      return { c, g: nun && c === 'ا' ? SILENT : g[k], more: nun ? 'نم' : last && /ۥ/.test(t.slice(-3)) ? 'و' : last && /ۦ/.test(t.slice(-3)) ? 'ي' : undefined, or: last && /ة/.test(t.slice(-6)) ? 'ت' : nun && c === 'ا' ? 'ن' : undefined }
+    })
+  }
+  // A word left out, or another in its place, can pass for said on letters of the words beside it: «ءَامَنَ ٱلْكِتَـٰبِ» has the
+  // lam of «أَهْلُ». Those are heard whole here, before and after it, and what the word costs is weighed by itself.
+  // fresh: nothing was heard before it in this breath
+  private false(h: string, w: number, fresh = false): Mistake | null {
+    const near5 = this.words.slice(Math.max(0, w - 2), w + 3)
+    if (w < 1 || w + 1 >= this.words.length || near5.some(x => x.optional || !x.f)) return null
+    const lead = w > 1 && !fresh ? this.letters(w - 2) : [], before = fresh ? [] : [...lead, ...this.letters(w - 1)], first = lead.length, own = this.letters(w)
+    const after = [...this.letters(w + 1), ...(w + 2 < this.words.length ? this.letters(w + 2) : [])]
+    const a = before.length, b = a + own.length, all = own.reduce((s, x) => s + x.g, 0)
+    let n = 0
+    for (let g = 0; n < after.length && g < 2.4; n++) g += after[n].g // so much of what follows must have been heard
+    const X = [...before, ...own, ...after]
+    const rest = Math.min(...misfit(h, X, first, [a, b]).slice(b + n)), cost = Math.min(...misfit(h, X, first).slice(a)) - rest
+    if (rest > 1 || cost < 0.9 || cost < 0.5 * all) return null
+    const without = Math.min(...misfit(h, [...before, ...after], first).slice(a + n))
+    if (cost < 1.5 && rest > (without - rest > 0.15 ? 0.3 : 0.5)) return null // a word this light only where the rest is heard well
+    return { i: w, kind: without - rest <= 0.7 ? 'skip' : 'word' }
+  }
+
+  // Where in what was heard the reciter went back a few words, or began a broken-off word again, without a silence long
+  // enough to tell: the letters from there on, or null. What came just before must be the beginning of the word due.
+  private again(H: Heard[]): Heard[] | null {
+    const k0 = H.findIndex(h => h.t > this.saidTo + 0.01)
+    if (k0 < 0) return null
+    const due = spoken(this.words.slice(this.cur, this.cur + 2)), from = Math.max(0, this.cur - 14)
+    const texts = this.words.slice(from, this.cur + 1).map((_, i) => spoken(this.words.slice(from + i, from + i + 20)))
+    let best: { k: number; score: number } | null = null
+    for (let k = k0; k <= Math.min(H.length - 3, k0 + 10); k++) {
+      const stray = once(H.slice(k0, k).map(h => h.c).join(''))
+      if (stray.length > 1 && apart(stray, due) > 0.3 * stray.length) continue
+      const q = once(H.slice(k, k + 40).map(h => h.c).join(''))
+      texts.forEach((text, i) => {
+        if (!this.words[from + i].f || (from + i === this.cur && !stray)) return
+        const score = 1 - apart(q, text.slice(0, q.length + 12)) / q.length
+        if (score >= (q.length < 5 ? 1 : q.length < 6 ? 0.9 : 0.8) && score > (best?.score ?? 0) + 0.001) best = { k, score }
+      })
+    }
+    return best && H.slice((best as { k: number }).k)
+  }
+
   // quiet: the reciter has paused, so the last word heard is whole
   step(heard: Heard[], quiet: boolean): Step {
+    const before = this.before = this.save()
+    const r = this.look(heard, quiet)
+    if (!(r.mistake || r.away) || r.done.length || before.wrong) return r
+    const after = this.save()
+    this.load(before)
+    // Of two phrases alike the further one may fit a little better: «يَخْرُجُوا۟ مِنْهَا فَإِن يَخْرُجُوا۟ مِنْهَا فَإِنَّا». If all that is new is just
+    // what was due, there is no slip.
+    const fresh = once(heard.filter(h => h.t > before.saidTo + 0.01).map(h => h.c).join(''))
+    if (fresh.length >= 3 && spoken(this.words.slice(before.cur, before.cur + 3)).startsWith(fresh)) return { done: [], at: new Map(), mistake: null, away: null, from: null }
+    // going back over what was said is not a slip: before stopping them, read what was heard as that
+    const rest = this.again(heard)
+    if (rest) {
+      const b = this.look(rest, quiet)
+      if (!b.mistake && !b.away) return b
+    }
+    // nor are words said twice over without a breath between
+    for (const said of twice(heard, once(this.words.slice(Math.max(0, before.cur - BACK), before.cur + AHEAD).map(w => w.f).join('')))) {
+      this.load(before)
+      const b = this.look(said, quiet)
+      if (!b.mistake && !b.away) return b
+    }
+    this.load(after)
+    return r
+  }
+  // where the following stands, to come back to
+  save() { const { cur, from, wrong, saidTo, redo, loose, suspect, agreed, lost, strange } = this; return { cur, from, wrong, saidTo, redo, loose, suspect, agreed, lost, strange } }
+  load(at: ReturnType<Tracker['save']>) { Object.assign(this, at) }
+  private before = this.save()
+  undo() { this.load(this.before) } // as if the last look had not been
+  private look(heard: Heard[], quiet: boolean): Step {
     const none: Step = { done: [], at: new Map(), mistake: null, away: null, from: null }
-    const H = heard, n = H.length
+    const H = heard, n = H.length, was = this.cur, said = this.saidTo
     if (n < 2) return none
     const lo = Math.max(0, this.cur - BACK)
     const hi = Math.min(this.words.length, this.cur + AHEAD)
@@ -118,7 +255,7 @@ export class Tracker {
       const d = x.w - this.cur, { optional, p } = this.words[x.w]
       if (d > 0 && optional && p > 1) return -1 // a basmala is begun at its beginning: «ٱلرَّحْمَـٰنُ» alone is the verse
       if (d <= 0 && d >= -2) return 0.01 * d // the nearest of phrases alike
-      if (d < 0) return -1 + 0.01 * d
+      if (d < 0) return -1 + 0.05 * d // and a phrase said before is not taken for the one just said
       if (this.loose && d <= 6) return 0
       let skipped = 0
       for (let k = j - 1; k >= 0 && X[k].w >= this.cur; k--) if (!this.words[X[k].w].optional) skipped += X[k].g
@@ -129,7 +266,9 @@ export class Tracker {
       let best: Cell = { v: j < m ? begin[j] - 0.35 * i : -99, from: 0 } // letters before the beginning: noise, or words already passed
       if (i && j) {
         const a = H[i - 1].c, b = X[j - 1].c
-        const s = a === b ? 1.5 * X[j - 1].g : near(a, b) ? -0.2 : -1.2
+        // what was already taken for the words before is not said again for one still due: «لَمْ يَلِدْ وَلَمْ يُـ» is not «وَلَمْ يُولَدْ وَلَمْ يَـ»
+        const spent = X[j - 1].w >= was && H[i - 1].t < said - 0.15 && !this.waiting && !this.loose
+        const s = a === b ? (spent ? 0 : 1.5 * X[j - 1].g) : near(a, b) ? -0.2 : -1.2
         const v = D[i - 1][j - 1].v + s
         if (v > best.v) best = { v, from: 1 }
       }
@@ -174,16 +313,19 @@ export class Tracker {
     // mostly letters that aren't from here
     const unlike = matched < 0.4 * total || matched < (i >= 8 ? 7 : 3)
     const out: Step = { ...none }
-    for (const [w, x] of at) if (x.first >= 0) out.at.set(w, [H[x.first].t, H[x.last].t])
+    // the sound taken for a word is not the one it was heard in before: «إِنَّهُمْ هُمُ» cut at its beginning gives one «هُمْ» for the other
+    const moved = new Set([...at].filter(([w, x]) => x.last >= 0 && H[x.last].t > (this.ends[w] ?? Infinity) + 0.25).map(([w]) => w))
+    for (const [w, x] of at) if (x.first >= 0) { out.at.set(w, [H[x.first].t, H[x.last].t]); this.ends[w] = H[x.last].t }
+    out.like = new Map([...at.keys()].map(w => [w, sim(w)])) // how much of each word was heard
     if (unlike && n >= FOREIGN) { this.lost++; return this.lost >= 2 || quiet ? { ...none, away: H.map(h => h.c).join('') } : none }
     if (tail.length < FOREIGN) this.lost = 0
 
     // strong enough to judge what lies between
     let found: Mistake | null = null
     const proof = (w: number) => { let g = 0; for (let k = w + 1; k <= end; k++) if (good(k)) g += at.get(k)?.got ?? 0; return g } // how much was heard rightly after word w
-    if (this.loose && start > this.cur && matched >= 3) this.cur = start
+    if (this.loose && start > this.cur && matched >= 3) this.cur = this.from = start
     // begun again, but for a first word lost to the breath before it
-    if (this.waiting && start === this.cur + 1 && matched >= 4 && this.wrong!.i !== this.cur) out.done.push(this.cur++)
+    if (this.waiting && start === this.cur + 1 && matched >= 4 && this.wrong!.i !== this.cur) { out.done.push(this.cur++); this.from = this.cur }
     if (start > this.cur) {
       for (let w = this.cur; w < start && !found; w++) if (!this.words[w].optional && matched >= 3.5) found = { i: w, kind: 'skip' }
       if (!found && matched >= 3.5) while (this.cur < start) out.done.push(this.cur++) // only optional words were passed
@@ -201,7 +343,7 @@ export class Tracker {
           if (this.wrong && w >= this.wrong.i) this.wrong = null
           continue
         }
-        if (this.loose && !good(w) && proof(w) >= 2.5) { this.cur = w + 1; continue } // it began after this word
+        if (this.loose && !good(w) && proof(w) >= 2.5) { this.cur = this.from = w + 1; continue } // it began after this word
         if (!good(w) && (proof(w) >= 2.2 || (quiet && w < end && proof(w) >= 1.2))) {
           found = { i: w, kind: !x || x.last < 0 || x.got + x.extra < 0.34 * x.all ? 'skip' : 'word' }
         }
@@ -215,12 +357,27 @@ export class Tracker {
     this.strange = like < 0.6 ? this.strange + 1 : 0
     if (this.strange >= 2 || (this.strange && quiet)) out.away ??= open
     out.foreign = like < 0.5
+    if (!this.waiting && !this.loose && !out.away) {
+      const h = H.map(x => x.c).join('')
+      let passed: Mistake | null = null
+      for (let w = Math.max(this.from + 1, this.cur - 3); w <= this.cur && !passed; w++) {
+        const fresh = H[0].t > (this.ends[w - 1] ?? Infinity) + 0.25
+        if ((fresh || !moved.has(w - 1) && good(w - 1) && at.get(w - 1)?.end && sim(w - 1) >= 0.6) && (!found || w < found.i)) passed = this.false(h, w, fresh)
+      }
+      if (passed) found = passed
+    }
+    // what was already taken for the words before it can't speak against the word due
+    if (found && found.i >= was && H[n - 1].t <= said + 0.01) found = null
     const k = found ? `${found.i}:${found.kind}` : ''
     // Report immediately when strong evidence follows (e.g. next word clearly heard), or on quiet, or when 2 consecutive looks agree
     const clearEnough = found ? (proof(found.i) >= 4.2 || (found.kind === 'skip' && start > found.i && matched >= 4.5)) : false
-    if (found && (this.suspect === k || quiet || clearEnough)) {
+    this.agreed = k && this.suspect === k ? this.agreed + 1 : 1
+    // but where one letter is all that differs the model may have missed it: listen once more before stopping anyone
+    const off = found?.kind === 'word' ? at.get(found.i)! : null, slight = !!off && off.all - off.got <= 1.55 && off.extra <= 1
+    if (found && (quiet || (slight ? this.agreed >= 3 : clearEnough || this.agreed >= 2))) {
       // going on past the stop, or not from the verse's beginning: still stopped at the same word
       out.mistake = this.waiting && !out.done.length ? this.wrong : this.halt(found)
+      out.done = out.done.filter(w => w < found.i)
     }
     this.suspect = k
     if (out.done.length && !out.mistake) this.redo = -1
@@ -230,6 +387,9 @@ export class Tracker {
     if (out.done.length && ctx && ctx.first >= 0) out.from = Math.max(0, H[ctx.first].t - 0.25)
     return out
   }
+
+  // a word taken for said was not, by what the caller heard in it
+  refuse(i: number): Mistake { return this.halt({ i, kind: 'word' }) }
 
   // the words heard belong elsewhere, or to nothing known: stop at the word that was due
   stop(kind: Mistake['kind'] = 'word'): Mistake | null {

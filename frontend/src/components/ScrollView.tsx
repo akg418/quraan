@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
@@ -32,7 +32,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   const slots = useRef(new Map<number, HTMLDivElement>())
   const heights = useRef(new Map<number, number>())
   const current = useRef(jump.page)
-  const [near, setNear] = useState<Set<number>>(() => new Set([jump.page - 1, jump.page, jump.page + 1]))
+  const [near, setNear] = useState<Set<number>>(() => new Set([jump.page])) // the page itself first, those around it once it is on the screen
   const [cur, setCur] = useState(jump.page)
   const reflow = zoom > 1.01
   const est = reflow ? pageH * zoom * zoom * 0.9 : pageH
@@ -42,8 +42,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   useEffect(() => {
     const root = ref.current
+    let first = true
     const io = new IntersectionObserver(entries => {
-      setNear(prev => {
+      const add = () => setNear(prev => {
         const next = new Set(prev)
         for (const e of entries) {
           const p = Number((e.target as HTMLElement).dataset.page)
@@ -52,6 +53,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
         }
         return next
       })
+      if (first) startTransition(add) // a little at a time, as the view opens
+      else add()
+      first = false
     }, { root, rootMargin: '1500px 0px' })
     const center = new IntersectionObserver(entries => {
       for (const e of entries) {

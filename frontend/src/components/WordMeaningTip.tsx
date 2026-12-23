@@ -3,6 +3,7 @@ import { useBack } from '../back'
 import { leaves } from '../leaves'
 import { closeWordTip, useWordTip } from '../meanings'
 import { openQiraat } from '../qiraat'
+import { SvgIcon } from './Icons'
 
 const GAP = 6 // px between the card and the word
 const EDGE = 12 // px kept free at the sides of the screen
@@ -56,8 +57,13 @@ export default function WordMeaningTip() {
       className="word-tip fixed z-[45] w-max max-w-[min(17rem,calc(100vw-1.5rem))] rounded-xl px-3 text-[13px] leading-relaxed">
       {/* a word alone is right over it, so it is said to screen readers only; what is explained together is written, else
           it reads as the meaning of the one that was pressed */}
-      <div className="max-h-[40vh] overflow-y-auto overscroll-contain py-2 [scrollbar-width:none]"><span className={t.phrase ? 'font-quran text-[15px]' : 'sr-only'}>{t.text}: </span>{t.meaning.replace(/\.$/, '')}
+      <div className="flex items-start gap-1">
+      <div className="max-h-[40vh] min-w-0 flex-1 overflow-y-auto overscroll-contain py-2 [scrollbar-width:none]"><span className={t.phrase ? 'font-quran text-[15px]' : 'sr-only'}>{t.text}: </span>{t.meaning.replace(/\.$/, '')}
       {t.qiraat && <button onClick={() => { closeWordTip(); openQiraat(t.qiraat!) }} className="block min-h-9 text-xs underline underline-offset-4">أوجه القراءة في هذه الكلمة</button>}
+      </div>
+      <button onClick={t.say} aria-label="اسمع الكلمة" title="اسمع الكلمة" className="-ml-2 grid size-[2.35rem] shrink-0 place-items-center rounded-full opacity-85 transition hover:opacity-100 active:scale-90">
+        <SvgIcon d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4.200 4.200 0 010 6M18 6.500a7.800 7.800 0 010 11" className="size-[1.1rem]" />
+      </button>
       </div>
     </div>
   )
