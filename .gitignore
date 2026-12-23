@@ -5,3 +5,4 @@ frontend/dist/
 .DS_Store
 audio/
 .env*
+CLAUDE.md
