@@ -22,7 +22,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 
 **Listening**
 - 21 recitations by 18 reciters, with verse ranges, repetition, and pages that follow the recitation.
-- Word-by-word highlighting for 12 of the recitations. Tap any word to hear it alone.
+- Word-by-word highlighting for 12 of the recitations. Tapping a word to hear it alone is optional.
 - A listening screen with only the verse being recited.
 
 **Understanding**
