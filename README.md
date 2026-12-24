@@ -18,7 +18,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 **Reading**
 - Four scripts: the 1405H and 1422H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
 - Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
-- Page marks, coloured verse markers, notes, a daily reading goal, and verses shared as pictures.
+- Page marks, coloured verse markers, notes, and one verse or several shared as a picture.
 
 **Listening**
 - 21 recitations by 18 reciters, with verse ranges, repetition, and pages that follow the recitation.
@@ -30,6 +30,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - The ten qira'at: words read differently are underlined, with who read what, audio, and the scholars' explanations.
 - Rare words are coloured on the page; press one for its meaning.
 - Search by word, root, phrase or proximity, with letter and word counts.
+- One box on the home page finds a surah, a verse (`2:255`), a juz, a page, or words from a verse.
 
 **Memorizing**
 - Recite aloud (beta): it finds the verse, follows word by word, and stops at a missed or wrong word. Speech is
@@ -38,7 +39,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - Complete-the-verse drills and a list of similar verses with their differences marked.
 
 The reader starts simple. Recitation, tafsir, marks and search are on from the beginning; the rest is switched on from
-the [features page](https://quraan-xi.vercel.app/#/features). Everything you save stays in your browser.
+the side menu or the [features page](https://quraan-xi.vercel.app/#/features). Everything you save stays in your browser.
 
 
 ## Run it locally
@@ -175,4 +176,4 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 
 ---
 
-[اقرأ هذه الصفحة بالعربية](README.ar.md)
+For Arabic users: [README.ar.md](README.ar.md)
