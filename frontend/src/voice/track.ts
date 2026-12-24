@@ -34,6 +34,7 @@ function weights({ f, t }: Expected, next?: Expected): number[] {
 
 type Cell = { v: number; from: 0 | 1 | 2 | 3 } // 0 start, 1 both, 2 heard only, 3 expected only
 const BACK = 30, AHEAD = 16
+const STRAY = 2.5 // so much must be heard, in weights of letters, for a word stopped at to be called another
 const FOREIGN = 6 // this many letters that don't fit are worth looking up
 
 // the share of the letters found, in order, at the best place inside the text
@@ -69,8 +70,8 @@ export function places(q: string, words: Expected[]): { i: number; score: number
 // the letters as they run on in speech: «مِّن نُّطْفَةٍۢ ثُمَّ» is heard «منطفتنثم»
 const once = (s: string) => s.replace(/(.)\1+/gu, '$1')
 const spoken = (ws: Expected[]) => once(ws.map(({ f, t }) => (/ة/.test(t.slice(-6)) ? f.slice(0, -1) + 'ت' : f) + (TANWEEN.test(t) && !/\u064B[اى]/.test(t) ? 'ن' : '')).join(''))
-// how badly the letters fit a text from its beginning
-function apart(q: string, text: string): number {
+// how badly the letters fit a text from its beginning; whole: up to its end
+function apart(q: string, text: string, whole = false): number {
   let prev = [0]
   for (const c of text) prev.push(prev.at(-1)! + weight(c))
   for (const a of q) {
@@ -81,8 +82,11 @@ function apart(q: string, text: string): number {
     }
     prev = cur
   }
-  return Math.min(...prev)
+  return whole ? prev.at(-1)! : Math.min(...prev)
 }
+// what may be said between the words recited and is none of them, as it is heard: «آمين», a takbir, «صدق الله العظيم», the
+// isti'adha, the basmala, and «بسم الله» alone. Of two that begin alike the longer is first
+const ASIDE = ['امين', 'اللهاكبر', 'صدقللهلعظيم', 'اعوذبللهمنشيطانرجيم', 'بسمللهرحمنرحيم', 'بسملله'].map(once)
 
 type Letter = { c: string; g: number; or?: string; more?: string } // or: said this way going on. more: what may be heard after it, not being a letter of its own
 // how badly the end of what was heard fits these letters, up to each of them. It may begin at any of the first few.
@@ -133,6 +137,7 @@ export class Tracker {
   private lost = 0
   private strange = 0
   private redo = -1 // after a stop the verse is recited again from here, its first word; -1: under way
+  private got = 0 // the word they had come to when they were stopped
   private loose: boolean // found by ear: the first word may be a little further on than where the match began
   private ends: number[] = [] // when each word was last heard to end
   private from: number // what comes before it was not recited
@@ -144,6 +149,7 @@ export class Tracker {
   // stopped at a word: nothing goes on until its verse is recited again from its first word
   private halt(m: Mistake): Mistake {
     const { s, a } = this.words[m.i]
+    if (!this.waiting) this.got = this.cur
     let i = m.i
     while (i > 0 && this.words[i - 1].s === s && this.words[i - 1].a === a) i--
     this.cur = this.redo = i
@@ -152,7 +158,8 @@ export class Tracker {
   }
   // stopped, and the verse not begun again yet
   get waiting() { return !!this.wrong && this.redo >= 0 }
-  skip() { this.redo = -1; if (this.wrong) { this.cur = this.from = this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1); this.wrong = null } }
+  // It was no mistake. They had gone on past it before they were stopped, and go on from there: loose
+  skip() { this.redo = -1; if (this.wrong) { this.loose = true; this.cur = this.from = Math.max(this.got, this.wrong.i + (this.wrong.kind === 'extra' ? 0 : 1)); this.wrong = null } }
 
   private weightsOf(w: number) {
     if (this.known[w]) return this.known[w]
@@ -386,6 +393,54 @@ export class Tracker {
     const two = at.get(this.cur - 2), ctx = two && two.first >= 0 ? two : at.get(this.cur - 1)
     if (out.done.length && ctx && ctx.first >= 0) out.from = Math.max(0, H[ctx.first].t - 0.25)
     return out
+  }
+
+  // What was said that is none of the words here, if anything was: when it began, and when what follows it did. It may still be
+  // under way. It is said once a verse is over, or inside one after a pause (paused). The words due come first, and after a pause
+  // those they may be going back to: they may begin with the same letters.
+  aside(heard: Heard[], paused: boolean): [from: number, to: number] | null {
+    const head = this.words[this.cur]?.p === 1
+    if (!this.words[this.cur] || (!head && !paused)) return null
+    const H = heard.filter(h => h.t > this.saidTo + 0.01), size = (s: string) => [...s].reduce((n, c) => n + weight(c), 0)
+    const verse = this.words.findIndex((w, i) => i >= this.cur && !w.optional)
+    let k = 0
+    for (let more = true; more && k < H.length;) {
+      more = false
+      const rest = H.slice(k), q = once(rest.map(h => h.c).join('')), due = Math.min(...(head ? [this.cur, verse] : Array.from({ length: Math.min(15, this.cur + 1) }, (_, i) => this.cur - i)).map(i => apart(q, spoken(this.words.slice(i, i + 12)))))
+      for (const said of ASIDE) {
+        const cost = apart(q, said)
+        if (size(q) >= 2 && cost < due && cost <= 0.3 * size(q)) { k = H.length; break }
+        // said whole, and something after it
+        let best = { n: 0, cost: 0.3 * size(said) }
+        for (let n = said.length - 1; n <= Math.min(rest.length - 1, said.length + 2); n++) {
+          const c = apart(once(rest.slice(0, n).map(h => h.c).join('')), said, true)
+          if (c < best.cost) best = { n, cost: c }
+        }
+        if (best.n && best.cost < due) { k += best.n; more = true; break }
+      }
+    }
+    return k ? [H[0].t, H[k]?.t ?? Infinity] : null
+  }
+
+  // A silence met inside a word: either the voice sank in it, and what was heard since is the rest of it, or the word was
+  // broken off, and they have begun again from it or from a word before.
+  restarts(word: number, before: Heard[], since: Heard[]): boolean {
+    const letters = (H: Heard[]) => H.map(h => h.c).join(''), q = once(letters(since)), size = [...q].reduce((n, c) => n + weight(c), 0)
+    if (size < 2) return false
+    const text = (i: number) => spoken(this.words.slice(i, i + 12)), on = apart(once(letters(before) + letters(since)), text(word))
+    for (let i = Math.max(0, word - 14); i <= word; i++) { const cost = apart(q, text(i)); if (cost <= 0.3 * size && cost + 0.9 <= on) return true }
+    return false
+  }
+
+  // The reciter has stopped, and what they said last is not the word due. Nothing was said after it to tell by, so it must be
+  // plain: not that word broken off, nor something said before that they went back to. The first word of a verse is not
+  // judged so: once a verse is over other things may be said, as «آمين».
+  strayed(heard: Heard[]): boolean {
+    const w = this.words[this.cur]
+    if (!w?.f || w.p < 2 || w.optional || this.waiting || this.loose) return false
+    const q = once(heard.filter(h => h.t > this.saidTo + 0.01).map(h => h.c).join('')), size = [...q].reduce((s, c) => s + weight(c), 0)
+    if (size < STRAY || apart(q, spoken(this.words.slice(this.cur, this.cur + 3))) <= 0.5 * size) return false
+    return fit(q, spoken(this.words.slice(Math.max(0, this.cur - 14), this.cur + 1))) < 0.8 && !this.again(heard)
   }
 
   // a word taken for said was not, by what the caller heard in it

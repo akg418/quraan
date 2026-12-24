@@ -42,6 +42,7 @@ export const beforeFrom = (s: number, a: number) => !!st.from && (s < st.from.s 
 export const toggleHint = () => set({ hint: !st.hint })
 export const setUnit = (unit: Unit) => { persist('hifz.unit', unit); set({ unit }) }
 export const hideAll = () => set({ revealed: new Set() })
+export const showOnly = (keys: Iterable<string>) => set({ revealed: new Set(keys) })
 export const reveal = (keys: string[]) => {
   if (!keys.length) return
   const r = new Set(st.revealed)

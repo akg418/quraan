@@ -406,11 +406,19 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .q-word.q-wrong::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.16em -0.2em; border-radius: 0.3em;
   background: color-mix(in srgb, #e0626f 24%, var(--page)); animation: now-in .3s ease-out; }
 .mushaf-print .q-word.q-wrong::after { inset: -0.12em -0.14em; }
-/* tashkeel / tajweed remark: warm amber highlight so it stands apart from a missed/wrong word */
-.q-word.q-remark { position: relative; color: #d8962c; }
-.q-word.q-remark::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.16em -0.2em; border-radius: 0.3em;
-  background: color-mix(in srgb, #e3a948 22%, var(--page)); animation: now-in .3s ease-out; }
-.mushaf-print .q-word.q-remark::after { inset: -0.12em -0.14em; }
+
+/* the card it stops the reciter with: what was said, then the place of the word that was not, covered until it is asked for */
+.stop-card { border-color: color-mix(in srgb, #e0626f 38%, var(--rim)); }
+.stop-verse { line-height: 2.1; }
+.stop-word { display: inline-block; line-height: 1.5; padding-inline: .3em; border-radius: .45em; color: transparent; user-select: none; background: color-mix(in srgb, #e0626f 24%, transparent);
+  animation: stop-place 1.8s ease-in-out infinite; transition: color .35s ease-out, background-color .35s; }
+.stop-word.is-seen { color: #e0626f; user-select: auto; background: color-mix(in srgb, #e0626f 9%, transparent); animation: none; }
+@keyframes stop-place { 50% { background: color-mix(in srgb, #e0626f 40%, transparent); } }
+.stop-does { border-radius: var(--corner); background: var(--group); }
+.stop-does[aria-pressed='true'] { background: color-mix(in srgb, var(--accent) 16%, transparent); }
+:root[data-base='light'] .stop-does { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 20%, transparent); }
+:root[data-base='light'] .stop-does:not([aria-pressed='true']) { background: rgb(255 255 255 / .5); }
+@media (prefers-reduced-motion: reduce) { .stop-word { animation: none; transition: none; } }
 
 /* the player and the recitation by voice: frosted glass over the page */
 .glass { background: color-mix(in srgb, var(--bg-2) 62%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
@@ -425,7 +433,6 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* on a light page it is the paper's own colour: white and bright, it would tire the eye */
 :root[data-base='light'] :is(.glass-pill, .sheet, .player-panel) { --lit: var(--page); --rim: color-mix(in srgb, var(--ink) 15%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--page) 85%, transparent), 0 2px 6px rgb(60 45 20 / .08), 0 14px 36px rgb(60 45 20 / .18); }
-.glass-alert { border-color: color-mix(in srgb, #e0626f 55%, transparent); }
 /* on a light theme a card is ivory: lit from above and deeper towards its foot, with a hairline of the theme's gold and a warm
    shadow, as a dark one has its light and its depth */
 :root[data-base='light'] :is(.sheet, .player-panel) { --muted: color-mix(in srgb, var(--ink) 70%, var(--accent)); --rim: color-mix(in srgb, var(--accent) 42%, transparent);
