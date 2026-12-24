@@ -245,12 +245,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     ] },
     tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
       { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
-      { label: 'الفهرس', d: D.index, fn: () => { setQ(''); setTab('surah') } },
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
       ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
     ] },
     view: { id: 'view', label: 'العرض والتخصيص', d: D.palette, items: [
-      { label: 'القراءة الليلية', d: D.moon, fn: menu.onToggleTheme, on: menu.theme === 'dark', toggle: true },
       ...has(keepAwakeSupported, { label: 'إبقاء الشاشة مضاءة', d: D.bulb, fn: () => setKeepAwake(!keepAwake), on: keepAwake, toggle: true }),
     ], more: <>
       <Pick label="اتجاه المصحف" d={D.direction} value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
@@ -458,6 +456,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
               </div>}
 
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
+                {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
+                <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
+                  {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
+                </button>
                 {groups && group(groups.tools)}
                 {groups && group(groups.library)}
                 {groups && group(groups.hifz)}
