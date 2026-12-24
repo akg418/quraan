@@ -21,7 +21,7 @@ const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false]))
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
 const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'find', 'search', 'gharib']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
-const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
+export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
 const DEFAULTS_KEY = 'features.defaults'
 // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switched it back off.

@@ -3,7 +3,7 @@ import TopNav from './TopNav'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
 import { CAN_DOWNLOAD } from '../offline'
-import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { ALWAYS_ON, FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
 import Switch from './Switch'
 import { FromMarkChoice, PageMarkChoice } from './PageMark'
@@ -54,7 +54,7 @@ const GROUPS: Group[] = [
         basic: true,
         title: 'شاشة الاستماع',
         what: 'الآية المتلوّة وحدها ملء الشاشة بخط مصحفك، مع التكرار والتفسير الميسّر تحت كل آية، والسحب يمينًا للآية التالية ويسارًا للسابقة.',
-        hint: 'شغّل التلاوة، ثم المس زر التكبير في المشغّل',
+        hint: 'من «شاشة الاستماع» في القائمة الجانبية، أو زر التكبير في المشغّل',
       },
       {
         basic: true,
@@ -72,7 +72,7 @@ const GROUPS: Group[] = [
         basic: true,
         title: 'بطاقة مشاركة الآية كصورة',
         what: 'توليد بطاقة أنيقة لأي آية بمقاس مربع (١:١) أو ستوري (٩:١٦) وبـ ٣ سمات، مع خيار إضافة التفسير الميسّر ومشاركتها أو حفظها.',
-        hint: 'من «مشاركة» في قائمة الآية (بالضغط على رقم الآية أو بالزر الأيمن)',
+        hint: 'من «مشاركة» في قائمة الآية (بالضغط على رقم الآية أو بالزر الأيمن)، أو من القائمة الجانبية لأول آية في الصفحة',
       },
       {
         basic: true,
@@ -204,7 +204,7 @@ const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnl
 export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const on = useFeatures()
   const all = allOn(on)
-  const ids = FEATURE_IDS.filter(id => id !== 'downloads' || CAN_DOWNLOAD)
+  const ids = FEATURE_IDS.filter(id => !ALWAYS_ON.includes(id) && (id !== 'downloads' || CAN_DOWNLOAD)) // those with a switch, as the menu counts them
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (

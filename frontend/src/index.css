@@ -330,7 +330,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .nav-row > :not(.nav-glow) { position: relative; z-index: 1; }
 .nav-row::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--accent); opacity: 0; transition: opacity .45s cubic-bezier(.25, 1, .8, 1); pointer-events: none; }
 @media (hover: hover) { .nav-row:hover::before { opacity: .08; } [data-base="light"] .nav-row:hover::before { opacity: .13; } }
-.nav-glow { --lit: var(--accent); --glow: .46; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; background: color-mix(in srgb, var(--lit) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lit) 16%, transparent); pointer-events: none; }
+.nav-glow { --lit: var(--accent); --glow: .46; position: absolute; inset: 0; overflow: hidden; border-radius: inherit; clip-path: inset(0 round 99px); /* phones let the blurred light past the round corners of overflow alone */ background: color-mix(in srgb, var(--lit) 7%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lit) 16%, transparent); pointer-events: none; }
 /* on a dark page plain gold turns to brown: a brighter, richer one reads as light */
 @supports (color: oklch(from red l c h)) { .nav-glow { --lit: oklch(from var(--accent) calc(l + .05) calc(c * 1.5) calc(h - 9)); } }
 [data-base="light"] .nav-glow { --lit: var(--accent); --glow: .62; background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: none; }

@@ -26,10 +26,10 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { VerseHint, openVerseMenu, verseTextOnPage } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
-import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
+import { closeSide, getPlayer, openListening, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
@@ -37,7 +37,7 @@ import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
-import ShareVerseModal from './components/ShareVerseModal'
+import ShareVerseModal, { openShareVerse } from './components/ShareVerseModal'
 import VoiceBar, { VoiceButton } from './components/VoiceBar'
 import { getVoice, startVoice, stopVoice, useVoice } from './voice/voice'
 import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageMark'
@@ -780,10 +780,18 @@ export default function App() {
 
   const closeNav = useCallback(() => setNavOpen(false), [])
   // header tafsir: the panel opens on the first verse on screen
+  const wordsHere = () => [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].filter(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
   const openTafsirHere = () => {
-    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
-    const [s, a] = (el?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
+    const [s, a] = (wordsHere()[0]?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
     openTafsir(s, a)
+  }
+  // the first verse that begins on screen: one begun on the page before may not be all here
+  const shareHere = () => {
+    const words = wordsHere()
+    const v = (words.find(w => w.dataset.p === '1') ?? words[0])?.dataset.v
+    if (!v) return
+    const [s, a] = v.split(':').map(Number)
+    openShareVerse({ s, a, surahName: surahs[s - 1]?.name ?? '', text: verseTextOnPage(s, a) })
   }
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
@@ -993,7 +1001,7 @@ export default function App() {
             findOpen, onToggleFind: () => setFindOpen(o => !o),
             hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
             tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
-            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open), onListen: openListening, onShare: shareHere,
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),
