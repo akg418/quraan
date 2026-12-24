@@ -16,9 +16,11 @@ const COLORS = {
 export default function Intro() {
   const base = baseOf(useSettings())
   const [state, setState] = useState<'on' | 'out' | 'off'>(() => {
-    if (sessionStorage.getItem(KEY) || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off'
-    sessionStorage.setItem(KEY, '1')
-    return 'on'
+    try {
+      if (sessionStorage.getItem(KEY) || matchMedia('(prefers-reduced-motion: reduce)').matches) return 'off'
+      sessionStorage.setItem(KEY, '1')
+      return 'on'
+    } catch { return 'off' } // storage blocked: it can't be known whether it was shown
   })
 
   useEffect(() => {

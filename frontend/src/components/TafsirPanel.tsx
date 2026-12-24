@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { pageOf, toArabicDigits } from '../api'
 import type { MeaningRow } from '../meanings'
 import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
@@ -37,7 +37,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
     setVerse(null); setRows([])
     fetch(`/api/verse?s=${t.s}&a=${t.a}`, { signal: ctl.signal }).then(r => r.json()).then(async d => {
       setVerse(d.verse)
-      await loadPageMeanings(d.verse.p).catch(() => null)
+      await loadPageMeanings(pageOf(d.verse)).catch(() => null)
       if (!ctl.signal.aborted) setRows(verseMeanings(t.s, t.a) ?? [])
     }).catch(() => {})
     return () => ctl.abort()
@@ -65,7 +65,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
     setPinnedVerse(dock ? `${t.s}:${t.a}` : null)
     return () => setPinnedVerse(null)
   }, [!dock, t.s, t.a]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (dock && verse && stepped.current && !onScreen(verse.p)) onGo(verse.s, verse.a, verse.p); if (verse) stepped.current = false }, [verse]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (dock && verse && stepped.current && !onScreen(pageOf(verse))) onGo(verse.s, verse.a, pageOf(verse)); if (verse) stepped.current = false }, [verse]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useBack(true, closeTafsir)
 
@@ -126,7 +126,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
           <button onClick={() => step(-1)} className={iconBtn} aria-label="الآية السابقة" title="الآية السابقة"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg></button>
           <div className="min-w-0 flex-1 text-center">
             <div className="font-quran text-lg leading-[1.8]">سورة {surahs[t.s - 1]?.name}</div>
-            <div className="text-[11px] text-muted">آية {toArabicDigits(t.a)}{verse ? ` · صفحة ${toArabicDigits(verse.p)}` : ''}</div>
+            <div className="text-[11px] text-muted">آية {toArabicDigits(t.a)}{verse ? ` · صفحة ${toArabicDigits(pageOf(verse))}` : ''}</div>
           </div>
           <button onClick={() => step(1)} className={iconBtn} aria-label="الآية التالية" title="الآية التالية"><svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg></button>
           <CloseButton onClick={closeTafsir} className="-my-1 -ml-1" />
@@ -134,7 +134,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
           {verse && (
-            <button disabled={t.over} onClick={() => onGo(verse.s, verse.a, verse.p)} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition enabled:hover:border-accent/50" title={t.over ? undefined : 'افتحها في المصحف'}>
+            <button disabled={t.over} onClick={() => onGo(verse.s, verse.a, pageOf(verse))} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition enabled:hover:border-accent/50" title={t.over ? undefined : 'افتحها في المصحف'}>
               {verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
             </button>
           )}

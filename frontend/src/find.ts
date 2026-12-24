@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { pageOf } from './api'
 
 // Search inside the reader: every occurrence of the query in mushaf order, and which one is selected.
 export type Occ = { s: number; a: number; p: number; w: number[]; c: string }
@@ -29,7 +30,7 @@ export async function runFind(q: string, here: number): Promise<Occ | undefined>
     const j = await r.json()
     if (!r.ok) throw new Error(j.error ?? 'search failed')
     const occ: Occ[] = j.occ
-    let idx = occ.findIndex(o => o.p >= here)
+    let idx = occ.findIndex(o => pageOf(o) >= here)
     if (idx < 0) idx = occ.length ? 0 : -1 // nothing after: wrap to the first
     set({ occ, idx, loading: false })
     return occ[idx]

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toArabicDigits, type Surah } from '../api'
+import { pageOf, toArabicDigits, type Surah } from '../api'
 import { fetchTafsir } from '../meanings'
 import { openPlayer, play } from '../player'
 import { CloseButton, SvgIcon } from './Icons'
@@ -102,7 +102,7 @@ export default function MicroSession({
             </div>
             <p className="mt-0.5 text-xs text-muted">
               {first && last
-                ? `سورة ${surahName} · الآيات ${toArabicDigits(first.a)} – ${toArabicDigits(last.a)} · ص ${toArabicDigits(first.p)}`
+                ? `سورة ${surahName} · الآيات ${toArabicDigits(first.a)} – ${toArabicDigits(last.a)} · ص ${toArabicDigits(pageOf(first))}`
                 : 'وقفة قصيرة مع آيات من كتاب الله وتفسيرها الميسّر'}
             </p>
           </div>
@@ -186,7 +186,7 @@ export default function MicroSession({
         {first && (
           <footer className="flex items-center gap-2 border-t border-line/70 px-5 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <button
-              onClick={() => { onClose(); onOpenVerse(first.s, first.a, first.p) }}
+              onClick={() => { onClose(); onOpenVerse(first.s, first.a, pageOf(first)) }}
               className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90">
               أكمل القراءة في المصحف
             </button>

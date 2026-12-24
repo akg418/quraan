@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { surahAtPage, toArabicDigits, versesWord } from '../api'
+import { openLayout, pageOf, surahAtPage, toArabicDigits, versesWord } from '../api'
 import { useFeatures } from '../features'
 import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, lateWord, marksWord, today, useHifz } from '../hifz'
@@ -61,7 +61,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
     setQErr('')
     setRevealed(false)
     const params = new URLSearchParams()
-    if (mode === 'mine' && pagesCsv) params.set('pages', pagesCsv)
+    if (mode === 'mine' && pagesCsv) { params.set('pages', pagesCsv); params.set('m', openLayout()) }
     else if (mode === 'juz') params.set('scope', `juz:${juzNum}`)
     else if (mode === 'surah') params.set('scope', `surah:${surahNum}`)
     fetch(`/api/quiz?${params.toString()}`, { signal: ctl.signal })
@@ -189,9 +189,9 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                 <div className="rounded-xl border border-line bg-bg/60 p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                     <span>
-                      <span className="font-quran text-base text-ink">سورة {surahs[quiz.verse.s - 1]?.name}</span> – آية {toArabicDigits(quiz.verse.a)} · ص {toArabicDigits(quiz.verse.p)}
+                      <span className="font-quran text-base text-ink">سورة {surahs[quiz.verse.s - 1]?.name}</span> – آية {toArabicDigits(quiz.verse.a)} · ص {toArabicDigits(pageOf(quiz.verse))}
                     </span>
-                    <button onClick={() => onOpenVerse(quiz.verse.s, quiz.verse.a, quiz.verse.p)} className="text-accent hover:underline">
+                    <button onClick={() => onOpenVerse(quiz.verse.s, quiz.verse.a, pageOf(quiz.verse))} className="text-accent hover:underline">
                       افتح في المصحف
                     </button>
                   </div>
@@ -204,8 +204,8 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
                   <div className="rounded-xl border border-accent/40 bg-accent-soft/40 p-4">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                       <span className="font-medium text-accent">الآية التالية (آية {toArabicDigits(quiz.next.a)})</span>
-                      <button onClick={() => onOpenVerse(quiz.next.s, quiz.next.a, quiz.next.p)} className="text-accent hover:underline">
-                        ص {toArabicDigits(quiz.next.p)}
+                      <button onClick={() => onOpenVerse(quiz.next.s, quiz.next.a, pageOf(quiz.next))} className="text-accent hover:underline">
+                        ص {toArabicDigits(pageOf(quiz.next))}
                       </button>
                     </div>
                     <p className="font-quran text-xl leading-[2.4] sm:text-2xl">

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { normalizeArabic, toArabicDigits } from '../api'
+import { normalizeArabic, pageOf, toArabicDigits } from '../api'
 import type { Occ } from '../find'
 import SurahRow from './SurahRow'
 import { clearFind, runFind, selectFind, useFind } from '../find'
@@ -90,7 +90,7 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
         {n > 0 && !inBar && (
           <div className="mt-1.5 flex items-center justify-between border-t border-line px-2 pt-1.5 text-[11px] text-muted">
             <span>قبلها <b className="tabular-nums text-ink">{toArabicDigits(before)}</b> · بعدها <b className="tabular-nums text-ink">{toArabicDigits(after)}</b></span>
-            {f.occ[f.idx] && <span><span className="font-quran text-sm text-ink">سورة {surahs[f.occ[f.idx].s - 1]?.name}</span> – آية {toArabicDigits(f.occ[f.idx].a)} · ص {toArabicDigits(f.occ[f.idx].p)}</span>}
+            {f.occ[f.idx] && <span><span className="font-quran text-sm text-ink">سورة {surahs[f.occ[f.idx].s - 1]?.name}</span> – آية {toArabicDigits(f.occ[f.idx].a)} · ص {toArabicDigits(pageOf(f.occ[f.idx]))}</span>}
           </div>
         )}
 
@@ -102,7 +102,7 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
                 className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-right transition hover:bg-accent-soft ${i === f.idx ? 'bg-accent-soft' : ''}`}>
                 <span className={`mt-1 w-8 shrink-0 text-center text-[10px] tabular-nums ${i === f.idx ? 'text-accent' : 'text-muted'}`}>{toArabicDigits(i + 1)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[11px] text-muted">سورة {surahs[o.s - 1]?.name} – آية {toArabicDigits(o.a)} · ص {toArabicDigits(o.p)}</span>
+                  <span className="block text-[11px] text-muted">سورة {surahs[o.s - 1]?.name} – آية {toArabicDigits(o.a)} · ص {toArabicDigits(pageOf(o))}</span>
                   <span className="block q-trunc font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
                 </span>
               </button>

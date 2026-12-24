@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { countNoun, toArabicDigits } from './api'
+import { mapOf, nums, whenStored } from './stored'
 
 // Memorization: a test mode that hides the words on the mushaf page, per-word mistake marks, and a
 // spaced-repetition schedule per page (SM-2). Everything stays in this browser (localStorage).
@@ -23,9 +24,13 @@ type State = {
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
 const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* storage full or blocked */ } }
 
-let st: State = { test: false, hint: false, unit: (u => (u === 'line' || u === 'ayah' ? u : 'word'))(load<string>('hifz.unit', 'word')), from: null, revealed: new Set(), marks: load('hifz.marks', {}), cards: load('hifz.cards', {}) }
+const readMarks = () => mapOf<WordMark>('hifz.marks', m => nums(m, 's', 'a', 'p'))
+const readCards = (): Record<number, Card> => mapOf<Card>('hifz.cards', c => nums(c, 'page', 'ease', 'interval', 'due', 'reps', 'lapses'))
+
+let st: State = { test: false, hint: false, unit: (u => (u === 'line' || u === 'ayah' ? u : 'word'))(load<string>('hifz.unit', 'word')), from: null, revealed: new Set(), marks: readMarks(), cards: readCards() }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
+whenStored(['hifz.marks', 'hifz.cards'], () => set({ marks: readMarks(), cards: readCards() }))
 export const useHifz = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export const getHifz = () => st
 export const key = (s: number, a: number, p: number) => `${s}:${a}:${p}`

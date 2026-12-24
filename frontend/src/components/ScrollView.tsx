@@ -4,6 +4,7 @@ import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
 import { useSettings } from '../settings'
+import { usePageFont } from '../qcf'
 
 export type Jump = { page: number; smooth: boolean; n: number; surah?: number; frac?: number; verse?: VerseRef }
 // Reading position: page + how far down that page (0..1) the top of the view is.
@@ -156,19 +157,43 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     window.setTimeout(() => { if (!hold.current) stepTo.current = null }, 0)
     hold.current = 0
   }
+  // On a phone the rail lies over the ends of the lines: a verse number under the finger gets the tap, not the rail.
+  const onMark = useRef<{ mark: HTMLElement; x: number; y: number } | null>(null)
+  const markAt = (x: number, y: number) => [...ref.current!.querySelectorAll<HTMLElement>('[data-mark]')].find(m => {
+    const r = m.getBoundingClientRect(), pad = 5
+    return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad
+  })
+  const railMove = (e: React.PointerEvent) => {
+    const t = onMark.current
+    if (t && Math.hypot(e.clientX - t.x, e.clientY - t.y) <= 8) return
+    onMark.current = null // a drag, not a tap
+    if (dragging) seek(e.clientY)
+  }
+  const railClick = (e: React.MouseEvent) => {
+    const t = onMark.current
+    onMark.current = null
+    if (!t) return
+    e.stopPropagation()
+    t.mark.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: t.x, clientY: t.y }))
+  }
   const railDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return
     e.currentTarget.setPointerCapture(e.pointerId)
+    const mark = markAt(e.clientX, e.clientY)
+    onMark.current = mark ? { mark, x: e.clientX, y: e.clientY } : null
     const { h, top } = thumbBox()
     const slop = e.pointerType === 'mouse' ? 4 : 14
     if (e.clientY >= top - slop && e.clientY <= top + h + slop) {
+      letGo()
       grab.current = Math.min(h, Math.max(0, e.clientY - top))
       setDragging(true)
       return
     }
+    if (mark) return
     stepTo.current = null
     const y = e.clientY
     const dir: 1 | -1 = y < top ? -1 : 1
+    letGo()
     step(dir)
     setActive(true)
     // keep stepping while held, until the thumb reaches the finger
@@ -194,7 +219,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     if (!el) return
     if (!near.has(t.page)) setNear(prev => new Set([...prev, t.page - 1, t.page, t.page + 1]))
     const precise = t.surah != null || t.frac != null || t.verse != null
-    if (precise && !(data[t.page] && el.querySelector('.mushaf-page'))) {
+    // the page is there before its font, and its verses only after it
+    const drawn = data[t.page] && el.querySelector(t.verse || t.surah != null ? '[data-v]' : '.mushaf-page')
+    if (precise && !drawn) {
       if (!t.rough) { c.scrollTo({ top: el.offsetTop - 4 - padTop }); t.rough = true }
       return
     }
@@ -212,6 +239,10 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     c.scrollTo({ top, behavior: t.smooth && !t.rough ? 'smooth' : 'auto' })
     measure()
   }
+  const mushaf = useSettings().mushaf
+  usePageFont(mushaf, jump.page) // renders again when the font is there
+  // the reader moved while the page was loading: stay where they went
+  const letGo = () => { if (pending.current?.rough) pending.current = null }
   useLayoutEffect(() => { resolve() }) // retry after every render until the page is ready
 
   useLayoutEffect(() => {
@@ -221,7 +252,6 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   // keep the reading position when text size or width changes
   const lastPos = useRef<Pos | null>(null)
-  const mushaf = useSettings().mushaf
   useEffect(() => {
     heights.current.clear()
     const p = lastPos.current
@@ -281,7 +311,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} className="no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
           {pageList}
         </div>
@@ -293,7 +323,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
         style={{ top: padTop + 16, bottom: padBottom + 16 }}
         className={`rail absolute left-2 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
         onPointerDown={railDown}
-        onPointerMove={e => dragging && seek(e.clientY)}
+        onPointerMove={railMove}
+        onClick={railClick}
         onPointerUp={release}
         onPointerCancel={release}>
         <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />

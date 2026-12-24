@@ -72,6 +72,7 @@ function drawCard(
   verseText: string,
   surahName: string,
   ayah: number,
+  part: boolean,
   tafsirText: string,
   aspect: Aspect,
   theme: CardTheme,
@@ -154,7 +155,7 @@ function drawCard(
   y += 12
   ctx.fillStyle = theme.accent
   ctx.font = `500 32px "IBM Plex Sans Arabic", sans-serif`
-  ctx.fillText(`سورة ${surahName}  ·  آية ${toArabicDigits(ayah)}`, W / 2, y)
+  ctx.fillText(`سورة ${surahName}  ·  ${part ? 'من الآية' : 'آية'} ${toArabicDigits(ayah)}`, W / 2, y)
   y += 44
 
   // Optional Al-Muyassar tafsir
@@ -187,7 +188,7 @@ export default function ShareVerseModal() {
   const [sending, setSending] = useState('') // the platform being opened
   const [web, setWeb] = useState<Platform | null>(null) // its site, offered beside its program
   const card = useRef<Promise<Card> | null>(null) // the picture of the card as drawn now
-  const [customText, setCustomText] = useState('')
+  const [range, setRange] = useState<{ from: number; to: number; open: boolean } | null>(null) // the words chosen, null for the whole verse; open: its other end is still to be pressed
   const [editOpen, setEditOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -196,12 +197,17 @@ export default function ShareVerseModal() {
   const theme = CARD_THEMES.find(x => x.id === themeId) ?? CARD_THEMES[0]
 
   useEffect(() => {
-    setCustomText(t?.text ?? '')
+    setRange(null)
     setEditOpen(!!t && t.text.length > 220)
   }, [t])
 
   const getCard = () => (card.current ??= encodeCard(canvasRef.current!))
-  const shownText = customText.trim() || t?.text || ''
+  // the card holds the verse's own words, from one of them to another: they are chosen, never typed
+  // (a pause mark stands apart in the text: it goes with the word before it, the ۞ that opens a verse with the one after)
+  const words = (t?.text ?? '').match(/(?:[^\p{L}\s]+\s+)?\S*\p{L}\S*(?:\s+[^\p{L}\s]+(?=\s|$))*/gu) ?? []
+  const part = !!range && (range.from > 0 || range.to < words.length - 1)
+  const shownText = (part ? words.slice(range.from, range.to + 1) : words).join(' ')
+  const pick = (i: number) => setRange(r => (r?.open ? { from: Math.min(r.from, i), to: Math.max(r.from, i), open: false } : { from: i, to: i, open: true }))
 
   useEffect(() => {
     setTafsir('')
@@ -227,14 +233,14 @@ export default function ShareVerseModal() {
         card.current = null
         clearTimeout(timer)
         timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
-        drawCard(canvasRef.current, shownText, t.surahName, t.a, withTafsir ? tafsir : '', aspect, theme, logoImg)
+        drawCard(canvasRef.current, shownText, t.surahName, t.a, part, withTafsir ? tafsir : '', aspect, theme, logoImg)
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false; clearTimeout(timer) }
-  }, [t, shownText, aspect, theme, withTafsir, tafsir])
+  }, [t, shownText, part, aspect, theme, withTafsir, tafsir])
 
   useEffect(() => {
     if (!t) return
@@ -360,23 +366,24 @@ export default function ShareVerseModal() {
             <div className="rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2">
               <div className="flex items-center justify-between gap-2 text-xs">
                 <button onClick={() => setEditOpen(o => !o)} className="font-medium text-ink transition hover:text-accent">
-                  {editOpen ? 'إخفاء تعديل المقطع' : 'اختيار مقطع من الآية (للآيات الطويلة)'}
+                  {editOpen ? 'إخفاء اختيار المقطع' : 'اختيار مقطع من الآية (للآيات الطويلة)'}
                 </button>
-                {customText.trim() !== t.text.trim() && (
-                  <button onClick={() => setCustomText(t.text)} className="text-[11px] text-accent hover:underline">
+                {part && (
+                  <button onClick={() => setRange(null)} className="text-[11px] text-accent hover:underline">
                     استعادة النص كاملًا
                   </button>
                 )}
               </div>
               {editOpen && (
-                <textarea
-                  value={customText}
-                  onChange={e => setCustomText(e.target.value)}
-                  rows={3}
-                  dir="rtl"
-                  placeholder="احذف الأجزاء غير المطلوبة للإبقاء على المقطع المراد مشاركته…"
-                  className="mt-2 w-full rounded-lg border border-line bg-bg px-3 py-2 font-quran text-base leading-relaxed outline-none focus:border-accent"
-                />
+                <>
+                  <p className="mt-2 text-[11px] text-muted">{range?.open ? 'اضغط آخر كلمة في المقطع' : 'اضغط أول كلمة في المقطع ثم آخر كلمة'}</p>
+                  <div className="scroll-thin mt-1 max-h-44 overflow-y-auto rounded-lg border border-line bg-bg px-2 py-1 font-quran text-lg leading-loose">
+                    {words.map((w, i) => {
+                      const on = !range || (i >= range.from && i <= range.to)
+                      return <button key={i} onClick={() => pick(i)} aria-pressed={on} className={`rounded-md px-1 transition ${on ? 'text-ink' : 'text-muted/50'} ${range && on ? 'bg-accent-soft' : ''}`}>{w}</button>
+                    })}
+                  </div>
+                </>
               )}
             </div>
 

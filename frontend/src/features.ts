@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { whenStored } from './stored'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
 // everything else starts off so the site stays simple (except DEFAULT_ON), and each one is switched on from
@@ -81,6 +82,14 @@ function save(s: State) { try { localStorage.setItem(KEY, JSON.stringify(s)) } c
 let st = read()
 const subs = new Set<() => void>()
 const emit = () => { save(st); subs.forEach(f => f()) }
+
+// not read(): it saves, and a tab of an older build and one of a newer would answer each other without end
+whenStored([KEY], () => {
+  try {
+    const saved = JSON.parse(raw(KEY) ?? 'null')
+    if (saved) { st = always({ ...none(), ...saved }); subs.forEach(f => f()) }
+  } catch { /* not ours */ }
+})
 
 export const getFeatures = () => st
 export const isOn = (id: FeatureId) => st[id]

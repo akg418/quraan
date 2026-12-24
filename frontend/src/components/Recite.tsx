@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { toArabicDigits, versesWord } from '../api'
+import { pageOf, toArabicDigits, versesWord } from '../api'
 import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
@@ -184,7 +184,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
             <>
               <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
                 <span>سورة {sname(cur.verse.s)} – آية {toArabicDigits(cur.verse.a)} · ما الآية التي تليها؟</span>
-                <button onClick={() => onOpenVerse(cur.verse.s, cur.verse.a, cur.verse.p)} className="shrink-0 hover:text-accent">في المصحف</button>
+                <button onClick={() => onOpenVerse(cur.verse.s, cur.verse.a, pageOf(cur.verse))} className="shrink-0 hover:text-accent">في المصحف</button>
               </div>
               <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.4]">{verseText(cur.verse)}</p>
               {/* the answer's space is reserved (rendered invisible) so nothing moves when it appears */}
@@ -217,10 +217,10 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
             </summary>
             <div className="divide-y divide-line/70 border-t border-line">
               {hist.map(h => (
-                <button key={`${h.s}:${h.a}`} onClick={() => onOpenVerse(h.s, h.a, h.p)}
+                <button key={`${h.s}:${h.a}`} onClick={() => onOpenVerse(h.s, h.a, pageOf(h))}
                   className="flex w-full items-center justify-between gap-3 px-5 py-2.5 text-right text-sm transition hover:bg-accent-soft/50">
                   <span><span className="font-quran text-base">سورة {sname(h.s)}</span> <span className="text-muted">– آية {toArabicDigits(h.a)}</span></span>
-                  <span className="text-[11px] text-muted">ص {toArabicDigits(h.p)}</span>
+                  <span className="text-[11px] text-muted">ص {toArabicDigits(pageOf(h))}</span>
                 </button>
               ))}
               <div className="px-5 py-2 text-left"><button onClick={() => setHist([])} className="text-[11px] text-muted hover:text-[#e0626f]">مسح السجل</button></div>

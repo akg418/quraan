@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { whenStored } from './stored'
 
 // Daily Wird (الورد اليومي) and dignified streak with a 1-day weekly freeze, stored locally.
 
@@ -36,7 +37,7 @@ function load(): Stored {
       const p = JSON.parse(raw) as Partial<Stored>
       return {
         goalPages: typeof p.goalPages === 'number' && p.goalPages >= 1 && p.goalPages <= 604 ? p.goalPages : 5,
-        days: p.days && typeof p.days === 'object' ? p.days : {},
+        days: p.days && typeof p.days === 'object' ? Object.fromEntries(Object.entries(p.days).filter(([, v]) => Array.isArray(v))) : {},
         completed: Array.isArray(p.completed) ? p.completed : [],
         freezes: Array.isArray(p.freezes) ? p.freezes : [],
         bestStreak: typeof p.bestStreak === 'number' ? p.bestStreak : 0,
@@ -136,6 +137,8 @@ function compute(s: Stored): WirdSnapshot {
 let raw = load()
 let snap = compute(raw)
 const subs = new Set<() => void>()
+
+whenStored([KEY], () => { raw = load(); snap = compute(raw); subs.forEach(f => f()) })
 
 function emit() {
   raw = prune(raw)
