@@ -6,26 +6,21 @@ import type { MushafId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
-import { MUSHAFS, THEMES, baseOf, setSettings, useSettings } from '../settings'
-import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
+import { MUSHAFS, baseOf, setSettings, useSettings } from '../settings'
 import { leaves } from '../leaves'
-import CustomColors from './CustomColors'
 import { useBack } from '../back'
 
-type Mode = 'book' | 'scroll'
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 2.5
 export const stepZoom = (z: number, d: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + d) * 10) / 10))
 
-// Reader display panel: text size, view mode, which printed mushaf, and colours.
-export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onClose }: {
+// Reader display panel: text size and which printed mushaf. The colours, the awake screen and the page's direction are in the side menu only.
+export default function DisplaySettings({ zoom, setZoom, top, onClose }: {
   zoom: number; setZoom: (z: number) => void
-  mode: Mode; setMode: (m: Mode) => void
   top: number; onClose: () => void
 }) {
   const s = useSettings()
   const f = useFeatures() // only the switched-on features' sections; text size is always here
-  const keepAwake = useKeepAwake()
   const ref = useRef<HTMLDivElement>(null)
   const box = useCallback((el: HTMLDivElement | null) => { ref.current = el; return leaves(el) }, [])
   useBack(true, onClose)
@@ -42,7 +37,6 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
 
   const h = 'mb-2 text-xs font-medium text-muted'
   const big = 'flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-line bg-bg/50 py-2.5 transition hover:border-accent hover:bg-accent-soft active:scale-[.97] disabled:opacity-35 disabled:pointer-events-none'
-  const custom = !!(s.page || s.ink)
 
   return (
     <div ref={box} role="dialog" aria-label="إعدادات العرض"
@@ -70,31 +64,6 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         </div>
       </section>
 
-      {keepAwakeSupported && <section className="mt-5">
-        <button onClick={() => setKeepAwake(!keepAwake)} role="switch" aria-checked={keepAwake}
-          className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-right transition ${keepAwake ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
-          <span>
-            <span className="block text-sm font-medium">إبقاء الشاشة مضاءة</span>
-            <span className="block text-[11px] text-muted">منع قفل الشاشة تلقائياً أثناء القراءة</span>
-          </span>
-          <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${keepAwake ? 'bg-accent' : 'bg-line'}`}>
-            <span className={`absolute top-0.5 size-4 rounded-full bg-bg transition-all ${keepAwake ? 'right-0.5' : 'right-4.5'}`} />
-          </span>
-        </button>
-      </section>}
-
-      {<section className="mt-5">
-        <h3 className={h}>طريقة العرض</h3>
-        <div className="grid grid-cols-2 gap-2">
-          {([['book', 'أفقي', 'M3 6h7v12H3zM14 6h7v12h-7z'], ['scroll', 'رأسي', 'M7 3h10v7H7zM7 14h10v7H7z']] as const).map(([m, label, d]) => (
-            <button key={m} onClick={() => setMode(m)}
-              className={`flex items-center justify-center gap-2 rounded-xl border py-2 text-sm transition ${mode === m ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>
-              <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><path d={d} /></svg>{label}
-            </button>
-          ))}
-        </div>
-      </section>}
-
       {f.display && <section className="mt-5">
         <h3 className={h}>المصحف</h3>
         <MushafPicker value={s.mushaf} onPick={m => setSettings({ mushaf: m })} />
@@ -107,27 +76,6 @@ export default function DisplaySettings({ zoom, setZoom, mode, setMode, top, onC
         </>
       )}
 
-      {f.display && <section className="mt-5">
-        <div className="mb-2 flex items-center justify-between">
-          <h3 className="text-xs font-medium text-muted">الألوان</h3>
-          {(custom || s.theme !== 'dark') && (
-            <button onClick={() => setSettings({ theme: 'dark', page: null, ink: null })} className="text-[11px] text-accent hover:underline">استعادة الافتراضي</button>
-          )}
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {THEMES.map(x => (
-            <button key={x.id} onClick={() => setSettings({ theme: x.id, page: null, ink: null })} aria-pressed={s.theme === x.id && !custom}
-              className={`flex flex-col items-center gap-1 rounded-xl border p-1.5 text-[11px] transition ${s.theme === x.id && !custom ? 'border-accent text-accent' : 'border-line text-muted hover:text-ink'}`}>
-              <span data-theme={x.id} className="theme-card font-quran">ٱلْحَمْدُ</span>
-              {x.name}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 rounded-xl border border-line p-3">
-          <p className="mb-2 text-[11px] text-muted">أو اختر ألوانك المفضّلة:</p>
-          <CustomColors />
-        </div>
-      </section>}
       {!f.display && (
         <a href="#/features" className="mt-4 block rounded-xl border border-dashed border-line py-2 text-center text-xs text-muted transition hover:border-accent hover:text-accent">
           اختيار المصحف والألوان من صفحة المميزات ←

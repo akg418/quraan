@@ -311,7 +311,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
           {pageList}
         </div>

@@ -118,7 +118,7 @@ public class MainActivity extends Activity {
         // can hide them without the page changing size
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         // the bars take the colour the site last asked for (its page colour), so a light page opens with light bars
-        applyBars(getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#0B0D10")));
+        applyBars(getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#ECE6D8")));
         // Android 15+ draws apps edge to edge: keep the site clear of the status bar, the navigation bar and
         // camera cutouts (in both orientations), with the bars' area painted in the page background
         root.setOnApplyWindowInsetsListener((v, insets) -> {

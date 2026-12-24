@@ -3,7 +3,7 @@ import type { Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, takeListening, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
 import { CloseButton, SvgIcon } from './Icons'
@@ -37,7 +37,6 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const p = usePlayer()
   const sheet = p.sheet, setSheet = openSheet
   const [listen, setListen] = useState(false)
-  useEffect(() => { if (takeListening()) setListen(true) }, [p])
   const [tab, setTab] = useState<'quick' | 'range'>('quick')
   const [pick, setPick] = useState<'reciter' | 'from' | 'to' | null>(null)
   // paused, it waits longer: whoever stopped to think over a verse still gets the end of the page back

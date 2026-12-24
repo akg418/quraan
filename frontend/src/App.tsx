@@ -26,10 +26,10 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import VerseMenu, { VerseHint, openVerseMenu, verseTextOnPage } from './components/VerseMenu'
+import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
-import { closeSide, getPlayer, openListening, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
+import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
@@ -37,7 +37,7 @@ import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
-import ShareVerseModal, { openShareVerse } from './components/ShareVerseModal'
+import ShareVerseModal from './components/ShareVerseModal'
 import VoiceBar, { VoiceButton } from './components/VoiceBar'
 import { getVoice, startVoice, stopVoice, useVoice } from './voice/voice'
 import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageMark'
@@ -785,14 +785,6 @@ export default function App() {
     const [s, a] = (wordsHere()[0]?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
     openTafsir(s, a)
   }
-  // the first verse that begins on screen: one begun on the page before may not be all here
-  const shareHere = () => {
-    const words = wordsHere()
-    const v = (words.find(w => w.dataset.p === '1') ?? words[0])?.dataset.v
-    if (!v) return
-    const [s, a] = v.split(':').map(Number)
-    openShareVerse({ s, a, surahName: surahs[s - 1]?.name ?? '', text: verseTextOnPage(s, a) })
-  }
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
@@ -897,7 +889,7 @@ export default function App() {
               </button>
             )}
             {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={slimBtn} />}
-            <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط والألوان والمصحف" title="الخط والألوان والمصحف" aria-expanded={zoomOpen}
+            <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط وطبعة المصحف" title="الخط وطبعة المصحف" aria-expanded={zoomOpen}
               className={`${slimBtn} ${zoomOpen ? 'is-on' : ''}`}>
               <span className="text-lg leading-none font-medium">أ<span className="text-[13px]">أ</span></span>
             </button>
@@ -922,7 +914,7 @@ export default function App() {
           <button className={`${iconBtn} size-9`} disabled={zoom >= ZOOM_MAX} onClick={() => setZoom(z => stepZoom(z, 0.1))} aria-label="تكبير الخط" title="تكبير الخط">
             <Icon d="M12 6v12M6 12h12" className="size-4" />
           </button>
-          <button data-display-toggle className={`ink h-9 min-w-13 rounded-full px-2 text-[15px] tabular-nums ${zoomOpen ? 'is-on' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-expanded={zoomOpen} title="حجم الخط والألوان والمصحف">
+          <button data-display-toggle className={`ink h-9 min-w-13 rounded-full px-2 text-[15px] tabular-nums ${zoomOpen ? 'is-on' : ''}`} onClick={() => setZoomOpen(o => !o)} aria-expanded={zoomOpen} title="الخط وطبعة المصحف">
             {toArabicDigits(Math.round(zoom * 100))}٪
           </button>
           <button className={`${iconBtn} size-9`} disabled={zoom <= 1} onClick={() => setZoom(z => stepZoom(z, -0.1))} aria-label="تصغير الخط" title="تصغير الخط">
@@ -992,16 +984,15 @@ export default function App() {
       </footer>
 
       {zoomOpen && (
-        <DisplaySettings zoom={zoom} setZoom={setZoom} mode={mode} setMode={switchMode} top={HEAD + 4} onClose={closeDisplay} />
+        <DisplaySettings zoom={zoom} setZoom={setZoom} top={HEAD + 4} onClose={closeDisplay} />
       )}
       {navDrawn && (
         <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
           menu={{
             mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
-            findOpen, onToggleFind: () => setFindOpen(o => !o),
             hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
             tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
-            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open), onListen: openListening, onShare: shareHere,
+            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),

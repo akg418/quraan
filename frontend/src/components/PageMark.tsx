@@ -5,7 +5,7 @@ import { SvgIcon } from './Icons'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
-const RIBBON = 'M6 3h12v18l-6-4-6 4z'
+export const RIBBON = 'M6 3h12v18l-6-4-6 4z'
 
 // The reader bar's mark button: filled while the page on screen is the marked one.
 export function PageMarkButton({ marked, onToggle, className, iconClass = 'size-5' }: { marked: boolean; onToggle: () => void; className: string; iconClass?: string }) {

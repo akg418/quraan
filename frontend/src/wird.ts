@@ -3,6 +3,9 @@ import { whenStored } from './stored'
 
 // Daily Wird (الورد اليومي) and dignified streak with a 1-day weekly freeze, stored locally.
 
+// its card is out of the side menu until it finds a better place; the pages read are still counted, so nothing is lost
+export const WIRD_SHOWN: boolean = false
+
 export const WIRD_GOALS = [
   { id: 'rub', label: 'ربع حزب', pages: 3 },
   { id: 'half', label: 'نصف حزب', pages: 5 },
