@@ -4,8 +4,9 @@ import type { Division, ScopeKind, Surah } from '../api'
 import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { useMarks } from '../marks'
-import { setPageMarkMode, usePageMarkMode } from '../pageMark'
+import { setFromMark, setPageMarkMode, useFromMark, usePageMarkMode } from '../pageMark'
 import { useNotes } from '../notes'
+import { APK_URL, IN_APP, IS_IOS, countDownload } from '../app'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
 import { THEMES, setAutoTheme, setSettings, useSettings } from '../settings'
@@ -34,6 +35,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; appOnly?: boolean }[] = [
   { id: 'similar', label: 'الآيات المتشابهة' },
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها' },
   { id: 'gharib', label: 'معاني غريب القرآن على الصفحة' },
+  { id: 'wordAudio', label: 'نطق الكلمة عند لمسها' },
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', appOnly: true },
 ]
 
@@ -60,6 +62,8 @@ export type DrawerMenu = {
   onOpenTafsir: () => void
   playerOpen: boolean
   onTogglePlayer: () => void
+  onListen: () => void
+  onShare: () => void // the verse on screen, as a picture
   marked: boolean // the page on screen is bookmarked
   onToggleMark: () => void
   onOpenDisplay: () => void
@@ -135,6 +139,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const keepAwake = useKeepAwake()
   const wird = useWird()
   const markMode = usePageMarkMode()
+  const fromMark = useFromMark()
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -197,9 +202,12 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     ] },
     library: { id: 'library', label: 'المكتبة', d: 'M12 7v13.5M12 7a4 4 0 00-4-3.5H3.5a1 1 0 00-1 1v12a1 1 0 001 1h5a3.5 3.5 0 013.5 3 3.5 3.5 0 013.5-3h5a1 1 0 001-1v-12a1 1 0 00-1-1H16A4 4 0 0012 7z', items: [
       ...has(feat.recitation, { label: 'الاستماع والتلاوة', fn: run(menu.onTogglePlayer), on: menu.playerOpen }),
+      ...has(feat.recitation, { label: 'شاشة الاستماع', fn: run(menu.onListen) }),
       ...has(feat.tafsir, { label: 'التفاسير وأسباب النزول', fn: run(menu.onOpenTafsir), on: menu.tafsirOpen }),
       ...has(menu.onOpenSurahInfo && current.surah, { label: 'تعريف السورة ومقاصدها', fn: run(menu.onOpenSurahInfo!) }),
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', fn: run(menu.onOpenMicroSession!) }),
+      ...has(feat.find, { label: 'البحث داخل المصحف', fn: run(menu.onToggleFind), on: menu.findOpen }),
+      { label: 'مشاركة آية كصورة', fn: run(menu.onShare) },
       ...has(feat.qiraat, { label: 'أصول القراءات', fn: goHash('#/usul') }),
       ...has(feat.bookmark, { label: menu.marked ? 'إزالة علامة الصفحة' : 'حفظ علامة للصفحة', fn: run(menu.onToggleMark), on: menu.marked }),
       ...has(CAN_DOWNLOAD && feat.downloads, { label: 'التنزيلات دون اتصال', fn: goHash('#/downloads') }),
@@ -256,7 +264,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
         { label: 'تفعيل الكل', fn: () => setAll(!allEnabled), on: allEnabled, toggle: true },
         ...visibleFeatures.map(f => ({ label: f.label, fn: () => setFeature(f.id, !feat[f.id]), on: feat[f.id], toggle: true })),
       ],
-      more: <Pick label="علامة الصفحة" value={markMode} options={[['one', 'واحدة'], ['many', 'أكثر من صفحة']]} onPick={setPageMarkMode} /> },
+      more: <>
+        <Pick label="علامة الصفحة" value={markMode} options={[['one', 'واحدة'], ['many', 'أكثر من صفحة']]} onPick={setPageMarkMode} />
+        {markMode === 'many' && <Pick label="القراءة من علامة" value={fromMark} options={[['ask', 'اسألني'], ['move', 'انقلها'], ['new', 'جديدة']]} onPick={setFromMark} />}
+      </> },
   } : null
 
   const row = 'nav-row flex min-h-13 w-full items-center gap-3.5 rounded-full px-4 text-right text-[15px]'
@@ -419,6 +430,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                 {groups && group(groups.features)}
                 {feat.search && single('البحث المتقدم', 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5', goHash('#/search'))}
                 {single('دليل المميزات', 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', goHash('#/features'))}
+                {!IN_APP && !IS_IOS && (
+                  <a href={APK_URL} download="quraan.apk" onClick={countDownload} className={row}>{icon('M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2zM11 18h2')}<span className="flex-1">تحميل تطبيق أندرويد</span></a>
+                )}
               </nav>
             </div>
           )}

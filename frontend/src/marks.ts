@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { listOf, mapOf, nums, whenStored } from './stored'
 
 // Two kinds of reader marks, unlimited and kept in this browser:
 //  - فواصل: named, coloured bookmarks, each sitting on one verse and moved along as you read (ورد، ختمة…)
@@ -13,18 +14,23 @@ export type Highlight = { color: string; page: number; at: number }
 export const COLORS = ['#e5484d', '#f76b15', '#ffc53d', '#46a758', '#12a594', '#0090ff', '#8e4ec6', '#d6409f']
 
 type State = { fawasil: Fasil[]; hl: Record<string, Highlight>; palette: string[] }
-const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
-let st: State = { fawasil: load('fawasil', []), hl: load('highlights', {}), palette: load('hl.palette', COLORS) }
+const KEYS: Record<keyof State, string> = { fawasil: 'fawasil', hl: 'highlights', palette: 'hl.palette' }
+const colors = () => { try { const v = JSON.parse(localStorage.getItem(KEYS.palette) ?? 'null'); return Array.isArray(v) ? v.filter(c => typeof c === 'string') : COLORS } catch { return COLORS } }
+const read = (): State => ({
+  fawasil: listOf<Fasil>(KEYS.fawasil, f => typeof f.id === 'string' && nums(f, 's', 'a')),
+  hl: mapOf<Highlight>(KEYS.hl, h => typeof h.color === 'string'),
+  palette: colors(),
+})
+let st = read()
 const subs = new Set<() => void>()
 const save = (p: Partial<State>) => {
   st = { ...st, ...p }
   try {
-    localStorage.setItem('fawasil', JSON.stringify(st.fawasil))
-    localStorage.setItem('highlights', JSON.stringify(st.hl))
-    localStorage.setItem('hl.palette', JSON.stringify(st.palette))
+    for (const k of Object.keys(p) as (keyof State)[]) localStorage.setItem(KEYS[k], JSON.stringify(st[k]))
   } catch { /* storage full or blocked */ }
   subs.forEach(f => f())
 }
+whenStored(Object.values(KEYS), () => { st = read(); subs.forEach(f => f()) })
 export const useMarks = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export const vkey = (s: number, a: number) => `${s}:${a}`
 

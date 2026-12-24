@@ -20,7 +20,7 @@ import (
 	"sync"
 )
 
-//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json data/usul.json
+//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/moved-v2.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json data/usul.json
 var dataFS embed.FS
 
 type Word struct {
@@ -150,6 +150,19 @@ func verseAt(s, a int) int {
 		return -1
 	}
 	return i
+}
+
+// movedV2 holds the verses that the 1422 print has on another page than the 1405 one ("s:a" → page). A verse's P is
+// always its 1405 page: the site turns it into the open print's, and so must anything that takes pages from it.
+var movedV2 = sync.OnceValue(func() (m map[string]int) { mustDecode("data/moved-v2.json", &m); return })
+
+func pageIn(m string, v search.Verse) int {
+	if m == "v2" {
+		if p, ok := movedV2()[fmt.Sprintf("%d:%d", v.S, v.A)]; ok {
+			return p
+		}
+	}
+	return v.P
 }
 
 // index is the search index, about 80% of the startup work; the first search waits for it if needed.
@@ -506,9 +519,10 @@ func build() http.Handler {
 				onPage[n] = true
 			}
 		}
-		var pool []int // a verse qualifies if it has a next verse in the same surah
+		m := r.URL.Query().Get("m") // the print the pages are of
+		var pool []int              // a verse qualifies if it has a next verse in the same surah
 		for v := sc.Lo; v < sc.Hi && v+1 < len(verses()); v++ {
-			if verses()[v+1].S == verses()[v].S && (len(onPage) == 0 || onPage[verses()[v].P]) {
+			if verses()[v+1].S == verses()[v].S && (len(onPage) == 0 || onPage[pageIn(m, verses()[v])]) {
 				pool = append(pool, v)
 			}
 		}

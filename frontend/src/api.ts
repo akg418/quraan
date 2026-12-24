@@ -1,5 +1,7 @@
 import surahsData from '../../backend/app/data/surahs.json'
 import divisionsData from '../../backend/app/data/divisions.json'
+import movedV2 from '../../backend/app/data/moved-v2.json'
+import { getSettings } from './settings'
 
 export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number } // g: glyph in the printed mushaf's page font
 export type Line =
@@ -60,7 +62,13 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
   return p
 }
 
-// the page each verse is on, asked for once
+// The API gives a verse's page in the 1405 print; the 1422 one has a few verses on the page beside it.
+// Every page that is shown, opened or compared goes through here.
+export const openLayout = () => layoutOf(getSettings().mushaf)
+export const pageOf = (v: { s: number; a: number; p: number }): number =>
+  (openLayout() === 'v2' ? (movedV2 as Record<string, number>)[`${v.s}:${v.a}`] : undefined) ?? v.p
+
+// the page each verse is on in the open mushaf; asked for once
 const versePages = new Map<string, Promise<number>>()
 export function versePage(v: VerseRef): Promise<number> {
   const k = `${v.s}:${v.a}`
@@ -70,7 +78,7 @@ export function versePage(v: VerseRef): Promise<number> {
     p.catch(() => versePages.delete(k))
     versePages.set(k, p)
   }
-  return p
+  return p.then(p => pageOf({ ...v, p }))
 }
 
 // The surah, juz and hizb lists ship in the bundle (the API's own data files), so they show at once

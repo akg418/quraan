@@ -1,4 +1,5 @@
 import { setSystemBars } from './systemBars'
+import { whenStored } from './stored'
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 
@@ -42,6 +43,7 @@ function read(): Settings {
     if (v) {
       const { markStyle: _gone, ...rest } = JSON.parse(v) // markStyle: the number-only highlight was removed
       const saved: Settings = { ...DEFAULTS, ...rest }
+      if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf
       // v2 became the default after many had already saved the old one: move everyone to it once
       if (!localStorage.getItem(V2_KEY)) {
         saved.mushaf = 'v2'
@@ -70,6 +72,10 @@ export function setSettings(p: Partial<Settings>) {
   next.kept = { ...st.kept, [baseOf(st)]: { theme: st.theme, page: st.page, ink: st.ink }, [baseOf(next)]: { theme: next.theme, page: next.page, ink: next.ink } }
   st = next
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
+  show(prev)
+}
+whenStored([KEY], () => { const prev = st; st = read(); show(prev) })
+function show(prev: Settings) {
   const commit = () => { apply(); subs.forEach(f => f()) }
   if (prev.theme !== st.theme || prev.page !== st.page || prev.ink !== st.ink) recolor(commit)
   else commit()

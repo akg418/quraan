@@ -171,9 +171,9 @@ function Notice() {
     return () => removeEventListener('keydown', k)
   }, [])
   return (
-    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="alertdialog" aria-modal="true" aria-labelledby="voice-notice" aria-describedby="voice-notice-text">
+    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom),calc(0.75rem+var(--sys-bottom,0px)))] sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="voice-notice" aria-describedby="voice-notice-text">
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
-      <div className="sheet glass sheet-up relative w-full rounded-t-3xl p-6 pb-[max(1.5rem,env(safe-area-inset-bottom),calc(1rem+var(--sys-bottom,0px)))] text-center sm:max-w-sm sm:rounded-3xl">
+      <div className="sheet glass sheet-up relative max-h-full w-full max-w-sm overflow-y-auto rounded-3xl p-6 text-center">
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-accent-soft text-accent"><SvgIcon d={MIC} className="size-6" /></span>
         <h2 id="voice-notice" className="mt-3 font-semibold">قبل أن تبدأ التسميع</h2>
         <div id="voice-notice-text" className="mt-2 space-y-2 text-sm leading-relaxed text-ink/90">
@@ -202,9 +202,9 @@ function Intro({ error }: { error: string }) {
     'يتابع الكلمات، ويبدي ملاحظات على التشكيل وأحكام التجويد الأساسية (المدود، الشدة، الغنة، الإخفاء، الإقلاب، القلقلة)، وقد يخطئ. لا يغني عن القراءة على معلّم.',
   ]
   return (
-    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">
+    <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom),calc(0.75rem+var(--sys-bottom,0px)))] sm:items-center" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">
       <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
-      <div className="sheet glass sheet-up relative w-full rounded-t-3xl p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:max-w-md sm:rounded-3xl">
+      <div className="sheet glass sheet-up relative max-h-full w-full max-w-sm overflow-y-auto rounded-3xl p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold"><SvgIcon d={MIC} className="size-5 text-accent" />التسميع بالصوت <Beta className="text-xs" /></h2>
           <CloseButton onClick={stopVoice} className="-my-1 -ml-1" />
@@ -223,7 +223,6 @@ function Intro({ error }: { error: string }) {
             <p className="mt-2 text-center text-xs text-muted">مرة واحدة فقط، ويُفضّل على الواي فاي.</p>
           </>
         )}
-        <p className="mt-3 text-center text-[10px] text-muted" dir="ltr">Model: HisnLabs/tajweed-v2 (distilled from obadx/muaalem-model-v3_2) · Apache-2.0</p>
       </div>
     </div>
   )

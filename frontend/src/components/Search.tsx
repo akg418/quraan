@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import SearchGuide, { type GuideAction } from './SearchGuide'
 import Select from './Select'
 import type { CountResult, Division, SearchResult, Stats, Surah, Variant } from '../api'
-import { countText, fetchStats, countNoun, formatTook, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
+import { countText, fetchStats, countNoun, formatTook, pageOf, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
 import SurahChart from './SurahChart'
 import Credit from './Credit'
 import TopNav from './TopNav'
@@ -507,7 +507,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button className={`${card} p-4 text-right transition hover:border-accent/50`}
-                    onClick={() => onOpenVerse(stats.longestVerse.s, stats.longestVerse.a, stats.longestVerse.p)}>
+                    onClick={() => onOpenVerse(stats.longestVerse.s, stats.longestVerse.a, pageOf(stats.longestVerse))}>
                     <div className="text-xs text-muted">أطول آية</div>
                     <div className="mt-1"><span className="font-quran text-lg">سورة {surahs.find(x => x.id === stats.longestVerse.s)?.name}</span> – آية {toArabicDigits(stats.longestVerse.a)} <span className="text-xs text-muted">({toArabicDigits(stats.longestVerse.w)} كلمة)</span></div>
                   </button>

@@ -28,7 +28,7 @@ function Card({ title, c, note }: { title: string; c: Counts; note: string }) {
 }
 
 export default function Admin() {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN) ?? '')
+  const [token, setToken] = useState(() => { try { return localStorage.getItem(TOKEN) ?? '' } catch { return '' } })
   const [stats, setStats] = useState<Stats | null>(null)
   const [cfg, setCfg] = useState<Latest>({ version: 0, name: '', message: '', url: '' })
   const [err, setErr] = useState('')
@@ -46,7 +46,7 @@ export default function Admin() {
     try {
       const [s, c] = await Promise.all([api('/api/admin/stats'), api('/api/admin/config')])
       setStats(s); setCfg(c)
-      localStorage.setItem(TOKEN, token)
+      try { localStorage.setItem(TOKEN, token) } catch { /* blocked: asked for again next time */ }
     } catch (e) { setStats(null); setErr(String((e as Error).message)) }
   }, [api, token])
   useEffect(() => { load() }, []) // eslint-disable-line react-hooks/exhaustive-deps

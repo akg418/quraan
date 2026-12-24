@@ -46,6 +46,7 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
@@ -54,8 +55,10 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -74,7 +77,7 @@ public class MainActivity extends Activity {
     private View offline;
     private String host, home;
     private volatile boolean local;      // this page load is served from the APK
-    private volatile boolean siteDown;   // the live site failed to load though the phone seemed online
+    private volatile boolean siteDown;   // the live site failed to load though the phone seemed online: until the reader comes back to the app
     private volatile boolean keepScreenOn; // reader's "keep screen on" toggle
     private final AtomicInteger wakeLocks = new AtomicInteger(); // active offline/audio downloads
     private final Offline offlineJobs = new Offline();
@@ -203,9 +206,20 @@ public class MainActivity extends Activity {
             @Override
             public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (!r.isForMainFrame()) return;
-                if (!local) { siteDown = true; v.post(v::reload); } // the live site is unreachable: use the bundled one
+                if (!local) useCopy(v); // the live site is unreachable
                 else offline.setVisibility(View.VISIBLE);
             }
+
+            // the site answered, but with an error page (its server is failing, or its plan ran out). A 404 for some
+            // other address is only a wrong link
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse e) {
+                if (!r.isForMainFrame() || local) return;
+                if (e.getStatusCode() == 404 && !"/".equals(r.getUrl().getPath())) return;
+                useCopy(v);
+            }
+
+            private void useCopy(WebView v) { siteDown = true; v.post(v::reload); }
         });
 
         // from Android 16 the system no longer calls onBackPressed for an app that targets it: back closed the whole app
@@ -259,24 +273,33 @@ public class MainActivity extends Activity {
     }
 
     private WebResourceResponse localApi(WebResourceRequest r) throws Exception {
-        int port = apiPort();
-        if (port <= 0) return respond(503, "application/json", bytes("{\"error\":\"offline api unavailable\"}"), "no-store");
         Uri u = r.getUrl();
         String q = u.getEncodedQuery();
-        HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + u.getEncodedPath() + (q == null ? "" : "?" + q)).openConnection();
-        c.setRequestMethod(r.getMethod());
-        int code = c.getResponseCode();
-        InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
-        String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0];
-        return respond(code, type, in == null ? bytes("") : in, "no-store");
+        for (int tries = 0; tries < 2; tries++) {
+            int port = apiPort();
+            if (port <= 0) break;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("http://127.0.0.1:" + port + u.getEncodedPath() + (q == null ? "" : "?" + q)).openConnection();
+                c.setRequestMethod(r.getMethod());
+                int code = c.getResponseCode();
+                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0];
+                return respond(code, type, in == null ? bytes("") : in, "no-store");
+            } catch (IOException e) { apiLost(port); } // it does not answer: once more, with a new one
+        }
+        return respond(503, "application/json", bytes("{\"error\":\"offline api unavailable\"}"), "no-store");
     }
 
     private Process api;
     private int port;
 
-    // starts the Go API once (it exits by itself when the app's process, which holds its stdin, dies)
+    // starts the Go API (it exits by itself when the app's process, which holds its stdin, dies), and again if it has
+    // died: Android 12+ may end an app's own processes while the app is in the background
     private synchronized int apiPort() {
-        if (api != null && port > 0) return port;
+        if (port > 0 && apiAlive()) return port;
+        port = 0;
+        if (isDestroyed()) return 0;
+        if (api != null) api.destroy();
         try {
             File bin = new File(getApplicationInfo().nativeLibraryDir, "libquraanapi.so");
             api = new ProcessBuilder(bin.getAbsolutePath()).redirectErrorStream(true).start();
@@ -292,6 +315,18 @@ public class MainActivity extends Activity {
             port = 0;
         }
         return port;
+    }
+
+    private boolean apiAlive() {
+        if (api == null) return false;
+        try { api.exitValue(); return false; } catch (IllegalThreadStateException running) { return true; } // isAlive() needs Android 8
+    }
+
+    // the one on this port does not answer. Several requests may find that out together: only the first ends it
+    private synchronized void apiLost(int p) {
+        if (p != port) return;
+        port = 0;
+        if (api != null) api.destroy();
     }
 
     private JSONObject muyassar;
@@ -373,7 +408,7 @@ public class MainActivity extends Activity {
             }
         }
         JSONArray e = sur.optJSONArray(sa[1]);
-        if (e == null) return null;
+        if (e == null || e.getString(0).trim().isEmpty()) return null; // left empty by an older version: ask the site
         JSONObject verses = new JSONObject();
         JSONArray vs = e.optJSONArray(1);
         if (vs == null || vs.length() == 0) verses.put(seg[6], new JSONObject());
@@ -403,7 +438,9 @@ public class MainActivity extends Activity {
             for (int i = 0; i < ts.length(); i++) {
                 JSONObject t = ts.getJSONObject(i);
                 String[] k = t.getString("verse_key").split(":");
-                out.put(k[1], new JSONArray().put(t.optString("text", "")));
+                String text = t.optString("text", "");
+                if (text.trim().isEmpty()) continue; // explained with other verses: by_ayah below has the text
+                out.put(k[1], new JSONArray().put(text));
             }
             JSONObject pg = d.optJSONObject("pagination");
             if (pg == null || pg.isNull("next_page")) break;
@@ -414,7 +451,9 @@ public class MainActivity extends Activity {
             if (d == null) continue; // quran.com has no text for this verse in this tafsir (the site shows none either)
             JSONObject t = d.getJSONObject("tafsir");
             JSONArray vs = t.optJSONObject("verses") == null ? new JSONArray() : t.getJSONObject("verses").names();
-            JSONArray e = new JSONArray().put(t.optString("text", "")).put(vs == null ? new JSONArray() : vs);
+            String text = t.optString("text", "");
+            if (text.trim().isEmpty()) continue;
+            JSONArray e = new JSONArray().put(text).put(vs == null ? new JSONArray() : vs);
             out.put(String.valueOf(a), e);
             if (vs != null) for (int i = 0; i < vs.length(); i++) {
                 String[] k = vs.getString(i).split(":");
@@ -426,7 +465,42 @@ public class MainActivity extends Activity {
         File tmp = new File(f.getPath() + ".tmp");
         try (OutputStream o = new FileOutputStream(tmp)) { o.write(b); }
         if (!tmp.renameTo(f)) throw new Exception("save " + f);
+        synchronized (surahCache) { surahCache.remove(f.getPath()); }
+        synchronized (this) { if (holed != null && holed.remove(id + "/" + surah)) keepHoled(); }
         return b.length;
+    }
+
+    // Up to 1.24 a surah could be saved with verses left empty. Such files are looked for once, stay in use for
+    // the verses they have, and count as not downloaded until they are fetched again.
+    private Set<String> holed;
+
+    private boolean haveTafsir(String id, int surah) throws Exception {
+        if (!tafsirFile(id, surah).exists()) return false;
+        synchronized (this) {
+            if (holed == null) {
+                Set<String> kept = getSharedPreferences("tafsir", MODE_PRIVATE).getStringSet("holed", null);
+                holed = new HashSet<>();
+                if (kept != null) holed.addAll(kept);
+                else { findHoled(); keepHoled(); }
+            }
+            return !holed.contains(id + "/" + surah);
+        }
+    }
+
+    private void keepHoled() { getSharedPreferences("tafsir", MODE_PRIVATE).edit().putStringSet("holed", new HashSet<>(holed)).apply(); }
+
+    private void findHoled() throws Exception {
+        File[] ids = new File(extDir, "tafsir").listFiles();
+        if (ids != null) for (File dir : ids) {
+            File[] files = dir.listFiles();
+            if (files != null) for (File f : files) {
+                if (!f.getName().endsWith(".json")) continue;
+                // a quote inside a text is written \" there, so [" and " together are always an empty text
+                try (InputStream in = new FileInputStream(f)) {
+                    if (new String(readAll(in), StandardCharsets.UTF_8).contains("[\"\"")) holed.add(dir.getName() + "/" + f.getName().replace(".json", ""));
+                }
+            }
+        }
     }
 
     // the site's "screen rotation" choice: auto, always portrait or always landscape; kept so it holds from launch
@@ -615,7 +689,7 @@ public class MainActivity extends Activity {
         private volatile String error = "";
 
         private boolean have(String kind, String item, int surah) throws Exception {
-            return kind.equals("f") ? keptFile(item).exists() : tafsirFile(item, surah).exists();
+            return kind.equals("f") ? keptFile(item).exists() : haveTafsir(item, surah);
         }
 
         @JavascriptInterface
@@ -656,7 +730,7 @@ public class MainActivity extends Activity {
                 }
                 for (int i = 0; i < tafsirs.length(); i++) for (int s = 1; s <= ayahs.length(); s++) {
                     String id = tafsirs.getString(i); int surah = s, n = ayahs.getInt(s - 1);
-                    pool.submit(() -> item(() -> tafsirFile(id, surah).exists() ? 0 : saveTafsirSurah(id, surah, n)));
+                    pool.submit(() -> item(() -> haveTafsir(id, surah) ? 0 : saveTafsirSurah(id, surah, n)));
                 }
                 pool.shutdown();
                 pool.awaitTermination(1, TimeUnit.DAYS);
@@ -958,10 +1032,17 @@ public class MainActivity extends Activity {
         t.setPadding(48, 0, 48, 32);
         Button b = new Button(this);
         b.setText(R.string.retry);
-        b.setOnClickListener(v -> { offline.setVisibility(View.GONE); web.reload(); });
+        b.setOnClickListener(v -> { offline.setVisibility(View.GONE); siteDown = false; web.reload(); });
         box.addView(t);
         box.addView(b);
         return box;
+    }
+
+    // back in the app: the next page load tries the live site again. What is open stays as it is
+    @Override
+    protected void onStart() {
+        super.onStart();
+        siteDown = false;
     }
 
     @Override

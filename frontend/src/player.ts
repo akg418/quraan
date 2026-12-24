@@ -153,6 +153,12 @@ const clips = new Map<string, Promise<Clip>>()
 let items: Item[] = []
 let gen = 0 // bumps on every restart/stop; stale async work checks it and bails
 let pending = false // the following verse is being fetched/scheduled
+// The following verse could not be had: asked again after a while, longer each time, and at once when the connection is
+// back. missing: the server has no such file, so asking again is no use.
+const LATE = 'تعذّر التحميل، تُعاد المحاولة' // short: a phone's bar shows it on one line
+let tries = 0, retryAt = 0, missing = ''
+let finished = false // the range was recited to its end
+addEventListener('online', () => { retryAt = 0 })
 let ticker = 0
 
 function trim(buf: AudioBuffer): Clip {
@@ -200,13 +206,15 @@ async function fetchVoice(v: VRef): Promise<ArrayBuffer> {
 }
 const otherVoice = new Set<string>() // files the mirror answered with its own reciter: said when they play
 async function fetchVerse(v: VRef): Promise<ArrayBuffer> {
+  let down = false
   if (!MIRROR || Date.now() > primaryDownUntil) {
     try { return await fetchVoice(v) } catch (e) {
       if (!MIRROR) throw e
-      if ((e as Error).message !== '404') primaryDownUntil = Date.now() + 5 * 60_000 // one missing file is not an outage
+      down = (e as Error).message !== '404' // one missing file is not an outage
     }
   }
   const b = await (await answer(`${MIRROR}/${MIRRORED}/${file(v)}`, 15000)).arrayBuffer()
+  if (down) primaryDownUntil = Date.now() + 5 * 60_000 // the mirror answers, so it is that server and not our connection
   if (st.reciter !== MIRRORED) otherVoice.add(url(v))
   return b
 }
@@ -266,6 +274,8 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
   prefetchSegments(st.reciter, v)
   const c = await clip(v)
   if (g !== gen) return
+  tries = 0
+  if (st.error === LATE) set({ error: '' })
   if (otherVoice.has(url(v)) && !st.error) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
   const x = ac(), t = Math.max(when, x.currentTime + 0.01)
   const src = x.createBufferSource(), gain = x.createGain()
@@ -283,10 +293,11 @@ async function schedule(v: VRef, rep: number, when: number, g: number) {
     clip(f.v).then(() => { if (g === gen) fetchAhead(f) }).catch(() => {}) // decode the next one while this plays
   }
 }
+const NO_FILE = 'هذا الملف غير متاح لهذا القارئ'
 function tick() {
   if (!ctx) return
   const now = ctx.currentTime, g = gen
-  items = items.filter(it => it.end > now - 1)
+  items = items.filter((it, i) => it.end > now - 1 || i === items.length - 1) // the last one stays, for what follows it
   const curIt = [...items].reverse().find(it => it.start <= now + 0.005)
   if (curIt) {
     const ms = (curIt.off + Math.max(0, now - curIt.start)) * 1000
@@ -299,15 +310,33 @@ function tick() {
   const last = items.at(-1)
   if (st.playing && last && !pending && last.start <= now) { // the last scheduled clip is playing → queue its follower
     const f = following(last.v, last.rep)
-    if (f) { pending = true; schedule(f.v, f.rep, last.end - OVERLAP, g).catch(() => g === gen && set({ error: 'تعذّر تحميل الآية التالية' })).finally(() => { if (g === gen) pending = false }) }
-    else if (now >= last.end) { set({ playing: false, loading: false, curWord: null }); clearInterval(ticker) }
+    if (f && missing !== url(f.v)) {
+      if (Date.now() >= retryAt) {
+        pending = true
+        schedule(f.v, f.rep, last.end - OVERLAP, g).catch(e => {
+          if (g !== gen) return
+          if ((e as Error).message === '404' || (e as Error).name === 'EncodingError') missing = url(f.v)
+          else retryAt = Date.now() + Math.min(8000, 1000 * 2 ** tries++)
+        }).finally(() => { if (g === gen) pending = false })
+      }
+    } else if (now >= last.end) {
+      halt()
+      clearInterval(ticker)
+      finished = !f
+      set({ playing: false, loading: false, curWord: null, ...(f ? { cur: f.v, error: NO_FILE } : {}) })
+      return
+    }
   }
   const waiting = st.playing && (!last || now >= last.end)
   if (waiting !== st.loading) set({ loading: waiting })
+  if (waiting && tries && !st.error) set({ error: LATE }) // said only once it is heard: it may yet come in time
 }
 function halt() {
   gen++
-  pending = false
+  pending = finished = false
+  tries = retryAt = 0
+  missing = ''
+  if (st.error === LATE) set({ error: '' })
   items.forEach(it => { try { it.src.stop() } catch { /* not started */ } })
   items = []
 }
@@ -326,7 +355,7 @@ function start(v: VRef, basmala = true) {
     .catch(e => {
       if (g !== gen) return
       const net = isNetError(e)
-      set({ playing: false, loading: false, error: net ? 'لا يوجد اتصال بالإنترنت' : 'هذا الملف غير متاح لهذا القارئ' })
+      set({ playing: false, loading: false, error: net ? 'لا يوجد اتصال بالإنترنت' : NO_FILE })
       if (net) showOffline('recite')
     })
     .finally(() => { if (g === gen) pending = false })
@@ -336,6 +365,10 @@ function start(v: VRef, basmala = true) {
 // sheet: whether it opens with everything, to choose what to hear. One already open stays as it is
 export const openPlayer = (open = true, sheet = !st.cur) => set({ open, sheet: open && (st.open ? st.sheet : sheet) })
 export const openSheet = (sheet: boolean) => set({ sheet })
+// the listening screen, asked for from outside the player: its bar opens it once it is there
+let listenAsked = false
+export const openListening = () => { listenAsked = true; set({ open: true, sheet: false }) }
+export const takeListening = () => { const was = listenAsked; listenAsked = false; return was }
 // beside the page: with nothing being recited, no bar is left behind
 export const closeSide = () => set({ sheet: false, open: !!st.cur })
 export function setRange(from: VRef, to: VRef) {
@@ -346,7 +379,7 @@ export function setReciter(id: string) {
   persist('player.reciter', id)
   set({ reciter: id })
   if (st.cur && st.playing) start(st.cur) // restart the verse in the new voice
-  else if (st.cur) halt() // paused: it goes on in the new voice, from the start of the verse
+  else if (st.cur && !finished) halt() // paused: it goes on in the new voice, from the start of the verse
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
 export function setVolume(volume: number) {
@@ -370,6 +403,7 @@ export const playFrom = (v: VRef) => start(v)
 export function toggle() {
   if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) }
   else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, seek: st.seek + 1, follow: true }) } // resume exactly where it paused
+  else if (finished) start(st.from)
   else play()
 }
 // on: bring the verse being recited back on screen and keep up with it

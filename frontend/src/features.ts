@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { whenStored } from './stored'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
 // everything else starts off so the site stays simple (except DEFAULT_ON), and each one is switched on from
@@ -20,7 +21,7 @@ const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false]))
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
 const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'find', 'search', 'gharib']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
-const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
+export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
 const DEFAULTS_KEY = 'features.defaults'
 // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switched it back off.
@@ -81,6 +82,14 @@ function save(s: State) { try { localStorage.setItem(KEY, JSON.stringify(s)) } c
 let st = read()
 const subs = new Set<() => void>()
 const emit = () => { save(st); subs.forEach(f => f()) }
+
+// not read(): it saves, and a tab of an older build and one of a newer would answer each other without end
+whenStored([KEY], () => {
+  try {
+    const saved = JSON.parse(raw(KEY) ?? 'null')
+    if (saved) { st = always({ ...none(), ...saved }); subs.forEach(f => f()) }
+  } catch { /* not ours */ }
+})
 
 export const getFeatures = () => st
 export const isOn = (id: FeatureId) => st[id]

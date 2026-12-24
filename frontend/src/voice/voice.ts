@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { HIZB, JUZ, SURAHS, fetchPage, type VerseRef } from '../api'
+import { HIZB, JUZ, SURAHS, fetchPage, openLayout, type VerseRef } from '../api'
 import { APP_BUILD, IN_APP } from '../app'
 import { key, reveal, setFrom, setTest } from '../hifz'
 import { indexOf, loadCfg, ls, poolOf, type Pool } from '../recitePool'
@@ -126,16 +126,17 @@ async function search<T>(letters: string, more = ''): Promise<T[]> {
 const find = (letters: string) => search<Hit>(letters), begins = (letters: string) => search<Start>(letters, '&start=1')
 
 // the words of the open page and a little after it, where the reciter most likely is
-let around: { page: number; w: Promise<Expected[]> } | null = null
+let around: { page: number; layout: string; w: Promise<Expected[]> } | null = null
 function near(): Promise<Expected[]> {
   const page = Number(location.hash.match(/^#\/\w+\/\d+\/(\d+)/)?.[1])
   if (!page) return Promise.resolve([])
-  if (around?.page !== page) {
-    const w = fetchPage(page).then(p => {
+  const layout = openLayout()
+  if (around?.page !== page || around.layout !== layout) {
+    const w = fetchPage(page, layout).then(p => {
       const first = p.lines.flatMap(l => (l.type === 'text' ? l.words : [])).find(x => x.a > 0)
       return first ? words(first.s, first.a) : []
     })
-    const mine = around = { page, w }
+    const mine = around = { page, layout, w }
     w.catch(() => { if (around === mine) around = null })
   }
   return around!.w

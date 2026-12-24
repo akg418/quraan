@@ -77,23 +77,32 @@ type term struct {
 }
 
 // parseQuery: space = all terms in the same verse; "a b" phrase; -x exclude; a|b either;
-// x* starts with; *x ends with; *x* contains; x~ approximate spelling.
-func parseQuery(q string, exact, whole bool) ([]term, error) {
+// x* starts with; *x ends with; *x* contains; x~ approximate spelling. Any other punctuation is a space.
+// inText reports that some word of the text holds these letters: a يا typed apart is joined to its word only then.
+func parseQuery(q string, exact, whole bool, inText func(string) bool) ([]term, error) {
 	norm := Normalize
 	if exact {
 		norm = Exact
 	}
 	var toks []string
 	var cur strings.Builder
-	inQ := false
+	inQ, open := false, `"` // open: `-"` for a phrase left out
 	for _, r := range q {
+		if isStop(r) && !strings.ContainsRune(`"«»“”*-:/`, r) {
+			r = ' '
+		}
 		switch {
-		case r == '"' || r == '«' || r == '»':
+		case strings.ContainsRune(`"«»“”`, r):
 			if inQ {
-				toks = append(toks, `"`+cur.String())
+				toks = append(toks, open+cur.String())
 				cur.Reset()
-			} else if cur.Len() > 0 {
-				toks = append(toks, cur.String())
+			} else {
+				open = `"`
+				if cur.String() == "-" {
+					open = `-"`
+				} else if cur.Len() > 0 {
+					toks = append(toks, cur.String())
+				}
 				cur.Reset()
 			}
 			inQ = !inQ
@@ -108,11 +117,26 @@ func parseQuery(q string, exact, whole bool) ([]term, error) {
 	}
 	if cur.Len() > 0 {
 		if inQ {
-			toks = append(toks, `"`+cur.String())
+			toks = append(toks, open+cur.String())
 		} else {
 			toks = append(toks, cur.String())
 		}
 	}
+
+	joinYa := func(ws []string) []string {
+		var out []string
+		for i := 0; i < len(ws); i++ {
+			if i+1 < len(ws) && !strings.ContainsAny(ws[i+1], `"-|:`) && !strings.HasPrefix(ws[i+1], "*") &&
+				joinsNext(ws[i], ws[i+1]) && inText(Normalize(ws[i]+strings.TrimRight(ws[i+1], "*~"))) {
+				out = append(out, ws[i]+ws[i+1])
+				i++
+				continue
+			}
+			out = append(out, ws[i])
+		}
+		return out
+	}
+	toks = joinYa(toks)
 
 	simple := func(raw string) (term, bool) {
 		t := term{Raw: raw}
@@ -153,9 +177,12 @@ func parseQuery(q string, exact, whole bool) ([]term, error) {
 
 	var terms []term
 	for _, tok := range toks {
-		if strings.HasPrefix(tok, `"`) {
-			words := strings.Fields(tok[1:])
-			t := term{Raw: strings.Join(words, " "), kind: kPhrase}
+		if tok == "-" {
+			continue
+		}
+		if phrase, ok := strings.CutPrefix(strings.TrimPrefix(tok, "-"), `"`); ok {
+			words := joinYa(strings.Fields(phrase))
+			t := term{Raw: strings.Join(words, " "), kind: kPhrase, neg: tok[0] == '-'}
 			for _, w := range words {
 				if n := norm(w); n != "" {
 					t.parts = append(t.parts, n)
@@ -436,7 +463,7 @@ type Options struct {
 }
 
 func (ix *Index) Search(q string, sc Scope, o Options) (*Result, error) {
-	terms, err := parseQuery(q, o.Exact, o.Whole)
+	terms, err := parseQuery(q, o.Exact, o.Whole, func(s string) bool { return len(ix.norm().containsRange(s)) > 0 })
 	if err != nil {
 		return nil, err
 	}

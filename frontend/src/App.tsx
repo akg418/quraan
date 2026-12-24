@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
 import { lazyPage } from './lazyPage'
-import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, surahAtPage, toArabicDigits, versePage } from './api'
+import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, pageOf, surahAtPage, toArabicDigits, versePage } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
 const Search = lazyPage(() => import('./components/Search'))
@@ -26,10 +26,10 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
-import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { VerseHint, openVerseMenu, verseTextOnPage } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
-import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
+import { closeSide, getPlayer, openListening, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
@@ -37,7 +37,7 @@ import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
-import ShareVerseModal from './components/ShareVerseModal'
+import ShareVerseModal, { openShareVerse } from './components/ShareVerseModal'
 import VoiceBar, { VoiceButton } from './components/VoiceBar'
 import { getVoice, startVoice, stopVoice, useVoice } from './voice/voice'
 import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageMark'
@@ -48,6 +48,7 @@ import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 import { replaceUrl } from './back'
+import { whenStored } from './stored'
 
 const DOCK_MIN = 340 // px, the narrowest the tafsir is beside the mushaf
 const HEADER = 50
@@ -67,6 +68,11 @@ export type Mark = { page: number; frac?: number; kind: ScopeKind; id: number }
 const store = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } },
   set(k: string, v: unknown) { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* ignore */ } },
+}
+
+const readMarks = (): Mark[] => {
+  const v = store.get<unknown>('bookmarks', [])
+  return (Array.isArray(v) ? v as (Mark | number)[] : []).map(b => (typeof b === 'number' ? { page: b, kind: 'surah' as const, id: 0 } : b)).filter(b => typeof b?.page === 'number')
 }
 
 function parseHash(): Route {
@@ -237,8 +243,8 @@ export default function App() {
   useEffect(() => setPlayerSurahs(surahs), [surahs])
   const [juz, setJuz] = useState<Division[]>(JUZ)
   const [hizb, setHizb] = useState<Division[]>(HIZB)
-  const [bookmarks, setBookmarks] = useState<Mark[]>(() =>
-    store.get<(Mark | number)[]>('bookmarks', []).map(b => (typeof b === 'number' ? { page: b, kind: 'surah', id: 0 } : b)))
+  const [bookmarks, setBookmarks] = useState<Mark[]>(readMarks)
+  useEffect(() => whenStored(['bookmarks'], () => setBookmarks(readMarks())), [])
   const posRef = useRef<Pos | null>(null)
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
@@ -476,8 +482,11 @@ export default function App() {
 
   // which surah/juz/hizb the reader is in now (follows the visible page)
   const viewPage = spread ? Math.min(TOTAL_PAGES, (page % 2 === 0 ? page - 1 : page) + 1) : page
+  // several surahs may begin on what is shown: the one that was opened stays the current one there, or "previous" would
+  // open it and find itself at the last of them again
+  const opened = route?.kind === 'surah' ? surahs[route.id - 1]?.startPage ?? 0 : 0
   const currentId = !route ? 0
-    : route.kind === 'surah' ? surahAtPage(surahs, viewPage)?.id ?? route.id
+    : route.kind === 'surah' ? (opened <= viewPage && opened > viewPage - (spread ? 2 : 1) ? route.id : surahAtPage(surahs, viewPage)?.id ?? route.id)
     : [...(route.kind === 'juz' ? juz : hizb)].reverse().find(d => d.startPage <= viewPage)?.number ?? route.id
 
   useEffect(() => {
@@ -771,10 +780,18 @@ export default function App() {
 
   const closeNav = useCallback(() => setNavOpen(false), [])
   // header tafsir: the panel opens on the first verse on screen
+  const wordsHere = () => [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].filter(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
   const openTafsirHere = () => {
-    const el = [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => { if (w.closest('.book [aria-hidden]')) return false; const r = w.getBoundingClientRect(); return r.width > 0 && r.top > HEADER && r.top < innerHeight - FOOTER })
-    const [s, a] = (el?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
+    const [s, a] = (wordsHere()[0]?.dataset.v ?? `${curSurahId()}:1`).split(':').map(Number)
     openTafsir(s, a)
+  }
+  // the first verse that begins on screen: one begun on the page before may not be all here
+  const shareHere = () => {
+    const words = wordsHere()
+    const v = (words.find(w => w.dataset.p === '1') ?? words[0])?.dataset.v
+    if (!v) return
+    const [s, a] = v.split(':').map(Number)
+    openShareVerse({ s, a, surahName: surahs[s - 1]?.name ?? '', text: verseTextOnPage(s, a) })
   }
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
@@ -819,7 +836,7 @@ export default function App() {
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
-  const curSurah = surahAtPage(surahs, viewPage)
+  const curSurah = route.kind === 'surah' ? surahs[currentId - 1] : surahAtPage(surahs, viewPage)
   const curJuz = [...juz].reverse().find(j => j.startPage <= displayPage)
   const onScreen = (p: number) => p === displayPage || (spread && p === displayPage + 1)
   const marked = bookmarks.some(b => onScreen(b.page))
@@ -984,7 +1001,7 @@ export default function App() {
             findOpen, onToggleFind: () => setFindOpen(o => !o),
             hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
             tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
-            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open), onListen: openListening, onShare: shareHere,
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),
@@ -1005,7 +1022,7 @@ export default function App() {
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}
           here={mode === 'scroll' && posRef.current ? posRef.current.page : displayPage}
-          onGo={o => go(o.p, true, { verse: { s: o.s, a: o.a } })}
+          onGo={o => go(pageOf(o), true, { verse: { s: o.s, a: o.a } })}
           onSurah={x => go(x.startPage, true, { surah: x.id })} />
       )}
       {ready && <VoiceBar surahs={surahs} bottom={low} folds={{ bottom: corner, edge, bare: true }} onFold={setVoiceFolded} barsHidden={barsHidden} />}

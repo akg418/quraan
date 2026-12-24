@@ -24,7 +24,7 @@ export const openVerseMenu = (m: NonNullable<M>) => { markTried(); set(m) }
 const close = () => set(null)
 
 // the verse's words as shown on the page (each word once, even where the page repeats it)
-function verseTextOnPage(s: number, a: number) {
+export function verseTextOnPage(s: number, a: number) {
   const seen = new Set<string>()
   return [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
     .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })

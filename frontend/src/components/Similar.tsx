@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { normalizeArabic, parseRef, toArabicDigits, versesWord, type Hit } from '../api'
+import { normalizeArabic, pageOf, parseRef, toArabicDigits, versesWord, type Hit } from '../api'
 import Select, { type Option } from './Select'
 import { NumBox } from './NumBox'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
 import { replaceUrl } from '../back'
+import { listOf, nums, whenStored } from '../stored'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean; vdiff?: number[] }
@@ -25,7 +26,7 @@ const readHash = () => {
 
 // The least similarity (%) to show, kept in this browser. The surah lists hold 60% and up; one verse's, 30%.
 const MIN_KEY = 'sim.min', FLOOR = { surah: 60, verse: 30 }
-const loadMin = () => { const n = Number(localStorage.getItem(MIN_KEY)); return n >= 30 && n <= 100 ? n : 60 }
+const loadMin = () => { try { const n = Number(localStorage.getItem(MIN_KEY)); return n >= 30 && n <= 100 ? n : 60 } catch { return 60 } }
 const score100 = (o: SimOther) => Math.round(o.score * 100)
 
 // Pick a verse: by its words or reference, or by surah and number.
@@ -80,7 +81,7 @@ const card = 'rounded-2xl border border-line bg-bg-2/70'
 // "I stopped here" marks on verses of this page (several allowed), kept in this browser
 type SimMark = { s: number; a: number; at: number }
 const MARKS_KEY = 'sim.marks'
-const loadMarks = (): SimMark[] => { try { return JSON.parse(localStorage.getItem(MARKS_KEY) ?? '[]') } catch { return [] } }
+const loadMarks = () => listOf<SimMark>(MARKS_KEY, m => nums(m, 's', 'a'))
 const vid = (s: number, a: number) => `sim-${s}-${a}`
 
 // One verse with its differing words highlighted.
@@ -115,6 +116,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   const [res, setRes] = useState<SimResult | null>(null)
   const [err, setErr] = useState('')
   const [marks, setMarks] = useState<SimMark[]>(loadMarks)
+  useEffect(() => whenStored([MARKS_KEY], () => setMarks(loadMarks())), [])
   const [jump, setJump] = useState('') // element id to scroll to once the surah loads
   const [showTop, setShowTop] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -153,8 +155,8 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
 
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (v: SimVerse) => (
-    <button onClick={() => onOpenVerse(v.s, v.a, v.p)} className="group inline-flex items-center gap-1 text-xs text-muted transition hover:text-accent" title="افتح في المصحف">
-      <span className="font-quran text-base text-ink/90 group-hover:text-accent">سورة {name(v.s)}</span> – آية {toArabicDigits(v.a)} · ص {toArabicDigits(v.p)}
+    <button onClick={() => onOpenVerse(v.s, v.a, pageOf(v))} className="group inline-flex items-center gap-1 text-xs text-muted transition hover:text-accent" title="افتح في المصحف">
+      <span className="font-quran text-base text-ink/90 group-hover:text-accent">سورة {name(v.s)}</span> – آية {toArabicDigits(v.a)} · ص {toArabicDigits(pageOf(v))}
       <svg viewBox="0 0 24 24" className="size-3.5 opacity-0 transition group-hover:opacity-100" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
     </button>
   )

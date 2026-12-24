@@ -27,6 +27,10 @@ func hasHaraka(s string) bool {
 	return false
 }
 
+// isStop reports what a pasted verse brings along and the text doesn't have: punctuation, brackets and verse
+// numbers. It parts words like a space does.
+func isStop(r rune) bool { return unicode.IsPunct(r) || unicode.IsDigit(r) }
+
 // Normalize folds a word for loose matching: no tashkeel/marks, alef forms unified (أ إ آ ٱ → ا),
 // ى → ي, ة → ه. Hamza on a seat (ؤ ئ) stays distinct: folding it made "يوم" match "يؤمنون".
 func Normalize(s string) string {
