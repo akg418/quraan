@@ -1024,7 +1024,8 @@ export default function App() {
       {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
       <WordMeaningTip />
-      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
+      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''}
+        pages={mode === 'scroll' || !spread ? [page] : [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)]} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={tafsirSide ? dock : 0} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar ? `${testBar}px` : `${low}px + var(--gest)`} + var(--sys-bottom, 0px))`}
         folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
