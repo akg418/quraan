@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toArabicDigits } from '../api'
-import { openTafsir } from '../meanings'
-import { openNote } from '../notes'
+import { loadPageAsbab, openTafsir, usePageAsbab } from '../meanings'
+import { openNote, useNotes } from '../notes'
 import { openPlayer, play, warm } from '../player'
 import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
@@ -30,8 +30,8 @@ export function verseTextOnPage(s: number, a: number) {
     .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })
     .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w).join(' ')
 }
-function copyVerse(s: number, a: number) {
-  navigator.clipboard?.writeText(`${verseTextOnPage(s, a)} ﴿${toArabicDigits(a)}﴾`).catch(() => {})
+async function copyVerse(s: number, a: number, surah: string) {
+  try { await navigator.clipboard.writeText(`${verseTextOnPage(s, a)} ﴿${toArabicDigits(a)}﴾ [سورة ${surah}]`); return true } catch { return false }
 }
 
 // First-visit hint: "tap a verse number". Gone for good once the reader has opened the menu (or closed the hint).
@@ -71,11 +71,22 @@ export function VerseHint({ bottom }: { bottom: number }) {
   )
 }
 
-export default function VerseMenu({ count, name }: { count: (s: number) => number; name: (s: number) => string }) {
+export default function VerseMenu({ count, name, pages }: { count: (s: number) => number; name: (s: number) => string; pages: number[] /* those open now */ }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
   const f = useFeatures() // only the switched-on features' options
   const pageQiraat = usePageQiraat(m?.page, f.qiraat)
+  const pageAsbab = usePageAsbab(m?.page, f.tafsir)
+  // asked for once the reader settles on a page, so that the menu opens with its choices in their places
+  const open = pages.join()
+  useEffect(() => {
+    if (!f.tafsir) return
+    const t = setTimeout(() => open.split(',').map(Number).forEach(p => { if (p) loadPageAsbab(p) }), 600)
+    return () => clearTimeout(t)
+  }, [open, f.tafsir])
+  const hasNote = useNotes().some(n => n.s === m?.s && n.a === m?.a)
+  const [copied, setCopied] = useState<{ ok: boolean } | null>(null)
+  useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(null), 2200); return () => clearTimeout(t) }, [copied])
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(COLORS[5])
@@ -103,7 +114,12 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     return () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
   }, [m])
   useBack(!!m, close)
-  if (!m) return null
+  if (!m) return copied && (
+    <div role="status" aria-live="polite" style={{ top: 'calc(4.25rem + var(--sys-top, 0px))' }}
+      className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl backdrop-blur">
+      {copied.ok ? 'تم نسخ الآية' : 'تعذّر نسخ الآية'}
+    </div>
+  )
 
   const here = { s: m.s, a: m.a, page: m.page }
   const hc = marks.hl[vkey(m.s, m.a)]?.color
@@ -120,9 +136,9 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); hapticConfirm(); setAdding(false); setNewName('') }
 
-  const quickItems = [
+  const quickItems: { label: string; d: string; fn: () => void; dot?: boolean }[] = [
     ...(f.tafsir ? [
-      { label: 'أسباب النزول', d: 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } },
+      ...(pageAsbab === 'failed' || pageAsbab?.has(vkey(m.s, m.a)) ? [{ label: 'أسباب النزول', d: 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } }] : []),
       { label: 'غريب القرآن', d: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2.2-2.6 3.5M12 17h.01', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
     ] : []),
     ...(f.similar ? [
@@ -132,10 +148,10 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
       { label: 'القراءات', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6', fn: () => { close(); openQiraat({ s: m.s, a: m.a, p: 0, page: m.page }) } },
     ] : []),
     ...(f.notes ? [
-      { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) } },
+      { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) }, dot: hasNote },
     ] : []),
     { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
-    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a); close() } },
+    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
   ]
   const nq = quickItems.length
   const quickGrid = nq >= 7 ? 'grid-cols-4' : nq === 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
@@ -173,8 +189,8 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
         {quickItems.map((item, i) => (
           <button key={item.label} role="menuitem" onClick={item.fn}
             className={`${quickTile} ${nq === 5 ? (i < 3 ? 'col-span-2' : 'col-span-3') : ''}`}>
-            <I d={item.d} />
-            <span className="whitespace-nowrap">{item.label}</span>
+            <span className="relative"><I d={item.d} />{item.dot && <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-accent" />}</span>
+            <span className="whitespace-nowrap">{item.label}{item.dot && <span className="sr-only"> محفوظة على هذه الآية</span>}</span>
           </button>
         ))}
       </div>

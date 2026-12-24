@@ -135,6 +135,34 @@ export function fetchAsbab(s: number, a: number) {
   }
   return p
 }
+// Which verses of a page have أسباب نزول at all: one in ten does. null until it is known, and 'failed' when it could not be asked.
+type AsbabOn = Set<string> | 'failed'
+const asbabOn = new Map<string, Set<string>>()
+const asbabAsked = new Map<string, Promise<AsbabOn>>()
+const asbabKey = (page: number) => `${layoutOf(getSettings().mushaf)}:${page}`
+export function loadPageAsbab(page: number) {
+  const k = asbabKey(page)
+  let p = asbabAsked.get(k)
+  if (!p) {
+    p = fetch(`/api/asbab/page/${page}${k.startsWith('v2:') ? '?m=v2' : ''}`).then(r => { if (!r.ok) throw new Error(); return r.json() })
+      .then((keys: string[]) => { const on = new Set(keys); asbabOn.set(k, on); return on })
+      .catch(() => { asbabAsked.delete(k); return 'failed' as const })
+    asbabAsked.set(k, p)
+  }
+  return p
+}
+export function usePageAsbab(page?: number, enabled = false): AsbabOn | null {
+  const k = page ? asbabKey(page) : ''
+  const [got, setGot] = useState<{ k: string; on: AsbabOn } | null>(null)
+  useEffect(() => {
+    if (!page || !enabled || asbabOn.has(k)) return
+    let live = true
+    loadPageAsbab(page).then(on => { if (live) setGot({ k, on }) })
+    return () => { live = false }
+  }, [page, enabled, k])
+  if (!page || !enabled) return null
+  return asbabOn.get(k) ?? (got?.k === k ? got.on : null)
+}
 export const closeTafsir = () => set({ open: false })
 export const setTafsirWidth = (width: number, save = false) => { if (save) { try { localStorage.setItem('tafsir.width', String(Math.round(width))) } catch { /* blocked */ } } set({ width }) }
 
