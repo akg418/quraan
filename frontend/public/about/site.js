@@ -1,4 +1,4 @@
-// The site pages' only script: scroll reveals, the theme toggle and the two samples on the home page.
+// The site pages' only script: scroll reveals, the theme toggle and the samples on the home page.
 (function () {
   var root = document.documentElement
   root.classList.add('js')
@@ -36,6 +36,24 @@
         st.autoTheme = false
         localStorage.setItem('reader.settings', JSON.stringify(st))
       } catch (e) { /* storage blocked: the switch still works for this page */ }
+    })
+  }
+
+  // Reciting sample: each right word shows; a wrong one stops there until it is said right.
+  var recite = document.querySelector('.recite')
+  if (recite) {
+    var ws = recite.querySelectorAll('.s-w'), at = 0, tell = recite.querySelector('.s-say')
+    var stop = function (on) { recite.classList.toggle('stopped', on); ws.forEach(function (w, i) { w.classList.toggle('wrong', on && i === at) }) }
+    recite.querySelector('.s-ok').addEventListener('click', function () {
+      if (at === ws.length) { at = 0; ws.forEach(function (w) { w.classList.remove('said') }) }
+      stop(false)
+      ws[at++].classList.add('said')
+      tell.textContent = at === ws.length ? 'أتممت الآية' : 'صحيح، أكمل'
+    })
+    recite.querySelector('.s-no').addEventListener('click', function () {
+      if (at === ws.length) { at = 0; ws.forEach(function (w) { w.classList.remove('said') }) }
+      stop(true)
+      tell.textContent = 'كلمة مختلفة، أعدها'
     })
   }
 

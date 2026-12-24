@@ -10,7 +10,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 
 ![The reader on a computer: two facing pages of Surat al-Kahf while a verse is being recited](docs/reader.webp)
 
-<p align="center"><img src="docs/phone.webp" width="620" alt="On a phone: the page with the small player, and the listening screen with one verse" /></p>
+<p align="center"><img src="docs/phone.webp" width="620" alt="On a phone: the page with the small player, and the listening screen with one verse and its tafsir" /></p>
 
 
 ## Features
@@ -23,7 +23,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 **Listening**
 - 21 recitations by 18 reciters, with verse ranges, repetition, and pages that follow the recitation.
 - Word-by-word highlighting for 12 of the recitations. Tapping a word to hear it alone is optional.
-- A listening screen with only the verse being recited.
+- A listening screen with only the verse being recited, and its tafsir under it if you like.
 
 **Understanding**
 - Seven Arabic tafsirs, reasons for revelation, rare word meanings, and an introduction to every surah.
@@ -33,8 +33,8 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - One box on the home page finds a surah, a verse (`2:255`), a juz, a page, or words from a verse.
 
 **Memorizing**
-- Recite aloud (beta): it finds the verse, follows word by word, and stops at a missed or wrong word. Speech is
-  recognized on your own device and never uploaded.
+- Recite aloud (beta): the verses are covered, and each word shows once you say it right. It stops at a missed
+  or wrong word. Speech is recognized on your own device and never uploaded.
 - Hide the page and uncover it by word, line or verse, then grade it. Spaced repetition schedules the next review.
 - Complete-the-verse drills and a list of similar verses with their differences marked.
 
