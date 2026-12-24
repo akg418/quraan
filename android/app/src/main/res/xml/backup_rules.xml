@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android's own backup to the reader's Google account stops altogether above 25 MB, and the downloads (fonts, tafsirs,
+     recitations, the voice model) are far more: only what the reader made is backed up. Marks, notes, memorization and
+     settings are the site's localStorage, kept by the WebView in "Local Storage" (older WebViews: without "Default").
+     This file is for Android 11 and before; data_extraction_rules.xml says the same to later ones. -->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+    <include domain="root" path="app_webview/Default/Local Storage" />
+    <include domain="root" path="app_webview/Local Storage" />
+</full-backup-content>
