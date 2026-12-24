@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { HIZB, JUZ, SURAHS, fetchPage, openLayout, type VerseRef } from '../api'
 import { APP_BUILD, IN_APP } from '../app'
-import { key, reveal, setFrom, setTest } from '../hifz'
+import { getHifz, key, reveal, setTest, showOnly, toggleHint } from '../hifz'
 import { indexOf, loadCfg, ls, poolOf, type Pool } from '../recitePool'
 import { openPlayer, stop as stopPlayer } from '../player'
-import { hapticConfirm, hapticTick } from '../haptics'
+import { playWord, stopWord } from '../audio'
+import { hapticConfirm } from '../haptics'
 import { fold } from './fold'
 import { Listener, type Event, type Hit, type Start } from './listen'
 import type { DecodeOut } from './mel'
@@ -13,24 +14,22 @@ import { openers } from './openers'
 import type { Expected } from './track'
 import { MODEL_SIZE, type FromWorker, type ToWorker } from './worker'
 
-// Recitation by voice (beta): press the microphone, recite from anywhere; the verse is found and followed word by
-// word, the text can stay hidden until it is said, and a wrong or missed word stops you. Remarks on vowels and tajweed
-// may be wrong: they are advice, never counted as slips. Speech never leaves the device.
+// Recitation by voice (beta): press the microphone and the verses are covered; recite from anywhere, the verse is found,
+// and each word shows once it has been said right. A wrong or missed word, or a slip in the vowels or tajweed, stops
+// you, and nothing is listened to until you choose how to go on. Speech never leaves the device.
 export const MODEL_MB = Math.round(MODEL_SIZE / 1e6)
 export { MODEL_SIZE }
-export type Stop = { at: Expected; kind: 'skip' | 'word' | 'extra' | 'verse'; heard?: Hit }
-export type RemarkNote = { at: Expected; kind: 'tashkeel' | 'tajweed'; rule: string; msg: string; id: number }
+export type Stop = { at: Expected; kind: 'skip' | 'word' | 'extra' | 'verse' | 'tashkeel' | 'tajweed'; msg?: string; heard?: Hit }
 type State = {
   status: 'off' | 'notice' | 'intro' | 'loading' | 'finding' | 'following' | 'finished'
   got: number // bytes of the model downloaded; 0 when it only has to be opened
   error: string
   hide: boolean // the words ahead stay covered until they are said
-  tajweed: boolean // check tashkeel & tajweed rules on confirmed words
+  tajweed: boolean // stop at slips in the vowels and tajweed too
   said: Expected | null // the last word recited rightly
-  saying: Expected | null // the word begun after it, lit before it is over
   next: Expected | null
   wrong: Stop | null
-  remark: RemarkNote | null // latest tashkeel / tajweed remark (non-blocking)
+  stopped: boolean // the reader has not answered it yet: nothing is listened to
   hits: Start[] // several verses begin with what was heard: the reader picks
   mistakes: number
   unsure: boolean // what was heard is neither the words due nor a verse that could be found
@@ -49,18 +48,16 @@ export type Drill = {
 }
 const TAJWEED_KEY = 'voice.tajweed'
 const loadTajweed = () => ls.get<boolean>(TAJWEED_KEY, true)
-const idle: State = { status: 'off', got: 0, error: '', hide: false, tajweed: loadTajweed(), said: null, saying: null, next: null, wrong: null, remark: null, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
+const idle: State = { status: 'off', got: 0, error: '', hide: true, tajweed: loadTajweed(), said: null, next: null, wrong: null, stopped: false, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
 let st = idle
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
 export const getVoice = () => st
 const subscribe = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
 export const useVoice = () => useSyncExternalStore(subscribe, () => st)
-// For a mushaf page: what was said, the wrong word and any active tajweed remark only while they are on the page (`on`)
-const QUIET: Pick<State, 'said' | 'saying' | 'wrong' | 'remark' | 'hide'> = { said: null, saying: null, wrong: null, remark: null, hide: false }
-export const useVoiceOn = (on: (v: VerseRef) => boolean): Pick<State, 'said' | 'saying' | 'wrong' | 'remark' | 'hide'> =>
-  useSyncExternalStore(subscribe, () => ((st.said && on(st.said)) || (st.saying && on(st.saying)) || (st.wrong && on(st.wrong.at)) || (st.remark && on(st.remark.at)) ? st : QUIET))
-
+// For a mushaf page: the wrong word, only while it is on the page (`on`)
+export const useWrongWord = (on: (v: VerseRef) => boolean): Expected | null =>
+  useSyncExternalStore(subscribe, () => (st.wrong && on(st.wrong.at) ? st.wrong.at : null))
 
 export const VOICE_OLD_APP = IN_APP && (APP_BUILD ?? 0) < 23 // the app before build 23 can't pass the microphone on
 const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && 'caches' in window
@@ -173,7 +170,7 @@ export const canAsk = (p: Pool) => askable(p) > 0
 export function startDrill(p: Pool, want: number, say = false) {
   pool = p
   asked = []
-  set({ mistakes: 0, remark: null, drill: { want, phase: 'loading', ask: null, from: null, to: null, said: 0 } })
+  set({ mistakes: 0, drill: { want, phase: 'loading', ask: null, from: null, to: null, said: 0 } })
   if (say) sayVerse()
   else askRandom()
 }
@@ -202,8 +199,8 @@ async function ask(g: number) {
   const my = run, mine = g
   asking = g
   listener?.hold(true)
-  if (!st.hide) set({ hide: true }) // what comes next must not be read off the page
-  set({ drill: { ...st.drill!, phase: 'loading', ask: null, said: 0 }, error: '', wrong: null, remark: null, hits: [], unsure: false })
+  if (!st.hide) setHide(true) // what comes next must not be read off the page
+  set({ drill: { ...st.drill!, phase: 'loading', ask: null, said: 0 }, error: '', wrong: null, stopped: false, hits: [], unsure: false })
   const at = ix.ref(g), first = ix.ref(g + 1)
   try {
     const text = (await textFrom(at.s, at.a))[0].w.join(' ')
@@ -223,14 +220,19 @@ function roundOver() {
   nextTimer = window.setTimeout(() => { if (!st.paused) askRandom() }, 2200) // paused meanwhile: when it is resumed
 }
 // recite again from a verse of the history
-export const reciteFrom = (v: VerseRef) => { endDrill(); set({ mistakes: 0, remark: null }); if (st.paused) resumeVoice(); listener?.goTo({ ...v, p: 1 }).catch(() => set({ error: 'تعذّر التحميل' })) }
+export const reciteFrom = (v: VerseRef) => { endDrill(); set({ mistakes: 0 }); if (st.paused) resumeVoice(); listener?.goTo({ ...v, p: 1 }).catch(() => set({ error: 'تعذّر التحميل' })) }
 
-// cover everything from this verse on, but what was already said of it
-function cover(at: Expected, saidUpTo = 0) {
-  setTest(true)
-  setFrom({ s: at.s, a: Math.max(1, at.a) })
-  reveal(Array.from({ length: saidUpTo }, (_, i) => key(at.s, at.a, i + 1)))
+// ---- the covered text ----
+const right = new Set<string>() // the words said right, all that shows of it
+let covered = false
+function cover() {
+  if (!st.hide) return
+  if (!covered) { setTest(true); if (getHifz().hint) toggleHint() }
+  covered = true
+  showOnly(right)
 }
+function uncover() { if (covered) setTest(false); covered = false }
+const shown = (words: Expected[]) => { words.forEach(w => right.add(key(w.s, w.a, w.p))); if (covered) reveal(words.map(w => key(w.s, w.a, w.p))) }
 
 function chime(freq = 220, peak = 0.12) { // a low, short tone: the eyes may be off the screen
   try {
@@ -245,27 +247,17 @@ function chime(freq = 220, peak = 0.12) { // a low, short tone: the eyes may be 
   } catch { /* no sound */ }
 }
 
-let rightTimer = 0, remarkTimer = 0, chimed = 0, remarkSeq = 0
+let rightTimer = 0, chimed = 0
 function corrected() {
   set({ right: true })
   clearTimeout(rightTimer)
   rightTimer = window.setTimeout(() => set({ right: false }), 2500)
 }
-// Those of one breath come together, and are shown one after the other
-type Note = Omit<RemarkNote, 'id'>
-let notes: Note[] = []
-function showRemark() {
-  clearTimeout(remarkTimer)
-  const n = notes.shift()
-  set({ remark: n ? { ...n, id: ++remarkSeq } : null })
-  if (n) remarkTimer = window.setTimeout(showRemark, notes.length ? 4000 : 6500)
-}
-export const dismissRemark = () => showRemark()
 
 function on(e: Event) {
-  if (e.type === 'lost') set({ status: 'finding', said: null, saying: null, next: null, wrong: null, remark: null, hits: [], unsure: false, ...(st.drill ? { drill: { ...st.drill, phase: 'say' as const, ask: null } } : {}) })
+  if (e.type === 'lost') set({ status: 'finding', said: null, next: null, wrong: null, stopped: false, hits: [], unsure: false, ...(st.drill ? { drill: { ...st.drill, phase: 'say' as const, ask: null } } : {}) })
   else if (e.type === 'unsure') set({ unsure: true })
-  else if (e.type === 'back') set({ said: null, saying: null, next: e.at, wrong: null, remark: null, unsure: false, hits: [] })
+  else if (e.type === 'back') set({ said: null, next: e.at, wrong: null, unsure: false, hits: [] })
   else if (e.type === 'found') {
     begin(e.at)
     if (st.drill) {
@@ -274,16 +266,21 @@ function on(e: Event) {
       set({ drill: round ?? { ...st.drill, phase: 'going', ask: null, from, to: want ? ix.ref(Math.min(ix.total - 1, ix.gi(from.s, from.a) + want)) : null, said: 0 } })
       round = null
     }
-    set({ status: 'following', next: e.at, said: null, saying: null, wrong: null, remark: null, hits: [], unsure: false, error: '' })
-    if (st.hide) cover(e.at, e.at.p - 1)
-  } else if (e.type === 'saying') set({ saying: e.at })
+    set({ status: 'following', next: e.at, said: null, wrong: null, stopped: false, hits: [], unsure: false, error: '' })
+    right.clear()
+    passedAt = null
+    cover()
+  } else if (e.type === 'right') shown(e.words)
   else if (e.type === 'done') {
     const last = e.words.at(-1)!, w = st.wrong?.at
     const fixed = !!w && !listener?.tracker?.wrong // words before the one stopped at may be said again on the way to it
-    const ahead = st.saying && (st.saying.s - last.s || st.saying.a - last.a || st.saying.p - last.p) > 0
-    set({ said: last, saying: ahead ? st.saying : null, next: e.next, unsure: false, error: '', ...(fixed ? { wrong: null } : {}) })
+    set({ said: last, next: e.next, unsure: false, error: '', ...(fixed ? { wrong: null } : {}) })
     if (fixed) corrected()
-    if (st.hide) reveal(e.words.map(w => key(w.s, w.a, w.p)))
+    if (passedAt && listener?.tracker) { // what they had said past a word that was no mistake, before they were stopped
+      const w = listener.tracker.words
+      shown(w.slice(w.indexOf(passedAt), w.indexOf(e.words[0])).filter(x => x.a > 0))
+      passedAt = null
+    }
     // verses whose last word has now been said
     const ended = e.words.filter((w, i) => { const n = e.words[i + 1] ?? e.next; return !n || n.s !== w.s || n.a !== w.a })
     if (ended.length && now) {
@@ -299,25 +296,16 @@ function on(e: Event) {
         nextTimer = window.setTimeout(roundOver, 1500)
       }
     }
-  } else if (e.type === 'remark') {
-    if (st.wrong) return // the stop comes first
-    if (!st.remark) notes = []
-    notes.push({ at: e.at, kind: e.remark.kind, rule: e.remark.rule, msg: e.remark.msg })
-    if (!st.remark) showRemark()
-    if (Date.now() - chimed >= 2500) {
-      chimed = Date.now()
-      chime(330, 0.08) // gentler, higher tone than a hard word stop
-      hapticTick()
-    }
   } else if (e.type === 'mistake') {
     const w = st.wrong?.at, again = !!w && w.s === e.at.s && w.a === e.at.a && w.p === e.at.p
     if (e.again) { // still stopped
       if (Date.now() - chimed >= 5000) { chimed = Date.now(); chime() }
       return
     }
-    clearTimeout(remarkTimer)
-    set({ saying: null, wrong: { at: e.at, kind: e.kind, heard: e.heard }, remark: null, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
-    if (st.hide) showWord() // with the text hidden, a wrong word is uncovered too, in red
+    listener?.hold(true) // stopped: until they choose how to go on
+    set({ stopped: true, wrong: { at: e.at, kind: e.kind, msg: e.msg, heard: e.heard }, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
+    for (const w of verseOf(e.at)) if (w.p >= e.at.p) right.delete(key(w.s, w.a, w.p)) // to be said again
+    cover()
     if (!again) note(true)
     if (again && Date.now() - chimed < 5000) return // reminded, not nagged
     chimed = Date.now()
@@ -341,7 +329,8 @@ export async function beginVoice() {
   const my = ++run
   stopPlayer()
   openPlayer(false)
-  set({ ...idle, status: 'loading', hide: st.hide, tajweed: st.tajweed })
+  set({ ...idle, status: 'loading', tajweed: st.tajweed })
+  right.clear()
   const early: Float32Array[] = [] // said while the model was still opening
   let l: Listener | null = null, looking = false
   const pump = async () => {
@@ -355,6 +344,7 @@ export async function beginVoice() {
     const close = await openMic(x => hear(x))
     if (my !== run) { close(); return }
     closeMic = close
+    if (have()) cover() // else once the model is here: the page can be read while it downloads
   } catch (e) {
     if (my === run) set({ ...idle, tajweed: st.tajweed, status: 'intro', error: (e as Error).name === 'NotAllowedError' ? 'اسمح باستخدام الميكروفون لهذا الموقع ثم أعد المحاولة' : 'تعذّر فتح الميكروفون' })
     return
@@ -374,6 +364,7 @@ export async function beginVoice() {
   l.checkTajweed = st.tajweed
   if (have()) early.splice(0).forEach(x => l!.push(x))
   set({ status: 'finding', got: 0 })
+  cover()
   pump()
 }
 
@@ -404,33 +395,66 @@ export function stopVoice() {
   opening++
   clearTimeout(nextTimer)
   clearTimeout(rightTimer)
-  clearTimeout(remarkTimer)
   round = now = null
   closeMic?.()
   closeMic = listener = null
-  if (st.hide) setTest(false)
+  if (st.stopped) stopWord()
+  uncover()
   set({ ...idle, tajweed: st.tajweed })
 }
 
 export function setHide(hide: boolean) {
   set({ hide })
-  if (!hide) setTest(false)
-  else if (st.next) cover(st.next, st.next.p - 1)
+  if (hide) cover()
+  else uncover()
 }
 export function setTajweed(tajweed: boolean) {
   ls.set(TAJWEED_KEY, tajweed)
   if (listener) listener.checkTajweed = tajweed
-  set({ tajweed, ...(tajweed ? {} : { remark: null }) })
+  set({ tajweed })
 }
-export const pickVerse = (h: { s: number; a: number; p: number }) => { listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
+export const pickVerse = async (h: { s: number; a: number; p: number }) => { await answered(); listener?.goTo(h).catch(() => set({ error: 'تعذّر التحميل' })) }
 // recite from anywhere again
-export function findAgain() { listener?.restart(); if (st.hide) setTest(false); set({ status: 'finding', wrong: null, remark: null, said: null, saying: null, next: null, hits: [], error: '', unsure: false }); resumeVoice() }
-const showWord = () => { const w = st.wrong?.at; if (w) reveal([key(w.s, w.a, w.p)]) }
-export function passWord() {
-  showWord()
+export function findAgain() { listener?.restart(); right.clear(); cover(); set({ status: 'finding', wrong: null, stopped: false, said: null, next: null, hits: [], error: '', unsure: false }); resumeVoice() }
+
+// ---- stopped at a mistake ----
+export const verseOf = (at: Expected): Expected[] => listener?.tracker?.words.filter(w => w.s === at.s && w.a === at.a) ?? [at]
+let passedAt: Expected | null = null // the word after one that was no mistake, until they are heard again
+// show the word, or its verse, for as long as they are stopped: only what is said right stays
+export function peek(what: 'word' | 'verse' | null) {
+  const at = st.wrong?.at
+  if (!at || !covered) return
+  showOnly(right)
+  if (what) reveal((what === 'word' ? [at] : verseOf(at)).map(w => key(w.s, w.a, w.p)))
+}
+// the microphone is closed while the word is played, or it would be heard as the reciter's
+export function hearWord(done: () => void) {
+  const at = st.wrong?.at
+  if (!at) return
+  pauseVoice()
+  playWord(at.a ? at.s : 1, at.a || 1, at.p, undefined, done) // the basmala before a surah: the first verse of الفاتحة
+}
+async function answered() {
+  if (!st.stopped) return
+  stopWord()
+  set({ stopped: false })
+  if (covered) showOnly(right)
+  if (st.paused) await resumeVoice()
+  else listener?.hold(false)
+}
+// they recite the verse again, from its first word
+export const goOn = () => { answered() }
+// it was no mistake: it is not counted, and they go on from where they were stopped
+export async function passWord() {
+  const wrong = st.wrong
+  if (!wrong) return
+  await answered()
   listener?.skip()
   const t = listener?.tracker
   const next = t?.words[t.cur] ?? null, to = st.drill?.to
-  set({ wrong: null, remark: null, unsure: false, next })
+  if (t) shown(t.words.slice(t.words.indexOf(wrong.at), t.cur).filter(w => w.a > 0))
+  passedAt = next
+  set({ wrong: null, unsure: false, next, mistakes: Math.max(0, st.mistakes - 1) })
+  if (now) { now.p = { ...now.p, m: Math.max(0, now.p.m - 1) }; setPast(past.map(x => (x.at === now!.p.at ? now!.p : x))) }
   if (to && (!next || ix.gi(next.s, Math.max(1, next.a)) > ix.gi(to.s, to.a))) roundOver() // it was the last word asked for
 }

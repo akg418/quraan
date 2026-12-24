@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
 import { fetchLatest, updateLink } from '../app'
-import { MODEL_MB, MODEL_SIZE, VOICE_OLD_APP, beginVoice, dismissRemark, passWord, pickVerse, setHide, speaking, startVoice, stopVoice, useVoice, pauseVoice, resumeVoice } from '../voice/voice'
+import { MODEL_MB, MODEL_SIZE, VOICE_OLD_APP, beginVoice, goOn, hearWord, passWord, peek, pickVerse, setHide, speaking, startVoice, stopVoice, useVoice, verseOf, pauseVoice, resumeVoice } from '../voice/voice'
+import type { Stop } from '../voice/voice'
 import { micBands } from '../voice/mic'
 import { CheckIcon, CloseButton, SvgIcon } from './Icons'
 import { DrillStrip, SHUFFLE, VoiceSheet, drillAsks } from './VoiceDrill'
@@ -61,9 +63,12 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   const closed = useRef(false) // the microphone was closed for the panel, not by the reader
   const openPanel = (tab: 'say' | 'ask' = v.drill ? 'ask' : 'say') => { if (v.status === 'loading') return; closed.current = !v.paused; pauseVoice(); setPanel(tab) }
   const closePanel = useCallback(() => { setPanel(false); if (closed.current) resumeVoice(); closed.current = false }, [])
-  // folds while it only follows; looking for the verse, asking for one, a mistake or a remark keep it open.
+  // folds while it only follows; looking for the verse, or asking for one, keeps it open. After a mistake it is open too,
+  // and stays until the verse is said again, unless it is pushed down off the text.
   const off = !!v.wrong || v.unsure
-  const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !v.remark && !drillAsks(v), barsHidden, onFold, off ? 9000 : v.paused ? 8000 : undefined)
+  const fold = useFold((v.status === 'following' || v.status === 'finished') && !panel && !v.error && !v.stopped && !drillAsks(v), barsHidden, onFold, off ? 0 : v.paused ? 8000 : undefined)
+  const { open } = fold
+  useEffect(() => { if (v.wrong || v.unsure) open() }, [v.wrong, v.unsure]) // eslint-disable-line react-hooks/exhaustive-deps
   useBack(!['off', 'notice', 'intro'].includes(v.status), stopVoice) // back ends the recitation, and the page stays
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>
@@ -71,11 +76,10 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   if (v.status === 'notice') return <Notice />
   if (v.status === 'intro') return <Intro error={v.error} />
   const btn = 'min-h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium transition'
-  const why = v.wrong && {
-    skip: 'نسيت كلمة', word: 'كلمة غير مطابقة', extra: 'كلمة زائدة قبل هذا الموضع', verse: 'هذه ليست الآية التالية',
-  }[v.wrong.kind]
+  const bottomOf = `calc(${bottom}px + var(--sys-bottom, 0px) + var(--gest))`
+  if (v.wrong && v.stopped) return <Stopped wrong={v.wrong} hidden={v.hide} bottom={bottomOf} name={name} />
   if (fold.folded) {
-    const say = why || (v.unsure ? 'ما سمعته لا يوافق هذا الموضع' : '')
+    const say = (v.wrong && 'أعد الآية من أولها') || (v.unsure ? 'ما سمعته لا يوافق هذا الموضع' : '')
     return (
       <Folded place={folds} name="التسميع بالصوت" alert={off} dark onTap={fold.open} onOpen={fold.open}>{press => (
         <>
@@ -88,33 +92,8 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   const finding = v.status === 'finding'
   // where it follows, as the player says it; a random verse's surah is for the reader to know
   const here = v.status === 'following' && !v.drill ? v.said ?? v.next : null
-  // one thing at a time over the bar: a mistake first
-  const above = v.wrong ? (
-    <div className="p-4" role="alert">
-      <p className="text-sm font-semibold text-[#e0626f]">{why}</p>
-      <p className="mt-1 text-[13px] leading-relaxed text-muted">
-        {v.wrong.heard && <>قرأت من سورة {ref(v.wrong.heard)}. </>}
-        المطلوب: <b className="font-quran text-xl font-normal text-ink">{v.wrong.at.t}</b>. أعد الآية من أولها لتكمل.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <button onClick={passWord} className={`${btn} bg-ink/[0.07] hover:bg-ink/[0.12]`}>تجاوزها</button>
-        {v.wrong.heard && <button onClick={() => pickVerse(v.wrong!.heard!)} className={`${btn} bg-ink/[0.07] hover:bg-ink/[0.12]`}>انتقل إلى ما قرأت</button>}
-      </div>
-    </div>
-  ) : v.remark ? (
-    <div className="flex items-start gap-2.5 px-4 py-3" role="status">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#e3a948]/18 px-2 py-0.5 text-[11px] font-medium text-[#e3a948]">
-            {v.remark.kind === 'tashkeel' ? 'تشكيل' : 'تجويد'}
-          </span>
-          <b className="font-quran text-lg font-normal text-ink">{v.remark.at.t}</b>
-        </div>
-        <p className="mt-1 text-[13px] leading-relaxed text-muted">{v.remark.msg}</p>
-      </div>
-      <CloseButton label="إخفاء الملاحظة" onClick={dismissRemark} className="-my-1 -ml-1.5 opacity-60 hover:opacity-100 [&>svg]:size-3.5" />
-    </div>
-  ) : v.drill ? <DrillStrip /> : finding && v.hits.length > 0 ? (
+  // one thing at a time over the bar
+  const above = v.drill ? <DrillStrip /> : finding && v.hits.length > 0 ? (
     <div className="p-4">
       <p className="mb-2.5 text-[13px] text-muted">تبدأ عدة آيات بما قرأت. أكمل القراءة، أو اختر:</p>
       <div className="flex flex-wrap gap-2">
@@ -133,7 +112,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   ) : null
   return (
     <>
-      <Mini bar={fold.bar} bottom={`calc(${bottom}px + var(--sys-bottom, 0px) + var(--gest))`} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} alert={!!v.wrong} data-voice-bar>
+      <Mini bar={fold.bar} bottom={bottomOf} name="التسميع بالصوت" onUp={openPanel} onDown={fold.shut} above={!panel && above} data-voice-bar>
         <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug" aria-live="polite">
           <span className={`flex items-center text-[15px] font-semibold ${here ? '' : 'gap-1.5'}`}>
             <span className="q-trunc">{
@@ -158,6 +137,60 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
       </Mini>
       {panel && <VoiceSheet first={panel} onClose={closePanel} />}
     </>
+  )
+}
+
+const WHY: Record<Stop['kind'], string> = { word: 'كلمة مختلفة', skip: 'نسيت كلمة', extra: 'كلمة زائدة', verse: 'هذه ليست الآية التالية', tashkeel: 'خطأ في التشكيل', tajweed: 'خطأ في التجويد' }
+const HEAR = 'M4 9.500v5h3.500L12 18V6L7.500 9.500zM15.500 9a4 4 0 010 6M18 6.500a8 8 0 010 11'
+const LINES = 'M4 7h16M4 12h16M9 17h11'
+const LED = 4 // words before the one stopped at, to know the place by
+const playing = () => [0, 1, 2].map(i => 0.35 + 0.65 * Math.abs(Math.sin(performance.now() / 190 + i * 1.3)))
+
+// Stopped at a mistake: the last words said, then the place of the one that was not, covered until it is asked for.
+function Stopped({ wrong, hidden, bottom, name }: { wrong: Stop; hidden: boolean; bottom: string; name: (s: number) => string }) {
+  const { at, kind, msg, heard } = wrong
+  const [open, setOpen] = useState<'word' | 'verse' | null>(null)
+  const [sound, setSound] = useState(false)
+  const main = useRef<HTMLButtonElement>(null)
+  useEffect(() => { main.current?.focus({ preventScroll: true }) }, [])
+  const show = (what: 'word' | 'verse') => { const to = open === what ? null : what; setOpen(to); peek(to) }
+  const verse = verseOf(at), before = verse.filter(w => w.p < at.p), whole = open === 'verse', seen = !hidden || !!open
+  const led = whole ? before : before.slice(-LED)
+  // a long verse opens at the word
+  const text = useRef<HTMLParagraphElement>(null)
+  useEffect(() => {
+    const box = text.current, word = box?.querySelector<HTMLElement>('.stop-word')
+    if (box && word) box.scrollTop += word.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight * 0.4
+  }, [open])
+  const does = (d: ReactNode, label: string, on: boolean, act: () => void) => (
+    <button onClick={act} aria-pressed={on} className={`stop-does flex min-h-16 flex-1 flex-col items-center justify-center gap-1.5 text-xs transition active:scale-95 ${on ? 'text-accent' : ''}`}><span className="grid h-5 place-items-center">{d}</span>{label}</button>
+  )
+  return (
+    // keys stay in it: the arrows would turn the page, and the space bar uncover a word
+    <div ref={leaves} className="fixed right-[calc(8px+var(--dock-r))] left-[calc(8px+var(--dock))] z-40 mx-auto max-w-[26rem]" style={{ bottom }} role="region" aria-label="التسميع متوقف" data-voice-bar
+      onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation() }}>
+      <div className="sheet stop-card glass sheet-up rounded-[2rem] px-4 pt-3 pb-2.5">
+        <div className="flex items-center gap-2">
+          <p className="min-w-0 flex-1 q-trunc text-[15px]" role="alert"><b className="font-semibold text-[#e0626f]">{WHY[kind]}</b><span className="text-muted"> · {name(at.s)} {toArabicDigits(Math.max(1, at.a))}</span></p>
+          <CloseButton label="إنهاء التسميع" onClick={stopVoice} className="-ml-1.5 opacity-60 hover:opacity-100 [&>svg]:size-4" />
+        </div>
+        <p ref={text} className={`stop-verse scroll-thin max-h-[26vh] overflow-y-auto overscroll-contain py-2 text-center font-quran ${whole ? 'text-xl' : 'text-[1.65rem]'}`}>
+          {led.length < before.length && <span className="text-muted">… </span>}
+          {led.map(w => <span key={w.p}>{w.t} </span>)}
+          <span className={`stop-word ${seen ? 'is-seen' : ''}`} aria-hidden={!seen}>{at.t}</span>
+          {whole && verse.filter(w => w.p > at.p).map(w => <span key={w.p} className="fade-in"> {w.t}</span>)}
+        </p>
+        {(msg || heard) && <p className="pb-1 text-center text-[13px] text-muted">{heard ? <>قرأت من سورة {name(heard.s)} {toArabicDigits(Math.max(1, heard.a))}</> : msg}</p>}
+        <div className="mt-2 flex gap-2">
+          {does(sound ? <SoundBars read={playing} /> : <SvgIcon d={HEAR} className="size-5" />, 'استماع', sound, () => { setSound(true); hearWord(() => setSound(false)) })}
+          {hidden && does(<SvgIcon d={open === 'word' ? EYE_OFF : EYE} className="size-5" />, 'إظهار الكلمة', open === 'word', () => show('word'))}
+          {hidden && does(<SvgIcon d={LINES} className="size-5" />, 'إظهار الآية', whole, () => show('verse'))}
+        </div>
+        {heard && <button onClick={() => pickVerse(heard)} className="stop-does mt-2 min-h-11 w-full text-[13px] transition active:scale-[.98]">انتقل إلى ما قرأت</button>}
+        <button ref={main} onClick={goOn} className="stop-go mt-2 flex h-13 w-full items-center justify-center gap-2 rounded-full bg-accent text-bg outline-none transition hover:opacity-90 active:scale-[.98]"><SvgIcon d={MIC} className="size-5" /><b className="font-semibold">متابعة</b><span className="text-xs opacity-85">من أول الآية</span></button>
+        <button onClick={passWord} className="mx-auto mt-1 block min-h-10 px-4 text-[13px] text-muted transition hover:text-ink">لم يكن خطأً، تابع</button>
+      </div>
+    </div>
   )
 }
 
@@ -197,9 +230,9 @@ function Intro({ error }: { error: string }) {
   const points = [
     'اقرأ من أي موضع، فيجد الآية ويفتح صفحتها ويتابعك كلمة بكلمة.',
     'اختبر حفظك: اختر سورًا أو أجزاء أو أحزابًا، فيعطيك آية عشوائية وتكمل بعدها.',
-    'يمكنك إخفاء النص ليظهر ما تقرؤه فقط، وينبّهك إن نسيت كلمة أو انتقلت إلى آية أخرى.',
+    'تختفي الآيات حين تبدأ، وتظهر كل كلمة بعد أن تقرأها صحيحة. وإن أخطأت أو نسيت كلمة أوقفك.',
     'يعمل على جهازك: صوتك لا يُرسل إلى أي مكان.',
-    'يتابع الكلمات، ويبدي ملاحظات على التشكيل وأحكام التجويد الأساسية (المدود، الشدة، الغنة، الإخفاء، الإقلاب، القلقلة)، وقد يخطئ. لا يغني عن القراءة على معلّم.',
+    'يوقفك عند الخطأ في الكلمات والتشكيل وأحكام التجويد الأساسية (المدود، الشدة، الغنة، الإخفاء، الإقلاب، القلقلة)، وقد يخطئ. لا يغني عن القراءة على معلّم.',
   ]
   return (
     <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom),calc(0.75rem+var(--sys-bottom,0px)))] sm:items-center" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">

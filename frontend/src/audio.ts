@@ -179,6 +179,8 @@ function stop() {
   lit = null
 }
 
+export const stopWord = () => { seq++; stop() }
+
 // onDone runs when this word finishes (or fails), not when another word replaces it
 export async function playWord(s: number, a: number, p: number, el?: Element, onDone?: () => void) {
   stop()

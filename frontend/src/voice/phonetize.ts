@@ -568,6 +568,8 @@ const LAZIM_LEAST = 4.2
 export class Pace {
   private natural: number[] = [] // seconds each natural madd of this recitation lasted
   add(d: number) { if (d > 0.08 && d < 2) { this.natural.push(d); if (this.natural.length > 40) this.natural.shift() } }
+  // for a first glance, which must not count the same madds again and again
+  copy(): Pace { const p = new Pace(); p.natural = [...this.natural]; return p }
   private here: number[] = [] // those of the phrase being judged: two of them tell its pace better than all before it
   phrase(ds: number[]) { this.here = ds.filter(d => d > 0.08 && d < 2); this.here.forEach(d => this.add(d)) }
   counts(d: number): number | null { // null: too little heard yet to tell
@@ -701,6 +703,7 @@ function judge(ref: PhonetizedRef, at: number, ops: Op[], syms: RawSymbol[], hea
       const { n, e } = near(u.char), as = u.char === 'و' ? 'ۥ' : u.char === 'ي' ? 'ۦ' : ''
       // nor is one short that is written with the other nasal too: «ننممن»
       const other = u.char === 'ن' ? 'م' : u.char === 'م' ? 'ن' : ''
+      if (ops.some(o => o.tag === 'rep' && o.i1 < u.e && o.i2 > u.s)) continue // another letter in place of a part of it is a mishearing
       if (n > 0 && as !== heard[e] && (!other || !around.includes(other)) && n <= u.golden - 2) say(u.kind, u.kind === 'ghunnah' ? 'الغنة ناقصة: أطِل الغنة حركتين' : 'إدغام بغنة: الغنة ناقصة')
     } else if (u.kind === 'shadda') {
       if (stopAfter && u.e >= we - 1) continue // «بِرَبِّ» stopped on: hardly told from a single letter

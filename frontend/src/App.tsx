@@ -681,7 +681,7 @@ export default function App() {
       if (!(s && a && p)) return
       if (getHifz().test) { // memorization test: uncover a hidden word, or mark a visible one
         if (el.classList.contains('q-hidden')) reveal([`${s}:${a}:${p}`])
-        else { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
+        else if (getVoice().status === 'off') { const t = target(el); if (t) cycleMark({ s, a, p, page: t.page, t: el.dataset.w ?? '' }) }
         return
       }
       const say = () => {
