@@ -33,7 +33,7 @@ export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? T
 export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
-const DEFAULTS: Settings = { mushaf: 'v2', theme: 'dark', page: null, ink: null, autoTheme: false }
+const DEFAULTS: Settings = { mushaf: 'v2', theme: 'light', page: null, ink: null, autoTheme: false }
 const systemBase = () => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' as const : 'light' as const)
 const lookFor = (s: Settings, base: 'dark' | 'light'): Look => s.kept?.[base] ?? { theme: base, page: null, ink: null }
 
@@ -55,7 +55,7 @@ function read(): Settings {
     }
     localStorage.setItem(V2_KEY, '1')
     const old = JSON.parse(localStorage.getItem('theme') ?? 'null') // before themes: just dark / light
-    return { ...DEFAULTS, theme: old === 'light' ? 'light' : 'dark' }
+    return { ...DEFAULTS, theme: old === 'dark' ? 'dark' : DEFAULTS.theme }
   } catch { return DEFAULTS }
 }
 
@@ -80,7 +80,14 @@ function show(prev: Settings) {
   if (prev.theme !== st.theme || prev.page !== st.page || prev.ink !== st.ink) recolor(commit)
   else commit()
 }
-export const setAutoTheme = (on: boolean) => setSettings({ autoTheme: on })
+// the look of a first visit; the night one kept beside it goes too, so the night switch gives the plain dark again
+export function resetLook() {
+  const prev = st
+  st = { ...st, theme: DEFAULTS.theme, page: null, ink: null, autoTheme: false, kept: undefined }
+  try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
+  show(prev)
+}
+export const isDefaultLook = (s: Settings) => s.theme === DEFAULTS.theme && !s.page && !s.ink && !s.autoTheme && (!s.kept?.dark || (s.kept.dark.theme === 'dark' && !s.kept.dark.page && !s.kept.dark.ink))
 
 // Colour change at once over the whole screen, which then comes up softly. Each element's own CSS transition is switched
 // off meanwhile, otherwise every button, card and border would fade on its own clock. Not a view transition: taking its

@@ -45,12 +45,14 @@ function markTried() {
   subs.forEach(f => f())
 }
 export function VerseHint({ bottom }: { bottom: number }) {
+  const { wordAudio, gharib } = useFeatures() // only what a tap does now: saying a word is off until switched on
   const done = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => tried)
   useEffect(() => {
     document.documentElement.classList.toggle('hint-marks', !done)
     return () => document.documentElement.classList.remove('hint-marks')
   }, [done])
   if (done) return null
+  const word = wordAudio ? <> · و<b>أي كلمة</b> لنطقها</> : gharib ? <> · و<b>الكلمة الملوّنة</b> لمعناها</> : null
   return (
     <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
       <span className="relative grid size-7 shrink-0 place-items-center text-accent" aria-hidden>
@@ -59,8 +61,8 @@ export function VerseHint({ bottom }: { bottom: number }) {
       </span>
       <span className="leading-snug">
         <b className="text-accent">تلميح:</b>{' '}
-        <span className="max-sm:hidden">اضغط على <b>أي كلمة</b> لنطقها · وعلى <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل</span>
-        <span className="sm:hidden">المس <b>أي كلمة</b> لنطقها · و<b>رقم الآية</b> للتفسير والمشاركة · و<b>أعلى الصفحة</b> لإظهار القائمة</span>
+        <span className="max-sm:hidden">اضغط على <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل{word}</span>
+        <span className="sm:hidden">المس <b>رقم الآية</b> للتفسير والمشاركة{word} · و<b>أعلى الصفحة</b> لإظهار القائمة</span>
       </span>
       <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -91,8 +93,10 @@ export default function VerseMenu({ count, name }: { count: (s: number) => numbe
     const confirming = () => !!document.querySelector('[role="alertdialog"]') // deleting a فاصل asks first, above this menu
     const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu') && !confirming()) close() }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirming()) close() }
-    // scrolling the page closes the menu, scrolling inside it doesn't
-    const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu')) close() }
+    // scrolling the page closes the menu, scrolling inside it doesn't; nor while a فاصل is being named, as a phone may
+    // move the page itself when its keyboard comes up or goes
+    const naming = () => !!document.querySelector('.verse-menu input:not([type="color"])')
+    const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu') && !naming()) close() }
     document.addEventListener('pointerdown', away, true)
     addEventListener('keydown', key)
     addEventListener('scroll', scroll, true)

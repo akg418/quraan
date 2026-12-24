@@ -365,10 +365,6 @@ function start(v: VRef, basmala = true) {
 // sheet: whether it opens with everything, to choose what to hear. One already open stays as it is
 export const openPlayer = (open = true, sheet = !st.cur) => set({ open, sheet: open && (st.open ? st.sheet : sheet) })
 export const openSheet = (sheet: boolean) => set({ sheet })
-// the listening screen, asked for from outside the player: its bar opens it once it is there
-let listenAsked = false
-export const openListening = () => { listenAsked = true; set({ open: true, sheet: false }) }
-export const takeListening = () => { const was = listenAsked; listenAsked = false; return was }
 // beside the page: with nothing being recited, no bar is left behind
 export const closeSide = () => set({ sheet: false, open: !!st.cur })
 export function setRange(from: VRef, to: VRef) {

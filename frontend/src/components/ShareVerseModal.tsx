@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { toArabicDigits } from '../api'
+import { SURAHS, toArabicDigits } from '../api'
 import { LETTERS } from '../introArt'
 import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
@@ -15,6 +15,20 @@ const subs = new Set<() => void>()
 const emit = () => subs.forEach(f => f())
 export const openShareVerse = (t: NonNullable<ShareTarget>) => { target = t; emit() }
 const closeShare = () => { target = null; emit() }
+
+const MAX_VERSES = 10 // on one card
+// the words of a verse that may not be on the open page
+const verseTexts = new Map<string, Promise<string>>()
+function fetchText(s: number, a: number) {
+  const k = `${s}:${a}`
+  let p = verseTexts.get(k)
+  if (!p) {
+    p = fetch(`/api/verse?s=${s}&a=${a}`).then(r => { if (!r.ok) throw new Error('verse ' + k); return r.json() }).then(d => (d.verse.words as string[]).join(' '))
+    p.catch(() => verseTexts.delete(k))
+    verseTexts.set(k, p)
+  }
+  return p
+}
 
 type Aspect = 'square' | 'story'
 type CardTheme = { id: string; name: string; bg: string; bg2: string; ink: string; muted: string; accent: string; border: string; logoInk: string; logoMark: string }
@@ -51,7 +65,7 @@ function stripHtml(html: string): string {
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean)
+  const words = text.split(/[^\S\u00a0]+/).filter(Boolean) // a verse's number stays with its last word (\u00a0)
   const lines: string[] = []
   let cur = ''
   for (const w of words) {
@@ -67,23 +81,24 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
   return lines
 }
 
+// Tells whether everything found room on the card.
 function drawCard(
   canvas: HTMLCanvasElement,
   verseText: string,
   surahName: string,
-  ayah: number,
-  part: boolean,
+  ref: string,
+  many: boolean,
   tafsirText: string,
   aspect: Aspect,
   theme: CardTheme,
   logoImg: HTMLImageElement | null,
-) {
+): boolean {
   const W = 1080
   const H = aspect === 'story' ? 1920 : 1080
   canvas.width = W
   canvas.height = H
   const ctx = canvas.getContext('2d')
-  if (!ctx) return
+  if (!ctx) return true
 
   // Clean soft radial gradient background (no frame)
   const grad = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H / 2, Math.max(W, H) * 0.72)
@@ -107,7 +122,8 @@ function drawCard(
   // Choose verse font size adaptively based on verse length and aspect
   const fullVerse = `﴿ ${verseText} ﴾`
   let vSize = aspect === 'story' ? 66 : 58
-  if (verseText.length > 340) vSize = aspect === 'story' ? 42 : 34
+  if (many) { /* as large as they fit, below */ }
+  else if (verseText.length > 340) vSize = aspect === 'story' ? 42 : 34
   else if (verseText.length > 240) vSize = aspect === 'story' ? 48 : 38
   else if (verseText.length > 160) vSize = aspect === 'story' ? 54 : 44
   else if (verseText.length > 90) vSize = aspect === 'story' ? 60 : 50
@@ -116,8 +132,11 @@ function drawCard(
   let vLines = wrapText(ctx, fullVerse, maxW)
   // Shrink once more if lines would overflow card vertically
   const maxVerseLines = aspect === 'story' ? 16 : tafsirText ? 7 : 11
-  while (vLines.length > maxVerseLines && vSize > 24) {
-    vSize -= 3
+  // several verses fill the card between its logo and the same room below
+  const room = H - (aspect === 'story' ? 400 : 360)
+  const tooTall = () => (many ? vLines.length * vSize * 2.1 > room : vLines.length > maxVerseLines && vSize > 24)
+  while (tooTall() && !(many && vSize <= 30)) {
+    vSize -= many ? 2 : 3
     ctx.font = `400 ${vSize}px "Amiri Quran", serif`
     vLines = wrapText(ctx, fullVerse, maxW)
   }
@@ -155,7 +174,7 @@ function drawCard(
   y += 12
   ctx.fillStyle = theme.accent
   ctx.font = `500 32px "IBM Plex Sans Arabic", sans-serif`
-  ctx.fillText(`سورة ${surahName}  ·  ${part ? 'من الآية' : 'آية'} ${toArabicDigits(ayah)}`, W / 2, y)
+  ctx.fillText(`سورة ${surahName}  ·  ${ref}`, W / 2, y)
   y += 44
 
   // Optional Al-Muyassar tafsir
@@ -175,6 +194,7 @@ function drawCard(
       y += tLineH
     }
   }
+  return !(many && tooTall())
 }
 
 export default function ShareVerseModal() {
@@ -190,6 +210,10 @@ export default function ShareVerseModal() {
   const card = useRef<Promise<Card> | null>(null) // the picture of the card as drawn now
   const [range, setRange] = useState<{ from: number; to: number; open: boolean } | null>(null) // the words chosen, null for the whole verse; open: its other end is still to be pressed
   const [editOpen, setEditOpen] = useState(false)
+  const [span, setSpan] = useState<{ t: ShareTarget; to: number } | null>(null) // the last verse on the card, when there is more than one
+  const [rest, setRest] = useState<{ t: ShareTarget; to: number; text: string } | null>(null) // all their words, once here
+  const [fits, setFits] = useState(true)
+  const [lost, setLost] = useState(false) // the other verses did not arrive
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -198,6 +222,7 @@ export default function ShareVerseModal() {
 
   useEffect(() => {
     setRange(null)
+    setLost(false)
     setEditOpen(!!t && t.text.length > 220)
   }, [t])
 
@@ -206,25 +231,41 @@ export default function ShareVerseModal() {
   // (a pause mark stands apart in the text: it goes with the word before it, the ۞ that opens a verse with the one after)
   const words = (t?.text ?? '').match(/(?:[^\p{L}\s]+\s+)?\S*\p{L}\S*(?:\s+[^\p{L}\s]+(?=\s|$))*/gu) ?? []
   const part = !!range && (range.from > 0 || range.to < words.length - 1)
-  const shownText = (part ? words.slice(range.from, range.to + 1) : words).join(' ')
+  const to = t && span?.t === t ? span.to : t?.a ?? 0
+  const many = !!t && to > t.a
+  const lastTo = t ? Math.min(SURAHS[t.s - 1]?.versesCount ?? t.a, t.a + MAX_VERSES - 1) : 0
+  const ready = !many || (rest?.t === t && rest.to === to)
+  const shownText = many ? (ready ? rest!.text : '') : (part ? words.slice(range.from, range.to + 1) : words).join(' ')
+  const ref = !t ? '' : many ? (to === t.a + 1 ? `الآيتان ${toArabicDigits(t.a)} و${toArabicDigits(to)}` : `الآيات ${toArabicDigits(t.a)} – ${toArabicDigits(to)}`) : `${part ? 'من الآية' : 'آية'} ${toArabicDigits(t.a)}`
+  const tafsirOn = withTafsir && !many // there is room for one verse's tafsir only
   const pick = (i: number) => setRange(r => (r?.open ? { from: Math.min(r.from, i), to: Math.max(r.from, i), open: false } : { from: i, to: i, open: true }))
 
   useEffect(() => {
     setTafsir('')
     setStatus('')
     setPicking(false)
-    setTafsirWait(!!t && withTafsir)
-    if (!t || !withTafsir) return
+    setTafsirWait(!!t && tafsirOn)
+    if (!t || !tafsirOn) return
     let live = true
     fetchTafsir(16, t.s, t.a)
       .then(d => { if (live) setTafsir(stripHtml(d.html)) })
       .catch(() => { if (live) setStatus('تعذّر تحميل التفسير، فالبطاقة من دونه') })
       .finally(() => { if (live) setTafsirWait(false) })
     return () => { live = false }
-  }, [t, withTafsir])
+  }, [t, tafsirOn])
 
   useEffect(() => {
-    if (!t || !canvasRef.current) return
+    if (!t || !many) return
+    let live = true
+    setLost(false)
+    Promise.all(Array.from({ length: to - t.a + 1 }, (_, i) => (i ? fetchText(t.s, t.a + i) : t.text)))
+      .then(all => { if (live) setRest({ t, to, text: all.map((x, i) => `${x}\u00a0\u06dd${toArabicDigits(t.a + i)}`).join(' ') }) })
+      .catch(() => { if (live) { setSpan(null); setLost(true) } })
+    return () => { live = false }
+  }, [t, many, to])
+
+  useEffect(() => {
+    if (!t || !ready || !canvasRef.current) return
     let live = true
     let logoImg: HTMLImageElement | null = null
     let timer = 0
@@ -233,14 +274,14 @@ export default function ShareVerseModal() {
         card.current = null
         clearTimeout(timer)
         timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
-        drawCard(canvasRef.current, shownText, t.surahName, t.a, part, withTafsir ? tafsir : '', aspect, theme, logoImg)
+        setFits(drawCard(canvasRef.current, shownText, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg))
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false; clearTimeout(timer) }
-  }, [t, shownText, part, aspect, theme, withTafsir, tafsir])
+  }, [t, ready, shownText, ref, many, aspect, theme, tafsirOn, tafsir])
 
   useEffect(() => {
     if (!t) return
@@ -253,7 +294,9 @@ export default function ShareVerseModal() {
   useBack(!!t && picking, () => setPicking(false))
   if (!t) return null
 
-  const fileName = `quraan-${t.s}-${t.a}-${aspect}.png`
+  const fileName = `quraan-${t.s}-${t.a}${many ? `-${to}` : ''}-${aspect}.png`
+  const notYet = tafsirWait || !ready || !fits // never a card with words missing
+  const step = (n: number) => setSpan({ t, to: Math.max(t.a, Math.min(lastTo, n)) })
 
   const run = async (fn: (c: Card) => string | Promise<string>) => {
     setBusy(true)
@@ -310,14 +353,14 @@ export default function ShareVerseModal() {
     <div ref={leaves} className="fixed inset-0 z-[62] flex items-end justify-center sm:items-center sm:p-4"
       onPointerDown={e => { if (e.target === e.currentTarget) closeShare() }}>
       <div className="fade-in absolute inset-0 bg-black/45 backdrop-blur-[2px]" onClick={closeShare} />
-      <section role="dialog" aria-modal="true" aria-label="مشاركة الآية كصورة"
+      <section role="dialog" aria-modal="true" aria-label={many ? 'مشاركة الآيات كصورة' : 'مشاركة الآية كصورة'}
         className="sheet-up relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur sm:max-h-[88dvh] sm:max-w-lg sm:rounded-3xl sm:border">
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line/90 sm:hidden" aria-hidden="true" />
 
         <header className="flex items-center justify-between border-b border-line/70 px-5 pt-3.5 pb-3">
           <div className="flex items-center gap-2">
             <SvgIcon d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" className="size-4 text-accent" />
-            <h2 className="text-sm font-semibold">بطاقة مشاركة الآية</h2>
+            <h2 className="text-sm font-semibold">{many ? 'بطاقة مشاركة الآيات' : 'بطاقة مشاركة الآية'}</h2>
           </div>
           <CloseButton onClick={closeShare} className="-my-1 -ml-1" />
         </header>
@@ -357,7 +400,20 @@ export default function ShareVerseModal() {
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2.5 text-xs">
+            {lastTo > t.a && (
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-bg/50 py-1.5 pr-3.5 pl-1.5 text-xs">
+                <span>{many ? <>من الآية {toArabicDigits(t.a)} إلى الآية</> : 'إضافة الآيات التالية'}</span>
+                <div className="flex items-center gap-1">
+                  <button onClick={() => step(to - 1)} disabled={!many} aria-label="آية أقل" className="grid size-9 place-items-center rounded-lg text-accent transition hover:bg-accent-soft disabled:opacity-30"><SvgIcon d="M5 12h14" className="size-4" /></button>
+                  <span aria-live="polite" className="min-w-8 text-center text-sm font-medium tabular-nums">{toArabicDigits(to)}</span>
+                  <button onClick={() => step(to + 1)} disabled={to >= lastTo || !fits} aria-label="آية أخرى" className="grid size-9 place-items-center rounded-lg text-accent transition hover:bg-accent-soft disabled:opacity-30"><SvgIcon d="M12 5v14M5 12h14" className="size-4" /></button>
+                </div>
+              </div>
+            )}
+            {lost && <p role="status" className="text-center text-xs text-accent">تعذّر تحميل بقية الآيات، حاول مرة أخرى</p>}
+            {many && !fits && <p role="status" className="text-center text-xs text-accent">{aspect === 'square' ? 'لا تتسع البطاقة لهذه الآيات: اختر «ستوري» أو قلّل عددها' : 'لا تتسع البطاقة لهذه الآيات: قلّل عددها'}</p>}
+
+            {!many && <><label className="flex cursor-pointer items-center justify-between rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2.5 text-xs">
               <span>إضافة التفسير الميسّر أسفل الآية</span>
               <input type="checkbox" checked={withTafsir} onChange={e => setWithTafsir(e.target.checked)}
                 className="size-4 accent-[var(--accent)]" />
@@ -385,7 +441,7 @@ export default function ShareVerseModal() {
                   </div>
                 </>
               )}
-            </div>
+            </div></>}
 
             {status && !picking && <p className="text-center text-xs text-accent">{status}</p>}
           </div>
@@ -396,12 +452,12 @@ export default function ShareVerseModal() {
             <button onClick={async () => { location.href = updateLink((await fetchLatest()) ?? { version: 0, name: '', message: '', url: '' }) }}
               className="flex-1 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90">حدّث التطبيق لمشاركة الصور وتنزيلها</button>
           ) : <>
-            <button onClick={share} disabled={tafsirWait}
+            <button onClick={share} disabled={notYet}
               className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-50">
               <SvgIcon d="M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13" className="size-4" />
               <span>مشاركة</span>
             </button>
-            <button onClick={downloadPng} disabled={busy || tafsirWait}
+            <button onClick={downloadPng} disabled={busy || notYet}
               className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm text-ink transition hover:border-accent/50 hover:text-accent disabled:opacity-50">
               <SvgIcon d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14" className="size-4" />
               <span>تنزيل</span>

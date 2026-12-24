@@ -5,6 +5,7 @@ import { APK_URL, IN_APP, countDownload } from '../app'
 import { CAN_DOWNLOAD } from '../offline'
 import { ALWAYS_ON, FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
+import { WIRD_SHOWN } from '../wird'
 import Switch from './Switch'
 import { FromMarkChoice, PageMarkChoice } from './PageMark'
 import { SvgIcon as Icon } from './Icons'
@@ -40,6 +41,13 @@ const GROUPS: Group[] = [
       },
       {
         basic: true,
+        title: 'الصفحة الرئيسية',
+        what: 'الفهرس كله في صفحة واحدة: السور والأجزاء والأحزاب والعلامات، مع «تابع القراءة» من حيث وقفت. وفي أعلاها بحث واحد لكل شيء: اسم سورة، أو آية مثل «البقرة ٢٥٥»، أو «جزء ٥»، أو «صفحة ١٠٠»، أو كلمات من آية.',
+        hint: 'من أيقونة المربعات أعلى القائمة الجانبية، أو بالضغط على الشعار بجانبها',
+        go: { label: 'الرئيسية', hash: '#/home' },
+      },
+      {
+        basic: true,
         title: 'تكبير الخط والقراءة بلا تشتيت',
         what: 'تكبير الآيات حتى ٢٥٠٪ مع إعادة تنسيق السطور، وإخفاء الأشرطة بلمسة على الصفحة، وخيار عدم إطفاء الشاشة.',
         go: { label: 'القراءة', hash: READ },
@@ -54,14 +62,14 @@ const GROUPS: Group[] = [
         basic: true,
         title: 'شاشة الاستماع',
         what: 'الآية المتلوّة وحدها ملء الشاشة بخط مصحفك، مع التكرار والتفسير الميسّر تحت كل آية، والسحب يمينًا للآية التالية ويسارًا للسابقة.',
-        hint: 'من «شاشة الاستماع» في القائمة الجانبية، أو زر التكبير في المشغّل',
+        hint: 'شغّل التلاوة، ثم المس زر التكبير في المشغّل',
       },
-      {
+      ...(WIRD_SHOWN ? [{
         basic: true,
         title: 'الورد اليومي والاستمرارية',
         what: 'تحديد هدف ورد يومي (ربع حزب، نصف حزب، حزب، أو جزء) مع احتساب الصفحات تلقائيًا أو بزر «تم الورد»، ومتابعة الأيام المتواصلة مع حفظ السلسلة ليوم واحد أسبوعيًا.',
         hint: 'من أعلى القائمة الجانبية',
-      },
+      }] : []),
       {
         basic: true,
         title: 'دقيقة مع القرآن',
@@ -71,8 +79,8 @@ const GROUPS: Group[] = [
       {
         basic: true,
         title: 'بطاقة مشاركة الآية كصورة',
-        what: 'توليد بطاقة أنيقة لأي آية بمقاس مربع (١:١) أو ستوري (٩:١٦) وبـ ٣ سمات، مع خيار إضافة التفسير الميسّر ومشاركتها أو حفظها.',
-        hint: 'من «مشاركة» في قائمة الآية (بالضغط على رقم الآية أو بالزر الأيمن)، أو من القائمة الجانبية لأول آية في الصفحة',
+        what: 'توليد بطاقة أنيقة لآية أو لعدة آيات متتالية بمقاس مربع (١:١) أو ستوري (٩:١٦) وبـ ٣ سمات، مع خيار إضافة التفسير الميسّر ومشاركتها أو حفظها.',
+        hint: 'من «مشاركة» في قائمة الآية (بالضغط على رقم الآية أو بالزر الأيمن)',
       },
       {
         basic: true,
@@ -213,7 +221,7 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
 
         <header className="mb-6">
-          <h1 className="font-quran text-3xl leading-snug">ميزات بالحق أنزلناه</h1>
+          <h1 className="font-quran text-3xl leading-snug">دليل المميزات</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">
             مصحف هادئ يبدأ بالأساسيات، ويضمّ أدوات للقراءة والتلاوة والتدبّر والحفظ يمكنك إظهار ما تحتاجه منها فقط.
           </p>
@@ -296,7 +304,7 @@ export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; 
           <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من صفحة المميزات.</p>
           <div className="mt-5 flex justify-center gap-2">
             <button onClick={() => setFeature(id, true)} className="min-h-10 rounded-xl bg-accent px-5 py-2 text-sm font-medium text-bg transition hover:opacity-90">تفعيل الميزة</button>
-            <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">ميزات بالحق أنزلناه</a>
+            <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">دليل المميزات</a>
           </div>
         </div>
       </div>

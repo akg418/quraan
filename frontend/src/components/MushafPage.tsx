@@ -14,6 +14,7 @@ import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
+import type { Fasil } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
 import { usePageMeanings } from '../meanings'
@@ -273,8 +274,12 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const vf = useVerseFocus()
   const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return k === vf.sel ? 'q-sel' : k === vf.pin ? 'q-now' : k === vf.hov ? 'q-hov' : '' }
   const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
-  // a verse's colour: its highlight, else the colour of a فاصل sitting on it
-  const markColor = (w: Word) => (feat.marks ? marks.hl[vkey(w.s, w.a)]?.color : undefined) ?? fasilOf(w)?.[0]
+  // a verse's colour: that of the فاصل put on it last, else the highlight it had before
+  const markColor = (w: Word) => {
+    if (!feat.marks) return undefined
+    const last = marks.fawasil.reduce<Fasil | undefined>((l, f) => (f.s === w.s && f.a === w.a && (!l || (f.at ?? 0) >= (l.at ?? 0)) ? f : l), undefined)
+    return last?.color ?? marks.hl[vkey(w.s, w.a)]?.color
+  }
   const hcOf = markColor
   // one word: its glyph in the page font (printed mushaf) or its text; highlight colour as --hc
   const word = (w: Word, key: number) => {
