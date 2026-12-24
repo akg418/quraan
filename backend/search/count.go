@@ -57,10 +57,12 @@ func (ix *Index) Count(q, script string, fold bool, sc Scope, sortBy string, off
 	} else {
 		r.Method = "suffix-array"
 		t := ix.texts[key]()
-		offs, _ := t.find(needle)
-		for _, off := range offs {
-			if v := t.verseOf(off); v >= sc.Lo && v < sc.Hi {
-				per[v]++
+		for _, nd := range spellings(needle) {
+			offs, _ := t.find(nd)
+			for _, off := range offs {
+				if v := t.verseOf(off); v >= sc.Lo && v < sc.Hi {
+					per[v]++
+				}
 			}
 		}
 	}
@@ -95,10 +97,14 @@ func (ix *Index) Count(q, script string, fold bool, sc Scope, sortBy string, off
 // they mark word boundaries — " سب" means a word starting with سب.
 func textNeedle(q string, fold bool) string {
 	var b strings.Builder
-	space := false
+	space, stop := false, false // since the last letter
 	for _, r := range q {
 		if unicode.IsSpace(r) {
 			space = true
+			continue
+		}
+		if isStop(r) {
+			stop = true
 			continue
 		}
 		var c string
@@ -110,16 +116,45 @@ func textNeedle(q string, fold bool) string {
 		if c == "" {
 			continue
 		}
-		if space && b.Len() > 0 || space && strings.HasPrefix(q, " ") && b.Len() == 0 {
+		if (space || stop) && b.Len() > 0 || space && strings.HasPrefix(q, " ") && b.Len() == 0 {
 			b.WriteByte(' ')
 		}
-		space = false
+		space, stop = false, false
 		b.WriteString(c)
 	}
-	if space && b.Len() > 0 {
+	if space && !stop && b.Len() > 0 { // "رحيم ﴾" ends with the word, not with a space asked for
 		b.WriteByte(' ')
 	}
 	return b.String()
+}
+
+// joinsNext reports that the text writes w and the word after it as one, though people type them apart: the calling
+// يا (ياأيها, وياقوم) and هاأنتم.
+func joinsNext(w, next string) bool {
+	switch Normalize(w) {
+	case "يا", "ويا", "فيا":
+		return next != ""
+	case "ها":
+		return strings.HasPrefix(Normalize(next), "انتم")
+	}
+	return false
+}
+
+// spellings is the needle, and also the needle with a يا typed apart joined to its word. The needle itself stays,
+// because its first word may be the end of a longer one ("يا وال" is in "الدنيا والآخرة").
+func spellings(needle string) []string {
+	var b strings.Builder
+	words := strings.SplitAfter(needle, " ")
+	for i, w := range words {
+		if i+1 < len(words) && joinsNext(w, words[i+1]) {
+			w = strings.TrimSuffix(w, " ")
+		}
+		b.WriteString(w)
+	}
+	if joined := b.String(); joined != needle {
+		return []string{needle, joined}
+	}
+	return []string{needle}
 }
 
 type LetterStat struct {

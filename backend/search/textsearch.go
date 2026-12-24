@@ -143,41 +143,43 @@ func (ix *Index) textMatches(q string, sc Scope, exclude map[string]bool) (needl
 	for _, key := range []string{"i+n", "u+n"} {
 		t := ix.texts[key]()
 		rasmOnly := key == "u+n" && len(per) > 0
-		offs, ln := t.find(needle)
-		for _, off := range offs {
-			v := t.verseOf(off)
-			if v < sc.Lo || v >= sc.Hi {
-				continue
-			}
-			if rasmOnly && ix.Verses[v].I != nil {
-				continue
-			}
-			local := off - t.starts[v]
-			segs := ix.mapRange(key, v, local, local+ln)
-			if len(segs) == 0 || ix.excluded(v, segs, exclude) {
-				continue
-			}
-			k := [2]int{segs[0].W, segs[0].From}
-			if per[v] == nil {
-				per[v] = map[[2]int][]Seg{}
-			}
-			if _, dup := per[v][k]; dup {
-				continue
-			}
-			// the same occurrence found in the other spelling can map a letter or two apart
-			near := false
-			for kk := range per[v] {
-				if kk[0] == k[0] && abs(kk[1]-k[1]) <= 1 {
-					near = true
-					break
+		for _, nd := range spellings(needle) {
+			offs, ln := t.find(nd)
+			for _, off := range offs {
+				v := t.verseOf(off)
+				if v < sc.Lo || v >= sc.Hi {
+					continue
 				}
-			}
-			if near {
-				continue
-			}
-			per[v][k] = segs
-			if len(segs) == 1 {
-				words[ix.words[key][v][segs[0].W]]++
+				if rasmOnly && ix.Verses[v].I != nil {
+					continue
+				}
+				local := off - t.starts[v]
+				segs := ix.mapRange(key, v, local, local+ln)
+				if len(segs) == 0 || ix.excluded(v, segs, exclude) {
+					continue
+				}
+				k := [2]int{segs[0].W, segs[0].From}
+				if per[v] == nil {
+					per[v] = map[[2]int][]Seg{}
+				}
+				if _, dup := per[v][k]; dup {
+					continue
+				}
+				// the same occurrence found in the other spelling can map a letter or two apart
+				near := false
+				for kk := range per[v] {
+					if kk[0] == k[0] && abs(kk[1]-k[1]) <= 1 {
+						near = true
+						break
+					}
+				}
+				if near {
+					continue
+				}
+				per[v][k] = segs
+				if len(segs) == 1 {
+					words[ix.words[key][v][segs[0].W]]++
+				}
 			}
 		}
 	}

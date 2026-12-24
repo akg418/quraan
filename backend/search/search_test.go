@@ -313,9 +313,12 @@ func TestTextSearchMatchesBruteForce(t *testing.T) {
 		}
 		want := 0
 		for v := range ix.Verses {
-			if strings.Contains(ix.texts["i+n"]().lineOf(v), needle) ||
-				ix.Verses[v].I == nil && strings.Contains(ix.texts["u+n"]().lineOf(v), needle) {
-				want++
+			for _, nd := range spellings(needle) {
+				if strings.Contains(ix.texts["i+n"]().lineOf(v), nd) ||
+					ix.Verses[v].I == nil && strings.Contains(ix.texts["u+n"]().lineOf(v), nd) {
+					want++
+					break
+				}
 			}
 		}
 		if res.Verses != want {
@@ -367,6 +370,52 @@ func TestTextSearchExamples(t *testing.T) {
 	}
 }
 
+// The text joins the calling يا to the word after it (ياأيها); people type it apart.
+func TestCallingYa(t *testing.T) {
+	ix := load(t)
+	all := Scope{0, len(ix.Verses)}
+	for _, c := range [][2]string{
+		{"يا أيها الذين آمنوا", "ياأيها الذين آمنوا"},
+		{"يَا أَيُّهَا النَّاسُ", "ياأيها الناس"},
+		{"يا أهل الكتاب", "ياأهل الكتاب"},
+		{"قال يا قوم", "قال ياقوم"},
+		{"ويا قوم", "وياقوم"},
+		{"ها أنتم", "هاأنتم"},
+	} {
+		apart, err := ix.TextSearch(c[0], all, 0, 200, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		joined, _ := ix.TextSearch(c[1], all, 0, 200, nil)
+		// "ها أنتم" is also the end of a longer word before أنتم
+		if joined.Verses == 0 || apart.Verses < joined.Verses || apart.Verses > joined.Verses && c[1] != "هاأنتم" {
+			t.Errorf("%q: %d verses, %q: %d", c[0], apart.Verses, c[1], joined.Verses)
+		}
+		n, _ := ix.Count(c[0], "i", true, all, "", 0, 1)
+		if n.Total != apart.Occurrences {
+			t.Errorf("count %q: %d want %d", c[0], n.Total, apart.Occurrences)
+		}
+		for _, o := range []Options{{}, {Whole: true}} {
+			for _, q := range []string{"", `"`} {
+				a, err := ix.Search(q+c[0]+q, all, o)
+				b, _ := ix.Search(q+c[1]+q, all, o)
+				if err != nil || b.Verses == 0 || a.Verses != b.Verses {
+					t.Errorf("words %s%s%s whole=%v: %v, %d verses want %d", q, c[0], q, o.Whole, err, a.Verses, b.Verses)
+				}
+			}
+		}
+		t.Logf("%q: %d verses", c[0], apart.Verses)
+	}
+	// a call the text does not have stays two words
+	if r, _ := ix.Search("يا رسول الله", all, Options{}); r.Verses == 0 {
+		t.Error("يا رسول الله should still find the verses with both")
+	}
+	// the end of a longer word is still found
+	if r, _ := ix.TextSearch("يا والآخرة", all, 0, 1, nil); r.Verses == 0 {
+		t.Error("يا والآخرة should be found in الدنيا والآخرة")
+	}
+}
+
 func (t *textIndex) lineOf(v int) string {
 	end := len(t.text)
 	if v+1 < len(t.starts) {
@@ -402,6 +451,53 @@ func TestRootsAndBareWords(t *testing.T) {
 		}
 	}
 	t.Logf("longest (%d): %v; top roots %v", st.LongestLen, st.LongestWords, st.TopRoots)
+}
+
+// a verse pasted with its punctuation, brackets and number finds what the bare words find
+func TestPunctuation(t *testing.T) {
+	ix := load(t)
+	all := Scope{0, len(ix.Verses)}
+	text := func(q string) int {
+		r, err := ix.TextSearch(q, all, 0, 1, nil)
+		if err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+		return r.Occurrences
+	}
+	words := func(q string) *Result {
+		r, err := ix.Search(q, all, Options{})
+		if err != nil {
+			t.Fatalf("%q: %v", q, err)
+		}
+		return r
+	}
+	for q, bare := range map[string]string{
+		"الحمد لله، رب":               "الحمد لله رب",
+		"الحمد لله،رب":                "الحمد لله رب",
+		"غفور رحيم.":                  "غفور رحيم",
+		"﴿ الحمد لله رب العالمين ﴾":   "الحمد لله رب العالمين",
+		"﴿الحمد لله رب العالمين﴾ [٢]": "الحمد لله رب العالمين",
+	} {
+		if n, want := text(q), text(bare); n != want || n == 0 {
+			t.Errorf("text %q: %d, want %d", q, n, want)
+		}
+	}
+	for q, bare := range map[string]string{
+		"الله، الرحمن":   "الله الرحمن",
+		`"غفور رحيم."`:   `"غفور رحيم"`,
+		"“غفور رحيم”":    `"غفور رحيم"`,
+		"الله - الرحمن":  "الله الرحمن",
+		"الله؟ -الرحمن.": "الله -الرحمن",
+	} {
+		if n, want := words(q).Occurrences, words(bare).Occurrences; n != want || n == 0 {
+			t.Errorf("words %q: %d, want %d", q, n, want)
+		}
+	}
+	// with the phrase and without it make up the whole
+	with, without := words(`الله "غفور رحيم"`).Verses, words(`الله -"غفور رحيم"`).Verses
+	if n := words("الله").Verses; with == 0 || with+without != n {
+		t.Errorf("%d with the phrase, %d without, of %d", with, without, n)
+	}
 }
 
 func TestExcludeForms(t *testing.T) {
