@@ -483,6 +483,19 @@ input[type="range"].page-range { accent-color: var(--accent); }
 :root[data-base='light'] .listen { --edge: color-mix(in srgb, var(--page) 45%, var(--bg)); background: radial-gradient(ellipse 78% 72% at 50% 46%, color-mix(in srgb, var(--page) 35%, white), var(--page) 48%, color-mix(in srgb, var(--page) 45%, var(--bg))); }
 @keyframes listen-in { from { transform: translateY(1.5rem); } }
 .listen.is-leaving { opacity: 0; transition: opacity var(--go-out); pointer-events: none; }
+/* opened from the player's bar, it is the bar that grows: the screen is cut to the bar's place and shape (measured in
+   Listening.tsx) and the cut opens. The play button goes with it; the rest fades in where it stands */
+.listen.is-grown { animation: none; clip-path: inset(0 0 -5rem 0 round 0px); transition: clip-path .3s cubic-bezier(.3, 0, .1, 1), opacity .06s; }
+.listen.is-grown > :is(header, div:not(.fixed), footer), .listen.is-grown .is-first .listen-verse { animation: none; }
+.listen.is-small { opacity: 0; clip-path: inset(var(--bar-t) var(--bar-r) var(--bar-b) var(--bar-l) round var(--bar-round)); }
+.listen-play { transition: transform .3s cubic-bezier(.3, 0, .1, 1); }
+.listen.is-small:not(.is-leaving), .listen.is-small:not(.is-leaving) .listen-play { transition: none; }
+.listen.is-small .listen-play { transform: translate(var(--play-x), var(--play-y)) scale(var(--play-s)); }
+.listen.is-growing :is(header, .listen-body, .seek, footer > div > :not(.listen-play)) { transition: opacity .2s .1s ease-out; }
+.listen.is-small :is(header, .listen-body, .seek, footer > div > :not(.listen-play)) { opacity: 0; }
+.listen.is-grown.is-leaving.is-small { transition: clip-path .2s cubic-bezier(.3, 0, .2, 1), opacity .05s .16s; }
+.listen.is-leaving.is-small .listen-play { transition-duration: .2s; }
+.listen.is-leaving.is-small :is(header, .listen-body, .seek, footer > div > :not(.listen-play)) { transition: opacity .07s; }
 /* the small bar under it goes at once, else its glass shows through at the foot, and is drawn all along for nothing */
 [data-player] { transition: opacity .12s; }
 :root.is-listening [data-player] { opacity: 0; visibility: hidden; transition: opacity .12s, visibility 0s .12s; }

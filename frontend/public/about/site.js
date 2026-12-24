@@ -21,6 +21,18 @@
     items.forEach(function (el) { el.classList.add('in') })
   }
 
+  // Sections below the screen wait their turn (content-visibility in site.css). Once the page is up they are laid out one
+  // by one while it rests: left to the scroll, each held it up as it came near.
+  var rest = window.requestIdleCallback || function (f) { return setTimeout(f, 200) }
+  var below = [].slice.call(document.querySelectorAll('section.read'))
+  var next = function () {
+    var el = below.shift()
+    if (!el) return
+    el.style.contentVisibility = 'visible'
+    rest(next)
+  }
+  addEventListener('load', function () { setTimeout(function () { rest(next) }, 600) })
+
   // Theme toggle. It writes the reader's own setting, so the mushaf opens in the same mode.
   var toggle = document.querySelector('.theme')
   if (toggle) {
