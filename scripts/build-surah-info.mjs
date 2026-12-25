@@ -17,6 +17,9 @@ const SECTIONS = [
   ['prophet', 'ما تعلق بها من هدي النبي ﷺ'],
 ]
 
+// the dump repeats the numbers of surahs 13 and 2 here; these are quran.com's
+const DESCENT = { 47: 95, 69: 78 }
+
 function clean(html) {
   if (!html) return ''
   return String(html)
@@ -43,7 +46,7 @@ for (const item of raw.data) {
   const sid = String(item.surah)
   const info = item.information || {}
   const m = String(info.descent?.value ?? '').match(/\d+/)
-  const descent = m ? Number(m[0]) : 0
+  const descent = DESCENT[sid] ?? (m ? Number(m[0]) : 0)
   const sections = []
   for (const [key, title] of SECTIONS) {
     const html = clean(info[key]?.value ?? '')
