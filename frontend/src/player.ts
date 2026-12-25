@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isNetError, showOffline } from './notice'
+import { wordCounts } from './offline'
 import { loadTimings, wordTimings } from './timings'
 
 export { WORD_SYNC_COUNT, hasWordSync } from './timings'
@@ -111,12 +112,16 @@ function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
 
 // ---- gapless engine (Web Audio) ----
 // Each verse is decoded ahead of time, its leading/trailing digital silence is trimmed, and the next
-// verse is scheduled on the audio clock to start a few ms before the current one ends, with short
-// fades, so there is no gap or click between files.
-const OVERLAP = 0.04 // seconds the next verse starts before the current ends
+// verse is scheduled on the audio clock so that its voice comes a set moment after the voice before it: no gap or
+// click between files, and no verse over the end of another.
 const FADE = 0.03
-type Clip = { buf: AudioBuffer; off: number; dur: number }
-type Item = { v: VRef; rep: number; start: number; end: number; off: number; src: AudioBufferSourceNode }
+// From the last full sound of a verse to the voice of the next one: a fifth of the time the reciter gives a word, so it is
+// short after a fast one and longer after a slow one. A voice that dies away is heard to its end first, and then a quarter
+// of that pause.
+const pauseOf = (perWord: number) => Math.min(0.35, Math.max(0.14, perWord * 0.2))
+// lead, tail: the quiet kept before and after the voice; full: from the last full sound to the end of what is played
+type Clip = { buf: AudioBuffer; off: number; dur: number; lead: number; tail: number; full: number }
+type Item = { v: VRef; rep: number; start: number; end: number; next: number; off: number; src: AudioBufferSourceNode } // next: when the voice of the following verse is due
 
 let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
@@ -162,14 +167,33 @@ addEventListener('online', () => { retryAt = 0 })
 let ticker = 0
 
 function trim(buf: AudioBuffer): Clip {
-  const d = buf.getChannelData(0), sr = buf.sampleRate, thr = 0.004
-  let i = 0, j = d.length - 1
-  while (i < d.length && Math.abs(d[i]) < thr) i++
-  while (j > i && Math.abs(d[j]) < thr) j--
-  const off = Math.max(0, i / sr - 0.02)
-  const end = Math.min(buf.duration, j / sr + 0.12) // keep a breath of the natural pause
-  return { buf, off, dur: Math.max(0.05, end - off) }
+  const d = buf.getChannelData(0), sr = buf.sampleRate, n = Math.round(sr * 0.01)
+  // how strong each 10 ms is
+  const s = Array.from({ length: Math.max(1, Math.floor(d.length / n)) }, (_, p) => { let x = 0; for (let k = p * n; k < Math.min(d.length, (p + 1) * n); k += 2) x += d[k] * d[k]; return Math.sqrt(2 * x / n) })
+  const loudest = s.reduce((a, b) => Math.max(a, b), 0)
+  // The voice is what rises above the hiss of an old recording, taken from its quietest moments; never more than a
+  // thirtieth of the loudest, so a soft last letter is still voice, also in a file with no quiet in it at all.
+  const hiss = [...s].sort((a, b) => a - b)[Math.floor(s.length / 50)], thr = Math.min(loudest / 30, Math.max(0.003, hiss * 2.5))
+  let i = 0, j = s.length
+  while (i < j - 1 && s[i] < thr) i++
+  while (j > i + 1 && s[j - 1] < thr) j--
+  let full = j // a tenth of the loudest
+  while (full > i + 1 && s[full - 1] < loudest / 10) full--
+  const at = (p: number) => (p === s.length ? buf.duration : p * n / sr)
+  const off = Math.max(0, at(i) - 0.05), end = Math.min(buf.duration, at(j) + 0.12) // keep a breath of the natural pause
+  return { buf, off, dur: end - off, lead: at(i) - off, tail: end - at(j), full: end - at(full) }
 }
+// The seconds a reciter gives a word, over the verses made ready so far; about one until some have been.
+const paces = new Map<string, { sec: number; words: number }>()
+const paceOf = (id: string) => { const p = paces.get(id); return ((p?.sec ?? 0) + 6) / ((p?.words ?? 0) + 6) }
+async function learnPace(id: string, v: VRef, c: Clip) {
+  const n = (await wordCounts())[v.s - 1]?.[v.a - 1]
+  if (!n || n < 2) return // a single word may be letters drawn out («الٓمٓ»)
+  const p = paces.get(id) ?? { sec: 0, words: 0 }
+  paces.set(id, { sec: p.sec + c.dur - c.lead - c.tail, words: p.words + n })
+}
+// from the end of what is played of a verse to the next one's voice
+const restOf = (c: Clip) => { const p = pauseOf(paceOf(st.reciter)); return Math.max(p - c.full, p / 4 - c.tail) }
 // fetch that gives up if the server hasn't started answering within `ms`
 async function answer(u: string, ms: number, ctl = new AbortController()) {
   const t = setTimeout(() => ctl.abort(), ms)
@@ -255,7 +279,9 @@ function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)
   if (!c) {
+    const id = st.reciter
     c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(trim)
+    c.then(x => { if (v.a > 0 && !otherVoice.has(u)) return learnPace(id, v, x) }).catch(() => {}) // without it: the usual pause
     c.catch(() => clips.delete(u))
     clips.set(u, c)
     if (clips.size > 12) clips.delete(clips.keys().next().value!) // small LRU-ish cache
@@ -270,23 +296,25 @@ function following(v: VRef, rep: number): { v: VRef; rep: number } | null {
   if (n && cmp(n, st.to) <= 0) return { v: withBasmala(n), rep: 0 }
   return st.loopAll ? { v: withBasmala(st.from), rep: 0 } : null
 }
-async function schedule(v: VRef, rep: number, when: number, g: number) {
+// voice: when its voice is to be heard
+async function schedule(v: VRef, rep: number, voice: number, g: number) {
   prefetchSegments(st.reciter, v)
   const c = await clip(v)
   if (g !== gen) return
   tries = 0
   if (st.error === LATE) set({ error: '' })
   if (otherVoice.has(url(v)) && !st.error) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
-  const x = ac(), t = Math.max(when, x.currentTime + 0.01)
+  const x = ac(), t = Math.max(voice - c.lead, x.currentTime + 0.01), end = t + c.dur
   const src = x.createBufferSource(), gain = x.createGain()
   src.buffer = c.buf
   src.connect(gain).connect(out())
   gain.gain.setValueAtTime(0, t)
-  gain.gain.linearRampToValueAtTime(1, t + FADE)
-  gain.gain.setValueAtTime(1, t + c.dur - FADE)
-  gain.gain.linearRampToValueAtTime(0, t + c.dur)
+  // the fades stay in the quiet around the voice; a file cut right at it gets only what stops a click
+  gain.gain.linearRampToValueAtTime(1, t + Math.min(FADE, Math.max(0.005, c.lead)))
+  gain.gain.setValueAtTime(1, end - Math.min(FADE, Math.max(0.01, c.tail)))
+  gain.gain.linearRampToValueAtTime(0, end)
   src.start(t, c.off, c.dur)
-  items.push({ v, rep, start: t, end: t + c.dur, off: c.off, src })
+  items.push({ v, rep, start: t, end, next: end + restOf(c), off: c.off, src })
   const f = following(v, rep)
   if (f) {
     prefetchSegments(st.reciter, f.v)
@@ -313,7 +341,7 @@ function tick() {
     if (f && missing !== url(f.v)) {
       if (Date.now() >= retryAt) {
         pending = true
-        schedule(f.v, f.rep, last.end - OVERLAP, g).catch(e => {
+        schedule(f.v, f.rep, last.next, g).catch(e => {
           if (g !== gen) return
           if ((e as Error).message === '404' || (e as Error).name === 'EncodingError') missing = url(f.v)
           else retryAt = Date.now() + Math.min(8000, 1000 * 2 ** tries++)
@@ -327,7 +355,7 @@ function tick() {
       return
     }
   }
-  const waiting = st.playing && (!last || now >= last.end)
+  const waiting = st.playing && (!last || now >= Math.max(last.end, last.next))
   if (waiting !== st.loading) set({ loading: waiting })
   if (waiting && tries && !st.error) set({ error: LATE }) // said only once it is heard: it may yet come in time
 }
@@ -409,13 +437,13 @@ export function upcoming(): { v: VRef; left: number } | null {
   const now = ctx?.currentTime ?? 0
   const it = [...items].reverse().find(x => x.start <= now)
   const f = st.playing && it ? following(it.v, it.rep) : null
-  return f && it ? { v: f.v, left: it.end - OVERLAP - now } : null
+  return f && it ? { v: f.v, left: it.next - now } : null
 }
 // how far into the verse the recitation is, 0..1 (null: nothing is sounding)
 export function verseProgress(): number | null {
   const now = ctx?.currentTime ?? 0
   const it = [...items].reverse().find(x => x.start <= now)
-  return st.playing && it && now < it.end ? (now - it.start) / (it.end - it.start) : null
+  return st.playing && it && now < Math.max(it.end, it.next) ? Math.min(1, (now - it.start) / (it.end - it.start)) : null
 }
 export function stop() { halt(); clearInterval(ticker); set({ playing: false, loading: false, cur: null, curWord: null }) }
 export function skip(dir: 1 | -1) {
