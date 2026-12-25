@@ -595,8 +595,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .scroll-none { scrollbar-width: none; }
 .scroll-none::-webkit-scrollbar { display: none; }
 
-/* printed mushaf (page fonts): words are single glyphs, so lines need only a hair of spacing */
-.mushaf-print .q-line { gap: 0.06em; }
+/* printed mushaf (page fonts): a word's glyph brings its own spacing, and the fit leaves the rest between the words. A gap
+   asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
+.mushaf-print .q-line { gap: 0; }
 .mushaf-print .q-line.centered { gap: 0.2em; }
 /* a line off screen, still waiting to be drawn (prepare.ts): it keeps its place, and the browser skips its words */
 .q-line.q-wait { content-visibility: hidden; }
@@ -607,9 +608,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
-/* the bismillah has no page-font glyph, so it is set in Amiri, whose letters sit low in a line-height-1 box and
-   reached down into the first verse: lift it to the middle of its own line, a touch smaller than the glyphs */
-.mushaf-print .q-bsm { display: inline-block; font-size: 0.9em; transform: translateY(-0.3em); }
+/* the bismillah of the printed mushafs, a drawing (Basmala.tsx): never wider than the page when the text is enlarged */
+.q-bsm { display: inline-block; height: auto; max-width: 100%; vertical-align: middle; }
 
 
 /* تحديد: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);

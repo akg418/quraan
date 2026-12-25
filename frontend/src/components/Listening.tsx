@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Surah, Word } from '../api'
-import { TOTAL_PAGES, toArabicDigits, cachedPage, fetchPage, layoutOf, versePage } from '../api'
+import { TOTAL_PAGES, toArabicDigits, cachedPage, fetchPage, layoutOf, versePage, type Layout } from '../api'
 import { useBack } from '../back'
 import { closeTafsir, fetchTafsir, openTafsir, useTafsir } from '../meanings'
 import type { VRef } from '../player'
@@ -19,7 +19,7 @@ const keyOf = (v: VRef, layout: string) => `${layout}:${v.s}:${v.a}`
 
 // The words of a verse as the open mushaf prints them, and the page whose font draws them. The basmala recited before
 // a surah (verse 0) is the first verse of the first page, without its number.
-async function verseText(v: VRef, layout: 'v1' | 'v2'): Promise<Text> {
+async function verseText(v: VRef, layout: Layout): Promise<Text> {
   const at = v.a < 1 ? { s: 1, a: 1 } : v
   const p = await versePage(at)
   // the two prints break a few pages at different verses

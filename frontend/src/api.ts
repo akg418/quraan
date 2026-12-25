@@ -4,7 +4,7 @@ import movedV1 from '../../backend/app/data/moved-v1.json'
 import movedV2 from '../../backend/app/data/moved-v2.json'
 import { getSettings } from './settings'
 
-export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number } // g: glyph in the printed mushaf's page font
+export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number; c?: number } // g: glyph in the printed mushaf's page font; c: goes on from the word on the line before (same p)
 export type Line =
   | { type: 'text'; words: Word[] }
   | { type: 'surah'; surah: number }
@@ -44,16 +44,19 @@ export const TOTAL_PAGES = 604
 
 const cache = new Map<string, Promise<PageData>>()
 const got = new Map<string, PageData>() // pages already arrived, for drawing them in the same frame
-export const cachedPage = (n: number, layout: 'v1' | 'v2' = 'v1') => got.get(`${layout}:${n}`)
+export type Layout = 'v1' | 'v2' | 'v4'
+export const cachedPage = (n: number, layout: Layout = 'v1') => got.get(`${layout}:${n}`)
 
-// layout: 'v2' = the 1421 print's line breaks (also the tajweed print); otherwise the 1405 layout
-export const layoutOf = (m: string) => (m === 'v2' || m === 'v4' ? 'v2' : 'v1')
-export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageData> {
+// each print has its own line breaks; Amiri takes the 1405 one's
+export const layoutOf = (m: string): Layout => (m === 'v2' || m === 'v4' ? m : 'v1')
+// the print whose pages hold the same verses: the tajweed one breaks its lines elsewhere, but not its pages
+export const versesOf = (m: string) => (layoutOf(m) === 'v1' ? 'v1' : 'v2')
+export function fetchPage(n: number, layout: Layout = 'v1'): Promise<PageData> {
   const k = `${layout}:${n}`
   let p = cache.get(k)
   if (!p) {
     // ?v: bump when page data changes, so day-cached copies from older builds are skipped
-    p = fetch(`/api/pages/${n}?v=5${layout === 'v2' ? '&m=v2' : ''}`).then(r => {
+    p = fetch(`/api/pages/${n}?v=6${layout === 'v1' ? '' : `&m=${layout}`}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()
     }).then((d: PageData) => { got.set(k, d); return d })
@@ -66,12 +69,13 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
 // The API gives a verse's page in the 1405 print; the 1422 one has a few verses on the page beside it.
 // Every page that is shown, opened or compared goes through here.
 export const openLayout = () => layoutOf(getSettings().mushaf)
+const openVerses = () => versesOf(getSettings().mushaf)
 export const pageOf = (v: { s: number; a: number; p: number }): number =>
-  (openLayout() === 'v2' ? (movedV2 as Record<string, number>)[`${v.s}:${v.a}`] : undefined) ?? v.p
+  (openVerses() === 'v2' ? (movedV2 as Record<string, number>)[`${v.s}:${v.a}`] : undefined) ?? v.p
 // The same for a verse kept with the page it was on in the print open then (marks, notes, memorization slips): that page
 // is right in every print, but for the verses that moved
 export const markPage = (v: { s: number; a: number; page: number }): number =>
-  ((openLayout() === 'v2' ? movedV2 : movedV1) as Record<string, number>)[`${v.s}:${v.a}`] ?? v.page
+  ((openVerses() === 'v2' ? movedV2 : movedV1) as Record<string, number>)[`${v.s}:${v.a}`] ?? v.page
 
 // the page each verse is on in the open mushaf; asked for once
 const versePages = new Map<string, Promise<number>>()

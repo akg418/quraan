@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { layoutOf } from './api'
+import { versesOf } from './api'
 import { getSettings } from './settings'
 
 // Qira'at (القراءات المتواترة) + Tawjih (حجة القراءات لابن زنجلة، شرح طيبة النشر للنويري), fetched per page only when the opt-in feature is on.
@@ -55,7 +55,7 @@ export function loadUsulChapter(id: string) {
 // keyed by layout too: the v1 and v2 prints break pages at different verses (36 pages differ)
 const pageCache = new Map<string, Promise<PageQiraat>>()
 const pageData = new Map<string, PageQiraat>()
-const pageKey = (page: number) => `${layoutOf(getSettings().mushaf)}:${page}`
+const pageKey = (page: number) => `${versesOf(getSettings().mushaf)}:${page}`
 
 export function loadPageQiraat(page: number): Promise<PageQiraat> {
   const k = pageKey(page)
