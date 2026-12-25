@@ -154,7 +154,18 @@ const REPEATS = [1, 2, 3, 5, 10]
 const SWIPE = 56 // px to a side that turn to another verse
 const EDGE = 24 // px at the sides left to the phone's own back swipe
 const LEAVE = 220 // ms it takes to go
+const GROW = 420 // ms until the bar has become the screen and what is on it has shown
 const STILL = 4500 // ms without a touch before the controls leave the verse alone on the screen
+
+// The player's small bar as it is on the screen now, which this screen grows from and shrinks back to; null when it is
+// not there (the player's panel is open beside the page), or when the reader asked for less motion.
+function barNow() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return null
+  const bar = document.querySelector<HTMLElement>('[data-player] .glass-pill')
+  const button = bar?.querySelector('button')
+  const r = bar?.getBoundingClientRect()
+  return button && r && r.height && r.top < innerHeight ? { r, button: button.getBoundingClientRect() } : null
+}
 
 // The recitation filling the screen: the verse being recited alone, in the open mushaf's own letters, and the few
 // controls listening needs, which go while nobody touches it. Opened from the player; closing it returns to the page.
@@ -163,11 +174,43 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
   const at = p.cur ?? p.from
   const surah = surahs[at.s - 1]
   const text = useVerseText(at, surah?.versesCount ?? 0)
+  const [first] = useState(`:${at.s}:${at.a}`) // the verse it opened with stands in its place from the start
   const thuluth = useSurahFont()
   const box = useRef<HTMLDivElement>(null)
   const from = useRef<{ x: number; y: number; long: boolean } | null>(null)
   const [leaving, setLeaving] = useState(false)
-  const close = useCallback(() => setLeaving(true), [])
+  // small: cut to the bar's own place and shape; grows: opened from the bar; growing: until it has filled the screen
+  const [grows] = useState(() => !!barNow())
+  const [small, setSmall] = useState(grows)
+  const [growing, setGrowing] = useState(grows)
+  const spot = useRef<HTMLSpanElement>(null) // the play button's place here
+  const start = useRef(0)
+  const measure = useCallback(() => {
+    const el = box.current, b = barNow(), at = spot.current
+    if (!el || !b || !at) return false
+    // its own place on the screen, without the move it may be in the middle of
+    const to = { left: 0, top: 0, width: at.offsetWidth, height: at.offsetHeight }
+    for (let e: HTMLElement | null = at; e && e !== el; e = e.offsetParent as HTMLElement | null) { to.left += e.offsetLeft; to.top += e.offsetTop }
+    const { r, button } = b
+    const set = (k: string, v: number) => el.style.setProperty(k, `${v}px`)
+    set('--bar-t', r.top); set('--bar-r', innerWidth - r.right); set('--bar-b', innerHeight - r.bottom); set('--bar-l', r.left); set('--bar-round', r.height / 2)
+    set('--play-x', button.left + button.width / 2 - to.left - to.width / 2)
+    set('--play-y', button.top + button.height / 2 - to.top - to.height / 2)
+    el.style.setProperty('--play-s', String(button.width / to.width))
+    return true
+  }, [])
+  useLayoutEffect(() => {
+    if (!grows) return
+    measure()
+    let t = 0
+    // it grows once its first drawing, the heavy one, is over: until then the bar is still there
+    start.current = requestAnimationFrame(() => { start.current = requestAnimationFrame(() => {
+      setSmall(false)
+      t = window.setTimeout(() => setGrowing(false), GROW)
+    }) })
+    return () => { cancelAnimationFrame(start.current); clearTimeout(t) }
+  }, [grows, measure])
+  const close = useCallback(() => { cancelAnimationFrame(start.current); if (grows && measure()) setSmall(true); setLeaving(true) }, [grows, measure])
   const done = useRef(onClose)
   useEffect(() => { done.current = onClose })
   useBack(!leaving, close)
@@ -178,10 +221,10 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
   }, [leaving])
   useEffect(() => { box.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
-    if (leaving) return
+    if (leaving || small) return
     document.documentElement.classList.add('is-listening')
     return () => document.documentElement.classList.remove('is-listening')
-  }, [leaving])
+  }, [leaving, small])
   const [over, setOver] = useState<'reciters' | 'settings' | null>(null) // a sheet on this screen
   const [still, setStill] = useState(false)
   const timer = useRef(0)
@@ -211,7 +254,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
   const corner = 'grid size-11 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink'
 
   return (
-    <div ref={box} role="dialog" aria-modal="true" aria-label="شاشة الاستماع" tabIndex={-1} className={`listen fixed inset-0 z-[60] flex touch-pan-y flex-col overscroll-none outline-none ${leaving ? 'is-leaving' : ''} ${alone ? 'cursor-none' : ''}`}
+    <div ref={box} role="dialog" aria-modal="true" aria-label="شاشة الاستماع" tabIndex={-1} className={`listen fixed inset-0 z-[60] flex touch-pan-y flex-col overscroll-none outline-none ${grows ? 'is-grown' : ''} ${growing ? 'is-growing' : ''} ${small ? 'is-small' : ''} ${leaving ? 'is-leaving' : ''} ${alone ? 'cursor-none' : ''}`}
       onPointerMove={wait} onFocus={wait}
       onPointerDownCapture={e => { woke.current = alone && e.pointerType !== 'mouse'; wait() }}
       onClickCapture={e => { if (woke.current) { woke.current = false; e.preventDefault(); e.stopPropagation() } }}
@@ -259,7 +302,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
           <span className="min-w-0 q-trunc">{reciter}</span><SvgIcon d="M6 9l6 6 6-6" className={`size-3 shrink-0 ${fades}`} />
         </button>
       </header>
-      <div className="mx-auto flex min-h-0 w-full max-w-[60rem] flex-1 flex-col px-6 py-2 sm:px-12">
+      <div className={`listen-body ${text?.key.endsWith(first) ? 'is-first' : ''} mx-auto flex min-h-0 w-full max-w-[60rem] flex-1 flex-col px-6 py-2 sm:px-12`}>
         {text ? <Verse key={text.key} text={text} under={tafsir && meant && meaning !== '' && (
           <div className="listen-tafsir" onWheel={wait}>
             {meaning && <div role="button" tabIndex={0} onClick={explain} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); explain() } }} aria-haspopup="dialog" title="التفسير الميسّر، اضغط لبقية التفاسير" className="fade-in cursor-pointer" dangerouslySetInnerHTML={{ __html: meaning }} />}
@@ -274,7 +317,7 @@ export default function Listening({ surahs, reciter, reciters, settings, onSettl
             <SvgIcon d="M17 2l4 4-4 4M3 11V9a3 3 0 013-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 01-3 3H3" className="size-5" />
             {p.repeat > 1 && <span className="absolute top-0 left-0.5 text-[11px] leading-none font-semibold" aria-hidden>{toArabicDigits(p.repeat)}</span>}
           </button>
-          {prev}{play}{next}
+          {prev}<span ref={spot} className="listen-play grid shrink-0">{play}</span>{next}
           <button onClick={() => setOver('settings')} aria-haspopup="dialog" aria-label="إعدادات المشغّل" title="إعدادات المشغّل" className={`-ml-2 ${corner}`}>
             <SvgIcon d="M4 7h9M18 7h2M4 17h2M11 17h9M15.500 4.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5zM8.500 14.500a2.500 2.500 0 100 5 2.500 2.500 0 000-5z" className="size-5" />
           </button>
