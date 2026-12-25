@@ -7,6 +7,7 @@ import { CloseButton, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
 import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
 import { leaves } from '../leaves'
+import Switch from './Switch'
 import { useBack } from '../back'
 
 type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
@@ -92,6 +93,7 @@ function drawCard(
   aspect: Aspect,
   theme: CardTheme,
   logoImg: HTMLImageElement | null,
+  scale = 1, // the reader's own text size, over the size chosen for the length
 ): boolean {
   const W = 1080
   const H = aspect === 'story' ? 1920 : 1080
@@ -140,11 +142,16 @@ function drawCard(
     ctx.font = `400 ${vSize}px "Amiri Quran", serif`
     vLines = wrapText(ctx, fullVerse, maxW)
   }
+  if (scale !== 1) {
+    vSize = Math.round(vSize * scale)
+    ctx.font = `400 ${vSize}px "Amiri Quran", serif`
+    vLines = wrapText(ctx, fullVerse, maxW)
+  }
   const vLineH = vSize * (isLong ? 2.1 : 2.25)
 
   // Optional tafsir lines
   let tLines: string[] = []
-  const tSize = aspect === 'story' ? 30 : 26
+  const tSize = Math.round((aspect === 'story' ? 30 : 26) * (scale > 1 ? 1 : scale))
   const tLineH = tSize * 1.75
   if (tafsirText) {
     ctx.font = `400 ${tSize}px "IBM Plex Sans Arabic", sans-serif`
@@ -160,7 +167,9 @@ function drawCard(
   const metaH = 56
   const tafsirBlockH = tLines.length ? 48 + tLines.length * tLineH : 0
   const totalH = verseBlockH + metaH + tafsirBlockH
-  let y = (H - totalH) / 2 + vLineH * 0.45
+  // everything between the logo and the same room below it, or the card is not made
+  const top = aspect === 'story' ? 220 : 180
+  let y = Math.max(top, (H - totalH) / 2) + vLineH * 0.45
 
   // Draw verse
   ctx.fillStyle = theme.ink
@@ -194,7 +203,7 @@ function drawCard(
       y += tLineH
     }
   }
-  return !(many && tooTall())
+  return !(many && tooTall()) && (scale <= 1 || totalH <= H - top * 2 + 40) // a long verse at its own size is drawn as before
 }
 
 export default function ShareVerseModal() {
@@ -213,6 +222,7 @@ export default function ShareVerseModal() {
   const [span, setSpan] = useState<{ t: ShareTarget; to: number } | null>(null) // the last verse on the card, when there is more than one
   const [rest, setRest] = useState<{ t: ShareTarget; to: number; text: string } | null>(null) // all their words, once here
   const [fits, setFits] = useState(true)
+  const [scale, setScale] = useState(1) // the text's size on the card
   const [lost, setLost] = useState(false) // the other verses did not arrive
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState('')
@@ -274,14 +284,14 @@ export default function ShareVerseModal() {
         card.current = null
         clearTimeout(timer)
         timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
-        setFits(drawCard(canvasRef.current, shownText, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg))
+        setFits(drawCard(canvasRef.current, shownText, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false; clearTimeout(timer) }
-  }, [t, ready, shownText, ref, many, aspect, theme, tafsirOn, tafsir])
+  }, [t, ready, shownText, ref, many, aspect, theme, tafsirOn, tafsir, scale])
 
   useEffect(() => {
     if (!t) return
@@ -411,13 +421,24 @@ export default function ShareVerseModal() {
               </div>
             )}
             {lost && <p role="status" className="text-center text-xs text-accent">تعذّر تحميل بقية الآيات، حاول مرة أخرى</p>}
-            {many && !fits && <p role="status" className="text-center text-xs text-accent">{aspect === 'square' ? 'لا تتسع البطاقة لهذه الآيات: اختر «ستوري» أو قلّل عددها' : 'لا تتسع البطاقة لهذه الآيات: قلّل عددها'}</p>}
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-line/80 bg-bg/50 py-1.5 pr-3.5 pl-1.5 text-xs">
+              <span>حجم الخط</span>
+              <div className="flex items-center gap-1">
+                <button onClick={() => setScale(x => Math.max(0.6, +(x - 0.1).toFixed(1)))} disabled={scale <= 0.6} aria-label="تصغير الخط" className="grid size-9 place-items-center rounded-lg text-accent transition hover:bg-accent-soft disabled:opacity-30"><span className="text-[13px] font-medium">أ−</span></button>
+                <button onClick={() => setScale(1)} title="الحجم المناسب للآية" aria-live="polite" className="min-w-12 rounded-lg py-1 text-center text-sm font-medium tabular-nums transition hover:bg-accent-soft">{toArabicDigits(Math.round(scale * 100))}٪</button>
+                <button onClick={() => setScale(x => Math.min(1.6, +(x + 0.1).toFixed(1)))} disabled={scale >= 1.6 || !fits} aria-label="تكبير الخط" className="grid size-9 place-items-center rounded-lg text-accent transition hover:bg-accent-soft disabled:opacity-30"><span className="text-base font-medium">أ+</span></button>
+              </div>
+            </div>
+            {!fits && <p role="status" className="text-center text-xs text-accent">{many ? (aspect === 'square' ? 'لا تتسع البطاقة لهذه الآيات: صغّر الخط أو اختر «ستوري» أو قلّل عددها' : 'لا تتسع البطاقة لهذه الآيات: صغّر الخط أو قلّل عددها') : aspect === 'square' ? 'لا تتسع البطاقة بهذا الحجم: صغّر الخط أو اختر «ستوري»' : 'لا تتسع البطاقة بهذا الحجم: صغّر الخط'}</p>}
 
-            {!many && <><label className="flex cursor-pointer items-center justify-between rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2.5 text-xs">
-              <span>إضافة التفسير الميسّر أسفل الآية</span>
-              <input type="checkbox" checked={withTafsir} onChange={e => setWithTafsir(e.target.checked)}
-                className="size-4 accent-[var(--accent)]" />
-            </label>
+            {!many && <><button role="switch" aria-checked={withTafsir} onClick={() => setWithTafsir(x => !x)}
+              className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-right text-xs transition ${withTafsir ? 'border-accent/45 bg-accent-soft/60' : 'border-line/80 bg-bg/50 hover:border-accent/35'}`}>
+              <span className="flex items-center gap-2.5">
+                <SvgIcon d="M4 5.5A1.5 1.5 0 015.5 4H10a2 2 0 012 2v13a1.5 1.5 0 00-1.5-1.5h-5A1.5 1.5 0 014 16V5.5zM20 5.5A1.5 1.5 0 0018.5 4H14a2 2 0 00-2 2v13a1.5 1.5 0 011.5-1.5h5A1.5 1.5 0 0020 16V5.5z" className={`size-4 ${withTafsir ? 'text-accent' : 'text-muted'}`} />
+                <span><span className="block font-medium text-ink">التفسير الميسّر</span><span className="block text-[11px] text-muted">يُكتب أسفل الآية في البطاقة</span></span>
+              </span>
+              <Switch on={withTafsir} />
+            </button>
 
             <div className="rounded-xl border border-line/80 bg-bg/50 px-3.5 py-2">
               <div className="flex items-center justify-between gap-2 text-xs">

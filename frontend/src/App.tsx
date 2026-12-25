@@ -905,6 +905,9 @@ export default function App() {
           </div>
           {/* the text size is in the panel the last button opens */}
           <div className="flex items-center">
+            <button className={slimBtn} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[18px]" />
+            </button>
             {feat.find && (
               <button className={`${slimBtn} ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
                 <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-[18px]" />
@@ -918,10 +921,14 @@ export default function App() {
           </div>
         </>) : <>
         <div className="flex items-center gap-1">
-          {/* every reader tool lives in the menu, the index too; only the page mark and search in the mushaf get buttons of their own */}
+          {/* every other reader tool lives in the menu; home, the page mark and search in the mushaf get buttons of their own */}
           <button className={`${iconBtn} size-10 ${navOpen ? 'is-on' : ''}`}
             onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
             <Icon d="M4 6h16M4 12h16M10 18h10" />
+          </button>
+          {/* home: wanted on the bar itself, beside the page mark and search (do not move it into the menu) */}
+          <button className={`${iconBtn} size-10`} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+            <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" />
           </button>
           {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={`${iconBtn} size-10`} />}
           {feat.find && (
