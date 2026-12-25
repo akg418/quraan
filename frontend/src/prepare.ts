@@ -58,14 +58,18 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
   } else lines.forEach(draw)
 }, { scrollMargin: '60px 0px' } as IntersectionObserverInit)
 
+const BIT = 6 // ms of drawing at a time on a computer, so the next page is ready before a quick reader turns to it; one line on a phone
 function step() {
   if (opening && (opening.length || held.length)) { requestAnimationFrame(step); return } // after the page on the screen
-  let line = queue.shift()
-  while (line && !(line.isConnected && line.classList.contains('q-wait'))) { near?.unobserve(line); line = queue.shift() }
-  if (!line) { running = false; return }
-  draw(line)
-  void line.offsetWidth // lay it out now, alone
-  requestAnimationFrame(() => (touch ? step() : idle(step))) // at most one a frame: idle turns asked for in a row all run together
+  const end = performance.now() + (touch ? 0 : BIT)
+  do {
+    let line = queue.shift()
+    while (line && !(line.isConnected && line.classList.contains('q-wait'))) { near?.unobserve(line); line = queue.shift() }
+    if (!line) { running = false; return }
+    draw(line)
+    void line.offsetWidth // lay it out now, alone
+  } while (performance.now() < end)
+  requestAnimationFrame(() => (touch ? step() : idle(step))) // at most one go a frame: idle turns asked for in a row all run together
 }
 
 function first(lines: HTMLElement[]) {

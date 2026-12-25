@@ -239,7 +239,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   // ---- render ----
   const oldP = pagesOf(shown, spread)
   const newP = trip ? pagesOf(trip.to, spread) : oldP
-  const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2] : [newP[0] - 1, newP[0] + 1, newP[0] + 2 * ahead, newP[0] - 2 * ahead]
+  const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2, newP[0] + 4 * ahead, newP[1] + 4 * ahead] : [newP[0] - 1, newP[0] + 1, newP[0] + 2 * ahead, newP[0] - 2 * ahead]
   const data = usePages([...oldP, ...newP, ...pre], oldP.length)
   // By script a turn shares the main thread with React, so the pages beside the open one wait until it is over. The
   // browser's own scrolling doesn't, and there a quick reader would run past pages that are put off.
@@ -247,9 +247,9 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const near = touch ? shown : settled
   // a far turn draws the page it leaves in the place just before the one it goes to
   const placeOf = (u: number) => (trip?.far && u === trip.from ? beside(trip) : u)
-  // two pages each way, so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
+  // two pages each way (open as a spread: the way the reader is going), so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
   // in pieces between frames (settled); if the reader gets there first, at once
-  const units = [...new Set([near - 1, near, near + 1, ...(spread ? [] : [settled - 2, settled + 2]), shown, ...(trip ? [trip.to] : [])])]
+  const units = [...new Set([near - 1, near, near + 1, ...(spread ? [settled + 2 * ahead] : [settled - 2, settled + 2]), shown, ...(trip ? [trip.to] : [])])]
     .filter(u => u >= minUnit && u <= maxUnit && !(trip?.far && u !== trip.from && u === beside(trip)))
     .sort((a, b) => a - b) // always in one order: a page whose place among them changes is taken out and laid out again
 

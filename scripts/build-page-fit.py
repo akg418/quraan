@@ -1,8 +1,9 @@
 """frontend/src/pageFit.json: how wide each printed page is, so the reader knows its font size without measuring it.
 
 For each printed mushaf (v1: 1405, v2: 1421, v4: tajweed) and each page: the width of its
-widest line, in thousandths of the font size, and which of its lines are short (well under the widest one: these
-keep normal word gaps instead of being stretched). Read from the page fonts themselves, one per page, downloaded to a cache folder.
+widest line, in thousandths of the font size, and which of its lines the print sets in the middle with normal word
+gaps instead of stretching them (scripts/print-lines.json: [page, line]). The widths are read from the page fonts
+themselves, one per page, downloaded to a cache folder.
 
   pip install fonttools brotli
   python scripts/build-page-fit.py <cache folder>
@@ -28,33 +29,46 @@ def font(kind, page, cache):
         return TTFont(io.BytesIO(f.read()), lazy=True)
 
 
-def fit(kind, page, cache):
-    """(widest line in font sizes * 1000, indexes of the short lines among those holding text or a bismillah)"""
+def pages_of(kind):
+    def load(name):
+        with open(os.path.join(DATA, name), encoding="utf-8") as f:
+            return json.load(f)
+    pages = load("pages.json" if kind == "v1" else "pages-v2.json")
+    if kind == "v4":  # the 1421 print's words on lines of its own (see pagesV4 in backend/app/app.go)
+        for page, lines in load("lines-v4.json").items():
+            p = pages[int(page) - 1]
+            words = [w for line in p["lines"] for w in line.get("words", [])]
+            p["lines"] = [{"type": "surah"} if n < 0 else {"type": "bismillah"} if n == 0
+                          else {"type": "text", "words": [words.pop(0) for _ in range(n)]} for n in lines]
+    return pages
+
+
+def fit(kind, page, centred, cache):
+    """(widest line in font sizes * 1000, indexes of the centred lines among those holding text or a bismillah)"""
     f = font(kind, page["number"], cache)
     cmap, hmtx, em = f.getBestCmap(), f["hmtx"], f["head"].unitsPerEm
-    widths = []
-    for line in page["lines"]:
-        if line["type"] == "bismillah":
-            widths.append(-1)
-        elif line["type"] == "text":
+    full, short, i = 0, [], 0
+    for n, line in enumerate(page["lines"], 1):
+        if line["type"] == "text":
             # the 1421 fonts have no space (it follows a quarter's mark): another font draws it, a quarter wide
             w = sum(hmtx[cmap[ord(c)]][0] / em if c != " " or 32 in cmap else 0.25 for x in line["words"] for c in x["g"])
-            widths.append(w if len(line["words"]) > 1 else -w)
-    full = max(abs(w) for w in widths)
-    if page["number"] <= 2:  # the opening pages: every line is centred already
-        return round(full * 1000), []
-    return round(full * 1000), [i for i, w in enumerate(widths) if 0 < w < full * 0.7]
+            full = max(full, w)
+            if [page["number"], n] in centred:
+                short.append(i)
+        i += line["type"] in ("text", "bismillah")
+    return round(full * 1000), short
 
 
 def main():
     cache = sys.argv[1]
     os.makedirs(cache, exist_ok=True)
     out = {}
-    for kind, name in (("v1", "pages.json"), ("v2", "pages-v2.json"), ("v4", "pages-v2.json")):
-        with open(os.path.join(DATA, name), encoding="utf-8") as f:
-            pages = json.load(f)
+    with open(os.path.join(os.path.dirname(__file__), "print-lines.json"), encoding="utf-8") as f:
+        centred = json.load(f)["centred"]
+    for kind in DIRS:
+        pages = pages_of(kind)
         with ThreadPoolExecutor(12) as pool:
-            fits = list(pool.map(lambda p: fit(kind, p, cache), pages))
+            fits = list(pool.map(lambda p: fit(kind, p, centred[kind], cache), pages))
         out[kind] = {"w": [w for w, _ in fits], "short": {str(p["number"]): s for p, (_, s) in zip(pages, fits) if s}}
     path = os.path.join(os.path.dirname(__file__), "../frontend/src/pageFit.json")
     with open(path, "w", encoding="utf-8", newline="\n") as f:

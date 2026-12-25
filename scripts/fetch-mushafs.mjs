@@ -1,10 +1,12 @@
 // Downloads the page layouts of the King Fahd Complex (Madinah) mushaf prints from quran.com, with each
 // word's glyph code in that print's per-page font (rendered with fonts from quran.com's CDN):
-//   pages-v2.json — 1421/1422 print (QCF V2 glyphs; also used by the colour-coded tajweed print, V4)
+//   pages-v2.json — 1421/1422 print (QCF V2 glyphs; the colour-coded tajweed print, V4, has the same words)
+//   lines-v4.json — the lines of the tajweed print, on the pages where they are not the 1421 one's
 //   pages.json    — 1405 print (QCF V1 glyphs): the reader's default layout already follows its line
 //                   breaks, so the glyphs are merged into it
 // Same shape as pages.json plus `g` (glyph) on each word. Usage: node scripts/fetch-mushafs.mjs
 import { readFile, writeFile } from 'node:fs/promises';
+import { fixLines } from './print-lines.mjs';
 const API = 'https://api.qurancdn.com/api/qdc';
 const out = new URL('../backend/app/data/', import.meta.url);
 
@@ -71,11 +73,18 @@ async function build(mushaf, code) {
   });
 }
 
-const v2 = await build(1, 'code_v2');
+const v2 = fixLines(await build(1, 'code_v2'), 'v2');
 await writeFile(new URL('pages-v2.json', out), JSON.stringify(v2));
 console.log('pages-v2.json non-15-line pages', v2.filter(p => p.number > 2 && p.lines.length !== 15).map(p => p.number));
 
-const v1 = await build(2, 'code_v1');
+// a page's lines: how many words, 0 for a basmala, or minus a surah's number for its title (see pagesV4 in backend/app/app.go)
+const shape = p => p.lines.map(l => (l.type === 'text' ? l.words.length : l.type === 'surah' ? -l.surah : 0));
+const v4 = fixLines(await build(19, 'code_v2'), 'v4');
+const own = v4.filter((p, i) => p.number > 2 && `${shape(p)}` !== `${shape(v2[i])}`);
+await writeFile(new URL('lines-v4.json', out), `{\n${own.map(p => `"${p.number}":${JSON.stringify(shape(p))}`).join(',\n')}\n}\n`);
+console.log('lines-v4.json: pages', own.length);
+
+const v1 = fixLines(await build(2, 'code_v1'), 'v1');
 const cur = JSON.parse(await readFile(new URL('pages.json', out), 'utf8'));
 const words = p => p.lines.flatMap(l => l.words ?? []);
 const replaced = [];

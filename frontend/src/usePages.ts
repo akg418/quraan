@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PageData } from './api'
-import { TOTAL_PAGES, cachedPage, fetchPage, layoutOf } from './api'
+import { TOTAL_PAGES, cachedPage, fetchPage, layoutOf, type Layout } from './api'
 import { loadPageFont } from './qcf'
 import { retryDelay } from './retry'
 import { useSettings, type MushafId } from './settings'
@@ -17,7 +17,7 @@ const idle = (f: () => void) => {
 // the pages being read come before their neighbours: these start once those can be drawn, or after this long (ms)
 const PATIENCE = 3000
 
-function prefetch(nums: number[], layout: 'v1' | 'v2', mushaf: MushafId) {
+function prefetch(nums: number[], layout: Layout, mushaf: MushafId) {
   if (!nums.length) return
   // around each page, not from the first to the last: a far jump has both ends here, with hundreds of pages between them
   const around = new Set<number>()

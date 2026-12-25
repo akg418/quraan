@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { layoutOf } from './api'
+import { versesOf } from './api'
 import { getSettings } from './settings'
 
 // Word meanings (غريب القرآن, from quranpedia.net) fetched per mushaf page, and the tafsir panel's state.
@@ -16,7 +16,7 @@ let books: string[] = []
 const DROPPED = 1
 
 export function loadPageMeanings(page: number): Promise<PageMeanings> {
-  const layout = layoutOf(getSettings().mushaf)
+  const layout = versesOf(getSettings().mushaf)
   const k = `${layout}:${page}`
   let p = pages.get(k)
   if (!p) {
@@ -59,7 +59,7 @@ function pageWords(d: PageMeanings): PageWords {
 }
 const ready = new Map<string, PageWords>()
 export function usePageMeanings(page?: number, enabled = false): PageWords | null {
-  const k = page && enabled ? `${layoutOf(getSettings().mushaf)}:${page}` : ''
+  const k = page && enabled ? `${versesOf(getSettings().mushaf)}:${page}` : ''
   const [, redraw] = useState(0)
   useEffect(() => {
     if (!k || !page || ready.has(k)) return
@@ -79,7 +79,7 @@ export function closeWordTip(only?: WordTip) { if (tip && (!only || only === tip
 // card's own button
 export function openWordTip(el: HTMLElement, say: () => void): boolean {
   const pg = el.closest<HTMLElement>('[data-pg]')
-  const m = ready.get(`${layoutOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
+  const m = ready.get(`${versesOf(getSettings().mushaf)}:${pg?.dataset.pg}`)
   const row = m?.get(`${el.dataset.v}:${el.dataset.p}`)
   if (!pg || !row) return false
   const all = Array.from({ length: row[1] }, (_, i) => pg.querySelector<HTMLElement>(`.q-word[data-v="${el.dataset.v}"][data-p="${row[0] + i}"]`)).filter(x => !!x)

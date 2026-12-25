@@ -13,6 +13,7 @@ import { fontFamily, usePageFont } from '../qcf'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
+import Basmala, { BISMILLAH } from './Basmala'
 import { useMarks, vkey } from '../marks'
 import { usePick } from '../pick'
 import type { Fasil } from '../marks'
@@ -21,7 +22,6 @@ import { useVerseFocus } from '../verseFocus'
 import { usePageMeanings } from '../meanings'
 import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
 
-const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 const BASE_FONT = 5.15 // cqw
 
 type Props = {
@@ -165,6 +165,10 @@ function glyphs(g: string, t: string): React.ReactNode {
 // The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
 const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }
 
+// A word of the 1421H print whose font gives it less width than its drawing takes (وَقَالُوا۟, page 146): it ran out past the
+// line's edge → the width it lacks
+const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
+
 function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
@@ -191,18 +195,21 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
     const key = fitKey
     const hit = fitted.get(key)
-    // a line whose words fill well under its width (the short last line of a surah or verse) is centred with
-    // normal word gaps, instead of being stretched to the edges with wide holes between the words
+    // the few lines the print sets in the middle, with normal word gaps, instead of stretching them to the edges
+    // (scripts/print-lines.json); Amiri has the lines of the 1405 print
+    const short = ((glyph ? pageFit[mushaf] : pageFit.v1) as { short: Record<string, number[]> }).short[page.number] ?? []
     const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     // printed mushafs: the width of the page's fullest line is known (scripts/build-page-fit.py), so the size is
     // worked out without drawing the words at a first size just to measure them
-    const known = glyph ? (pageFit[mushaf] as { w: number[]; short: Record<string, number[]> }) : undefined
+    const known = glyph ? (pageFit[mushaf] as { w: number[] }) : undefined
     const line = box.querySelector<HTMLElement>('.q-line')
     if (known && line) {
       const cqw = width / 100
-      const px = Math.min(line.clientWidth / ((known.w[page.number - 1] / 1000) * 1.02), isShort ? base * cqw : (box.clientHeight / 15) * 0.60)
-      const fit = { size: px / cqw, loose: known.short[page.number] ?? [] }
+      // the two opening pages set their lines in the middle, 0.2em between the words (.q-line.centered)
+      const between = isShort ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
+      const px = Math.min(line.clientWidth / ((known.w[page.number - 1] / 1000) * 1.02 + between), isShort ? base * cqw : (box.clientHeight / 15) * 0.60)
+      const fit = { size: px / cqw, loose: short }
       fitted.set(key, fit)
       box.style.fontSize = `${fit.size}cqw`
       loosen(fit.loose)
@@ -236,20 +243,8 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
         }
       }
       box.style.fontSize = `${size}cqw`
-      // measured against the page's fullest line, not the page width: when the font is capped by the line
-      // height (wide screens) even full lines leave room, and on a phone a short line fills more of the width
-      const loose: number[] = []
-      const widths = [...box.querySelectorAll<HTMLElement>('.q-line')].map(el => {
-        el.classList.remove('loose')
-        if (el.classList.contains('centered') || el.children.length < 2) return -1
-        let w = 0
-        for (const c of el.children) w += (c as HTMLElement).getBoundingClientRect().width
-        return w
-      })
-      const full = Math.max(...widths)
-      widths.forEach((w, i) => { if (w > 0 && w < full * 0.7) loose.push(i) })
-      loosen(loose)
-      if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose }) // only once the real font measured it
+      loosen(short)
+      if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose: short }) // only once the real font measured it
     }
     fit()
     if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { fit(); if (!cancelled) setGaps(box, fitKey) })
@@ -326,8 +321,9 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
     const text = font && w.g ? glyphs(w.g, w.t) : w.t
     // in this print the line over a verse of sajda is drawn in the word's own glyph
-    const lined = hasG && mushaf === 'v1' ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
+    const lined = hasG && mushaf === 'v1' && !w.c ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
     if (lined) style['--cut'] = lined
+    if (font && mushaf === 'v2') style.paddingInlineStart = NARROW[`${w.s}:${w.a}:${w.p}`]
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
       className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${edge} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
@@ -361,7 +357,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
                   <SurahHeader surah={surahs.find(s => s.id === b.surah)} dim={out({ s: b.surah, a: 1 })} />
                 </div>
               ) : b.type === 'bismillah' ? (
-                <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}><span data-w={BISMILLAH}>{BISMILLAH}</span></p>
+                <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}>{glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}</p>
               ) : (
                 <p key={i} className="reflow-p">
                   {b.words.map((w, j) => <span key={j}>{(w.e ? mark : word)(w, j, ends(b.words, j))} </span>)}
@@ -394,7 +390,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
                 // on the short opening pages lines take their natural height, and the bismillah, set in Amiri (whose
                 // marks reach far above and below the line), would run into the verse under it: give it room
                 <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h ?? '2em' }}>
-                  <span data-w={BISMILLAH} className="q-bsm">{BISMILLAH}</span>
+                  {glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}
                 </div>
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />

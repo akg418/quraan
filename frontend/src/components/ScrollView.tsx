@@ -299,7 +299,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
             return (
               <div key={n} data-page={n}
                 ref={el => { if (el) slots.current.set(n, el); else slots.current.delete(n) }}
-                className="flex justify-center py-1.5 sm:py-[14px]"
+                className="flex justify-center py-1.5"
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
                   <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH} air={air}
@@ -313,7 +313,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     <div className="absolute inset-0">
       <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
-          {pageList}
+          <div className="page-strip mx-auto" style={{ width: pageW }}>{pageList}</div>
         </div>
       </div>
 

@@ -83,7 +83,7 @@ for (const pg of pages) {
   for (const line of pg.lines) {
     if (!line.words) continue
     for (const w of line.words) {
-      if (w.e) continue
+      if (w.e || w.c) continue // c: the rest of the word before it
       const k = `${w.s}:${w.a}`
       if (!pageWords.has(k)) pageWords.set(k, [])
       pageWords.get(k).push(norm(w.t))
