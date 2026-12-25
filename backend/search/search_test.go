@@ -590,6 +590,7 @@ func TestSimilar(t *testing.T) {
 }
 
 func TestSimilarTo(t *testing.T) {
+	ix := load(t)
 	find := func(s, a int) int {
 		for i, v := range ix.Verses {
 			if v.S == s && v.A == a {
