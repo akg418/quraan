@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { markPage, toArabicDigits } from '../api'
 import type { Fasil, HlRange } from '../marks'
 import { COLORS, addColor, colorVerses, deleteFasil, editFasil, hlRanges, moveFasil, removeColor, reorderFasil, resetPalette, undoFasil, useMarks } from '../marks'
 import { hapticConfirm } from '../haptics'
@@ -67,7 +67,7 @@ export function FasilRow({ f, name, index, count, here, onGo }: {
   const del = async () => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }
   const text = <>
     <span className="block truncate text-sm font-medium">{f.name}</span>
-    <span className="block truncate text-[11px] text-muted"><span className="font-quran text-sm">{name(f.s)}</span>: {toArabicDigits(f.a)}{!here && <> – الصفحة {toArabicDigits(f.page)} · {when(f.at)}</>}</span>
+    <span className="block truncate text-[11px] text-muted"><span className="font-quran text-sm">{name(f.s)}</span>: {toArabicDigits(f.a)}{!here && <> – الصفحة {toArabicDigits(markPage(f))} · {when(f.at)}</>}</span>
   </>
   if (edit) return (
     <div data-fasil={f.id} className="space-y-2.5 px-3 py-3">
@@ -137,9 +137,9 @@ function HighlightList({ surahs, onGo, only }: { surahs: Surah[]; onGo: (s: numb
         {shown.map(x => (
           <div key={`${x.s}:${x.a}`} className="flex items-center gap-3 px-3 py-2">
             <span className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: x.color }} />
-            <button onClick={() => onGo(x.s, x.a, x.page)} className="min-w-0 flex-1 text-right text-sm">
+            <button onClick={() => onGo(x.s, x.a, markPage(x))} className="min-w-0 flex-1 text-right text-sm">
               <span className="font-quran text-base">سورة {surahs[x.s - 1]?.name}</span> – {x.to > x.a ? `الآيات ${toArabicDigits(x.a)}–${toArabicDigits(x.to)}` : `آية ${toArabicDigits(x.a)}`}
-              <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(x.page)} · {when(x.at)}</span>
+              <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(markPage(x))} · {when(x.at)}</span>
             </button>
             <button onClick={() => remove(x)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="إزالة اللون"><CloseIcon /></button>
           </div>
@@ -195,7 +195,7 @@ export function AllMarks({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, 
       )}
       <h3 className={h}>الفواصل</h3>
       {fawasil.length && !shownF.length ? <p className="px-3 text-xs text-muted">لا توجد فواصل بهذا اللون.</p>
-        : <FawasilList surahs={surahs} fawasil={shownF} onGo={f => onGo(f.s, f.a, f.page)} />}
+        : <FawasilList surahs={surahs} fawasil={shownF} onGo={f => onGo(f.s, f.a, markPage(f))} />}
       <HighlightList surahs={surahs} onGo={onGo} only={only} />
       <PaletteEditor />
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
-import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
+import { markPage, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
@@ -562,12 +562,12 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
               {tab === 'notes' && tabs.notes && (
                 <div className="pt-1">
                   {shownNotes.length ? shownNotes.map(n => (
-                    <button key={`${n.s}:${n.a}`} className={`${navRow} items-start`} onClick={() => onVerse(n.s, n.a, n.page)}>
+                    <button key={`${n.s}:${n.a}`} className={`${navRow} items-start`} onClick={() => onVerse(n.s, n.a, markPage(n))}>
                       <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-accent/40 text-accent">
                         <Icon d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-xs text-muted"><span className="font-quran text-base text-ink">سورة {surahs[n.s - 1]?.name}</span> – آية {toArabicDigits(n.a)} · ص {toArabicDigits(n.page)}</span>
+                        <span className="block text-xs text-muted"><span className="font-quran text-base text-ink">سورة {surahs[n.s - 1]?.name}</span> – آية {toArabicDigits(n.a)} · ص {toArabicDigits(markPage(n))}</span>
                         <span className="mt-0.5 line-clamp-2 block text-sm leading-relaxed" dir="auto">{n.text}</span>
                       </span>
                     </button>

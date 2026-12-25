@@ -1,5 +1,6 @@
 import surahsData from '../../backend/app/data/surahs.json'
 import divisionsData from '../../backend/app/data/divisions.json'
+import movedV1 from '../../backend/app/data/moved-v1.json'
 import movedV2 from '../../backend/app/data/moved-v2.json'
 import { getSettings } from './settings'
 
@@ -67,6 +68,10 @@ export function fetchPage(n: number, layout: 'v1' | 'v2' = 'v1'): Promise<PageDa
 export const openLayout = () => layoutOf(getSettings().mushaf)
 export const pageOf = (v: { s: number; a: number; p: number }): number =>
   (openLayout() === 'v2' ? (movedV2 as Record<string, number>)[`${v.s}:${v.a}`] : undefined) ?? v.p
+// The same for a verse kept with the page it was on in the print open then (marks, notes, memorization slips): that page
+// is right in every print, but for the verses that moved
+export const markPage = (v: { s: number; a: number; page: number }): number =>
+  ((openLayout() === 'v2' ? movedV2 : movedV1) as Record<string, number>)[`${v.s}:${v.a}`] ?? v.page
 
 // the page each verse is on in the open mushaf; asked for once
 const versePages = new Map<string, Promise<number>>()
