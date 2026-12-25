@@ -20,20 +20,31 @@ export function url(m: MushafId, page: number) {
 const makeFace = (m: MushafId, page: number) =>
   new FontFace(fontFamily(m, page), `url(${url(m, page)}) format('woff2')`, { display: 'block' })
 
-// All of a mushaf's fonts are made known at once, before any is downloaded: each addition makes the browser lay out
-// every word on screen again, and one font at a time that was a freeze at every page turned.
-const faces = new Map<MushafId, FontFace[]>()
+// Each font made known to the browser makes it lay out every word on screen again, and one at a time that was a freeze at
+// every page turned. So a mushaf's fonts are all made known together; but making 604 of them takes a while too, so the
+// pages asked for first get theirs alone, and the others are made a few at a time while the browser rests.
+const faces = new Map<MushafId, FontFace[]>() // by page - 1; holes until they are made
+const rest = (f: () => void) => { if (window.requestIdleCallback) window.requestIdleCallback(f, { timeout: 1000 }); else setTimeout(f, 60) }
+function makeRest(m: MushafId, all: FontFace[]) {
+  const made: [number, FontFace][] = []
+  let i = 0
+  const some = () => {
+    for (let n = 0; n < 16 && i < TOTAL_PAGES; i++) if (!all[i]) { made.push([i, makeFace(m, i + 1)]); n++ }
+    if (i < TOTAL_PAGES) { rest(some); return }
+    for (const [at, face] of made) if (!all[at]) document.fonts.add(all[at] = face)
+  }
+  setTimeout(() => rest(some), 1500) // the page being opened comes first
+}
 function faceOf(m: MushafId, page: number) {
   let all = faces.get(m)
   if (!all) {
-    all = Array.from({ length: TOTAL_PAGES }, (_, i) => makeFace(m, i + 1))
-    for (const f of all) document.fonts.add(f)
-    faces.set(m, all)
+    faces.set(m, all = new Array<FontFace>(TOTAL_PAGES))
+    makeRest(m, all)
   }
   const face = all[page - 1]
-  if (face.status !== 'error') return face
+  if (face && face.status !== 'error') return face
   // it failed before (offline): a face can't be asked twice
-  document.fonts.delete(face)
+  if (face) document.fonts.delete(face)
   document.fonts.add(all[page - 1] = makeFace(m, page))
   return all[page - 1]
 }
