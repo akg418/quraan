@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { PageData } from '../api'
 import { fetchPage, toArabicDigits } from '../api'
 import { fontFamily, loadPageFont } from '../qcf'
@@ -108,7 +108,8 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
   return (
     <div className="space-y-2">
       {MUSHAFS.map(m => (
-        <button key={m.id} onClick={() => onPick(m.id)} aria-pressed={value === m.id}
+        <Fragment key={m.id}>
+        <button onClick={() => onPick(m.id)} aria-pressed={value === m.id}
           className={`flex w-full items-center gap-3 rounded-xl border p-2.5 text-right transition ${value === m.id ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
           <span className={`grid size-5 shrink-0 place-items-center rounded-full border-2 ${value === m.id ? 'border-accent' : 'border-line'}`}>
             {value === m.id && <span className="size-2.5 rounded-full bg-accent" />}
@@ -119,7 +120,33 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
             <span className="mushaf-page mt-1.5 block truncate rounded-lg px-2 py-1 text-center text-xl leading-[1.9]" style={{ boxShadow: 'none', color: 'var(--ink)' }} dir="rtl">{sample(m.id)}</span>
           </span>
         </button>
+        {m.id === 'v4' && value === 'v4' && <TajweedKey dark={dark} />}
+        </Fragment>
       ))}
     </div>
+  )
+}
+
+// What the colours of the tajweed font say: its own light and dark palettes, named by what each one falls on in the pages.
+const TAJWEED: [light: string, dark: string, name: string, note?: string][] = [
+  ['#b50000', '#e30000', 'مد لازم', '٦ حركات'],
+  ['#f40000', '#ff5e8e', 'مد متصل أو منفصل', '٤ أو ٥ حركات'],
+  ['#ff7b00', '#ff8e3b', 'مد عارض للسكون أو لين', '٢ أو ٤ أو ٦ حركات'],
+  ['#ce9e00', '#ffc1e0', 'مد بحرف صغير', 'حركتان'],
+  ['#09b000', '#26b55d', 'غنة', 'ومنها الإخفاء والإقلاب'],
+  ['#a5a5a5', '#999999', 'حرف لا يُنطق', 'أو مدغم فيما بعده'],
+  ['#2fadff', '#00deff', 'قلقلة'],
+  ['#3f48e6', '#3c84d5', 'تفخيم'],
+]
+function TajweedKey({ dark }: { dark: boolean }) {
+  return (
+    <ul aria-label="ألوان التجويد" className="grid grid-cols-2 gap-x-3 gap-y-2 px-2.5 pt-1">
+      {TAJWEED.map(([light, night, name, note]) => (
+        <li key={name} className="flex items-start gap-2">
+          <span className="mt-1 size-2.5 shrink-0 rounded-full" style={{ background: dark ? night : light }} />
+          <span className="min-w-0 text-xs leading-snug">{name}{note && <span className="block text-[11px] text-muted">{note}</span>}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
