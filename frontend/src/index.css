@@ -201,6 +201,14 @@ body {
 
 /* one page under another has no fold beside it */
 .page-scroll :is(.spine-right, .spine-left)::after { display: none; }
+/* scrolled, one page runs into the next, with a thin line of the theme's colour half way between them: the whole strip is
+   the card, not each page */
+.page-strip { border-radius: 18px; background: var(--page-edge); box-shadow: var(--shadow); }
+.page-strip .mushaf-page { border-radius: 0; box-shadow: none; }
+.page-strip > :first-child .mushaf-page { border-start-start-radius: 18px; border-start-end-radius: 18px; }
+.page-strip > :last-child .mushaf-page { border-end-start-radius: 18px; border-end-end-radius: 18px; }
+.page-strip > * + * { position: relative; }
+.page-strip > * + *::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 
 /* ---------- Page slide ---------- */
 /* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */
@@ -218,10 +226,8 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
   .book, .mushaf-page { border-radius: 0; box-shadow: none; }
   .book.by-touch::after { display: none; }
   .book-pages { border-radius: 0; }
-  /* scrolled, one page runs into the next, with a thin line of the theme's colour half way between them */
   .page-scroll { background: var(--page-edge); }
-  .page-scroll [data-page] + [data-page] { position: relative; }
-  .page-scroll [data-page] + [data-page]::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: color-mix(in srgb, var(--accent) 25%, transparent); }
+  .page-strip, .page-strip > * .mushaf-page { border-radius: 0 !important; box-shadow: none; }
   .book::before { content: ""; position: absolute; inset: 0 -50vw; pointer-events: none; background: linear-gradient(180deg, var(--page-edge), var(--page) 12%, var(--page) 88%, var(--page-edge)); }
 }
 @media (max-width: 639px) and (min-height: 520px) and (min-aspect-ratio: 67/100) { .spine-right::after, .spine-left::after { display: none; } }
