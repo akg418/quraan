@@ -614,8 +614,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
-/* the bismillah of the printed mushafs, a drawing (Basmala.tsx): never wider than the page when the text is enlarged */
-.q-bsm { display: inline-block; height: auto; max-width: 100%; vertical-align: middle; }
+/* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another */
+@font-face { font-family: basmala; src: url("./fonts/basmala.woff2") format("woff2"); font-display: block; }
+.q-bsm { display: inline-block; width: 9.55em; font-family: basmala; line-height: 1.251; white-space: nowrap; text-align: left; direction: ltr; vertical-align: middle; user-select: none; }
 
 
 /* تحديد: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
