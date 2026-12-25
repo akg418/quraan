@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits } from '../api'
-import type { Fasil } from '../marks'
-import { COLORS, addColor, deleteFasil, editFasil, moveFasil, removeColor, reorderFasil, removeHighlight, resetPalette, undoFasil, useMarks } from '../marks'
+import type { Fasil, HlRange } from '../marks'
+import { COLORS, addColor, colorVerses, deleteFasil, editFasil, hlRanges, moveFasil, removeColor, reorderFasil, resetPalette, undoFasil, useMarks } from '../marks'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, CloseIcon, SvgIcon } from './Icons'
 import { askConfirm } from './ConfirmDialog'
@@ -34,7 +34,7 @@ export function ColorInput({ onPick, label }: { onPick: (c: string) => void; lab
   return <input ref={ref} type="color" defaultValue="#ff7a00" className="absolute inset-0 cursor-pointer opacity-0" aria-label={label} />
 }
 
-// The colour row of a فاصل: the palette and + for any colour.
+// The colour row of a فاصل, or of the verses picked: the palette and + for any colour.
 export function ColorChoices({ value, onPick, size = 'size-8' }: { value?: string; onPick: (c: string) => void; size?: string }) {
   const { palette } = useMarks()
   return (
@@ -120,24 +120,28 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
   )
 }
 
-// verses coloured before that was retired: open them or take the colour off
+// the coloured verses: open them or take the colour off
 function HighlightList({ surahs, onGo, only }: { surahs: Surah[]; onGo: (s: number, a: number, page: number) => void; only: string | null }) {
   const { hl } = useMarks()
-  const shown = Object.entries(hl).map(([k, h]) => { const [s, a] = k.split(':').map(Number); return { s, a, ...h } })
-    .filter(x => !only || x.color === only).sort((x, y) => x.s - y.s || x.a - y.a)
+  const shown = hlRanges(hl).filter(x => !only || x.color === only)
   if (!shown.length) return null
+  const remove = async (x: HlRange) => {
+    const n = x.to - x.a + 1
+    if (n > 1 && !(await askConfirm('إزالة اللون', `سيُزال لون الآيات ${toArabicDigits(x.a)}–${toArabicDigits(x.to)} من سورة ${surahs[x.s - 1]?.name}.`, 'أزل اللون'))) return
+    colorVerses(Array.from({ length: n }, (_, i) => ({ s: x.s, a: x.a + i, page: x.page })), null)
+  }
   return (
     <>
-      <h3 className="mb-1.5 mt-3 px-3 text-xs font-medium text-muted">آيات ملوّنة من قبل</h3>
+      <h3 className="mb-1.5 mt-3 px-3 text-xs font-medium text-muted">الآيات المحددة</h3>
       <div className="mx-2 mt-1 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg/40">
         {shown.map(x => (
           <div key={`${x.s}:${x.a}`} className="flex items-center gap-3 px-3 py-2">
             <span className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: x.color }} />
             <button onClick={() => onGo(x.s, x.a, x.page)} className="min-w-0 flex-1 text-right text-sm">
-              <span className="font-quran text-base">سورة {surahs[x.s - 1]?.name}</span> – آية {toArabicDigits(x.a)}
+              <span className="font-quran text-base">سورة {surahs[x.s - 1]?.name}</span> – {x.to > x.a ? `الآيات ${toArabicDigits(x.a)}–${toArabicDigits(x.to)}` : `آية ${toArabicDigits(x.a)}`}
               <span className="block text-[11px] text-muted">الصفحة {toArabicDigits(x.page)} · {when(x.at)}</span>
             </button>
-            <button onClick={() => removeHighlight(x.s, x.a)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="إزالة اللون"><CloseIcon /></button>
+            <button onClick={() => remove(x)} className="grid size-7 place-items-center rounded-full text-muted hover:text-ink" aria-label="إزالة اللون"><CloseIcon /></button>
           </div>
         ))}
       </div>
@@ -145,14 +149,14 @@ function HighlightList({ surahs, onGo, only }: { surahs: Surah[]; onGo: (s: numb
   )
 }
 
-// the colours offered for a فاصل, once the reader has added some of their own
+// the colours offered, once the reader has added some of their own
 function PaletteEditor() {
   const { palette } = useMarks()
   if (palette.join() === COLORS.join()) return null
   return (
     <div className="mx-2 mt-4 rounded-2xl border border-line p-3">
       <div className="mb-2 flex items-center justify-between text-xs">
-        <span className="text-muted">ألوان الفواصل</span>
+        <span className="text-muted">ألوان الفواصل والتحديد</span>
         <button onClick={resetPalette} className="text-accent hover:underline">الألوان الأصلية</button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -170,7 +174,7 @@ function PaletteEditor() {
 export function AllMarks({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, a: number, page: number) => void }) {
   const { fawasil, hl } = useMarks()
   const [only, setOnly] = useState<string | null>(null)
-  const hls = Object.values(hl)
+  const hls = hlRanges(hl)
   const count = (c: string) => fawasil.filter(f => f.color === c).length + hls.filter(h => h.color === c).length
   const colors = [...new Set([...fawasil.map(f => f.color), ...hls.map(h => h.color)])]
   const shownF = only ? fawasil.filter(f => f.color === only) : fawasil

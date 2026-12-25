@@ -5,6 +5,8 @@ import { openNote, useNotes } from '../notes'
 import { openPlayer, play, warm } from '../player'
 import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
+import { MARKER, startPick } from '../pick'
+import { getHifz } from '../hifz'
 import { CloseButton, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
@@ -71,7 +73,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
   )
 }
 
-export default function VerseMenu({ count, name, pages }: { count: (s: number) => number; name: (s: number) => string; pages: number[] /* those open now */ }) {
+export default function VerseMenu({ count, name, busy, pages }: { count: (s: number) => number; name: (s: number) => string; busy: boolean /* reciting by voice */; pages: number[] /* those open now */ }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
   const f = useFeatures() // only the switched-on features' options
@@ -150,6 +152,10 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
     ...(f.notes ? [
       { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) }, dot: hasNote },
     ] : []),
+    // not while the page is covered for a test: a tap uncovers a word there
+    ...(f.marks && !busy && !getHifz().test ? [
+      { label: 'تحديد الآية', d: MARKER, fn: () => { close(); startPick(here) } },
+    ] : []),
     { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
     { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
   ]
@@ -226,7 +232,7 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
 
       {hc && (
         <button onClick={() => removeHighlight(m.s, m.a)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-muted transition hover:bg-accent-soft hover:text-ink">
-          <span className="size-3.5 rounded-full" style={{ background: hc }} />إزالة لون الآية
+          <span className="size-3.5 rounded-full" style={{ background: hc }} />إزالة تحديد الآية
         </button>
       )}
       </>}

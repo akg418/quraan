@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
-import { useMarks } from '../marks'
+import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
@@ -206,7 +206,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const run = (fn: () => void) => () => { onClose(); fn() }
   const goHash = (hash: string) => () => { onClose(); location.hash = hash }
 
-  const marksCount = (tabs.marks ? marks.fawasil.length + Object.keys(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
+  const marksCount = (tabs.marks ? marks.fawasil.length + hlRanges(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
   const showMarksTab = tabs.marks || !!tabs.bookmark
   const customColors = !!(settings.page || settings.ink)
   const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)

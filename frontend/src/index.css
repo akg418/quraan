@@ -180,12 +180,13 @@ body {
   text-underline-offset: 0.52em;
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
-.q-word.q-gharib { color: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 88%, var(--ink)); color: var(--rare); }
+.q-word.q-gharib.q-hc { --rare: color-mix(in srgb, var(--accent) 40%, var(--ink)); } /* still read over a yellow or an orange */
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
 .q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
 .q-glow .q-sign { text-shadow: none; }
 .q-word.q-gharib.q-lined { color: transparent; padding: 0.3em 0.25em 0.5em; margin: -0.3em -0.25em -0.5em; /* room for the ink outside the word's box */ -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(to top, color-mix(in srgb, var(--accent) 88%, var(--ink)) calc(var(--cut) + 0.5em), var(--ink) 0); }
+  background-image: linear-gradient(to top, var(--rare) calc(var(--cut) + 0.5em), var(--ink) 0); }
 /* the tajweed letters keep their colours: a faint shade behind the word instead */
 .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
@@ -599,12 +600,13 @@ input[type="range"].page-range { accent-color: var(--accent); }
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
+.q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 /* the bismillah has no page-font glyph, so it is set in Amiri, whose letters sit low in a line-height-1 box and
    reached down into the first verse: lift it to the middle of its own line, a touch smaller than the glyphs */
 .mushaf-print .q-bsm { display: inline-block; font-size: 0.9em; transform: translateY(-0.3em); }
 
 
-/* تمييز: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
+/* تحديد: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
    it reaches down past the box because Arabic glyphs sit low, and spans the gap to the next word. */
 .q-line, .reflow-p { isolation: isolate; }
 .q-hc::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.4em -0.3em;
@@ -613,6 +615,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .mushaf-print .q-hc::after { inset: -0.1em -0.4em -0.1em; }
 .reflow-p .q-hc::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-hc::after { inset: -0.05em -0.2em; }
+/* the tajweed print shades a rare word behind its letters: in a coloured verse the stroke stays one shade */
+.q-line > .q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { inset-block: -0.1em; }
+.q-word.q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { background: color-mix(in srgb, var(--hc) 30%, var(--page)); }
 
 /* فاصل on a verse: a small coloured ribbon over its number */
 .fasil-badge { position: absolute; top: -0.32em; width: 0.2em; height: 0.42em; pointer-events: none;
@@ -675,6 +680,28 @@ button.slim-hit::before { inset-inline: -4px; }
 /* one with a colour keeps it, a little stronger: a فاصل just saved shows at once, under its open menu */
 :is(.q-word, .q-mark).q-sel.q-hc::after { background: color-mix(in srgb, var(--hc) 42%, var(--page)); }
 .mushaf-print .q-mark.q-sel::after { inset: -0.1em -0.2em -0.1em; }
+/* a stroke is one piece: each word reaches half way over the room beside it (--gap, set by MushafPage), its marker is as
+   tall as its words, and it is a little rounded where it starts (q-from) and ends (q-to) on each line */
+.q-line > :is(.q-hc, .q-sel):not(.q-wrong, .q-now:not(.q-sel))::after { --half: calc(var(--gap, 0.7em) / 2); inset-inline: calc(var(--half) * -1 - 0.05em + var(--room, 0em)); border-radius: 0; }
+.q-line > .q-mark:is(.q-hc, .q-sel):not(.q-now:not(.q-sel))::after { inset-block: 0.1em -0.22em; }
+.q-line > :is(.q-hc, .q-sel).q-from:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-start: calc(min(0.14em, var(--half) - 0.02em) * -1 + var(--room, 0em)); border-start-start-radius: 0.2em; border-end-start-radius: 0.2em; }
+.q-line > :is(.q-hc, .q-sel).q-to:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-end: calc(min(0.14em, var(--half) - 0.02em) * -1 + var(--room, 0em)); border-start-end-radius: 0.2em; border-end-end-radius: 0.2em; }
+.mushaf-print .q-line > .q-mark:is(.q-hc, .q-sel):not(.q-now:not(.q-sel))::after { inset-block: -0.1em; }
+/* a word given room for the line of a sajda (q-lined): the stroke starts from the word, not from that room */
+.q-lined { --room: 0.25em; }
+.q-line > .q-lined:is(.q-hc, .q-sel):not(.q-wrong, .q-now:not(.q-sel))::after { inset-block: 0.2em 0.4em; }
+/* flowing text wraps anywhere: every piece is rounded, and they overlap, which leaves only the ends round. The boxes of
+   the words and of the markers differ with the font, but not where their middles stand: one height, set from there */
+.reflow-p :is(.q-hc, .q-sel):not(.q-wrong, .q-now:not(.q-sel))::after { inset: auto calc(-0.3em + var(--room, 0em)); top: calc(50% - 1.03em + var(--drop, 0em)); height: 2.06em; border-radius: 0.14em; }
+.reflow-p { --drop: 0.295em; }
+.mushaf-print .reflow-p { --drop: 0em; }
+.reflow-p .q-lined { --drop: -0.1em; }
+.reflow-p .q-mark { --drop: -0.08em; }
+.reflow-p :is(.q-hc, .q-sel).q-from:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-start: calc(-0.1em + var(--room, 0em)); }
+.reflow-p :is(.q-hc, .q-sel).q-to:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-end: calc(-0.1em + var(--room, 0em)); }
+/* picked to be coloured (PickBar): lined under too, so it stands out from verses that have a colour already */
+/* (not in flowing text, whose lines overlap: the line would show in pieces) */
+.q-line > .q-pick::after { border-bottom: 0.07em solid var(--accent); }
 
 /* the verse being recited, its number included: one soft gold band, rounded where it starts and ends on each line */
 .q-now { position: relative; }
