@@ -41,7 +41,8 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
     const raw = q.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     if (/^\d+$/.test(raw)) return surahs.filter(x => x.id === +raw)
     const name = normalizeArabic(raw).replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
-    return name.length < 2 ? [] : surahs.filter(x => normalizeArabic(x.name).includes(name)).slice(0, 6)
+    if (name.length < 2) return surahs.filter(x => normalizeArabic(x.name) === name) // ص and ق
+    return surahs.filter(x => normalizeArabic(x.name).includes(name)).slice(0, 6)
   }, [q, surahs])
   const [moved, setMoved] = useState(false) // going through the matches: the surahs of that name make way for the page
   const step = (d: number) => { setMoved(true); const o = selectFind(f.idx + d); if (o) onGo(o) }
