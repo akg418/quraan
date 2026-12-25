@@ -35,15 +35,16 @@ export function ColorInput({ onPick, label }: { onPick: (c: string) => void; lab
 }
 
 // The colour row of a فاصل, or of the verses picked: the palette and + for any colour.
-export function ColorChoices({ value, onPick, size = 'size-8' }: { value?: string; onPick: (c: string) => void; size?: string }) {
+// row: in one line, whatever its length, for a bar
+export function ColorChoices({ value, onPick, size = 'size-8', row }: { value?: string; onPick: (c: string) => void; size?: string; row?: boolean }) {
   const { palette } = useMarks()
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={row ? 'color-row' : 'flex flex-wrap items-center gap-2'}>
       {palette.map(c => (
         <button key={c} onClick={() => onPick(c)} aria-label={`لون ${c}`} aria-pressed={value === c}
-          className={`${size} rounded-full transition hover:scale-110 ${value === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-bg-2' : ''}`} style={{ background: c }} />
+          className={`${size} shrink-0 rounded-full transition hover:scale-110 ${value === c ? 'ring-2 ring-ink ring-offset-2 ring-offset-bg-2' : ''}`} style={{ background: c }} />
       ))}
-      <label title="لون جديد" className={`relative grid ${size} cursor-pointer place-items-center rounded-full border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent`}>
+      <label title="لون جديد" className={`relative grid shrink-0 ${size} cursor-pointer place-items-center rounded-full border-2 border-dashed border-line text-muted hover:border-accent hover:text-accent`}>
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
         <ColorInput onPick={c => { addColor(c); onPick(c) }} label="اختيار لون جديد" />
       </label>
@@ -108,7 +109,7 @@ export function FawasilList({ surahs, fawasil, onGo }: { surahs: Surah[]; fawasi
   if (!fawasil.length)
     return (
       <div className="p-6 text-center text-sm leading-relaxed text-muted">
-        لا توجد فواصل بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختر <b className="text-accent">فاصل جديد</b>؛ سمّه (ورد، ختمة، مراجعة…) واختر لونه، وانقله مع تقدّمك في القراءة بعدد غير محدود.
+        لا توجد فواصل بعد.<br />اضغط على <b className="text-accent">رقم أي آية</b> واختر <b className="text-accent">فاصل</b>؛ سمّه (ورد، ختمة، مراجعة…) واختر لونه، وانقله مع تقدّمك في القراءة بعدد غير محدود.
       </div>
     )
   return (

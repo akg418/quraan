@@ -609,15 +609,17 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* تحديد: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);
    it reaches down past the box because Arabic glyphs sit low, and spans the gap to the next word. */
 .q-line, .reflow-p { isolation: isolate; }
+.q-hc { --hs: color-mix(in srgb, var(--hc) 72%, #a08c5c); } /* softened towards the paper */
 .q-hc::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: 0.02em -0.4em -0.3em;
-  background: color-mix(in srgb, var(--hc) 30%, var(--page)); } /* opaque mix with the page, so neighbours overlap seamlessly */
-[data-base="dark"] .q-hc::after { background: color-mix(in srgb, var(--hc) 30%, var(--page)); }
+  background: color-mix(in srgb, var(--hs) 31%, var(--page)); } /* opaque mix with the page, so neighbours overlap seamlessly */
+[data-base="dark"] .q-hc::after { background: color-mix(in srgb, var(--hs) 33%, var(--page)); }
 .mushaf-print .q-hc::after { inset: -0.1em -0.4em -0.1em; }
 .reflow-p .q-hc::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-hc::after { inset: -0.05em -0.2em; }
 /* the tajweed print shades a rare word behind its letters: in a coloured verse the stroke stays one shade */
 .q-line > .q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { inset-block: -0.1em; }
-.q-word.q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { background: color-mix(in srgb, var(--hc) 30%, var(--page)); }
+.q-word.q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { background: color-mix(in srgb, var(--hs) 31%, var(--page)); }
+[data-base="dark"] .q-word.q-gharib-v4.q-hc:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { background: color-mix(in srgb, var(--hs) 33%, var(--page)); }
 
 /* فاصل on a verse: a small coloured ribbon over its number */
 .fasil-badge { position: absolute; top: -0.32em; width: 0.2em; height: 0.42em; pointer-events: none;
@@ -678,7 +680,7 @@ button.slim-hit::before { inset-inline: -4px; }
 .reflow-p .q-sel::after { inset: -0.1em -0.3em -0.4em; }
 .q-mark.q-sel::after { inset: -0.05em -0.2em; }
 /* one with a colour keeps it, a little stronger: a فاصل just saved shows at once, under its open menu */
-:is(.q-word, .q-mark).q-sel.q-hc::after { background: color-mix(in srgb, var(--hc) 42%, var(--page)); }
+:is(.q-word, .q-mark).q-sel.q-hc::after { background: color-mix(in srgb, var(--hs) 45%, var(--page)); }
 .mushaf-print .q-mark.q-sel::after { inset: -0.1em -0.2em -0.1em; }
 /* a stroke is one piece: each word reaches half way over the room beside it (--gap, set by MushafPage), its marker is as
    tall as its words, and it is a little rounded where it starts (q-from) and ends (q-to) on each line */
@@ -699,9 +701,30 @@ button.slim-hit::before { inset-inline: -4px; }
 .reflow-p .q-mark { --drop: -0.08em; }
 .reflow-p :is(.q-hc, .q-sel).q-from:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-start: calc(-0.1em + var(--room, 0em)); }
 .reflow-p :is(.q-hc, .q-sel).q-to:not(.q-wrong, .q-now:not(.q-sel))::after { inset-inline-end: calc(-0.1em + var(--room, 0em)); }
-/* picked to be coloured (PickBar): lined under too, so it stands out from verses that have a colour already */
-/* (not in flowing text, whose lines overlap: the line would show in pieces) */
-.q-line > .q-pick::after { border-bottom: 0.07em solid var(--accent); }
+
+/* the card of a verse (VerseCard.tsx): the colours of the open theme, and its icons darkened a little (lightened on dark
+   themes), as the plain accent is too faint on the light and cream ones */
+.verse-card > svg { filter: drop-shadow(0 7px 11px color-mix(in srgb, var(--ink) 30%, transparent)) drop-shadow(0 1px 2px color-mix(in srgb, var(--ink) 16%, transparent)); }
+[data-base="dark"] .verse-card > svg { filter: drop-shadow(0 7px 11px rgb(0 0 0 / 0.7)) drop-shadow(0 1px 2px rgb(0 0 0 / 0.5)); }
+.verse-card > svg > path { fill: var(--bg-2); stroke: color-mix(in srgb, var(--accent) 35%, transparent); stroke-width: 1; }
+.card-icon { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); }
+.card-view { position: absolute; inset: 0; animation: now-in .2s; }
+.card-done { border-radius: 99px; background: linear-gradient(to left, color-mix(in srgb, var(--glow) 24%, transparent), transparent 62%); }
+.card-light { position: absolute; inset-block: 5px; inset-inline-start: 0.875rem; border-radius: 26px; opacity: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); transition: opacity .18s; }
+.card-light[data-on] { opacity: 1; transition: opacity .18s, translate .3s cubic-bezier(.3, 1.35, .5, 1); }
+.going.verse-card { animation: card-out .16s ease-in forwards; }
+@keyframes card-out { to { scale: 0.12; opacity: 0; } }
+/* all in view on a narrow phone too; with many of the reader's own colours the row scrolls */
+.color-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px; }
+.color-row > * { position: relative; flex: 0 1 23px; min-width: 17px; height: auto; aspect-ratio: 1; }
+.color-row input { width: 100%; height: 100%; }
+.color-row > button::before { content: ''; position: absolute; inset: -13px -2px; }
+/* the ends of the picked verses, to be dragged (PickBar.tsx) */
+.pick-end::before { content: ''; position: absolute; top: 8px; bottom: 8px; left: 21px; width: 2px; background: var(--accent); }
+.pick-end::after { content: ''; position: absolute; left: 15.5px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); }
+.pick-end[data-end='from']::after { top: 0; }
+.pick-end[data-end='to']::after { bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .card-view, .going.verse-card { animation-duration: 1ms; } .card-light[data-on] { transition: none; } }
 
 /* the verse being recited, its number included: one soft gold band, rounded where it starts and ends on each line */
 .q-now { position: relative; }

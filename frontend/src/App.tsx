@@ -27,7 +27,7 @@ import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
 import PickBar from './components/PickBar'
-import { getPick, stopPick, togglePick, usePick } from './pick'
+import { extendPick, getPick, stopPick, usePick } from './pick'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
@@ -680,7 +680,7 @@ export default function App() {
         const t = el && target(el)
         if (!t) return
         e.preventDefault()
-        if (!document.querySelector('.book.turning') && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 10) togglePick(t)
+        if (!document.querySelector('.book.turning') && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 10) extendPick(t)
         return
       }
       // the room a verse number takes around it for the finger reaches over a short word beside it: a coloured word
@@ -1046,9 +1046,8 @@ export default function App() {
       {ready && !hifz.test && !voiceOn && !player.open && !picking && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
       <WordMeaningTip />
-      {ready && <PickBar slim={slim} bottom={`${low}px + var(--gest)`} onHeight={setPickBar} />}
-      <VerseMenu busy={voiceOn} count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''}
-        pages={mode === 'scroll' || !spread ? [page] : [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)]} />
+      {ready && <PickBar bottom={`${low}px + var(--gest)`} onHeight={setPickBar} />}
+      <VerseMenu busy={voiceOn} count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={tafsirSide ? dock : 0} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar ? `${testBar}px` : `${low}px + var(--gest)`} + var(--sys-bottom, 0px))`}
         folds={picking || (testOn && !testFolded) ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
