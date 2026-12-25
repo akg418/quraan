@@ -65,7 +65,8 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
   const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null })
   const textQ = canSearch ? q.trim() : ''
-  const wantsText = /[\u0621-\u064A]{2}/.test(textQ) && !/^(ال)?(سور|جز|حزب|صفح)\S*\s*[\d٠-٩]*$/.test(textQ)
+  // a letter alone is searched too; beside a number it is short for a page, as in «ص ٥٠»
+  const wantsText = /[\u0621-\u064A]{2}|^[\u0621-\u064A]$/.test(textQ) && !/^(ال)?(سور|جز|حزب|صفح)\S*\s*[\d٠-٩]*$/.test(textQ)
   useEffect(() => {
     if (!wantsText) return
     const ctl = new AbortController()
@@ -103,7 +104,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
     if (!raw) return null
     const num = raw.match(/\d+/) ? parseInt(raw.match(/\d+/)![0], 10) : null
     const text = normalizeArabic(raw.replace(/\d+/g, ' ')).trim()
-    const hint = /جز|اجزاء/.test(text) ? 'juz' : /حزب|احزاب/.test(text) ? 'hizb' : /صفح|^ص$/.test(text) ? 'page' : /سور/.test(text) ? 'surah' : null
+    const hint = /جز|اجزاء/.test(text) ? 'juz' : /حزب|احزاب/.test(text) ? 'hizb' : /صفح/.test(text) || (text === 'ص' && num !== null) ? 'page' : /سور/.test(text) ? 'surah' : null
     const nameQ = text.replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
     const latin = raw.toLowerCase().replace(/[^a-z]/g, '')
 
