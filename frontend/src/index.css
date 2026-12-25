@@ -339,6 +339,12 @@ input[type="range"].page-range { accent-color: var(--accent); }
   border: 0.06em solid var(--accent); background: var(--bg-2); }
 /* quick-navigation panel slides in from the right */
 .nav-panel { animation: nav-in var(--go-in); }
+/* Phones: no frosted glass behind or in the menu. Blurring the page anew on every frame of the slide made the menu
+   stutter on middling phones; a nearly solid panel over a plain shade looks the same at a glance. */
+@media (pointer: coarse) {
+  .nav-dim { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgb(0 0 0 / 0.4) !important; }
+  .nav-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg-2) 97%, var(--ink)) !important; will-change: transform; }
+}
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
 /* the menu's lines: a light opens from under the finger (glow.ts). On a light page it has to be stronger to be seen */
 .nav-row { position: relative; -webkit-tap-highlight-color: transparent; }
