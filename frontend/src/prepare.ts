@@ -20,6 +20,29 @@ function draw(line: HTMLElement) {
   near?.unobserve(line)
 }
 
+// The first page of all is on the screen at once, with nothing drawn before it. Its lines are drawn a few a frame, unseen,
+// and show together: the same wait as drawing them in one go, but what else moves on the screen goes on moving.
+const SLICE = 10 // ms of drawing in a frame
+let opening: HTMLElement[] | null = [] // the lines still to draw; null once that page has shown
+const held: HTMLElement[] = []
+function open() {
+  const end = performance.now() + SLICE
+  do {
+    const line = opening?.shift()
+    if (!line) {
+      for (const l of held) l.classList.remove('q-held')
+      opening = null
+      return
+    }
+    if (!line.isConnected || !line.classList.contains('q-wait')) continue
+    line.classList.add('q-held')
+    held.push(line)
+    draw(line)
+    void line.offsetWidth
+  } while (performance.now() < end)
+  requestAnimationFrame(open)
+}
+
 // scrollMargin: about a line before it is scrolled into view (older browsers: as it comes into view).
 // The book's next page lies just past the side of the open one: it still waits.
 const near = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
@@ -28,10 +51,15 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
   // a page sliding in brings all of its lines at once, and may have come to rest before this is heard. (A page opened in
   // its place was never away: it is drawn whole.)
   if (touch && document.querySelector('.book') && (document.querySelector('.book.turning') || lines.some(l => away.has(l)))) first(lines)
-  else lines.forEach(draw)
+  else if (opening) {
+    if (!lines.length) return
+    if (!opening.length && !held.length) requestAnimationFrame(open)
+    opening.push(...lines)
+  } else lines.forEach(draw)
 }, { scrollMargin: '60px 0px' } as IntersectionObserverInit)
 
 function step() {
+  if (opening && (opening.length || held.length)) { requestAnimationFrame(step); return } // after the page on the screen
   let line = queue.shift()
   while (line && !(line.isConnected && line.classList.contains('q-wait'))) { near?.unobserve(line); line = queue.shift() }
   if (!line) { running = false; return }

@@ -593,6 +593,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .mushaf-print .q-line.centered { gap: 0.2em; }
 /* a line off screen, still waiting to be drawn (prepare.ts): it keeps its place, and the browser skips its words */
 .q-line.q-wait { content-visibility: hidden; }
+/* drawn, but shown only with the rest of its page */
+.q-line.q-held { visibility: hidden; }
 /* and so does every line of a page just put in, until prepare() has taken it over: measuring one page (or a surah's
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
