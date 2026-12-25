@@ -3,8 +3,7 @@ import { listOf, mapOf, nums, whenStored } from './stored'
 
 // Two kinds of reader marks, unlimited and kept in this browser:
 //  - فواصل: named, coloured bookmarks, each sitting on one verse and moved along as you read (ورد، ختمة…)
-//  - تمييز: verses coloured without a name. No longer offered (a فاصل colours its verse too), but those made before
-//    stay on the page until the reader removes them
+//  - تحديد: verses coloured without a name, one or many at once (pick.ts)
 
 type Spot = { s: number; a: number; page: number; at: number }
 // back: where it sat before its last moves, newest last, so a mistaken move can be undone
@@ -55,7 +54,36 @@ export function reorderFasil(id: string, d: -1 | 1) {
   save({ fawasil: next })
 }
 
-// ---- تمييز ----
+// ---- تحديد ----
+// colours the verses (null: takes their colour off) and returns what they had, for restoreColors
+export function colorVerses(vs: { s: number; a: number; page: number }[], color: string | null) {
+  const hl = { ...st.hl }, before: Record<string, Highlight | undefined> = {}, at = Date.now()
+  for (const { s, a, page } of vs) {
+    const k = vkey(s, a)
+    before[k] = hl[k]
+    if (color) hl[k] = { color, page, at }
+    else delete hl[k]
+  }
+  save({ hl })
+  return before
+}
+export function restoreColors(before: Record<string, Highlight | undefined>) {
+  const hl = { ...st.hl }
+  for (const [k, h] of Object.entries(before)) { if (h) hl[k] = h; else delete hl[k] }
+  save({ hl })
+}
+// the coloured verses in the mushaf's order, those that follow one another in one colour as one (a coloured page is one line)
+export type HlRange = Highlight & { s: number; a: number; to: number }
+export function hlRanges(hl: Record<string, Highlight>): HlRange[] {
+  const out: HlRange[] = []
+  const all = Object.entries(hl).map(([k, h]) => { const [s, a] = k.split(':').map(Number); return { ...h, s, a, to: a } }).sort((x, y) => x.s - y.s || x.a - y.a)
+  for (const x of all) {
+    const last = out[out.length - 1]
+    if (last && last.s === x.s && last.to === x.a - 1 && last.color === x.color) { last.to = x.a; last.at = Math.max(last.at, x.at) }
+    else out.push(x)
+  }
+  return out
+}
 export function removeHighlight(s: number, a: number) {
   const hl = { ...st.hl }
   delete hl[vkey(s, a)]

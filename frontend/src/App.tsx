@@ -26,6 +26,8 @@ import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
 import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
+import PickBar from './components/PickBar'
+import { extendPick, getPick, stopPick, usePick } from './pick'
 import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
@@ -282,11 +284,15 @@ export default function App() {
   const [playerFolded, setPlayerFolded] = useState(false)
   const [voiceFolded, setVoiceFolded] = useState(false)
   const testOn = hifz.test && !voiceOn && feat.hifzTest
-  const testBar = !testOn ? 0 : testFolded ? (vp.w < 800 ? 54 : 0) : slim ? HIFZ_BAR : 66
+  const picking = usePick().on
+  const [pickBar, setPickBar] = useState(0) // the height of its bar
+  // the test and the voice take the taps on the words: they end the picking
+  useEffect(() => { if (picking && (hifz.test || voiceOn)) stopPick() }, [picking, hifz.test, voiceOn])
+  const testBar = picking ? pickBar + low + 6 : !testOn ? 0 : testFolded ? (vp.w < 800 ? 54 : 0) : slim ? HIFZ_BAR : 66
   // once they are all folded the reader's bars go too, by themselves, and a tap on the page brings everything back.
   // On a touch screen where the bars have rows of their own (a tablet) only the footer fades.
-  const floating = player.open || testOn || voiceOn
-  const resting = floating && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
+  const floating = player.open || testOn || voiceOn || picking
+  const resting = floating && !picking && (!player.open || playerFolded) && (!testOn || testFolded) && (!voiceOn || voiceFolded)
   const mouse = matchMedia('(hover: hover)').matches
   const quiet = resting && !overlay && !mouse
   const hidByRest = useRef(false)
@@ -377,7 +383,8 @@ export default function App() {
   const recitedWords = (v: VerseRef) => [...document.querySelectorAll<HTMLElement>(`.mushaf-page .q-word[data-v="${v.s}:${Math.max(1, v.a)}"]`)]
     .filter(w => mode === 'scroll' || openPages.current.includes(Number(w.closest<HTMLElement>('[data-pg]')?.dataset.pg)))
   const inSight = (v: VerseRef) => recitedWords(v).some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
-  const busyElsewhere = () => !reading.current || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
+  // while verses are being picked the page is the reader's: a recitation doesn't turn it under their finger
+  const busyElsewhere = () => !reading.current || getPick().on || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
   // Put a verse in view. Scrolling: the whole of it, number included, between the top bar and the player; one too long
   // for that starts at the top, and `at` (the word being recited) then leads the way down it. Book: its page.
   const bring = (verse: VerseRef, at?: HTMLElement, always = false) => { // always: whether or not the player follows
@@ -620,7 +627,8 @@ export default function App() {
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
-      if (e.key === ' ' ? el.closest('aside button') : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
+      if (e.key === 'Escape' && getPick().on) { stopPick(); return }
+      if (e.key === ' ' ? el.closest('aside button, .pick-bar button') : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
@@ -647,6 +655,7 @@ export default function App() {
     }
     // touch: browsers may hand a tap on a small verse number to a word beside it; go by where the finger landed
     let touch: { x: number; y: number } | null = null
+    let from = { x: 0, y: 0 } // where the press began: a drag is no tap
     const markNear = (e: MouseEvent) => {
       const at = touch, page = (e.target as Element).closest?.('.mushaf-page')
       touch = null
@@ -663,6 +672,17 @@ export default function App() {
       if (e.button !== 0 || e.defaultPrevented) return
       let mark = (e.target as Element).closest?.('[data-mark]') as HTMLElement | null
       if (!mark && (mark = markNear(e))) e.preventDefault()
+      if (getPick().on) { // picking verses to colour: a tap on one is for that alone
+        if (!(e.target as Element).closest?.('.mushaf-page')) return // a bar over the page, not the verse behind it
+        // what is drawn under the finger comes first: the room around a number reaches over the next verse's first word
+        const under = document.elementsFromPoint(e.clientX, e.clientY).filter((x): x is HTMLElement => x.matches('.q-word[data-v], [data-mark]'))
+        const el = under.find(x => { const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right }) ?? mark ?? under[0]
+        const t = el && target(el)
+        if (!t) return
+        e.preventDefault()
+        if (!document.querySelector('.book.turning') && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 10) extendPick(t)
+        return
+      }
       // the room a verse number takes around it for the finger reaches over a short word beside it: a coloured word
       // pressed clear of the number itself is the one that was meant
       let under: HTMLElement | null = null
@@ -703,7 +723,7 @@ export default function App() {
     }
     // hovering a word (or putting a finger on it) fetches its recording so the tap plays sooner
     const hover = (e: PointerEvent) => {
-      if (!getFeatures().wordAudio || getHifz().test) return
+      if (!getFeatures().wordAudio || getHifz().test || getPick().on) return
       const el = (e.target as Element).closest?.('.q-word[data-p]') as HTMLElement | null
       if (!el) return
       const [s, a] = (el.dataset.v ?? '').split(':').map(Number)
@@ -716,6 +736,7 @@ export default function App() {
     }
     // right-click a word, verse marker, or gap between words on a verse line → the verse's options
     const menu = (e: MouseEvent) => {
+      if (getPick().on) return
       const base = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null
       let el = base?.closest?.('.q-word[data-v], [data-mark]') as HTMLElement | null
       if (!el) {
@@ -743,7 +764,7 @@ export default function App() {
       clearTimeout(selTimer)
       selTimer = window.setTimeout(() => {
         const sel = window.getSelection()
-        if (!sel || sel.isCollapsed || !sel.toString().trim() || document.querySelector('.verse-menu')) return
+        if (getPick().on || !sel || sel.isCollapsed || !sel.toString().trim() || document.querySelector('.verse-menu')) return
         const node = sel.anchorNode
         const el = (node instanceof Element ? node : node?.parentElement)?.closest?.('.q-word[data-v]') as HTMLElement | null
           ?? [...document.querySelectorAll<HTMLElement>('.mushaf-page .q-word[data-v]')].find(w => sel.containsNode(w, true)) ?? null
@@ -753,8 +774,9 @@ export default function App() {
     // touch: long-press a word → note (iOS has no contextmenu event)
     let timer = 0, start: { x: number; y: number } | null = null
     const down = (e: PointerEvent) => {
-      touch = e.pointerType === 'mouse' ? null : { x: e.clientX, y: e.clientY }
-      if (e.pointerType === 'mouse') return
+      from = { x: e.clientX, y: e.clientY }
+      touch = e.pointerType === 'mouse' ? null : from
+      if (e.pointerType === 'mouse' || getPick().on) return
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
       start = { x: e.clientX, y: e.clientY }
@@ -956,7 +978,7 @@ export default function App() {
         data-close={inApp || undefined}
         aria-hidden={barsHidden || undefined}
         inert={barsHidden || undefined}
-        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'calc(var(--sys-bottom, 0px) + var(--gest))', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
+        className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn || picking) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'calc(var(--sys-bottom, 0px) + var(--gest))', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'السابقة' : 'السابق'}: ${hasPrev ? label(route.kind, currentId - 1) : ''}`}>
           <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
@@ -964,7 +986,7 @@ export default function App() {
             <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
           </span>
         </button>
-        {!voiceOn && !hifz.test && !(mini && vp.w < 960) && (
+        {!voiceOn && !hifz.test && !picking && !(mini && vp.w < 960) && (
           <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: `calc(${FOOT}px - var(--gest))` }}>
             {feat.recitation && !player.open && (
               <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main size-10 ${slim ? 'slim-hit' : ''}`}>
@@ -1021,14 +1043,14 @@ export default function App() {
         <HifzBar bottom={12} folds={{ bottom: corner, edge, bare: player.open && playerFolded }} onFold={setTestFolded} barsHidden={barsHidden} surahs={surahs}
           pages={mode === 'scroll' ? [posRef.current?.page ?? page] : spread ? [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)] : [page]} />
       )}
-      {ready && !hifz.test && !voiceOn && !player.open && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
+      {ready && !hifz.test && !voiceOn && !player.open && !picking && verseMenuOn(feat) && <VerseHint bottom={barsHidden ? 12 : FOOT + 10} />}
       <OfflineNotice />
       <WordMeaningTip />
-      <VerseMenu count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''}
-        pages={mode === 'scroll' || !spread ? [page] : [displayPage, Math.min(TOTAL_PAGES, displayPage + 1)]} />
+      {ready && <PickBar bottom={`${low}px + var(--gest)`} onHeight={setPickBar} />}
+      <VerseMenu busy={voiceOn} count={n => surahs[n - 1]?.versesCount ?? 0} name={n => surahs[n - 1]?.name ?? ''} />
       {tafsirState.open && feat.tafsir && ready && <TafsirPanel surahs={surahs} dock={tafsirSide ? dock : 0} dockMax={spare} onScreen={onScreen} onGo={(vs, va, vp) => go(vp, true, { verse: { s: vs, a: va } })} />}
       {player.open && feat.recitation && ready && <PlayerBar surahs={surahs} juz={juz} side={playerSide ? dock : 0} phone={slim} tafsir={feat.tafsir} barsHidden={barsHidden} onFold={setPlayerFolded} bottom={`calc(${testBar ? `${testBar}px` : `${low}px + var(--gest)`} + var(--sys-bottom, 0px))`}
-        folds={testOn && !testFolded ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
+        folds={picking || (testOn && !testFolded) ? { bottom: `calc(${testBar}px + var(--sys-bottom, 0px))`, away: slim, bare: true } // on a phone it would stand on the text
            : { bottom: corner, edge, slot: testOn ? 1 : 0, bare: !testOn }} />}
       <NoteEditor surahs={surahs} />
       <ShareVerseModal />

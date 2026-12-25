@@ -56,10 +56,11 @@ const verses = imlaei.map(v => {
 })
 await writeFile(new URL('verses.json', dataDir), JSON.stringify(verses))
 
-// a verse's p is its page in the 1405 print: the verses the 1422 print has on another page → that page
+// a verse's p is its page in the 1405 print: the verses the 1422 print has on another page → that page, and (v1) their p
 const v2 = JSON.parse(await readFile(new URL('pages-v2.json', dataDir), 'utf8'))
 const pageV2 = new Map()
 for (const p of v2) for (const l of p.lines) for (const w of l.words ?? []) if (!pageV2.has(`${w.s}:${w.a}`)) pageV2.set(`${w.s}:${w.a}`, p.number)
 const moved = verses.map(v => [`${v.s}:${v.a}`, v.p]).filter(([k, p]) => pageV2.get(k) !== p).map(([k]) => [k, pageV2.get(k)])
 await writeFile(new URL('moved-v2.json', dataDir), JSON.stringify(Object.fromEntries(moved)))
+await writeFile(new URL('moved-v1.json', dataDir), JSON.stringify(Object.fromEntries(verses.map(v => [`${v.s}:${v.a}`, v.p]).filter(([k, p]) => pageV2.get(k) !== p))))
 console.log('verses', verses.length, 'unaligned', mismatch)

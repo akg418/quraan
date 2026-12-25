@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { openLayout, pageOf, surahAtPage, toArabicDigits, versesWord } from '../api'
+import { markPage, openLayout, pageOf, surahAtPage, toArabicDigits, versesWord } from '../api'
 import { useFeatures } from '../features'
 import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, lateWord, marksWord, today, useHifz } from '../hifz'
@@ -36,7 +36,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
   const cards = Object.values(h.cards)
   const due = cards.filter(c => c.due <= t).sort((a, b) => a.due - b.due || a.page - b.page)
   const upcoming = cards.filter(c => c.due > t).sort((a, b) => a.due - b.due).slice(0, 6)
-  const marks = Object.entries(h.marks).sort(([, x], [, y]) => x.page - y.page || x.s - y.s || x.a - y.a || x.p - y.p)
+  const marks = Object.entries(h.marks).map(([k, m]) => [k, { ...m, page: markPage(m) }] as const).sort(([, x], [, y]) => x.page - y.page || x.s - y.s || x.a - y.a || x.p - y.p)
   const marksByPage = new Map<number, number>()
   marks.forEach(([, m]) => marksByPage.set(m.page, (marksByPage.get(m.page) ?? 0) + 1))
   const sname = (page: number) => surahAtPage(surahs, page)?.name ?? ''

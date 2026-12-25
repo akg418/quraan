@@ -14,6 +14,7 @@ import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
 import { useMarks, vkey } from '../marks'
+import { usePick } from '../pick'
 import type { Fasil } from '../marks'
 import { useFeatures } from '../features'
 import { useVerseFocus } from '../verseFocus'
@@ -121,6 +122,25 @@ const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translate
 
 const fitted = new Map<string, { size: number; loose: number[] }>()
 
+// The room between the words of each line that has a colour on it, in em (--gap): a stroke reaches just over it, so it
+// is one piece on a tight line and on a wide one. Like the size it depends only on the page's shape: measured once.
+const gaps = new Map<string, Record<number, string>>()
+const measured = new WeakMap<HTMLElement, string>() // line → what its --gap was measured for
+function setGaps(box: HTMLElement, key: string) {
+  const sure = fitted.has(key), known = (sure && gaps.get(key)) || {}, em = { px: 0 }
+  box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => {
+    if ((sure && measured.get(el) === key) || !el.querySelector(':scope > .q-from')) return
+    if (!known[i]) {
+      em.px ||= parseFloat(getComputedStyle(box).fontSize)
+      const ws = [...el.children] as HTMLElement[] // offsets, not rects: a turning page is tilted
+      known[i] = `${Math.max(0, ...ws.slice(1).map((w, j) => ws[j].offsetLeft - w.offsetLeft - w.offsetWidth)) / em.px}em`
+    }
+    el.style.setProperty('--gap', known[i])
+    if (sure) measured.set(el, key); else measured.delete(el)
+  })
+  if (sure) gaps.set(key, known)
+}
+
 const spans = new WeakMap<PageData, { first: VerseRef; last: VerseRef }>()
 function pageSpan(page?: PageData) {
   if (!page) return undefined
@@ -156,6 +176,8 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const fontReady = usePageFont(glyph ? mushaf : 'default', page?.number)
   const dark = baseOf(settings) === 'dark'
 
+  const fitKey = `${mushaf}:${page?.number}:${(width / height).toFixed(2)}:${air}`
+
   // Fit the 15 lines to the page width. Amiri: shrink if any line overflows. Printed mushaf glyphs: size
   // the font so the longest line spans the page, as in print (never taller than a line's slot).
   useLayoutEffect(() => {
@@ -167,7 +189,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     const base = BASE_FONT * (isShort ? 1.12 : 1)
     // the fitted size, in container units, depends only on the page, the mushaf and the page's shape, so
     // it's measured once and reused: measuring forces a layout, which made scrolling stutter as pages mounted
-    const key = `${mushaf}:${page.number}:${(width / height).toFixed(2)}:${air}`
+    const key = fitKey
     const hit = fitted.get(key)
     // a line whose words fill well under its width (the short last line of a surah or verse) is centred with
     // normal word gaps, instead of being stretched to the edges with wide holes between the words
@@ -230,9 +252,11 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
       if (document.fonts?.status !== 'loading') fitted.set(key, { size, loose }) // only once the real font measured it
     }
     fit()
-    if (document.fonts?.status === 'loading') document.fonts.ready.then(fit)
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { fit(); if (!cancelled) setGaps(box, fitKey) })
     return () => { cancelled = true }
-  }, [page, width, height, air, isShort, reflow, glyph, fontReady, font])
+  }, [page, width, height, air, isShort, reflow, glyph, fontReady, font, fitKey])
+  // after the fit, and whenever a line may have got its first colour
+  useLayoutEffect(() => { if (linesRef.current && page && !reflow && !(glyph && !fontReady)) setGaps(linesRef.current, fitKey) })
 
   const surah = page && surahs.find(s => s.id === pageSurahId(page))
   const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
@@ -268,17 +292,25 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const marks = useMarks()
   // the verse under the mouse (its number) or open in the verse menu: shaded as a whole
   const vf = useVerseFocus()
-  const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return k === vf.sel ? 'q-sel' : k === vf.pin ? 'q-now' : k === vf.hov ? 'q-hov' : '' }
+  const pick = usePick()
+  const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return pick.sel.has(k) ? 'q-sel q-pick' : k === vf.sel ? 'q-sel' : k === vf.pin ? 'q-now' : k === vf.hov ? 'q-hov' : '' }
   const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
-  // a verse's colour: that of the فاصل put on it last, else the highlight it had before
+  // a verse's colour: the last put on it, by a فاصل or by colouring it (the فاصل still shows as a ribbon over its number)
   const markColor = (w: Word) => {
     if (!feat.marks) return undefined
     const last = marks.fawasil.reduce<Fasil | undefined>((l, f) => (f.s === w.s && f.a === w.a && (!l || (f.at ?? 0) >= (l.at ?? 0)) ? f : l), undefined)
-    return last?.color ?? marks.hl[vkey(w.s, w.a)]?.color
+    const own = marks.hl[vkey(w.s, w.a)]
+    return own && (!last || (own.at ?? 0) > (last.at ?? 0)) ? own.color : last?.color
   }
-  const hcOf = markColor
+  const hcOf = (w: Word) => (pick.sel.has(vkey(w.s, w.a)) ? undefined : markColor(w)) // a picked one is shaded as the others picked, whatever its colour
+  // where a stroke of colour begins and ends on its line: verses of one colour side by side are one stroke
+  const stroke = (w?: Word) => w && (hcOf(w) ?? (focusOf(w).startsWith('q-sel') ? 'sel' : undefined))
+  const ends = (words: Word[], j: number) => {
+    const c = stroke(words[j])
+    return c ? `${stroke(words[j - 1]) === c ? '' : 'q-from'} ${stroke(words[j + 1]) === c ? '' : 'q-to'}` : ''
+  }
   // one word: its glyph in the page font (printed mushaf) or its text; highlight colour as --hc
-  const word = (w: Word, key: number) => {
+  const word = (w: Word, key: number, edge: string) => {
     const hc = hcOf(w)
     const cls = hz(w)
     const style: React.CSSProperties & Record<string, string | undefined> = {}
@@ -297,16 +329,16 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     const lined = hasG && mushaf === 'v1' ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
     if (lined) style['--cut'] = lined
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
-      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
+      className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${edge} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
       {/* the word being recited glows from a copy of it laid over it: only that copy's opacity fades, which
           the GPU does alone, instead of the line being painted again on every frame of a fading text-shadow */}
       {rc.includes('q-now') && <span className="q-glow" aria-hidden><span>{text}</span></span>}
     </span>
   }
-  const mark = (w: Word, key?: number) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
-    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
+    glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${edge} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
@@ -332,7 +364,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
                 <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}><span data-w={BISMILLAH}>{BISMILLAH}</span></p>
               ) : (
                 <p key={i} className="reflow-p">
-                  {b.words.map((w, j) => <span key={j}>{w.e ? mark(w) : word(w, j)} </span>)}
+                  {b.words.map((w, j) => <span key={j}>{(w.e ? mark : word)(w, j, ends(b.words, j))} </span>)}
                 </p>
               ),
             )}
@@ -368,7 +400,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />
             return (
               <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h }}>
-                {line.words.map((w, j) => (w.e ? mark(w, j) : word(w, j)))}
+                {line.words.map((w, j) => (w.e ? mark : word)(w, j, ends(line.words, j)))}
               </div>
             )
           })}

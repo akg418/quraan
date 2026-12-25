@@ -1,21 +1,26 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { toArabicDigits } from '../api'
-import { loadPageAsbab, openTafsir, usePageAsbab } from '../meanings'
+import { openTafsir } from '../meanings'
 import { openNote, useNotes } from '../notes'
 import { openPlayer, play, warm } from '../player'
-import { COLORS, addFasil, removeHighlight, useMarks, vkey } from '../marks'
+import { COLORS, addFasil, useMarks } from '../marks'
 import { ColorChoices, FasilRow } from './Marks'
+import { MARKER, startPick } from '../pick'
+import { getHifz } from '../hifz'
 import { CloseButton, SvgIcon } from './Icons'
 import { openNavigator } from './Navigator'
 import { openShareVerse } from './ShareVerseModal'
+import VerseCard, { ARROW, EDGE, eatClick } from './VerseCard'
+import type { Box } from './VerseCard'
 import { useFeatures } from '../features'
 import { openQiraat, usePageQiraat, verseHasAnyQiraat } from '../qiraat'
-import { hapticConfirm } from '../haptics'
+import { hapticConfirm, hapticTick } from '../haptics'
 import { setSelectedVerse } from '../verseFocus'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
-// Tapping a verse number opens this menu: tafsir, أسباب النزول, listen, note and the فواصل (move one here or add a new one).
+// Tapping a verse number opens this menu under the verse: listen, tafsir, colour, فاصل, share and copy, and المزيد for
+// what else is switched on. فاصل opens the list of them (move one here or add a new one).
 type M = { s: number; a: number; page: number; x: number; y: number } | null
 let st: M = null
 const subs = new Set<() => void>()
@@ -71,22 +76,77 @@ export function VerseHint({ bottom }: { bottom: number }) {
   )
 }
 
-export default function VerseMenu({ count, name, pages }: { count: (s: number) => number; name: (s: number) => string; pages: number[] /* those open now */ }) {
+type Item = { label: string; title?: string; d: string; fn: () => void; dot?: boolean }
+const GAP = 6 // px between the verse's shade and the arrow
+
+// where the card stands: under the verse, its arrow at the middle of the verse's last line there; over it where the
+// screen has no room below
+function place(m: NonNullable<M>, wide: number): Box {
+  const W = document.documentElement.clientWidth, H = innerHeight, h = 68
+  const w = Math.min(W - 16, wide)
+  const top = 8 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sys-top')) || 0)
+  const words = [...document.querySelectorAll<HTMLElement>(`[data-pg="${m.page}"] :is([data-v="${m.s}:${m.a}"], [data-mark="${m.s}:${m.a}"])`)].filter(e => !e.closest('.book [aria-hidden]')).map(e => {
+    const r = e.getBoundingClientRect(), shade = getComputedStyle(e, '::after') // its shade reaches past the word
+    return { l: r.left, r: r.right, t: r.top + (parseFloat(shade.top) || 0), b: r.bottom - (parseFloat(shade.bottom) || 0), mid: (r.top + r.bottom) / 2 }
+  }).filter(r => r.r > r.l && r.mid > top && r.mid < H)
+  // pressed on a word whose verse can't be measured: from the press itself
+  const all = words.length ? words : [{ l: m.x - 20, r: m.x + 20, t: m.y - 20, b: m.y + 20, mid: m.y }]
+  const line = (of: typeof all[number]) => all.filter(o => Math.abs(o.mid - of.mid) < (of.b - of.t) / 2)
+  const high = line(all.reduce((x, o) => (o.mid < x.mid ? o : x))), low = line(all.reduce((x, o) => (o.mid > x.mid ? o : x)))
+  const t = Math.min(...high.map(o => o.t)), b = Math.max(...low.map(o => o.b))
+  const up = b + GAP + ARROW + h + 6 > H && t - GAP - ARROW - h > top
+  const at = up ? high : low
+  const mid = (Math.min(...at.map(o => o.l)) + Math.max(...at.map(o => o.r))) / 2
+  const x = Math.max(8, Math.min(W - w - 8, mid - w / 2))
+  return { x, y: up ? t - GAP - ARROW - h : Math.min(b + GAP + ARROW, H - h - 6), w, h, up, arrow: Math.max(EDGE, Math.min(w - EDGE, mid - x)) }
+}
+
+// The choices in one row. A light goes to the one under the finger (or the mouse) and slides with it from one to the
+// next; lifting the finger takes the one it is on.
+function Choices({ items }: { items: Item[] }) {
+  const [at, setAt] = useState(-1)
+  const from = useRef(-1)
+  const row = useRef<HTMLDivElement>(null)
+  const under = (e: React.PointerEvent) => {
+    const box = row.current!.getBoundingClientRect()
+    if (e.clientY < box.top - 30 || e.clientY > box.bottom + 30) return -1
+    return [...row.current!.querySelectorAll('button')].findIndex(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right })
+  }
+  const to = (i: number) => { if (i !== at) { if (i >= 0 && at >= 0) hapticTick(); setAt(i) } }
+  return (
+    <div ref={row} className="card-view flex touch-none items-stretch px-3.5 select-none"
+      onPointerDown={e => { if (e.button === 0) { from.current = under(e); to(from.current) } }}
+      onPointerMove={e => { if (e.pointerType === 'mouse' || from.current >= 0) to(under(e)) }}
+      onPointerUp={e => {
+        const i = under(e), slid = from.current >= 0 && i !== from.current
+        from.current = -1
+        if (e.pointerType !== 'mouse') to(-1)
+        if (slid && i >= 0) { eatClick(); items[i].fn() } // one just tapped is taken by its own click
+      }}
+      onPointerCancel={() => { from.current = -1; to(-1) }}
+      onPointerLeave={() => { from.current = -1; to(-1) }}>
+      <span className="card-light" data-on={at >= 0 || undefined} style={{ width: `calc((100% - 1.75rem) / ${items.length})`, translate: `${-100 * Math.max(0, at)}%` }} aria-hidden="true" />
+      {items.map((item, i) => (
+        <button key={item.label} role="menuitem" title={item.title} onClick={item.fn}
+          className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[13px] leading-normal font-medium transition-transform duration-200 ${at === i ? 'scale-105' : ''}`}>
+          <span className="relative"><SvgIcon d={item.d} className="card-icon size-[21px]" strokeWidth={1.8} />{item.dot && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent" />}</span>
+          <span className="whitespace-nowrap">{item.label}{item.dot && <span className="sr-only"> (ملاحظة محفوظة على هذه الآية)</span>}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export default function VerseMenu({ count, name, busy }: { count: (s: number) => number; name: (s: number) => string; busy: boolean /* reciting by voice */ }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
   const f = useFeatures() // only the switched-on features' options
   const pageQiraat = usePageQiraat(m?.page, f.qiraat)
-  const pageAsbab = usePageAsbab(m?.page, f.tafsir)
-  // asked for once the reader settles on a page, so that the menu opens with its choices in their places
-  const open = pages.join()
-  useEffect(() => {
-    if (!f.tafsir) return
-    const t = setTimeout(() => open.split(',').map(Number).forEach(p => { if (p) loadPageAsbab(p) }), 600)
-    return () => clearTimeout(t)
-  }, [open, f.tafsir])
   const hasNote = useNotes().some(n => n.s === m?.s && n.a === m?.a)
   const [copied, setCopied] = useState<{ ok: boolean } | null>(null)
   useEffect(() => { if (!copied) return; const t = setTimeout(() => setCopied(null), 2200); return () => clearTimeout(t) }, [copied])
+  const [view, setView] = useState<'menu' | 'more' | 'marks'>('menu')
+  const [box, setBox] = useState<Box | null>(null)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newColor, setNewColor] = useState(COLORS[5])
@@ -96,33 +156,67 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
     const box = listRef.current, row = m && marks.fawasil.find(x => x.s === m.s && x.a === m.a)
     const el = row && box?.querySelector<HTMLElement>(`[data-fasil="${row.id}"]`)
     if (box && el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top
-  }, [m, marks.fawasil.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [m, view, marks.fawasil.length]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    setAdding(false); setNewName('')
+    setAdding(false); setNewName(''); setView('menu')
     if (!m) return
     warm(m) // listening from here is one of its choices
     const confirming = () => !!document.querySelector('[role="alertdialog"]') // deleting a فاصل asks first, above this menu
-    const away = (e: PointerEvent) => { if (e.button === 0 && !(e.target as Element).closest?.('.verse-menu') && !confirming()) close() }
+    const away = (e: PointerEvent) => {
+      const on = e.target as Element
+      if (e.button !== 0 || on.closest?.('.verse-menu') || confirming()) return
+      close()
+      // a finger that only meant to close it doesn't also press the page under it; another verse's number opens that one's
+      if (e.pointerType === 'mouse' || !on.closest?.('.mushaf-page') || on.closest('[data-mark]')) return
+      const t = performance.now()
+      addEventListener('pointerup', () => { if (performance.now() - t < 400) eatClick() }, { once: true, capture: true })
+    }
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !confirming()) close() }
     // scrolling the page closes the menu, scrolling inside it doesn't; nor while a فاصل is being named, as a phone may
     // move the page itself when its keyboard comes up or goes
     const naming = () => !!document.querySelector('.verse-menu input:not([type="color"])')
     const scroll = (e: Event) => { if (!(e.target as Element).closest?.('.verse-menu') && !naming()) close() }
+    const resize = () => { if (!document.querySelector('.verse-marks')) close() } // the list stays: a keyboard may have come up for a name
     document.addEventListener('pointerdown', away, true)
+    addEventListener('resize', resize)
     addEventListener('keydown', key)
     addEventListener('scroll', scroll, true)
-    return () => { document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
+    return () => { removeEventListener('resize', resize); document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
   }, [m])
   useBack(!!m, close)
-  if (!m) return copied && (
+
+  // the menu's choices, only those of the switched-on features
+  const here = m && { s: m.s, a: m.a, page: m.page }
+  const more: Item[] = m && here ? [
+    ...(f.notes ? [{ label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) }, dot: hasNote }] : []),
+    ...(f.similar ? [{ label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } }] : []),
+    ...(f.qiraat && verseHasAnyQiraat(pageQiraat, m.s, m.a) ? [{ label: 'القراءات', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6', fn: () => { close(); openQiraat({ s: m.s, a: m.a, p: 0, page: m.page }) } }] : []),
+  ] : []
+  const items: Item[] = !m || !here ? [] : view === 'more' ? [...more, { label: 'رجوع', d: 'M9 6l6 6-6 6', fn: () => setView('menu') }] : [
+    ...(f.recitation ? [{ label: 'استماع', title: 'استمع من هنا', d: 'M8 5v14l11-7z', fn: () => { close(); openPlayer(true, false); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) } }] : []),
+    ...(f.tafsir ? [{ label: 'تفسير', d: 'M12 7v13M12 7c-2-2-5-2.5-9-2.5v13c4 0 7 .5 9 2.5 2-2 5-2.5 9-2.5v-13c-4 0-7 .5-9 2.5z', fn: () => { close(); openTafsir(m.s, m.a, 'tafsir') } }] : []),
+    // not while the page is covered for a test: a tap uncovers a word there
+    ...(f.marks && !busy && !getHifz().test ? [{ label: 'تحديد', title: 'تحديد الآيات وتلوينها', d: MARKER, fn: () => { close(); startPick(here) } }] : []),
+    ...(f.marks ? [{ label: 'فاصل', d: 'M6 3h12v18l-6-4.5L6 21z', fn: () => setView('marks') }] : []),
+    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
+    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
+    ...(more.length ? [{ label: 'المزيد', d: 'M4 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0M18 12a1 1 0 102 0 1 1 0 10-2 0', fn: () => setView('more'), dot: hasNote && f.notes }] : []),
+  ]
+  const wide = view === 'marks' ? 0 : items.length * (view === 'more' ? 78 : 62) // المزيد has the longer names
+  useLayoutEffect(() => { setBox(m && wide ? place(m, wide) : null) }, [m, wide])
+  if (!m || !here) return copied && (
     <div role="status" aria-live="polite" style={{ top: 'calc(4.25rem + var(--sys-top, 0px))' }}
       className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl backdrop-blur">
       {copied.ok ? 'تم نسخ الآية' : 'تعذّر نسخ الآية'}
     </div>
   )
 
-  const here = { s: m.s, a: m.a, page: m.page }
-  const hc = marks.hl[vkey(m.s, m.a)]?.color
+  if (view !== 'marks') return box && (
+    <VerseCard box={box} role="menu" aria-label={`خيارات الآية ${toArabicDigits(m.a)} من سورة ${name(m.s)}`} className="verse-menu z-[58]">
+      <Choices key={view} items={items} />
+    </VerseCard>
+  )
+
   const sheet = innerWidth < 640 // phones: a bottom sheet
   const W = 360
   const left = Math.max(8, Math.min(innerWidth - W - 8, m.x - W / 2))
@@ -130,37 +224,14 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
   const pos: React.CSSProperties = sheet ? { left: 0, right: 0, bottom: 0, maxHeight: '82dvh' }
     : { left, width: W, ...(up ? { bottom: innerHeight - m.y + 22, maxHeight: m.y - 40 } : { top: m.y + 22, maxHeight: innerHeight - m.y - 40 }) }
 
-  const primaryTile = 'flex items-center justify-center gap-2 rounded-xl bg-accent/12 px-3 py-2.5 text-sm leading-relaxed font-medium text-accent whitespace-nowrap transition hover:bg-accent/20'
-  const quickTile = 'flex flex-1 flex-col items-center justify-center gap-1 rounded-xl bg-bg/60 px-2 py-2 text-[11px] leading-normal text-ink/90 transition hover:bg-accent-soft hover:text-accent'
-  const I = ({ d, className = 'size-4' }: { d: string; className?: string }) => <SvgIcon d={d} className={`${className} text-accent`} />
   const h = 'mb-1.5 mt-3 text-xs font-medium text-muted'
   const saveNew = () => { addFasil(newName || `فاصل ${toArabicDigits(marks.fawasil.length + 1)}`, newColor, here); hapticConfirm(); setAdding(false); setNewName('') }
-
-  const quickItems: { label: string; d: string; fn: () => void; dot?: boolean }[] = [
-    ...(f.tafsir ? [
-      ...(pageAsbab === 'failed' || pageAsbab?.has(vkey(m.s, m.a)) ? [{ label: 'أسباب النزول', d: 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5', fn: () => { close(); openTafsir(m.s, m.a, 'asbab') } }] : []),
-      { label: 'غريب القرآن', d: 'M12 22a10 10 0 100-20 10 10 0 000 20zM9.2 9a2.8 2.8 0 015.4 1c0 1.8-2.6 2.2-2.6 3.5M12 17h.01', fn: () => { close(); openTafsir(m.s, m.a, 'gharib') } },
-    ] : []),
-    ...(f.similar ? [
-      { label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', fn: () => { close(); location.hash = `#/similar?v=${m.s}:${m.a}` } },
-    ] : []),
-    ...(f.qiraat && verseHasAnyQiraat(pageQiraat, m.s, m.a) ? [
-      { label: 'القراءات', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM8 8h8M8 12h6', fn: () => { close(); openQiraat({ s: m.s, a: m.a, p: 0, page: m.page }) } },
-    ] : []),
-    ...(f.notes ? [
-      { label: 'ملاحظة', d: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4', fn: () => { close(); openNote(here) }, dot: hasNote },
-    ] : []),
-    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
-    { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
-  ]
-  const nq = quickItems.length
-  const quickGrid = nq >= 7 ? 'grid-cols-4' : nq === 6 ? 'grid-cols-3' : nq === 5 ? 'grid-cols-6' : nq === 4 ? 'grid-cols-4' : nq === 3 ? 'grid-cols-3' : nq === 2 ? 'grid-cols-2' : 'grid-cols-1'
 
   return (
     <>
       {sheet && <div ref={leaves} className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
-      <div ref={leaves} role="menu"
-        className={`verse-menu fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
+      <div ref={leaves} role="dialog" aria-label="الفواصل"
+        className={`verse-menu verse-marks fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
         style={pos}>
         {sheet && <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line/90" aria-hidden="true" />}
       <div className="flex items-center justify-between">
@@ -168,34 +239,6 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
         <CloseButton onClick={close} className="-my-1 -ml-1" />
       </div>
 
-      {/* Primary actions */}
-      {(f.recitation || f.tafsir) && (
-        <div className={`mt-2.5 grid gap-2 ${f.recitation && f.tafsir ? 'grid-cols-2' : 'grid-cols-1'}`}>
-          {f.recitation && (
-            <button role="menuitem" className={primaryTile} onClick={() => { close(); openPlayer(true, false); play({ s: m.s, a: m.a }, { s: m.s, a: count(m.s) }) }}>
-              <I d="M8 5v14l11-7z" />استمع من هنا
-            </button>
-          )}
-          {f.tafsir && (
-            <button role="menuitem" className={primaryTile} onClick={() => { close(); openTafsir(m.s, m.a, 'tafsir') }}>
-              <I d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5M8 7h7M8 11h5" />التفسير
-            </button>
-          )}
-        </div>
-      )}
-
-      {/* Secondary compact quick actions (adapts cleanly from 1 to 5+ enabled features on mobile and PC) */}
-      <div className={`mt-2 grid gap-1.5 ${quickGrid}`}>
-        {quickItems.map((item, i) => (
-          <button key={item.label} role="menuitem" onClick={item.fn}
-            className={`${quickTile} ${nq === 5 ? (i < 3 ? 'col-span-2' : 'col-span-3') : ''}`}>
-            <span className="relative"><I d={item.d} />{item.dot && <span className="absolute -top-1 -right-1.5 size-2 rounded-full bg-accent" />}</span>
-            <span className="whitespace-nowrap">{item.label}{item.dot && <span className="sr-only"> محفوظة على هذه الآية</span>}</span>
-          </button>
-        ))}
-      </div>
-
-      {f.marks && <>
       <div className="flex items-center justify-between">
         <h3 className={h}>الفواصل</h3>
         {marks.fawasil.length > 0 && <button onClick={() => { close(); openNavigator('marks') }} className="mt-2 text-xs text-accent hover:underline">الكل ‹</button>}
@@ -223,13 +266,6 @@ export default function VerseMenu({ count, name, pages }: { count: (s: number) =
           </button>
         )}
       </div>
-
-      {hc && (
-        <button onClick={() => removeHighlight(m.s, m.a)} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl py-2 text-sm text-muted transition hover:bg-accent-soft hover:text-ink">
-          <span className="size-3.5 rounded-full" style={{ background: hc }} />إزالة لون الآية
-        </button>
-      )}
-      </>}
       </div>
     </>
   )
