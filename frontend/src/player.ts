@@ -190,25 +190,23 @@ function trim(buf: AudioBuffer, from = 0, to = buf.duration): Clip {
   const off = Math.max(from, at(i) - 0.05), end = Math.min(to, at(j) + 0.12) // keep a breath of the natural pause
   return { buf, off, dur: end - off, lead: at(i) - off, tail: end - at(j), full: end - at(full) }
 }
-// The place between two verses of a surah's file whose time (t) may be a little off: the end of the first and the start of
-// the second, at the nearest real pause. None near, and t is in the voice: the reciter joined the two.
-function between(buf: AudioBuffer, t: number): { end: number; start: number; joined?: boolean } {
+// The place between two verses of a surah's file whose time (t) may be a little off: the middle of the nearest real pause,
+// far from both voices, for a soft first letter («م») is as low as the quiet. None near, and t is in the voice: the
+// reciter joined the two.
+function between(buf: AudioBuffer, t: number): { at: number; joined: boolean } {
   const sr = buf.sampleRate, d = buf.getChannelData(0), from = Math.max(0, t - 0.5), n = Math.round(sr * 0.01)
   const s: number[] = []
   for (let p = Math.round(from * sr); p + n <= Math.min(d.length, (t + 0.5) * sr); p += n) { let x = 0; for (let k = p; k < p + n; k++) x += d[k] * d[k]; s.push(Math.sqrt(x / n)) }
   const quiet = Math.max(...s) / 25, here = Math.min(s.length - 1, Math.floor((t - from) * 100))
-  if (s[here] < quiet) return { end: t, start: t }
-  let best = 36, at = { end: t, start: t, joined: true } as { end: number; start: number; joined?: boolean } // within 0.35 s
+  let best = 36, at = t, joined = s[here] >= quiet // within 0.35 s
   for (let i = 0; i < s.length; i++) {
     let j = i
     while (j < s.length && s[j] < quiet) j++
-    if (j - i >= 15) {
-      const far = j <= here ? here - j : i - here
-      if (far < best) { best = far; const x = from + (j <= here ? j : i) / 100; at = j <= here ? { end: x, start: x - 0.06 } : { end: x + 0.06, start: x } }
-    }
+    const far = Math.max(0, here - j, i - here)
+    if (j - i >= 15 && far < best) { best = far; at = from + (i + j) / 200; joined = false }
     i = j
   }
-  return at
+  return { at, joined }
 }
 // The seconds a reciter gives a word, over the verses made ready so far; about one until some have been.
 const paces = new Map<string, { sec: number; words: number }>()
@@ -335,8 +333,8 @@ function clip(v: VRef): Promise<Clip> {
     c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(async buf => {
       if (id !== ISMAIL || otherVoice.has(u)) return trim(buf)
       const p = await versePart(v.a ? v : { s: 1, a: 1 })
-      const a = p.tight[0] ? between(buf, p.start).start : p.start, b = p.tight[1] ? between(buf, p.end) : { end: p.end }
-      return { ...trim(buf, a, b.end), on: 'joined' in b }
+      const end = p.tight[1] ? between(buf, p.end) : { at: p.end, joined: false }
+      return { ...trim(buf, p.tight[0] ? between(buf, p.start).at : p.start, end.at), on: end.joined }
     })
     c.then(x => { if (v.a > 0 && !otherVoice.has(u)) return learnPace(id, v, x) }).catch(() => {}) // without it: the usual pause
     c.catch(() => clips.delete(u))

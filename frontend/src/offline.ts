@@ -81,7 +81,8 @@ export async function versePart(v: V) {
   const a = (t[i] - quiet(before)) / 1000, b = (t[i + 1] + quiet(after)) / 1000
   const first = Math.max(0, Math.floor((a - (tight[0] ? 0.5 : 0)) / FRAME) - 4)
   return {
-    from: head + Math.round(first * FRAME_BYTES), to: Math.min(size, head + Math.ceil(((b + (tight[1] ? 0.5 : 0)) / FRAME + 3) * FRAME_BYTES)) - 1,
+    // a few bytes early: one that begins just after a frame's first byte loses the whole frame, and its times are off
+    from: head + Math.max(0, Math.round(first * FRAME_BYTES) - 4), to: Math.min(size, head + Math.ceil(((b + (tight[1] ? 0.5 : 0)) / FRAME + 3) * FRAME_BYTES)) - 1,
     start: a - first * FRAME, end: b - first * FRAME, tight,
   }
 }
