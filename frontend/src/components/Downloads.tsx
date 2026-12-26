@@ -12,7 +12,6 @@ import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
 import { CheckIcon, CloseIcon } from './Icons'
 import Failed from './Failed'
-import { askConfirm } from './ConfirmDialog'
 
 // The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
 // surah, hizb, juz or the whole Quran. Everything downloaded plays and shows without internet.
@@ -80,7 +79,6 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   const sums: Record<string, [number, number]> = {}
   for (const [f, [n, b]] of Object.entries(usage?.folders ?? {})) { const s = sums[mainFolder(f)] ??= [0, 0]; s[0] += n; s[1] += b }
   const folders = Object.entries(sums).filter(([, [n]]) => n > 0)
-  const removeAll = (f: string) => { const all = f === WBW ? WORD_FOLDERS : reciterFolders(f); all.forEach(x => audioBridge!.remove(x, '[]')); refresh(...all) }
   const shown = jobs.filter(j => !aside(folderOf(j)) || j.state === 'error')
 
   if (!CAN_DOWNLOAD)
@@ -109,7 +107,7 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
       <Card title="نطق الكلمات" note="الصوت الذي يُسمع عند النقر على أي كلمة في المصحف. لكل كلمة ملف مستقل، لذا فحجم القرآن كاملًا كبير (نحو ٤٫٥ جيجابايت)؛ نزّل ما تقرؤه فقط.">
         {words ? <ScopeDownload folder={WBW} base={wordBase} label="نطق الكلمات" surahs={surahs} juz={juz} hizb={hizb} counts={counts}
           files={wbwFiles} estimate={wbwBytes}
-          have={haveWords} jobs={jobs} refresh={refreshWords} />
+          have={haveWords} jobs={jobs} />
           : wordsErr ? <Failed text="تعذّر تحميل قائمة الكلمات." retry={loadWords} className="py-2" /> : <p className="text-xs text-muted">يرجى الانتظار…</p>}
       </Card>
 
@@ -126,8 +124,6 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
                   <span className="block truncate text-sm">{reciterName(f)}</span>
                   <span className="block text-[11px] text-muted">{ar(n)} ملف · {size(b)}</span>
                 </span>
-                <button onClick={async () => { if (await askConfirm('تنبيه: سيتم الحذف', `ستُحذف جميع ملفات «${reciterName(f)}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) removeAll(f) }}
-                  className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-red-400/60 hover:text-red-400">حذف الكل</button>
               </li>
             ))}
           </ul>
@@ -189,10 +185,10 @@ function JobRow({ j }: { j: AudioJob }) {
 
 type ScopeProps = {
   surahs: Surah[]; juz: Division[]; hizb: Division[]; counts: number[]
-  jobs: AudioJob[]; refresh: (...folders: string[]) => void
+  jobs: AudioJob[]
 }
 
-function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
+function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string>; refresh: (...folders: string[]) => void }) {
   const [rec, setRec] = useState(() => { try { return JSON.parse(localStorage.getItem('player.reciter') ?? 'null') ?? RECITERS[0].id } catch { return RECITERS[0].id } })
   const r = RECITERS.find(x => x.id === rec) ?? RECITERS[0]
   const { refresh } = p, id = r.id
@@ -213,15 +209,16 @@ function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; have
       </label>
       <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={files} shared={basmalaFile(id)}
         onDownload={vs => saveTimings(r.id, vs.map(v => v.s))}
-        estimate={vs => recitedBytes(r.id, id === ISMAIL ? [...new Set(vs.map(v => v.s))].reduce((n, s) => n + (words[s - 1] ?? []).reduce((x, y) => x + y, 0), 0) : wordsIn(vs))} {...p} have={all} refresh={() => refresh(...reciterFolders(id))} />
+        estimate={vs => recitedBytes(r.id, id === ISMAIL ? [...new Set(vs.map(v => v.s))].reduce((n, s) => n + (words[s - 1] ?? []).reduce((x, y) => x + y, 0), 0) : wordsIn(vs))} {...p} have={all} />
     </>
   )
 }
 
-// pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it.
+// pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download it. Nothing is deleted
+// from here (the user's choice): what was downloaded goes with the app.
 // A file named "x/file" is in the folder x, not in the card's own.
-// shared: a file every part needs. It comes with any of them, is not counted, and goes when nothing else is left
-function ScopeDownload({ folder, base, label, files, shared, estimate, have, surahs, juz, hizb, counts, jobs, refresh, onDownload }: ScopeProps & {
+// shared: a file every part needs. It comes with any of them, and is not counted
+function ScopeDownload({ folder, base, label, files, shared, estimate, have, surahs, juz, hizb, counts, jobs, onDownload }: ScopeProps & {
   folder: string; base: (folder: string) => string; label: string; files: (vs: V[]) => string[]; shared?: string; estimate: (vs: V[]) => number; have: Set<string>
   onDownload?: (vs: V[]) => void
 }) {
@@ -262,14 +259,6 @@ function ScopeDownload({ folder, base, label, files, shared, estimate, have, sur
     for (const [f, names] of [...byFolder([...new Set(shared ? [shared, ...list] : list)].filter(x => !have.has(x)))].sort(([a], [b]) => Number(a === folder) - Number(b === folder)))
       audioBridge?.enqueue(JSON.stringify({ key: keyIn(f), title: `${label} — ${scopeName}`, folder: f, base: base(f), files: names }))
   }
-  const remove = async () => {
-    if (!await askConfirm('تنبيه: سيتم الحذف', `سيُحذف «${label} — ${scopeName}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) return
-    const going = new Set(present), left = [...have].some(f => f !== shared && !going.has(f))
-    if (shared && left) going.delete(shared)
-    else if (shared) going.add(shared)
-    for (const [f, names] of byFolder([...going])) audioBridge?.remove(f, JSON.stringify(names))
-    refresh(folder)
-  }
 
   return (
     <div>
@@ -298,9 +287,6 @@ function ScopeDownload({ folder, base, label, files, shared, estimate, have, sur
           <button onClick={download} disabled={!list.length} className="flex-1 rounded-xl border border-accent bg-accent-soft py-2 text-sm text-accent disabled:opacity-40">
             {present.length ? 'استئناف التنزيل' : 'تنزيل'} <span className="text-[11px] opacity-80">(نحو {size(est)})</span>
           </button>
-        )}
-        {present.length > 0 && !job && (
-          <button onClick={remove} className="rounded-xl border border-line px-4 py-2 text-sm text-muted hover:border-red-400/60 hover:text-red-400">حذف</button>
         )}
       </div>
     </div>

@@ -44,7 +44,7 @@ export function useOfflineDownload() {
 // ---------- recitation audio (MainActivity.AudioFiles) ----------
 type AudioBridge = {
   enqueue(job: string): void; cancel(key: string): void; clear(key: string): void; jobs(): string
-  have(folder: string): string; usage(): string; remove(folder: string, files: string): void
+  have(folder: string): string; usage(): string
 }
 export const audioBridge = (window as unknown as { QuraanAudio?: AudioBridge }).QuraanAudio
 export type AudioJob = { key: string; title: string; state: 'queued' | 'running' | 'done' | 'error'; done: number; total: number; bytes: number; error: string }
@@ -53,7 +53,7 @@ export type Usage = { folders: Record<string, [number, number]>; free: number }
 export const WBW = 'wbw' // folder of the word-by-word files
 const WBW_BASE = 'https://audio.qurancdn.com/wbw/'
 // Mustafa Ismail's whole murattal is one file a surah (002.mp3): a verse is a part of it. The folder he had before lacked
-// surahs 3 to 45; what was downloaded of it goes with his files on the downloads page, to be deleted there.
+// surahs 3 to 45; what was downloaded of it is counted with his files on the downloads page.
 export const ISMAIL = 'Mustafa_Ismail_Murattal_128kbps', OLD_ISMAIL = 'Mustafa_Ismail_48kbps'
 export const reciterBase = (id: string) => (id === ISMAIL ? 'https://cdn.mp3quran.net/audio/mustafa-ismail/r1/' : `https://everyayah.com/data/${id}/`)
 // Verses that are cut short in a reciter's folder at everyayah.com, and whole in another copy of the same recording there
