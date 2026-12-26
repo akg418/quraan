@@ -148,7 +148,8 @@ A scope is `surah:2`, `surah:2-5`, `juz:30`, `hizb:7` or `page:1-50`.
 
 **Web.** Pushing to `main` deploys to Vercel: the static build in `frontend/dist` and one Go function for `/api/*`. The
 private dashboard at `#/admin` counts visitors and app versions. It needs an `ADMIN_TOKEN` environment variable, and
-Upstash Redis to keep its numbers. Nothing else needs either of them.
+Upstash Redis to keep its numbers. The report page (`/about/report/`) sends what is written in it by email, and needs
+`MAIL_USER` and `MAIL_PASSWORD` (a Gmail address and its app password) and `REPORT_TO` (who gets it, separated by commas).
 
 **Android.** The app loads the live site when it is online, so most updates need no new version. Offline, it serves the
 bundled site at the same address and runs the Go API on the phone, so marks and notes are the same in both. Al-Muyassar

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { markPage, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
+import { IN_APP, REPORT_URL } from '../app'
 import { FEATURE_IDS, SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
@@ -467,6 +468,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                 {groups && group(groups.view)}
                 {groups && group(groups.features)}
                 {single('دليل المميزات', 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', goHash('#/features'))}
+                <a href={REPORT_URL} target={IN_APP ? undefined : '_blank'} rel="noopener" className="mx-auto mt-1 mb-2 flex min-h-9 w-fit items-center gap-1.5 rounded-full px-3 text-xs text-muted transition hover:text-ink">
+                  <Icon d="M5 21V4m0 1h12l-2.5 4L17 13H5" className="size-3.5" />الإبلاغ عن خطأ
+                </a>
               </nav>
             </div>
           )}

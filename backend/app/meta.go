@@ -81,14 +81,10 @@ func addressOf(r *http.Request) string {
 	return a.String()
 }
 
-func meta(mux *http.ServeMux) {
-	st := newStore()
-	admin := os.Getenv("ADMIN_TOKEN")
-
-	// The counts are open to anyone, so one address adds perDay to each of them a day and no more. The address itself is
-	// not kept: only a keyed hash of it with the date, for two days.
-	key := []byte(admin + os.Getenv("KV_REST_API_TOKEN") + os.Getenv("UPSTASH_REDIS_REST_TOKEN"))
-	mayCount := func(what string, r *http.Request) (bool, error) {
+// dailyLimit answers whether one address may do a thing (what) once more today, up to limit times. The address itself is
+// not kept: only a keyed hash of it with the date, for two days.
+func dailyLimit(st store, key []byte) func(what string, r *http.Request, limit int) (bool, error) {
+	return func(what string, r *http.Request, limit int) (bool, error) {
 		h := hmac.New(sha256.New, key)
 		io.WriteString(h, day(time.Now())+" "+addressOf(r)) //nolint:errcheck // a hash never fails
 		k := "ip:" + what + ":" + hex.EncodeToString(h.Sum(nil)[:12])
@@ -96,8 +92,18 @@ func meta(mux *http.ServeMux) {
 		if err != nil {
 			return false, err
 		}
-		return toInt(res[0]) <= perDay, nil
+		return toInt(res[0]) <= limit, nil
 	}
+}
+
+func meta(mux *http.ServeMux) {
+	st := newStore()
+	admin := os.Getenv("ADMIN_TOKEN")
+
+	may := dailyLimit(st, []byte(admin+os.Getenv("KV_REST_API_TOKEN")+os.Getenv("UPSTASH_REDIS_REST_TOKEN")))
+	// The counts are open to anyone, so one address adds perDay to each of them a day and no more.
+	mayCount := func(what string, r *http.Request) (bool, error) { return may(what, r, perDay) }
+	reportRoute(mux, st, may, mailbox.send)
 
 	mux.HandleFunc("GET /api/app/latest", func(w http.ResponseWriter, r *http.Request) {
 		c, err := loadConfig(st)
