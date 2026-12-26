@@ -57,7 +57,7 @@ export function fetchPage(n: number, layout: Layout = 'v1'): Promise<PageData> {
   let p = cache.get(k)
   if (!p) {
     // ?v: bump when page data changes, so day-cached copies from older builds are skipped
-    p = fetch(`/api/pages/${n}?v=6${layout === 'v1' ? '' : `&m=${layout}`}`).then(r => {
+    p = fetch(`/api/pages/${n}?v=7${layout === 'v1' ? '' : `&m=${layout}`}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()
     }).then((d: PageData) => { got.set(k, d); return d })

@@ -266,7 +266,16 @@ public class MainActivity extends Activity {
         }
         if ("verses.quran.foundation".equals(h) && path.startsWith("/fonts/")) return kept(u, "font/woff2");
         File au = audioFile(h, path);
-        if (au != null && au.exists()) return respond(200, "audio/mpeg", new FileInputStream(au), "public, max-age=31536000");
+        if (au != null && au.exists()) {
+            FileInputStream in = new FileInputStream(au);
+            // a whole surah's file is asked for from the byte its verse begins at (fetchPart in player.ts)
+            String from = u.getQueryParameter("from");
+            if (from != null && from.matches("[0-9]{1,12}")) {
+                in.getChannel().position(Long.parseLong(from));
+                return respond(206, "audio/mpeg", in, "no-store");
+            }
+            return respond(200, "audio/mpeg", in, "public, max-age=31536000");
+        }
         return null;
     }
 
@@ -984,7 +993,7 @@ public class MainActivity extends Activity {
         Map<String, String> h = new HashMap<>();
         h.put("Access-Control-Allow-Origin", "*");
         h.put("Cache-Control", cache);
-        String reason = code == 200 ? "OK" : code == 404 ? "Not Found" : code >= 500 ? "Server Error" : "Error";
+        String reason = code < 300 ? "OK" : code == 404 ? "Not Found" : code >= 500 ? "Server Error" : "Error";
         boolean text = type.startsWith("text/") || type.contains("json") || type.contains("javascript") || type.contains("svg");
         return new WebResourceResponse(type, text ? "utf-8" : null, code, reason, h, body);
     }

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isNetError, showOffline } from './notice'
-import { wordCounts } from './offline'
-import { SURAH_ALIAS, foldName } from './surahNames'
+import { ISMAIL, OLD_ISMAIL, audioBridge, folderOfFile, reciterBase, versePart, wordCounts } from './offline'
+import { JUZ_NAMES, SURAH_ALIAS, foldName } from './surahNames'
 import { loadTimings, wordTimings } from './timings'
 
 export { WORD_SYNC_COUNT, hasWordSync } from './timings'
@@ -27,7 +27,7 @@ export const RECITERS: Reciter[] = [
   { id: 'Abu_Bakr_Ash-Shaatree_128kbps', name: 'أبو بكر الشاطري', alias: ['الشاطري', 'شاطري'] },
   { id: 'Hudhaify_128kbps', name: 'علي الحذيفي', alias: ['الحذيفي', 'حذيفي'] },
   { id: 'Muhammad_Ayyoub_128kbps', name: 'محمد أيوب', alias: ['أيوب', 'ايوب'] },
-  { id: 'Mustafa_Ismail_48kbps', name: 'مصطفى إسماعيل', alias: ['مصطفى إسماعيل', 'مصطفى اسماعيل', 'إسماعيل', 'اسماعيل'] },
+  { id: ISMAIL, name: 'مصطفى إسماعيل', alias: ['مصطفى إسماعيل', 'مصطفى اسماعيل', 'إسماعيل', 'اسماعيل'] },
   { id: 'Nasser_Alqatami_128kbps', name: 'ناصر القطامي', alias: ['القطامي', 'قطامي'] },
   { id: 'Fares_Abbad_64kbps', name: 'فارس عباد', alias: ['عباد', 'فارس'] },
   { id: 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', name: 'أحمد العجمي', alias: ['العجمي', 'عجمي'] },
@@ -58,6 +58,8 @@ type State = {
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
 const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* blocked */ } }
 
+if (load<string>('player.reciter', '') === OLD_ISMAIL) persist('player.reciter', ISMAIL)
+
 let st: State = {
   open: false, sheet: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
   cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), volume: load('player.volume', 1), loopAll: false, error: '',
@@ -82,10 +84,11 @@ const prevRef = (v: VRef): VRef | null => v.a > 1 ? { s: v.s, a: v.a - 1 } : v.s
 const pad = (n: number) => String(n).padStart(3, '0')
 // a = 0 stands for the basmala recited before a surah (the reciter's Al-Fatiha 1 file)
 const file = (v: VRef) => (v.a === 0 ? '001001.mp3' : `${pad(v.s)}${pad(v.a)}.mp3`)
-const url = (v: VRef, r = st.reciter) => `https://everyayah.com/data/${r}/${file(v)}`
+// (Mustafa Ismail's is a part of his surah's file: the mark at the end only tells the verses apart)
+const url = (v: VRef, r = st.reciter) => r === ISMAIL ? `${reciterBase(r)}${file(v).slice(0, 3)}.mp3#${v.a || 1}` : `${reciterBase(folderOfFile(r, file(v)))}${file(v)}`
 // quran.com's copy of the same files, asked too when everyayah.com is slow to answer. It lacks these reciters.
 const copyUrl = (v: VRef) => `https://mirrors.quranicaudio.com/everyayah/${st.reciter}/${file(v)}`
-const NOT_COPIED = new Set(['Fares_Abbad_64kbps', 'Nasser_Alqatami_128kbps', 'Mustafa_Ismail_48kbps', 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net'])
+const NOT_COPIED = new Set(['Fares_Abbad_64kbps', 'Nasser_Alqatami_128kbps', 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net'])
 // Our own copy (Cloudflare R2) of one reciter, used when neither answers.
 const MIRROR = (import.meta.env.VITE_AUDIO_MIRROR as string | undefined)?.replace(/\/$/, '')
 const MIRRORED = 'Yasser_Ad-Dussary_128kbps'
@@ -120,8 +123,9 @@ const FADE = 0.03
 // short after a fast one and longer after a slow one. A voice that dies away is heard to its end first, and then a quarter
 // of that pause.
 const pauseOf = (perWord: number) => Math.min(0.35, Math.max(0.14, perWord * 0.2))
-// lead, tail: the quiet kept before and after the voice; full: from the last full sound to the end of what is played
-type Clip = { buf: AudioBuffer; off: number; dur: number; lead: number; tail: number; full: number }
+// lead, tail: the quiet kept before and after the voice; full: from the last full sound to the end of what is played;
+// on: the reciter goes on into the next verse with no pause
+type Clip = { buf: AudioBuffer; off: number; dur: number; lead: number; tail: number; full: number; on?: boolean }
 type Item = { v: VRef; rep: number; start: number; end: number; next: number; off: number; src: AudioBufferSourceNode } // next: when the voice of the following verse is due
 
 let ctx: AudioContext | null = null
@@ -167,8 +171,10 @@ let finished = false // the range was recited to its end
 addEventListener('online', () => { retryAt = 0 })
 let ticker = 0
 
-function trim(buf: AudioBuffer): Clip {
-  const d = buf.getChannelData(0), sr = buf.sampleRate, n = Math.round(sr * 0.01)
+// from, to: the seconds of it the verse is within, when it is not all of it
+function trim(buf: AudioBuffer, from = 0, to = buf.duration): Clip {
+  to = Math.min(to, buf.duration)
+  const sr = buf.sampleRate, d = buf.getChannelData(0).subarray(Math.round(from * sr), Math.round(to * sr)), n = Math.round(sr * 0.01)
   // how strong each 10 ms is
   const s = Array.from({ length: Math.max(1, Math.floor(d.length / n)) }, (_, p) => { let x = 0; for (let k = p * n; k < Math.min(d.length, (p + 1) * n); k += 2) x += d[k] * d[k]; return Math.sqrt(2 * x / n) })
   const loudest = s.reduce((a, b) => Math.max(a, b), 0)
@@ -180,9 +186,27 @@ function trim(buf: AudioBuffer): Clip {
   while (j > i + 1 && s[j - 1] < thr) j--
   let full = j // a tenth of the loudest
   while (full > i + 1 && s[full - 1] < loudest / 10) full--
-  const at = (p: number) => (p === s.length ? buf.duration : p * n / sr)
-  const off = Math.max(0, at(i) - 0.05), end = Math.min(buf.duration, at(j) + 0.12) // keep a breath of the natural pause
+  const at = (p: number) => (p === s.length ? to : from + p * n / sr)
+  const off = Math.max(from, at(i) - 0.05), end = Math.min(to, at(j) + 0.12) // keep a breath of the natural pause
   return { buf, off, dur: end - off, lead: at(i) - off, tail: end - at(j), full: end - at(full) }
+}
+// The place between two verses of a surah's file whose time (t) may be a little off: the middle of the nearest real pause,
+// far from both voices, for a soft first letter («م») is as low as the quiet. None near, and t is in the voice: the
+// reciter joined the two.
+function between(buf: AudioBuffer, t: number): { at: number; joined: boolean } {
+  const sr = buf.sampleRate, d = buf.getChannelData(0), from = Math.max(0, t - 0.5), n = Math.round(sr * 0.01)
+  const s: number[] = []
+  for (let p = Math.round(from * sr); p + n <= Math.min(d.length, (t + 0.5) * sr); p += n) { let x = 0; for (let k = p; k < p + n; k++) x += d[k] * d[k]; s.push(Math.sqrt(x / n)) }
+  const quiet = Math.max(...s) / 25, here = Math.min(s.length - 1, Math.floor((t - from) * 100))
+  let best = 36, at = t, joined = s[here] >= quiet // within 0.35 s
+  for (let i = 0; i < s.length; i++) {
+    let j = i
+    while (j < s.length && s[j] < quiet) j++
+    const far = Math.max(0, here - j, i - here)
+    if (j - i >= 15 && far < best) { best = far; at = from + (i + j) / 200; joined = false }
+    i = j
+  }
+  return { at, joined }
 }
 // The seconds a reciter gives a word, over the verses made ready so far; about one until some have been.
 const paces = new Map<string, { sec: number; words: number }>()
@@ -194,20 +218,45 @@ async function learnPace(id: string, v: VRef, c: Clip) {
   paces.set(id, { sec: p.sec + c.dur - c.lead - c.tail, words: p.words + n })
 }
 // from the end of what is played of a verse to the next one's voice
-const restOf = (c: Clip) => { const p = pauseOf(paceOf(st.reciter)); return Math.max(p - c.full, p / 4 - c.tail) }
+const restOf = (c: Clip) => {
+  if (c.on) return 0
+  const p = pauseOf(paceOf(st.reciter))
+  return Math.max(p - c.full, p / 4 - c.tail)
+}
 // fetch that gives up if the server hasn't started answering within `ms`
-async function answer(u: string, ms: number, ctl = new AbortController()) {
+async function answer(u: string, ms: number, ctl = new AbortController(), headers?: HeadersInit) {
   const t = setTimeout(() => ctl.abort(), ms)
   try {
-    const r = await fetch(u, { signal: ctl.signal })
+    const r = await fetch(u, { signal: ctl.signal, headers })
     if (!r.ok) throw new Error(String(r.status))
     return r
   } finally { clearTimeout(t) }
 }
 const PATIENCE = 2000 // ms everyayah.com has to start answering before the copy is asked as well
 let slowUntil = 0 // it was late: for a while both are asked at once
+// A verse out of its surah's file. A file on the phone is answered by the app from the byte in the address on (206), or
+// whole by an app that does not know it; and so may a server that does not cut files.
+async function fetchPart(v: VRef): Promise<ArrayBuffer> {
+  const { from, to } = await versePart({ s: v.s, a: v.a }), name = `${pad(v.s)}.mp3`, ctl = new AbortController()
+  let onPhone = false
+  try { onPhone = !!audioBridge?.have(ISMAIL).includes(`"${name}"`) } catch { /* old app */ }
+  const r = onPhone ? await answer(`https://everyayah.com/data/${ISMAIL}/${name}?from=${from}`, 6000, ctl)
+    : await answer(reciterBase(ISMAIL) + name, 6000, ctl, { Range: `bytes=${from}-${to}` })
+  const part = new Uint8Array(to - from + 1), body = r.body!.getReader()
+  let at = r.status === 206 ? 0 : -from // where in the part the next bytes go
+  while (at < part.length) {
+    const { done, value } = await body.read()
+    if (done) break
+    if (at + value.length > 0) part.set(value.subarray(Math.max(0, -at), part.length - at), Math.max(0, at))
+    at += value.length
+  }
+  ctl.abort() // the rest of the file is not needed
+  if (at < part.length) throw new TypeError('cut short')
+  return part.buffer
+}
 // The verse in the chosen reciter's voice, from whichever server answers first; the other request is dropped.
 async function fetchVoice(v: VRef): Promise<ArrayBuffer> {
+  if (st.reciter === ISMAIL) return fetchPart(v.a ? v : { s: 1, a: 1 })
   const main = new AbortController(), copy = new AbortController()
   const first = answer(url(v), 6000, main)
   if (NOT_COPIED.has(st.reciter)) return (await first).arrayBuffer()
@@ -233,7 +282,7 @@ const otherVoice = new Set<string>() // files the mirror answered with its own r
 async function fetchVerse(v: VRef): Promise<ArrayBuffer> {
   let down = false
   if (!MIRROR || Date.now() > primaryDownUntil) {
-    try { return await fetchVoice(v) } catch (e) {
+    try { const b = await fetchVoice(v); otherVoice.delete(url(v)); return b } catch (e) {
       if (!MIRROR) throw e
       down = (e as Error).message !== '404' // one missing file is not an outage
     }
@@ -281,7 +330,12 @@ function clip(v: VRef): Promise<Clip> {
   let c = clips.get(u)
   if (!c) {
     const id = st.reciter
-    c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(trim)
+    c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(async buf => {
+      if (id !== ISMAIL || otherVoice.has(u)) return trim(buf)
+      const p = await versePart(v.a ? v : { s: 1, a: 1 })
+      const end = p.tight[1] ? between(buf, p.end) : { at: p.end, joined: false }
+      return { ...trim(buf, p.tight[0] ? between(buf, p.start).at : p.start, end.at), on: end.joined }
+    })
     c.then(x => { if (v.a > 0 && !otherVoice.has(u)) return learnPace(id, v, x) }).catch(() => {}) // without it: the usual pause
     c.catch(() => clips.delete(u))
     clips.set(u, c)
@@ -535,7 +589,6 @@ const PASSAGES: [RegExp, VRef, VRef][] = [
   [/ال?معوذتين|ال?معوذتان/, { s: 113, a: 1 }, { s: 114, a: 6 }],
   [/ال?معوذات/, { s: 112, a: 1 }, { s: 114, a: 6 }],
 ]
-const JUZ_NAMES: Record<string, number> = { 'عم': 30, 'تبارك': 29, 'قد سمع': 28, 'الذاريات': 27, 'الاحقاف': 26, 'الم': 1 }
 
 export type Parsed = { from: VRef; to: VRef; reciter?: string; repeat?: number; loop?: boolean } | { error: string }
 export function parseCommand(text: string): Parsed {
@@ -653,5 +706,5 @@ const LATIN: Record<string, string[]> = {
   'Minshawy_Murattal_128kbps': ['minshawi', 'minshawy'], 'Abdul_Basit_Murattal_192kbps': ['abdulbasit', 'abdul basit', 'basit'], 'Abdurrahmaan_As-Sudais_192kbps': ['sudais'],
   'Saood_ash-Shuraym_128kbps': ['shuraim', 'shuraym'], 'Maher_AlMuaiqly_64kbps': ['maher', 'muaiqly', 'muaiqli'], 'Ghamadi_40kbps': ['ghamdi', 'ghamadi'], 'Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net': ['ajamy', 'ajmi'],
   'Abu_Bakr_Ash-Shaatree_128kbps': ['shatri', 'shaatree'], 'Hudhaify_128kbps': ['hudhaify', 'hudaifi'], 'Nasser_Alqatami_128kbps': ['qatami'], 'Fares_Abbad_64kbps': ['abbad'],
-  'Muhammad_Ayyoub_128kbps': ['ayyoub', 'ayoub', 'ayyub'], 'Mustafa_Ismail_48kbps': ['mustafa ismail', 'ismail'],
+  'Muhammad_Ayyoub_128kbps': ['ayyoub', 'ayoub', 'ayyub'], [ISMAIL]: ['mustafa ismail', 'ismail'],
 }

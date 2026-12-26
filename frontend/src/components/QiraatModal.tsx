@@ -188,6 +188,9 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                     </div>
                   )
                 })}
+                {new Set(currentWord[3].flatMap(f => f[1])).size < data.rawis.length && (
+                  <p className="px-1 text-xs leading-relaxed text-muted">لم تُذكر قراءة بقية الرواة.</p>
+                )}
               </div>}
 
               {/* Per-source Classical Tawjih tabs (NEVER merged) */}
