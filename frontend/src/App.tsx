@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Division, ScopeKind, Surah } from './api'
 import type { Scope, VerseRef } from './api'
@@ -20,7 +20,7 @@ import Features, { FeatureOff } from './components/Features'
 const Admin = lazyPage(() => import('./components/Admin'))
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
-import { hasSystemBars, setImmersive } from './systemBars'
+import { hasSystemBars, onSystemBars, setImmersive } from './systemBars'
 import { useWakeLock } from './wakelock'
 import OfflineNotice from './components/OfflineNotice'
 import HifzBar, { revealNext } from './components/HifzBar'
@@ -50,6 +50,7 @@ import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 import { replaceUrl } from './back'
+import { pressedByKey } from './keys'
 import { whenStored } from './stored'
 
 const DOCK_MIN = 340 // px, the narrowest the tafsir is beside the mushaf
@@ -271,11 +272,13 @@ export default function App() {
   // .in-pages): with a screen of another size, going from one to the other stretched the page for a moment
   const immersive = overlay, paging = !route
   const room = slim ? roomFor(vp.w, vp.h) : Infinity
+  const [asked, askBars] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => onSystemBars(askBars), [])
   useLayoutEffect(() => {
     if (paging) setImmersive(immersive, false)
     else setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_HEADER), bottom: Math.max(0, room - APP_FOOTER) })
     document.documentElement.classList.toggle('in-pages', paging)
-  }, [immersive, barsHidden, room, paging])
+  }, [immersive, barsHidden, room, paging, asked])
   useEffect(() => () => setImmersive(false, false), [])
   // the page keeps its size whatever opens over it: a page that shrinks while being read is worse than a bar over its
   // end. They fold into a button in the corner instead (Fold.tsx). The open player stands on the memorization test's
@@ -504,12 +507,13 @@ export default function App() {
     replaceUrl(`#/${route.kind}/${currentId}/${page}`)
   }, [page, route, currentId])
 
-  // Record a page in the daily wird once the reader stays on it briefly
+  // Record the page, or the two that show side by side, in the daily wird once the reader stays there briefly
   useEffect(() => {
     if (!route || page < 1 || page > TOTAL_PAGES) return
-    const t = setTimeout(() => recordPageRead(page), 3000)
+    const first = spread && page % 2 === 0 ? page - 1 : page
+    const t = setTimeout(() => { recordPageRead(first); if (spread) recordPageRead(first + 1) }, 3000)
     return () => clearTimeout(t)
-  }, [route, page])
+  }, [route, page, spread])
 
   useEffect(() => {
     const change = () => {
@@ -628,7 +632,7 @@ export default function App() {
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
       if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
       if (e.key === 'Escape' && getPick().on) { stopPick(); return }
-      if (e.key === ' ' ? el.closest('aside button, .pick-bar button') : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
+      if (e.key === ' ' ? el.closest('aside button, .pick-bar button') || pressedByKey(el) : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
       if (e.key === 'ArrowLeft' || (mode === 'book' && (e.key === 'PageDown' || e.key === ' '))) { e.preventDefault(); next() }
       if (e.key === 'ArrowRight' || (mode === 'book' && e.key === 'PageUp')) { e.preventDefault(); prev() }
@@ -776,7 +780,7 @@ export default function App() {
     const down = (e: PointerEvent) => {
       from = { x: e.clientX, y: e.clientY }
       touch = e.pointerType === 'mouse' ? null : from
-      if (e.pointerType === 'mouse' || getPick().on) return
+      if (e.pointerType === 'mouse' || getPick().on || getHifz().test) return // the hifz test has no menu to open
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
       start = { x: e.clientX, y: e.clientY }

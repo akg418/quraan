@@ -131,12 +131,23 @@ export const WORD_FIX: Record<string, [string, number, number]> = {
 }
 const fixOf = (s: number, a: number, p: number) => WORD_FIX[`${s}:${a}:${p}`]
 
+// Downloading the words (offline.ts) brings the verse recordings those are cut from too, each reader's in a folder of
+// its own: 'Alafasy/mp3/002031.mp3' → 'words-Alafasy', '002031.mp3'. The Android app answers for what is in such a
+// folder at everyayah.com's address, with internet or without.
+export const fixFile = (path: string) => [`words-${path.slice(0, path.indexOf('/'))}`, path.slice(path.lastIndexOf('/') + 1)] as const
+const bridge = (window as unknown as { QuraanAudio?: { have(folder: string): string } }).QuraanAudio
+function fixUrl(path: string) {
+  const [folder, name] = fixFile(path)
+  try { if (bridge?.have(folder).includes(`"${name}"`)) return `https://everyayah.com/data/${folder}/${name}` } catch { /* old app */ }
+  return `https://verses.quran.com/${path}`
+}
+
 // small cache of loaded words (hovering a word preloads it, so the tap plays at once). Files are fetched
 // rather than streamed, so the Android app can answer from words downloaded for offline use.
 const cache = new Map<string, Promise<HTMLAudioElement>>()
 function get(s: number, a: number, p: number) {
   const f = fixOf(s, a, p)
-  const u = f ? `https://verses.quran.com/${f[0]}` : url(s, a, p)
+  const u = f ? fixUrl(f[0]) : url(s, a, p)
   let el = cache.get(u)
   if (!el) {
     el = fetch(u).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.blob() })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Select from './Select'
 import { Folded, useFold } from './Fold'
 import { useBack } from '../back'
@@ -65,8 +65,10 @@ export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, sura
   const btn = 'flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs transition hover:bg-accent-soft disabled:opacity-40 max-sm:px-2'
   const [verses, setVerses] = useState<string[]>([])
   const pk = pages.join(',')
-  useEffect(() => { // pages render after navigation; read their verses once painted
-    const t = setTimeout(() => setVerses(versesOn(pages)), 300)
+  useEffect(() => { // pages render after navigation, on a slow connection long after; read their verses once painted
+    let t = 0
+    const look = () => { if (pages.every(p => versesOn([p]).length)) setVerses(versesOn(pages)); else t = window.setTimeout(look, 300) }
+    t = window.setTimeout(look, 300)
     return () => clearTimeout(t)
   }, [pk]) // eslint-disable-line react-hooks/exhaustive-deps
   const fromVal = h.from ? `${h.from.s}:${h.from.a}` : ''
@@ -78,11 +80,13 @@ export default function HifzBar({ pages, bottom, folds, onFold, barsHidden, sura
   if (fromVal && !fromOpts.some(o => o.value === fromVal)) fromOpts.push({ value: fromVal, label: `آية ${toArabicDigits(h.from!.a)}`, hint: surahs[h.from!.s - 1]?.name })
   const label = pages.length > 1 ? `الصفحتين ${toArabicDigits(pages[0])}–${toArabicDigits(pages[pages.length - 1])}` : `الصفحة ${toArabicDigits(pages[0] ?? 0)}`
 
+  const quiet = useRef(0)
   const grade = (q: Grade) => {
     const days = gradePages(pages, q)
     setMsg(`${label}: المراجعة القادمة ${daysWord(days)}`)
     hideAll()
-    setTimeout(() => setMsg(''), 5000)
+    clearTimeout(quiet.current) // two grades close together: the second message has its own five seconds
+    quiet.current = window.setTimeout(() => setMsg(''), 5000)
   }
 
   if (fold.folded) return (

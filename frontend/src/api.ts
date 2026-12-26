@@ -3,6 +3,7 @@ import divisionsData from '../../backend/app/data/divisions.json'
 import movedV1 from '../../backend/app/data/moved-v1.json'
 import movedV2 from '../../backend/app/data/moved-v2.json'
 import { getSettings } from './settings'
+import { foldName, surahNamed } from './surahNames'
 
 export type Word = { t: string; g?: string; e: number; s: number; a: number; p?: number; c?: number } // g: glyph in the printed mushaf's page font; c: goes on from the word on the line before (same p)
 export type Line =
@@ -109,7 +110,7 @@ export const timesWord = (n: number) => (n === 1 ? 'مرة واحدة' : n === 2
 
 export const normalizeArabic = (s: string) =>
   s.replace(/[ً-ٰٟۖ-ۭ]/g, '')
-    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim()
+    .replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/[ىی]/g, 'ي').replace(/ک/g, 'ك').trim()
 
 // ---------- search engine ----------
 export type Variant = { w: string; n: number }
@@ -130,10 +131,15 @@ export type Stats = {
   longestVerse: { s: number; a: number; p: number; w: number }; tookUs: number
 }
 
+// The query itself can't be answered: asking again would say the same. Its message is empty where there is nothing to say
+// (only signs or digits were typed).
+export class BadQuery extends Error {}
+const REFUSED: Record<string, string> = { 'empty query': '', 'query needs at least one term that is not excluded': 'اكتب كلمة واحدة على الأقل من غير علامة الاستبعاد (-).' }
 async function getJSON<T>(url: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(url, { signal }).catch(e => { throw e instanceof TypeError ? new Error('تعذّر الاتصال. تأكّد من اتصالك بالإنترنت.') : e })
-  const j = await r.json()
-  if (!r.ok) throw new Error(j.error || 'request failed')
+  const j = await r.json().catch(e => { if (e.name === 'AbortError') throw e; return undefined }) // an error page is not JSON
+  if (r.status === 400) throw new BadQuery(REFUSED[j?.error] ?? 'تعذّر فهم هذا البحث.')
+  if (!r.ok || j === undefined) throw new Error('تعذّر التحميل، حاول مجددًا.')
   return j
 }
 const qs = (o: Record<string, string | number | boolean | undefined>) =>
@@ -149,12 +155,14 @@ export const suggest = (q: string, signal?: AbortSignal, kind?: 'root') => getJS
 
 export const formatTook = (us: number) => (us < 1000 ? `${toArabicDigits(us)} ميكروثانية` : `${toArabicDigits((us / 1000).toFixed(1))} مللي ثانية`)
 
-// "2:48" · "البقرة 48" → a verse; anything else is searched as verse text
+// "2:48" · "البقرة 48" · "سورة البقرة الآية 48" · "الآية 48 من البقرة" → a verse, of a range its first; anything else is
+// searched as verse text
 export function parseRef(q: string, surahs: Surah[]): { s: number; a: number } | null {
-  const t = normalizeArabic(q).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-  const m = t.match(/^(?:سوره\s+)?(.+?)\s*(?:[:،,-]|\s)\s*(?:ايه\s*)?(\d+)$/)
-  if (!m) return null
-  const name = m[1].trim(), a = Number(m[2])
-  const su = /^\d+$/.test(name) ? surahs[Number(name) - 1] : surahs.find(x => normalizeArabic(x.name) === name || normalizeArabic(x.name) === `ال${name}`)
+  const t = foldName(q).replace(/([^\d\s:،,./–-])(\d)/g, '$1 $2').trim()
+  const last = t.match(/^(?:(?:ال)?سوره\s+)?(.+?)\s*(?:[:،,./–-]|\s)\s*(?:(?:ال)?ايه\s*(?:رقم\s*)?)?(\d+)(?:\s*(?:[–-]|الي|حتي)\s*\d+)?$/)
+  const first = last ? null : t.match(/^(?:ال)?ايه\s*(?:رقم\s*)?(\d+)\s+(?:(?:من|في)\s+)?(?:(?:ال)?سوره\s+)?(\D+)$/)
+  const name = last?.[1] ?? first?.[2]
+  if (!name) return null
+  const a = Number(last?.[2] ?? first?.[1]), su = /^\d+$/.test(name) ? surahs[Number(name) - 1] : surahNamed(name, surahs)
   return su && a >= 1 && a <= su.versesCount ? { s: su.id, a } : null
 }

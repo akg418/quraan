@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { markPage, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
-import { FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { FEATURE_IDS, SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
@@ -158,7 +158,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     setOpenGroups(next)
     try { localStorage.setItem(GROUPS, next.join(',')) } catch { /* blocked */ }
   }
-  const [q, setQ] = useState('')
+  const [typed, setTyped] = useState({ surah: '', notes: '' }) // each list has a search of its own
+  const box = tab === 'notes' ? 'notes' : 'surah', q = typed[box], setQ = (v: string) => setTyped(t => ({ ...t, [box]: v }))
   const notes = useNotes()
   const marks = useMarks()
   const feat = useFeatures()
@@ -290,7 +291,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       top: (
         <div className="nav-leaf gap-1.5">
           {PRESETS.map(p => {
-            const active = p.ids.every(id => feat[id]) && FEATURE_IDS.every(id => p.ids.includes(id) || !feat[id])
+            const active = SWITCHED.every(id => feat[id] === p.ids.includes(id))
             return (
               <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
                 className={`flex-1 rounded-full border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink [[data-base=light]_&]:border-frame'}`}>

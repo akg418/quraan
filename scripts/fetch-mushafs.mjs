@@ -87,10 +87,12 @@ console.log('lines-v4.json: pages', own.length);
 const v1 = fixLines(await build(2, 'code_v1'), 'v1');
 const cur = JSON.parse(await readFile(new URL('pages.json', out), 'utf8'));
 const words = p => p.lines.flatMap(l => l.words ?? []);
+// where its lines break. v1 has had its lines put as they are printed (fixLines), pages.json as downloaded has not
+const breaks = p => p.lines.filter(l => l.words).map(l => l.words.length).join();
 const replaced = [];
 cur.forEach((p, i) => {
   const a = words(p), b = words(v1[i]);
-  if (a.length === b.length && a.every((w, j) => w.s === b[j].s && w.a === b[j].a && w.e === b[j].e)) a.forEach((w, j) => { w.g = b[j].g });
+  if (breaks(p) === breaks(v1[i]) && a.every((w, j) => w.s === b[j].s && w.a === b[j].a && w.e === b[j].e)) a.forEach((w, j) => { w.g = b[j].g });
   else { cur[i] = v1[i]; replaced.push(i + 1) }
 });
 await writeFile(new URL('pages.json', out), JSON.stringify(cur));

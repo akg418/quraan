@@ -2,8 +2,7 @@ import Credit from './Credit'
 import TopNav from './TopNav'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
-import { CAN_DOWNLOAD } from '../offline'
-import { ALWAYS_ON, FEATURE_IDS, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
 import { WIRD_SHOWN } from '../wird'
 import Switch from './Switch'
@@ -218,7 +217,7 @@ const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnl
 export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
   const on = useFeatures()
   const all = allOn(on)
-  const ids = FEATURE_IDS.filter(id => !ALWAYS_ON.includes(id) && (id !== 'downloads' || CAN_DOWNLOAD)) // those with a switch, as the menu counts them
+  const ids = SWITCHED // as the menu counts them
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (

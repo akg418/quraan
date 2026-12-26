@@ -20,7 +20,7 @@ export function loadPageMeanings(page: number): Promise<PageMeanings> {
   const k = `${layout}:${page}`
   let p = pages.get(k)
   if (!p) {
-    p = fetch(`/api/meanings/${page}${layout === 'v2' ? '?m=v2' : ''}`).then(r => r.json()).then((d: PageMeanings) => {
+    p = fetch(`/api/meanings/${page}${layout === 'v2' ? '?m=v2' : ''}`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).then((d: PageMeanings) => {
       books = d.books.map((b, i) => (i === DROPPED ? '' : b))
       for (const [k, rows] of Object.entries(d.v)) d.v[k] = rows.filter(r => r[2] !== DROPPED)
       for (const [k, rows] of Object.entries(d.v)) verses.set(k, rows)

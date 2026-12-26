@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
 import { pageOf, toArabicDigits, versesWord } from '../api'
+import { pressedByKey } from '../keys'
 import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
+import { listOf, nums } from '../stored'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
 import { CFG_KEY, inPool, indexOf, loadCfg, ls, poolOf, stepIn, type Cfg, type Ix, type Pool, type Seg } from '../recitePool'
@@ -54,7 +56,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const [shown, setShown] = useState(false)
   const [note, setNote] = useState('')
   const [picking, setPicking] = useState(false)
-  const [hist, setHist] = useState<Hist[]>(() => ls.get(HIST_KEY, []))
+  const [hist, setHist] = useState<Hist[]>(() => listOf(HIST_KEY, h => nums(h, 's', 'a', 'p')))
   const seq = useRef(0)
 
   useEffect(() => ls.set(CFG_KEY, cfg), [cfg])
@@ -108,8 +110,8 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (!cur || e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, [role="listbox"], [role="dialog"]')) return
-      if (t.tagName === 'BUTTON' && e.key === 'Enter') return
+      if (!cur || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, [role="listbox"], [role="dialog"]')) return
+      if (e.key === 'Enter' ? t.closest('a, button, summary') : e.key === ' ' && pressedByKey(t)) return
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!shown) setShown(true); else step(1) }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); step(1) }
       else if (e.key === 'ArrowRight') { e.preventDefault(); step(-1) }

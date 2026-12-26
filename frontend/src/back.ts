@@ -26,9 +26,11 @@ export function indexUnder() {
   url = location.href
 }
 
-// history.replaceState for the current page's address, keeping the layer mark on the entry
+// history.replaceState for the current page's address, keeping the layer mark on the entry. Safari throws after 100 in
+// half a minute, and an error in an effect would take the whole app down: the address then waits for the next change.
 export function replaceUrl(hash: string) {
-  history.replaceState(history.state, '', hash)
+  if (new URL(hash, location.href).href === location.href) return
+  try { history.replaceState(history.state, '', hash) } catch { return }
   url = location.href
 }
 

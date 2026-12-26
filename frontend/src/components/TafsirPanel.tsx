@@ -5,6 +5,7 @@ import type { MeaningRow } from '../meanings'
 import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
 import { CloseButton } from './Icons'
+import Failed from './Failed'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 import { setPinnedVerse } from '../verseFocus'
@@ -22,6 +23,9 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
   const [tafsir, setTafsir] = useState<{ html: string; verses: string[] } | null>(null)
   const [err, setErr] = useState('')
   const [rows, setRows] = useState<MeaningRow[]>([])
+  const [meanings, setMeanings] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => setAttempt(n => n + 1)
   const [asbab, setAsbab] = useState<{ book: string; html: string }[] | null>(null)
   const [asbabErr, setAsbabErr] = useState(false)
   useEffect(() => {
@@ -30,18 +34,19 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
     setAsbab(null); setAsbabErr(false)
     fetchAsbab(t.s, t.a).then(x => live && setAsbab(x)).catch(() => live && setAsbabErr(true))
     return () => { live = false }
-  }, [t.tab, t.s, t.a])
+  }, [t.tab, t.s, t.a, attempt])
 
   useEffect(() => {
     const ctl = new AbortController()
-    setVerse(null); setRows([])
+    setVerse(null); setRows([]); setMeanings('loading')
     fetch(`/api/verse?s=${t.s}&a=${t.a}`, { signal: ctl.signal }).then(r => r.json()).then(async d => {
+      const page = pageOf(d.verse)
       setVerse(d.verse)
-      await loadPageMeanings(pageOf(d.verse)).catch(() => null)
-      if (!ctl.signal.aborted) setRows(verseMeanings(t.s, t.a) ?? [])
-    }).catch(() => {})
+      await loadPageMeanings(page)
+      if (!ctl.signal.aborted) { setRows(verseMeanings(t.s, t.a) ?? []); setMeanings('ready') }
+    }).catch(() => { if (!ctl.signal.aborted) setMeanings('failed') })
     return () => ctl.abort()
-  }, [t.s, t.a])
+  }, [t.s, t.a, attempt])
   useEffect(() => {
     if (t.tab !== 'tafsir') return
     let live = true
@@ -53,7 +58,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
       for (const a of [t.a + 1, t.a - 1]) if (a >= 1 && a <= (surahs[t.s - 1]?.versesCount ?? 0)) fetchTafsir(t.source, t.s, a).catch(() => {})
     }).catch(() => live && setErr('تعذّر تحميل التفسير. تأكّد من اتصالك بالإنترنت.'))
     return () => { live = false }
-  }, [t.source, t.s, t.a, t.tab, surahs])
+  }, [t.source, t.s, t.a, t.tab, surahs, attempt])
   useEffect(() => {
     if (dock) return // the reader's own Esc closes it (App)
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTafsir() }
@@ -147,7 +152,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
 
           {t.tab === 'asbab' && (
             <section className="mt-3">
-              {asbabErr ? <p className="text-sm text-muted">تعذّر التحميل. تأكّد من اتصالك بالإنترنت.</p>
+              {asbabErr ? <Failed text="تعذّر التحميل. تأكّد من اتصالك بالإنترنت." retry={retry} className="py-6" />
                 : !asbab ? <div className="space-y-2 pt-1">{[90, 100, 75].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
                 : asbab.length ? asbab.map((x, i) => (
                   <div key={i} className="mb-4 rounded-2xl border border-line p-4">
@@ -179,7 +184,8 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
                       </div>
                     ))}
                   </div>
-                ) : <p className="py-6 text-center text-sm text-muted">{verse ? 'لا توجد كلمات مشروحة لهذه الآية في هذا الكتاب. جرّب كتابًا آخر.' : 'جارٍ التحميل…'}</p>}
+                ) : meanings === 'failed' ? <Failed text="تعذّر التحميل. تأكّد من اتصالك بالإنترنت." retry={retry} className="py-6" />
+                  : <p className="py-6 text-center text-sm text-muted">{meanings === 'ready' ? 'لا توجد كلمات مشروحة لهذه الآية في هذا الكتاب. جرّب كتابًا آخر.' : 'جارٍ التحميل…'}</p>}
               </section>
             )
           })()}
@@ -194,7 +200,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
 
           <section className="mt-2">
             {span && <p className="mb-2 text-[11px] text-muted">{span}</p>}
-            {err ? <p className="text-sm text-muted">{err}</p>
+            {err ? <Failed text={err} retry={retry} className="py-6" />
               : !tafsir ? <div className="space-y-2 pt-1">{[90, 100, 75, 95].map((w, i) => <div key={i} className="h-3 animate-pulse rounded bg-line/60" style={{ width: `${w}%` }} />)}</div>
               : tafsir.html.trim() ? <div className="tafsir-text text-[15px] leading-loose text-ink/90" dangerouslySetInnerHTML={{ __html: tafsir.html }} />
               : <p className="text-sm text-muted">تفسير هذه الآية مدمج مع الآيات السابقة لها في هذا الكتاب. جرّب الآية السابقة أو تفسيرًا آخر.</p>}

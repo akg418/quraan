@@ -2,6 +2,8 @@ import { memo, startTransition, useEffect, useMemo, useState } from 'react'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, parseRef, searchText, surahAtPage, toArabicDigits } from '../api'
+import { surahNamed } from '../surahNames'
+import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import TopNav from './TopNav'
@@ -63,7 +65,9 @@ const FIRST = 24 // surahs drawn at once, more than a phone shows; the rest a mo
 export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
-  const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null })
+  const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null }) // null: the search failed
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => { setVerses({ q: '', res: null }); setAttempt(n => n + 1) }
   const textQ = canSearch ? q.trim() : ''
   // a letter alone is searched too; beside a number it is short for a page, as in «ص ٥٠»
   const wantsText = /[\u0621-\u064A]{2}|^[\u0621-\u064A]$/.test(textQ) && !/^(ال)?(سور|جز|حزب|صفح)\S*\s*[\d٠-٩]*$/.test(textQ)
@@ -76,21 +80,25 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         .catch(() => { if (!ctl.signal.aborted) setVerses({ q: textQ, res: null }) })
     }, 250)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [textQ, wantsText])
+  }, [textQ, wantsText, attempt])
   const hits = wantsText && verses.q === textQ ? verses.res : null
   const versesPending = wantsText && verses.q !== textQ
+  const versesFailed = wantsText && !versesPending && !hits
   // "البقرة 255" · "2:255": the verse itself, first
   const at = parseRef(q, surahs)
   const atKey = at ? `${at.s}:${at.a}` : ''
   const [verse, setVerse] = useState<{ key: string; words: string[]; p: number } | null>(null)
+  const [lost, setLost] = useState('') // the verse that could not be fetched
   useEffect(() => {
     if (!atKey) return
     const ctl = new AbortController()
     const [s, a] = atKey.split(':')
+    setLost('')
     fetch(`/api/verse?s=${s}&a=${a}`, { signal: ctl.signal }).then(r => r.json())
-      .then(d => { if (d?.verse) setVerse({ key: atKey, words: d.verse.words, p: d.verse.p }) }).catch(() => {}) // offline: the surah and page stay listed
+      .then(d => setVerse({ key: atKey, words: d.verse.words, p: d.verse.p })).catch(() => { if (!ctl.signal.aborted) setLost(atKey) }) // offline: the surah and page stay listed
     return () => ctl.abort()
-  }, [atKey])
+  }, [atKey, attempt])
+  const verseLost = !!at && lost === atKey
   const [tab, setTab] = useState<Tab>('surah')
   const [side, setSide] = useState(0) // where the section comes in from: 1 the right, -1 the left, 0 the page has just opened
   const tabs: [Tab, string][] = [['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب']]
@@ -105,14 +113,15 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
     const num = raw.match(/\d+/) ? parseInt(raw.match(/\d+/)![0], 10) : null
     const text = normalizeArabic(raw.replace(/\d+/g, ' ')).trim()
     const hint = /جز|اجزاء/.test(text) ? 'juz' : /حزب|احزاب/.test(text) ? 'hizb' : /صفح/.test(text) || (text === 'ص' && num !== null) ? 'page' : /سور/.test(text) ? 'surah' : null
-    const nameQ = text.replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
+    const nameQ = text.replace(/^(ال)?سور(ه|ة)?\s*/, '').replace(/\s+(ال)?ايه$/, '').trim() // "سورة البقرة الآية ٢٥٥"
+    const known = nameQ && surahNamed(nameQ, surahs)?.id // «ياسين», «تبارك»
     const latin = raw.toLowerCase().replace(/[^a-z]/g, '')
 
     let s: Surah[] = []
     if (!hint || hint === 'surah') {
       s = surahs.filter(x =>
         (num !== null && x.id === num) ||
-        (nameQ && normalizeArabic(x.name).includes(nameQ)) ||
+        (nameQ && normalizeArabic(x.name).includes(nameQ)) || x.id === known ||
         (latin.length > 1 && x.nameSimple.toLowerCase().replace(/[^a-z]/g, '').includes(latin)))
     }
     const pick = (list: Division[], k: string) =>
@@ -124,7 +133,8 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   }, [q, surahs, juz, hizb])
 
   const lastLabel = last && (last.kind === 'surah' ? `سورة ${name(last.id)}` : `${last.kind === 'juz' ? 'الجزء' : 'الحزب'} ${toArabicDigits(last.id)}`)
-  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page && !at && !versesPending && !hits?.verses
+  const empty = results && !results.s.length && !results.j.length && !results.h.length && !results.page && !at && !versesPending && !versesFailed && !hits?.verses
+  const meant = hits && !hits.verses ? hits.didYouMean ?? [] : []
 
   const Section = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <section className="mb-8">
@@ -169,9 +179,19 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
         </div>
 
         {results ? (
-          empty ? <p className="py-16 text-center text-muted">لا توجد نتائج</p> : (
+          empty ? (
+            <div className="py-16 text-center text-muted">
+              لا توجد نتائج{meant.length > 0 && '. هل تقصد:'}
+              {meant.length > 0 && (
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  {meant.map(v => <button key={v.w} onClick={() => setQ(v.w)} className="rounded-full border border-line bg-bg-2/70 px-3 py-1 text-xs transition hover:border-accent/60 hover:bg-accent-soft"><span className="font-quran text-base text-ink">{v.w}</span> {toArabicDigits(v.n)}</button>)}
+                </div>
+              )}
+            </div>
+          ) : (
             <>
               {at && verse?.key === atKey && <Section title="الآية"><div className="mx-auto max-w-3xl"><Verse words={verse.words} s={at.s} a={at.a} p={verse.p} surahs={surahs} onOpen={onOpenVerse} /></div></Section>}
+              {verseLost && <Failed text="تعذّر تحميل الآية. تأكّد من اتصالك بالإنترنت." retry={retry} />}
               {results.s.length > 0 && <Section title="السور"><div className={surahGrid}>{results.s.map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></Section>}
               {results.j.length > 0 && <Section title="الأجزاء"><div className={divGrid}>{results.j.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></Section>}
               {results.h.length > 0 && <Section title="الأحزاب"><div className={divGrid}>{results.h.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></Section>}
@@ -189,6 +209,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
                   </Section>
                 )
               })()}
+              {versesFailed && !verseLost && <Failed text="تعذّر البحث في نص القرآن. تأكّد من اتصالك بالإنترنت." retry={retry} />}
               {(versesPending || (hits && hits.verses > 0)) && (
                 <Section title={hits ? `الآيات (${toArabicDigits(hits.verses)})` : 'الآيات'}>
                   {versesPending && !hits ? <p className="py-6 text-center text-sm text-muted">جارٍ البحث في نص القرآن…</p> : hits && (

@@ -4,11 +4,14 @@ import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '..
 import { CloseButton, SvgIcon } from './Icons'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
+import { pauseRecitation } from '../player'
+import Failed from './Failed'
 
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
   const [data, setData] = useState<PageQiraat | null>(null)
   const [err, setErr] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [wordIdx, setWordIdx] = useState(0)
   const [sourceTab, setSourceTab] = useState<'zanjala' | 'nuwayri'>('zanjala')
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
@@ -45,7 +48,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
       })
       .catch(() => { if (live) setErr(true) })
     return () => { live = false; stopAudio() }
-  }, [target])
+  }, [target, attempt])
 
   useEffect(() => {
     if (!target) return
@@ -69,7 +72,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
     ;(ids ?? []).forEach((id, j) => {
       const html = texts?.[String(id)]
       if (!html) return
-      if (map?.[j]?.includes(curIdx)) own.push(html)
+      if (!currentWord || map?.[j]?.includes(curIdx)) own.push(html) // a verse with no word of its own: its commentary is all there is
       else other.push(html)
     })
     return { own, other }
@@ -82,6 +85,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
     const url = path.startsWith('http') ? path : `${data.audioBase}${path}`
     if (playingAudio === url) { stopAudio(); return }
     stopAudio()
+    pauseRecitation() // or both would be heard
     const a = new Audio(url)
     audioRef.current = a
     setPlayingAudio(url)
@@ -143,12 +147,12 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
 
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
           {!data && !err && <p className="py-8 text-center text-sm text-muted">جارٍ تحميل القراءات…</p>}
-          {err && <p className="py-8 text-center text-sm text-muted">تعذّر تحميل بيانات القراءات.</p>}
+          {err && <Failed text="تعذّر تحميل بيانات القراءات." retry={() => setAttempt(n => n + 1)} />}
 
-          {data && currentWord && (
+          {data && (
             <div className="space-y-4">
               {/* Faces of Qira'at */}
-              <div className="space-y-2.5">
+              {currentWord && <div className="space-y-2.5">
                 {currentWord[3].map(([faceText, rawiIds, audio, audioRawi], fi) => {
                   const fullUrl = audio ? (audio.startsWith('http') ? audio : `${data.audioBase}${audio}`) : ''
                   const isPlaying = !!fullUrl && playingAudio === fullUrl
@@ -184,7 +188,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                     </div>
                   )
                 })}
-              </div>
+              </div>}
 
               {/* Per-source Classical Tawjih tabs (NEVER merged) */}
               {(() => {

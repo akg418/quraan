@@ -2,6 +2,7 @@ package search
 
 import (
 	"encoding/json"
+	"fmt"
 	"math/rand"
 	"os"
 	"sort"
@@ -371,6 +372,67 @@ func TestTextSearchExamples(t *testing.T) {
 }
 
 // The text joins the calling يا to the word after it (ياأيها); people type it apart.
+// Words as they are spelled today, and as a Persian keyboard types them, find what the text writes otherwise.
+func TestSpellingOfToday(t *testing.T) {
+	ix := load(t)
+	all := Scope{0, len(ix.Verses)}
+	for _, c := range []struct{ typed, text string }{
+		{"مسؤول", "مسئول"}, {"مسؤولا", "مسئولا"}, {"رؤوف", "رءوف"}, {"رؤوس", "رءوس"}, {"جاؤوا", "جاءوا"},
+		{"يؤوس", "يئوس"}, {"لرؤوف رحيم", "لرءوف رحيم"}, {"کتاب", "كتاب"}, {"علی", "علي"},
+	} {
+		want, err := ix.TextSearch(c.text, all, 0, 200, nil)
+		if err != nil || want.Occurrences == 0 {
+			t.Fatalf("%s: %v, nothing found", c.text, err)
+		}
+		got, _ := ix.TextSearch(c.typed, all, 0, 200, nil)
+		if got.Occurrences != want.Occurrences || got.Verses != want.Verses {
+			t.Errorf("%s: %d in %d verses, want %d in %d", c.typed, got.Occurrences, got.Verses, want.Occurrences, want.Verses)
+		}
+		w, _ := ix.Search(c.text, all, Options{})
+		g, _ := ix.Search(c.typed, all, Options{})
+		if g.Occurrences != w.Occurrences || w.Occurrences == 0 {
+			t.Errorf("%s by words: %d, want %d", c.typed, g.Occurrences, w.Occurrences)
+		}
+		wc, _ := ix.Count(c.text, "i", true, all, "", 0, 30)
+		gc, _ := ix.Count(c.typed, "i", true, all, "", 0, 30)
+		if gc.Total != wc.Total || wc.Total == 0 {
+			t.Errorf("%s counted: %d, want %d", c.typed, gc.Total, wc.Total)
+		}
+	}
+	// a hamza the text does write so is found as typed, and only that
+	r, _ := ix.TextSearch("تؤو", all, 0, 200, nil)
+	if r.Verses != 2 { // وتؤوي 33:51, تؤويه 70:13
+		t.Errorf("تؤو: %d verses, want 2", r.Verses)
+	}
+	if r, _ := ix.TextSearch("يوم", all, 0, 1, nil); r.DidYouMean != nil || r.Occurrences == 0 {
+		t.Error("يوم")
+	}
+}
+
+// Two equal requests get equal answers: what ties must not come out in a map's order.
+func TestSameOrderEachTime(t *testing.T) {
+	ix := load(t)
+	all := Scope{0, len(ix.Verses)}
+	ask := func() string {
+		st := ix.Stats(all, 40)
+		r, _ := ix.TextSearch("كتب", all, 0, 250, nil)
+		top := []any{st.TopWords, st.TopRoots, st.LongestWords, r.Terms, len(r.Hits)}
+		for _, g := range ix.Similar(all, 60).Groups {
+			top = append(top, g.Verse.S, g.Verse.A, g.Others[0].S, g.Others[0].A)
+		}
+		return fmt.Sprint(top)
+	}
+	first := ask()
+	for range 8 {
+		if ask() != first {
+			t.Fatal("the order changed")
+		}
+	}
+	if r, _ := ix.TextSearch("ا", all, 0, 900, nil); len(r.Hits) != 200 {
+		t.Errorf("a limit of 900 gives %d hits, want 200", len(r.Hits))
+	}
+}
+
 func TestCallingYa(t *testing.T) {
 	ix := load(t)
 	all := Scope{0, len(ix.Verses)}

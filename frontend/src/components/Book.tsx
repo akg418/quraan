@@ -166,7 +166,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     halt()
     if (trip.far) el.scrollTo({ left: xOf(beside(trip)), behavior: 'instant' })
     const to = el.querySelector<HTMLElement>(`[data-unit="${trip.to}"]`)
-    if (to) (touch && !trip.far ? drawSoon : drawNow)(to)
+    if (to) (trip.far ? drawNow : drawSoon)(to) // a whole page drawn as the key is pressed holds the turn up
     if (touch) el.scrollTo({ left: xOf(trip.to), behavior: 'smooth' })
     else glide(xOf(trip.to))
   }, [trip]) // eslint-disable-line react-hooks/exhaustive-deps

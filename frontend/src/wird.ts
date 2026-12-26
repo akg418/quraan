@@ -15,8 +15,9 @@ export const WIRD_GOALS = [
 
 type Stored = {
   goalPages: number
+  goals: Record<string, number> // the goal a past day had, for the days before the goal was changed
   days: Record<string, number[]>
-  completed: string[] // dates explicitly marked as "تم الورد"
+  completed: string[] // dates explicitly marked as "تم الورد", and the days done that are too old for `days`
   freezes: string[] // dates bridged by a 1-day weekly freeze
   bestStreak: number
 }
@@ -40,6 +41,7 @@ function load(): Stored {
       const p = JSON.parse(raw) as Partial<Stored>
       return {
         goalPages: typeof p.goalPages === 'number' && p.goalPages >= 1 && p.goalPages <= 604 ? p.goalPages : 5,
+        goals: p.goals && typeof p.goals === 'object' ? Object.fromEntries(Object.entries(p.goals).filter(([, v]) => typeof v === 'number' && v >= 1)) : {},
         days: p.days && typeof p.days === 'object' ? Object.fromEntries(Object.entries(p.days).filter(([, v]) => Array.isArray(v))) : {},
         completed: Array.isArray(p.completed) ? p.completed : [],
         freezes: Array.isArray(p.freezes) ? p.freezes : [],
@@ -49,18 +51,22 @@ function load(): Stored {
   } catch {
     /* ignore */
   }
-  return { goalPages: 5, days: {}, completed: [], freezes: [], bestStreak: 0 }
+  return { goalPages: 5, goals: {}, days: {}, completed: [], freezes: [], bestStreak: 0 }
 }
 
+const readEnough = (s: Stored, k: string) => (s.days[k]?.length ?? 0) >= (s.goals[k] ?? s.goalPages)
+
+// The pages themselves are kept for 90 days; of an older day only that it was done, so a long streak is not cut
 function prune(s: Stored): Stored {
   const cutoff = dayKey(-90)
   const days: Record<string, number[]> = {}
+  const completed = new Set(s.completed)
   for (const [k, v] of Object.entries(s.days)) {
     if (k >= cutoff) days[k] = v
+    else if (readEnough(s, k)) completed.add(k)
   }
-  const completed = s.completed.filter(d => d >= cutoff)
-  const freezes = s.freezes.filter(f => f >= cutoff)
-  return { ...s, days, completed, freezes }
+  const goals = Object.fromEntries(Object.entries(s.goals).filter(([k]) => k in days))
+  return { ...s, days, goals, completed: [...completed] }
 }
 
 function save(s: Stored) {
@@ -89,14 +95,14 @@ function compute(s: Stored): WirdSnapshot {
   const doneToday = todayCount >= s.goalPages || completedSet.has(today)
   const freezeSet = new Set(s.freezes)
 
-  const isCompleted = (k: string) => (s.days[k]?.length ?? 0) >= s.goalPages || completedSet.has(k)
+  const isCompleted = (k: string) => readEnough(s, k) || completedSet.has(k)
 
   // Walk backwards from today (if done) or yesterday (if today is still in progress)
   let streak = 0
   let offset = doneToday ? 0 : -1
   let usedWeeklyFreeze = false
 
-  while (offset >= -90) {
+  for (;;) {
     const k = dayKey(offset)
     if (isCompleted(k)) {
       streak++
@@ -154,11 +160,11 @@ function emit() {
   subs.forEach(f => f())
 }
 
-function applyWeeklyFreezeIfNeeded(nextDays: Record<string, number[]>, nextCompleted: string[], nextFreezes: string[]): string[] {
+function applyWeeklyFreezeIfNeeded(nextCompleted: string[], nextFreezes: string[]): string[] {
   const yest = dayKey(-1)
   const dayBefore = dayKey(-2)
   const weekAgo = dayKey(-7)
-  const done = (k: string) => (nextDays[k]?.length ?? 0) >= raw.goalPages || nextCompleted.includes(k)
+  const done = (k: string) => readEnough(raw, k) || nextCompleted.includes(k)
   const recentFreeze = nextFreezes.some(f => f >= weekAgo)
   if (!done(yest) && done(dayBefore) && !recentFreeze && !nextFreezes.includes(yest)) {
     return [...nextFreezes, yest]
@@ -175,7 +181,7 @@ export function recordPageRead(page: number) {
   const nextList = [...list, page]
   const nextDays = { ...raw.days, [today]: nextList }
   const nextFreezes = nextList.length >= raw.goalPages
-    ? applyWeeklyFreezeIfNeeded(nextDays, raw.completed, raw.freezes)
+    ? applyWeeklyFreezeIfNeeded(raw.completed, raw.freezes)
     : raw.freezes
 
   raw = { ...raw, days: nextDays, freezes: nextFreezes }
@@ -185,14 +191,17 @@ export function recordPageRead(page: number) {
 export function completeTodayWird() {
   const today = dayKey(0)
   const nextCompleted = raw.completed.includes(today) ? raw.completed : [...raw.completed, today]
-  const nextFreezes = applyWeeklyFreezeIfNeeded(raw.days, nextCompleted, raw.freezes)
+  const nextFreezes = applyWeeklyFreezeIfNeeded(nextCompleted, raw.freezes)
   raw = { ...raw, completed: nextCompleted, freezes: nextFreezes }
   emit()
 }
 
 export function setWirdGoal(pages: number) {
-  if (pages < 1 || pages > 604) return
-  raw = { ...raw, goalPages: pages }
+  if (pages < 1 || pages > 604 || pages === raw.goalPages) return
+  // the days before today are still judged by the goal they had
+  const today = dayKey(0), goals = { ...raw.goals }
+  for (const k of Object.keys(raw.days)) if (k < today) goals[k] ??= raw.goalPages
+  raw = { ...raw, goalPages: pages, goals }
   emit()
 }
 

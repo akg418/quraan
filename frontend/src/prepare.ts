@@ -1,7 +1,8 @@
 // Drawing a printed page's words is slow (each page has a font of its own, so nothing of it is drawn yet): about a
 // tenth of a second on a computer and more on a phone, a freeze if it happens in one frame. So the lines of a page
 // that is off screen wait (.q-wait: the browser skips what's inside) and are drawn here one at a time, whenever the
-// browser has nothing else to do. A line that comes near the screen before its turn is drawn at once.
+// browser has nothing else to do. A line that comes near the screen before its turn is next, and the pages keep moving
+// meanwhile (in the scroll view of a touch screen it is drawn at once).
 
 // touch screens: the browser moves the pages by itself (Book), so the lines needn't wait for it to have nothing to do
 const touch = matchMedia('(any-pointer: coarse)').matches
@@ -50,7 +51,8 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
   for (const e of entries) if (!e.isIntersecting) away.add(e.target)
   // a page sliding in brings all of its lines at once, and may have come to rest before this is heard. (A page opened in
   // its place was never away: it is drawn whole.)
-  if (touch && document.querySelector('.book') && (document.querySelector('.book.turning') || lines.some(l => away.has(l)))) first(lines)
+  const book = document.querySelector('.book')
+  if ((book?.classList.contains('turning') || lines.some(l => away.has(l))) && (book || !touch)) first(lines)
   else if (opening) {
     if (!lines.length) return
     if (!opening.length && !held.length) requestAnimationFrame(open)
@@ -58,7 +60,7 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
   } else lines.forEach(draw)
 }, { scrollMargin: '60px 0px' } as IntersectionObserverInit)
 
-const BIT = 6 // ms of drawing at a time on a computer, so the next page is ready before a quick reader turns to it; one line on a phone
+const BIT = 12 // ms of drawing at a time on a computer, so the next page is ready before a quick reader turns to it; one line on a phone
 function step() {
   if (opening && (opening.length || held.length)) { requestAnimationFrame(step); return } // after the page on the screen
   const end = performance.now() + (touch ? 0 : BIT)

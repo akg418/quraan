@@ -3,6 +3,7 @@ import { loadUsulChapter, loadUsulList, type QiraatSource, type UsulChapter, typ
 import { toArabicDigits } from '../api'
 import TopNav from './TopNav'
 import { SvgIcon } from './Icons'
+import Failed from './Failed'
 
 type Props = {
   theme: 'dark' | 'light'
@@ -22,6 +23,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const [chapter, setChapter] = useState<UsulChapter | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [query, setQuery] = useState('')
   const scroller = useRef<HTMLDivElement>(null) // body doesn't scroll (reader), so the page has its own
 
@@ -42,7 +44,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
       })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
     return () => { live = false }
-  }, [])
+  }, [attempt])
 
   useEffect(() => {
     if (!selectedId) { setChapter(null); setLoading(false); return }
@@ -53,7 +55,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
       .then(c => { if (live) { setChapter(c); setLoading(false); scroller.current?.scrollTo({ top: 0 }) } })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
     return () => { live = false }
-  }, [selectedId])
+  }, [selectedId, attempt])
 
   const filtered = query.trim()
     ? toc.filter(c => c.title.includes(query.trim()) || (c.summary ?? '').includes(query.trim()))
@@ -96,7 +98,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
         </div>
 
         {loading && <p className="py-12 text-center text-sm text-muted">جارٍ التحميل…</p>}
-        {err && <p className="py-12 text-center text-sm text-muted">تعذّر تحميل أصول القراءات.</p>}
+        {err && <Failed text="تعذّر تحميل أصول القراءات." retry={() => { setErr(false); setLoading(true); setAttempt(n => n + 1) }} className="py-12" />}
 
         {!loading && !err && !selectedId && (
           <>
