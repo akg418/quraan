@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isNetError, showOffline } from './notice'
 import { wordCounts } from './offline'
+import { SURAH_ALIAS, foldName } from './surahNames'
 import { loadTimings, wordTimings } from './timings'
 
 export { WORD_SYNC_COUNT, hasWordSync } from './timings'
@@ -461,8 +462,6 @@ export const pauseRecitation = () => { if (st.playing) { ctx?.suspend(); set({ p
 let juzList: Division[] = []
 export const setJuz = (j: Division[]) => { juzList = j }
 
-const fold = (t: string) => t.toLowerCase().replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-  .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
 // drop a leading article/particle: البقرة, بالبقرة, للناس (ل+الناس), al-mulk
 const stripAl = (w: string) => w.replace(/^لل(?=..)/, '').replace(/^(و|ف|ب|ل)?ال(?=..)/, '').replace(/^(al|an|ar|as|at|ad|ash|az)[-\s]?(?=...)/, '')
 function lev(a: string, b: string, max: number) { // banded edit distance, > max → max+1
@@ -488,17 +487,39 @@ const UNITS: [string[], number][] = [
   [['تسعه', 'تسع', 'التاسع', 'التاسعه'], 9],
 ]
 const unitOf = new Map<string, number>(UNITS.flatMap(([ws, n]) => ws.map(w => [w, n] as [string, number])))
-const TENS: Record<string, number> = { عشره: 10, عشر: 10, العاشر: 10, العاشره: 10, عشرين: 20, العشرين: 20, تلاتين: 30, ثلاثين: 30, الثلاثين: 30, التلاتين: 30 }
+const TENS: Record<string, number> = {
+  عشره: 10, عشر: 10, العاشر: 10, العاشره: 10,
+  حداشر: 11, اتناشر: 12, تلتاشر: 13, تلاتاشر: 13, اربعتاشر: 14, خمستاشر: 15, ستاشر: 16, سبعتاشر: 17, تمنتاشر: 18, تسعتاشر: 19,
+}
+for (const [stems, n] of [[['عشر'], 20], [['تلات', 'ثلاث'], 30], [['اربع'], 40], [['خمس'], 50], [['ست'], 60], [['سبع'], 70], [['تمان', 'ثمان'], 80], [['تسع'], 90]] as [string[], number][])
+  for (const s of stems) for (const end of ['ين', 'ون']) TENS[s + end] = TENS[`ال${s}${end}`] = n
+const HUNDREDS: Record<string, number> = { ميه: 100, مايه: 100, الميه: 100, المايه: 100, ميتين: 200, مايتين: 200, ميتان: 200, مايتان: 200, الميتين: 200, المايتين: 200, تلتميه: 300, تلتمايه: 300, ثلاثميه: 300, ثلاثمايه: 300 }
+const isNumber = (x: string) => !!(unitOf.get(x) || TENS[x] || HUNDREDS[x])
 function numberWords(t: string) {
-  const w = t.split(/\s+/), out: string[] = []
+  const w = t.replace(/(^|\s)و\s+(\S+)/g, (all, sp, x) => (isNumber(x) ? `${sp}و${x}` : all)).split(/\s+/), out: string[] = []
+  const bare = (x = '') => x.replace(/^و(?=..)/, '')
+  // the number that begins at word i, and how many words it takes: مائة وخمسة وعشرون, خمسة عشر, الثلاثين
+  const at = (i: number): [number, number] => {
+    const h = HUNDREDS[w[i]] ?? 0, k = h ? 1 : 0
+    const x = h ? bare(w[i + k]) : w[i] ?? '', u = x === 'اول' ? 0 : unitOf.get(x) ?? 0, nx = w[i + k + 1] ?? '' // "اول" stays a word ("أول ١٠ آيات")
+    if (u && /^عشره?$/.test(nx)) return [h + 10 + u, k + 2]
+    if (u && nx.startsWith('و') && TENS[nx.slice(1)] >= 20) return [h + u + TENS[nx.slice(1)], k + 2]
+    if (u) return [h + u, k + 1]
+    if (TENS[x]) return [h + TENS[x], k + 1]
+    return [h, k]
+  }
   for (let i = 0; i < w.length; i++) {
-    const u = w[i] === 'اول' ? 0 : unitOf.get(w[i]), nx = w[i + 1], nx2 = w[i + 2] // "اول" stays a word ("أول ١٠ آيات")
-    if (u && nx && /^(عشر|عشره|عشرة)$/.test(nx)) { out.push(String(10 + u)); i++; continue } // الحادي عشر → 11
-    if (u && nx === 'و' && nx2 && TENS[nx2] >= 20) { out.push(String(TENS[nx2] + u)); i += 2; continue } // الحادي و العشرين
-    if (u && nx && /^و/.test(nx) && TENS[nx.slice(1)] >= 20) { out.push(String(TENS[nx.slice(1)] + u)); i++; continue } // خمسه وعشرين
-    if (u) { out.push(String(u)); continue }
-    if (TENS[w[i]]) { out.push(String(TENS[w[i]])); continue }
-    out.push(w[i])
+    let [n, len] = at(i), to = ''
+    if (!n && /^ل../.test(w[i])) { // "من واحد لعشرة"
+      const said = w[i]
+      w[i] = said.slice(1).replace(/^ل(?=.)/, 'ال')
+      ;[n, len] = at(i)
+      if (n) to = 'لحد '
+      else w[i] = said
+    }
+    if (!n) { out.push(w[i]); continue }
+    out.push(to + n)
+    i += len - 1
   }
   return out.join(' ')
 }
@@ -507,14 +528,6 @@ const END = -1 // "آخر"
 // words that are never surah names (they'd otherwise fuzzy-match one: الى ≈ الأعلى)
 const STOP = new Set(['الي', 'الا', 'حتي', 'لحد', 'لغايه', 'لغايت', 'من', 'في', 'ايه', 'الايه', 'ايات', 'الايات', 'سوره', 'شغل', 'شغلي', 'تشغلي', 'شغلها', 'بصوت', 'صوت', 'الشيخ', 'للشيخ', 'كرر', 'لي', 'عن', 'علي', 'مع',
   'بعد', 'قبل', 'لايه', 'للايه', 'اسمع', 'اسمعني', 'عاوز', 'عايز', 'اريد', 'ممكن', 'كمان', 'تاني', 'هات', 'play', 'من', 'to', 'from', 'ayah', 'ayat', 'verse', 'verses', 'by', 'recite', 'the', 'and', 'و', 'كل', 'القارئ', 'قارئ', 'ل', 'لـ', 'الجزء', 'جزء'])
-// surah names in common use besides the mushaf heading (folded; multi-word allowed)
-const SURAH_ALIAS: Record<string, number> = {
-  'ن': 68, 'تبارك': 67, 'عم': 78, 'الحمد': 1, 'ام الكتاب': 1, 'السبع المثاني': 1, 'الدهر': 76, 'هل اتي': 76, 'المومن': 40, 'حم السجده': 41, 'السجده': 32, 'بني اسرائيل': 17, 'سبحان': 17,
-  'براءه': 9, 'براه': 9, 'ياسين': 36, 'سبح': 87, 'سبح اسم ربك': 87, 'الانشراح': 94, 'انشراح': 94, 'الم نشرح': 94, 'اقرا': 96, 'اقرا باسم ربك': 96, 'تبت': 111, 'تبت يدا': 111, 'اللهب': 111, 'ابي لهب': 111,
-  'قل هو الله احد': 112, 'التوحيد': 112, 'قل اعوذ برب الفلق': 113, 'قل اعوذ برب الناس': 114, 'قل يا ايها الكافرون': 109, 'الم تر كيف': 105, 'لايلاف': 106, 'لايلاف قريش': 106, 'ارايت': 107,
-  'الملائكه': 35, 'المضاجع': 32, 'الاخلاص': 112, 'النعم': 16, 'الواقعه': 56, 'الحجر': 15,
-}
-const ALIAS: Record<string, number> = Object.fromEntries(Object.entries(SURAH_ALIAS).map(([k, v]) => [fold(k), v]))
 // passages with their own names
 const PASSAGES: [RegExp, VRef, VRef][] = [
   [/ايه ال?كرسي/, { s: 2, a: 255 }, { s: 2, a: 255 }],
@@ -527,31 +540,32 @@ const JUZ_NAMES: Record<string, number> = { 'عم': 30, 'تبارك': 29, 'قد 
 export type Parsed = { from: VRef; to: VRef; reciter?: string; repeat?: number; loop?: boolean } | { error: string }
 export function parseCommand(text: string): Parsed {
   if (!surahs.length) return { error: 'جارٍ تحميل أسماء السور، يرجى المحاولة بعد قليل' }
-  let t = ' ' + numberWords(fold(text).replace(/[،,.؟?!()«»"'']/g, ' ').replace(/\s+/g, ' ').trim()) + ' '
+  let t = ' ' + numberWords(foldName(text).replace(/[،,.؟?!()«»"'']/g, ' ').replace(/\s+/g, ' ').trim()) + ' '
   t = t.replace(/ (ال)?سور[ةهت]? /g, ' سوره ').replace(/ surah? | sura | soorah? /g, ' سوره ').replace(/ رقم | no\.? | number /g, ' ')
   t = t.replace(/(\d+)\s*[:：]\s*(\d+)/g, ' سوره $1 $2 ') // 2:255
   t = t.replace(/(\d+)\s*[-–]\s*(\d+)/g, ' $1 لحد $2 ') // 1-5
   t = t.replace(/([^\d\s])(\d)/g, '$1 $2').replace(/(\d)([^\d\s])/g, '$1 $2') // "لايه٥" → "لايه ٥"
 
   let repeat: number | undefined, loop: boolean | undefined
-  t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?(\d+)\s+(?:مرات|مره|times?|x)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' })
-  t = t.replace(/\s[x×]\s*(\d+)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' }) // x3
+  t = t.replace(/\s[x×]\s*(\d+)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' }) // x3, before "3 x": in "255 x3" the verse is 255
+  t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?(\d+)\s+(?:مرات|مره|times?|x|×)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' })
   t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?مرتين/, () => { repeat = 2; return ' ' })
   if (/علي طول|بدون توقف|كرر المدي|اعاده المدي|loop|repeat all|على طول/.test(t)) loop = true
 
   // "أول ١٠ آيات" / "آخر ١٠ آيات" of a surah
   let firstN = 0, lastN = 0
+  if (!/ (الي|الا|حتي|لحد|لغايه|لغايت|to) | (ل|لل)(اخر|ايه)| من (اول|اخر) /.test(t)) t = t.replace(/(\s(?:اول|اخر))\s+(ايه|ايتين)(?=\s)/, (_, w, v) => `${w} ${v === 'ايه' ? 1 : 2} ايات`) // "أول آية من …"
   t = t.replace(/(?:^|\s)(اول|اخر|اواخر|first|last)\s+(\d+)\s+(?:ايات|ايه|اية|verses|ayat|ayahs)?/, (_, w, n) => { if (/اول|first/.test(w)) firstN = +n; else lastN = +n; return ' ' })
 
   // reciter: alias or full name as a substring (longest wins), else a fuzzy single word that isn't a surah name
   let reciter: string | undefined, best = 0
-  const recAliases = (r: Reciter) => [...r.alias, r.name.replace(/\s*\(.*\)/, ''), ...(LATIN[r.id] ?? [])].map(fold)
+  const recAliases = (r: Reciter) => [...r.alias, r.name.replace(/\s*\(.*\)/, ''), ...(LATIN[r.id] ?? [])].map(foldName)
   for (const r of RECITERS) for (const f of recAliases(r)) if (f.length > best && t.includes(f)) { best = f.length; reciter = r.id }
   if (reciter) for (const f of recAliases(RECITERS.find(x => x.id === reciter)!).sort((x, y) => y.length - x.length)) t = t.split(f).join(' ')
   // named passages
   for (const [re, from, to] of PASSAGES) if (re.test(t)) return finish({ from, to })
-  const names = surahs.map(x => ({ id: x.id, n: stripAl(fold(x.name).replace(/^ال\s*/, '')).trim(), en: stripAl(fold(x.nameSimple).replace(/['’]/g, '')).replace(/[-\s]/g, '') }))
-  const isSurahWord = (w: string) => names.some(n => n.n === stripAl(w)) || w in ALIAS
+  const names = surahs.map(x => ({ id: x.id, n: stripAl(foldName(x.name).replace(/^ال\s*/, '')).trim(), en: stripAl(foldName(x.nameSimple).replace(/['’]/g, '')).replace(/[-\s]/g, '') }))
+  const isSurahWord = (w: string) => names.some(n => n.n === stripAl(w)) || w in SURAH_ALIAS
   let words = t.split(/\s+/).filter(Boolean)
   if (!reciter) {
     outer: for (let i = 0; i < words.length; i++) {
@@ -572,6 +586,7 @@ export function parseCommand(text: string): Parsed {
     if (/^\d+$/.test(w)) { toks.push(afterSurah && +w >= 1 && +w <= 114 ? { k: 'surah', s: +w } : { k: 'num', n: +w }); continue }
     if (/^(ل|لل|ال|و)?(اخر|اخرها|نهايه|نهايت|النهايه|end)$/.test(w)) { toks.push({ k: 'num', n: END }); continue }
     if (w === 'من' || w === 'from') { toks.push({ k: 'from' }); continue }
+    if (w === 'اول' && words[i - 1] === 'من') { toks.push({ k: 'num', n: 1 }); continue } // "من أول آية لآخر آية"
     if (/^(ال)?جزء$|^juz$|^para$/.test(w)) { // juz by number or name
       const nx = words[i + 1] ?? '', two = `${words[i + 1]} ${words[i + 2]}`
       const n = /^\d+$/.test(nx) ? +nx : JUZ_NAMES[two] ?? JUZ_NAMES[nx] ?? JUZ_NAMES[stripAl(nx)]
@@ -579,7 +594,7 @@ export function parseCommand(text: string): Parsed {
     }
     // multi-word aliases first (longest), then names
     let ali = 0, len = 0
-    for (let L = 5; L >= 1 && !ali; L--) { const k = words.slice(i, i + L).join(' '); if (ALIAS[k] && (L > 1 || w.length > 1 || afterSurah)) { ali = ALIAS[k]; len = L } }
+    for (let L = 5; L >= 1 && !ali; L--) { const k = words.slice(i, i + L).join(' '); if (SURAH_ALIAS[k] && (L > 1 || w.length > 1 || afterSurah)) { ali = SURAH_ALIAS[k]; len = L } }
     if (ali) { toks.push({ k: 'surah', s: ali }); i += len - 1; continue }
     if (STOP.has(w)) continue
     const one = stripAl(w), pair = words[i + 1] ? stripAl(`${w} ${words[i + 1]}`.replace(/^ال\s/, '')) : ''
@@ -606,7 +621,7 @@ export function parseCommand(text: string): Parsed {
     if (!d) return { error: 'جارٍ تحميل الأجزاء، يرجى المحاولة مجددًا' }
     return finish({ from: d.first, to: d.last })
   }
-  if (!ments.length && reciter) return finish({ from: st.cur ?? st.from, to: st.to }) // just a voice: keep the current range
+  if (!ments.length && reciter) return finish({ from: st.cur ? { ...st.cur, a: Math.max(1, st.cur.a) } /* 0: the basmala before the surah */ : st.from, to: st.to }) // just a voice: keep the current range
   if (!ments.length) return { error: 'لم يُعثر على اسم سورة. أمثلة: «الدوسري البقرة من ١ إلى ٥» · «٢:٢٥٥» · «جزء عم بصوت المنشاوي» · «آخر ١٠ آيات من الكهف» · «الملك كرر ٣ مرات»' }
 
   const numsAfter = (i: number, until: number) => toks.slice(i + 1, until).filter(x => x.k === 'num').map(x => (x as { n: number }).n)
@@ -617,7 +632,7 @@ export function parseCommand(text: string): Parsed {
     return finish(firstN ? { from: { s: s0, a: 1 }, to: { s: s0, a: n } } : { from: { s: s0, a: c - n + 1 }, to: { s: s0, a: c } })
   }
   if (m2) {
-    return finish({ from: { s: m1.x.s, a: fix(m1.x.s, numsAfter(m1.i, m2.i)[0] ?? 1) }, to: { s: m2.x.s, a: fix(m2.x.s, numsAfter(m2.i, toks.length)[0] ?? END) } })
+    return finish({ from: { s: m1.x.s, a: numsAfter(m1.i, m2.i).find(n => n !== END) ?? 1 }, to: { s: m2.x.s, a: fix(m2.x.s, numsAfter(m2.i, toks.length)[0] ?? END) } })
   }
   const s0 = m1.x.s
   const ns = [...numsAfter(-1, m1.i), ...numsAfter(m1.i, toks.length)] // numbers before or after the name

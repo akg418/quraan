@@ -28,6 +28,9 @@ function clean(html) {
     .replace(/<span[^>]*class="[^"]*book-ayah[^"]*"[^>]*>/g, '<span class="tafsir-q">')
     .replace(/<(?!\/?(?:p|br|strong|b|span|ul|ol|li|h3)\b)[^>]*>/g, '')
     .replace(/<span(?! class="tafsir-q")[^>]*>/g, '<span>')
+    // what Word leaves in a pasted text («Normal 0 false … /* Style Definitions */ table.MsoNormalTable {…}»), and empty paragraphs
+    .replace(/\s*Normal 0 [^<{]*\/\* Style Definitions \*\/[^<{]*\{[^<}]*\}\s*/g, ' ')
+    .replace(/<p[^>]*>\s*<\/p>/g, '')
     .replace(/(<br\s*\/?>\s*){3,}/g, '<br /><br />')
     .replace(/\s{2,}/g, ' ')
     .trim()

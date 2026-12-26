@@ -6,12 +6,17 @@ package app
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -33,6 +38,8 @@ type AppConfig struct {
 const (
 	keyConfig = "app:config"
 	dayTTL    = 400 * 24 * 3600 // daily keys are kept a bit over a year
+	perDay    = 100             // counted from one address in a day (a phone company or a school shares one among many)
+	maxBuild  = 1000            // a versionCode above it is not ours (26 in December 2026)
 )
 
 var (
@@ -56,9 +63,41 @@ func lastDays(prefix string, n int, now time.Time) []any {
 	return out
 }
 
+// addressOf is who a request came from. Vercel writes X-Forwarded-For itself, so it can't be made up there. An IPv6
+// line has a whole /64 to itself: it counts as one address.
+func addressOf(r *http.Request) string {
+	ip := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
+	if ip == "" {
+		ip, _, _ = net.SplitHostPort(r.RemoteAddr)
+	}
+	a, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ""
+	}
+	if a = a.Unmap().WithZone(""); a.Is6() {
+		p, _ := a.Prefix(64)
+		return p.String()
+	}
+	return a.String()
+}
+
 func meta(mux *http.ServeMux) {
 	st := newStore()
 	admin := os.Getenv("ADMIN_TOKEN")
+
+	// The counts are open to anyone, so one address adds perDay to each of them a day and no more. The address itself is
+	// not kept: only a keyed hash of it with the date, for two days.
+	key := []byte(admin + os.Getenv("KV_REST_API_TOKEN") + os.Getenv("UPSTASH_REDIS_REST_TOKEN"))
+	mayCount := func(what string, r *http.Request) (bool, error) {
+		h := hmac.New(sha256.New, key)
+		io.WriteString(h, day(time.Now())+" "+addressOf(r)) //nolint:errcheck // a hash never fails
+		k := "ip:" + what + ":" + hex.EncodeToString(h.Sum(nil)[:12])
+		res, err := st.do([]any{"INCR", k}, []any{"EXPIRE", k, 2 * 24 * 3600})
+		if err != nil {
+			return false, err
+		}
+		return toInt(res[0]) <= perDay, nil
+	}
 
 	mux.HandleFunc("GET /api/app/latest", func(w http.ResponseWriter, r *http.Request) {
 		c, err := loadConfig(st)
@@ -77,8 +116,17 @@ func meta(mux *http.ServeMux) {
 			Build int    `json:"build"`
 		}
 		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&p) != nil || !idRe.MatchString(p.ID) ||
-			(p.Kind != "web" && p.Kind != "app") || p.Build < 0 || p.Build > 1_000_000 {
+			(p.Kind != "web" && p.Kind != "app") || p.Build < 0 || p.Build > maxBuild {
 			http.Error(w, "bad ping", 400)
+			return
+		}
+		ok, err := mayCount("ping", r)
+		if err != nil {
+			http.Error(w, "store", 503)
+			return
+		}
+		if !ok {
+			w.WriteHeader(204) // not counted; the page has no use for knowing
 			return
 		}
 		d := day(time.Now())
@@ -99,13 +147,16 @@ func meta(mux *http.ServeMux) {
 		w.WriteHeader(204)
 	})
 
-	countDownload := func() {
+	countDownload := func(r *http.Request) {
+		if ok, err := mayCount("dl", r); err != nil || !ok {
+			return
+		}
 		d := day(time.Now())
 		st.do([]any{"INCR", "dl:all"}, []any{"INCR", "dl:d:" + d}, []any{"EXPIRE", "dl:d:" + d, dayTTL}) //nolint:errcheck // counting must not block the download
 	}
 	// the site's "download the app" button: count, then hand over the APK
 	mux.HandleFunc("GET /api/download", func(w http.ResponseWriter, r *http.Request) {
-		countDownload()
+		countDownload(r)
 		to := "/quraan.apk"
 		// the dashboard's link may be a page (the update notice's "read more"); only an APK replaces the file
 		if c, err := loadConfig(st); err == nil && isAPK(c.URL) {
@@ -116,7 +167,7 @@ func meta(mux *http.ServeMux) {
 	})
 	// the in-app update button opens the APK elsewhere; it only reports the download
 	mux.HandleFunc("POST /api/download", func(w http.ResponseWriter, r *http.Request) {
-		countDownload()
+		countDownload(r)
 		w.WriteHeader(204)
 	})
 

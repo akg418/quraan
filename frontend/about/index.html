@@ -8,7 +8,11 @@
   <meta name="theme-color" content="#08101c" />
   <meta property="og:title" content="بالحق أنزلناه" />
   <meta property="og:description" content="مصحف المدينة صفحةً بصفحة، مع التلاوات والتفاسير والقراءات العشر وأدوات الحفظ." />
-  <meta property="og:image" content="/icon.svg" />
+  <!-- the picture of a shared link: the light logo. Its address must be whole, and not an SVG, or WhatsApp and the others show none -->
+  <meta property="og:image" content="https://quraan-xi.vercel.app/share.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <!-- the fonts of the first screen, asked for with the page instead of after its styles are worked out -->
@@ -23,9 +27,10 @@
     // what site.js reveals is hidden from the first paint on, not shown and then taken away
     document.documentElement.classList.add('js')
     // pick the theme before paint: the reader's own choice if there is one, else the system's
+    var lights = /^(light|cream|white|green|blue)$/ // site.js reads it too
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
-      var dark = t ? !/^(light|cream|white|green|blue)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      var dark = t ? !lights.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     } catch (e) {}
   </script>
@@ -77,7 +82,7 @@
             <span class="f-name">القراءة</span>
             <span class="f-items"><span>مصحف المدينة ١٤٠٥هـ و١٤٢٢هـ ومصحف التجويد</span><i aria-hidden="true">۞</i><span>تكبير الخط حتى ٢٥٠٪</span><i aria-hidden="true">۞</i><span>العودة لآخر موضع قراءة</span><i aria-hidden="true">۞</i><span>دقيقة مع القرآن</span><i aria-hidden="true">۞</i><span>مشاركة الآيات كصورة</span></span>
             <span class="f-lead" aria-hidden="true"></span>
-            <span class="f-n" aria-label="6 أدوات">٦</span>
+            <span class="f-n" aria-label="5 أدوات">٥</span>
           </a></li>
           <li style="--d:3"><a href="/about/features/">
             <span class="f-name">الاستماع</span>

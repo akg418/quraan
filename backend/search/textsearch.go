@@ -140,10 +140,10 @@ func (ix *Index) textMatches(q string, sc Scope, exclude map[string]bool) (needl
 	// Modern spelling is authoritative: the rasm drops letters the reading has (صـٰبرين holds
 	// "صبر", قـٰل reads قال), so rasm matches count only for verses without an aligned modern
 	// text, or when the query has no modern-spelling match at all (typed in rasm: سموت).
-	for _, key := range []string{"i+n", "u+n"} {
+	look := func(key string, needles []string) {
 		t := ix.texts[key]()
 		rasmOnly := key == "u+n" && len(per) > 0
-		for _, nd := range spellings(needle) {
+		for _, nd := range needles {
 			offs, ln := t.find(nd)
 			for _, off := range offs {
 				v := t.verseOf(off)
@@ -183,6 +183,13 @@ func (ix *Index) textMatches(q string, sc Scope, exclude map[string]bool) (needl
 			}
 		}
 	}
+	look("i+n", spellings(needle))
+	look("u+n", spellings(needle))
+	if len(per) == 0 {
+		for _, way := range hamzaWays(needle) {
+			look("i+n", spellings(way))
+		}
+	}
 
 	return needle, per, words, nil
 }
@@ -217,9 +224,7 @@ func (ix *Index) TextSearch(q string, sc Scope, offset, limit int, exclude map[s
 	}
 	r.Terms = []TermStat{{Term: q, Kind: "text", Total: r.Occurrences, Verses: r.Verses, InResults: r.Occurrences, Variants: topVariants(vars, 40)}}
 
-	if limit <= 0 || limit > 200 {
-		limit = 30
-	}
+	limit = pageSize(limit)
 	for i := offset; i < len(verses) && i < offset+limit; i++ {
 		v := verses[i]
 		vv := ix.Verses[v]

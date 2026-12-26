@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { whenStored } from './stored'
+import { CAN_DOWNLOAD } from './offline'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
 // everything else starts off so the site stays simple (except DEFAULT_ON), and each one is switched on from
@@ -96,7 +97,9 @@ export const isOn = (id: FeatureId) => st[id]
 export const useFeatures = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export function setFeature(id: FeatureId, on: boolean) { st = always({ ...st, [id]: on }); emit() }
 export function setAll(on: boolean) { st = always(Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State); emit() }
-export const allOn = (s: State) => FEATURE_IDS.every(id => s[id])
+// what the reader can switch: not those always on, nor the downloads in a browser, where they are not shown
+export const SWITCHED = FEATURE_IDS.filter(id => !ALWAYS_ON.includes(id) && (id !== 'downloads' || CAN_DOWNLOAD))
+export const allOn = (s: State) => SWITCHED.every(id => s[id])
 
 // the verse options menu (tap a verse number, long-press, select) has something to offer
 export const verseMenuOn = (s: State) => s.tafsir || s.recitation || s.notes || s.marks

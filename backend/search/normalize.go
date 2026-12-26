@@ -43,10 +43,12 @@ func Normalize(s string) string {
 		switch r {
 		case 'أ', 'إ', 'آ', 'ٱ', 'ٲ', 'ٳ':
 			r = 'ا'
-		case 'ى':
+		case 'ى', 'ی':
 			r = 'ي'
-		case 'ة':
+		case 'ة', 'ہ', 'ھ', 'ە':
 			r = 'ه'
+		case 'ک': // a Persian or Urdu keyboard's letters, which the text doesn't have
+			r = 'ك'
 		}
 		b.WriteRune(r)
 	}
@@ -73,6 +75,15 @@ func Letters(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// hamzaWays respells a hamza before a waw as the text writes it: مسؤول is مسئول there, رؤوف is رءوف. Only for what was
+// not found as typed (تؤوي is in the text).
+func hamzaWays(s string) []string {
+	if !strings.Contains(s, "ؤو") {
+		return nil
+	}
+	return []string{strings.ReplaceAll(s, "ؤو", "ئو"), strings.ReplaceAll(s, "ؤو", "ءو")}
 }
 
 func reverse(s string) string {

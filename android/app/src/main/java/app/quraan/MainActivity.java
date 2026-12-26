@@ -25,6 +25,7 @@ import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
@@ -138,8 +139,12 @@ public class MainActivity extends Activity {
                 android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
                 float d = getResources().getDisplayMetrics().density;
-                barTop = Math.round(Math.max(bars.top, cut.top) / d);
-                barBottom = Math.round(bars.bottom / d);
+                int top = Math.round(Math.max(bars.top, cut.top) / d), bottom = Math.round(bars.bottom / d);
+                boolean moved = top != barTop || bottom != barBottom;
+                barTop = top;
+                barBottom = bottom;
+                // the screen turned, or the phone changed the kind of its bars: the page asks for them again
+                if (moved) web.evaluateJavascript("dispatchEvent(new Event('system-bars'))", null);
                 v.setPadding(Math.max(bars.left, cut.left), 0, Math.max(bars.right, cut.right), ime.bottom);
             } else v.setPadding(l, t, r, b);
             return insets;
@@ -228,11 +233,16 @@ public class MainActivity extends Activity {
         }
 
         if (!online()) new Thread(this::apiPort).start(); // start the offline API before the page asks
-        if (saved != null) web.restoreState(saved);
-        else web.loadUrl(deepLink(getIntent()));
+        // what was open comes back; when it can't be brought back (null), open the site rather than an empty page
+        WebBackForwardList back = saved == null ? null : web.restoreState(saved);
+        if (back == null || back.getSize() == 0) web.loadUrl(deepLink(getIntent()));
 
         // read the bundled tafsir once the page has had time to open, so its first use doesn't wait for the file
-        Thread t = new Thread(() -> { try { Thread.sleep(4000); muyassar(); } catch (Exception ignored) { } });
+        final long started = System.currentTimeMillis();
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(4000); muyassar(); } catch (Exception ignored) { }
+            dropHalves(started);
+        });
         t.setDaemon(true);
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
@@ -370,9 +380,27 @@ public class MainActivity extends Activity {
         try (InputStream in = c.getInputStream(); OutputStream o = new FileOutputStream(tmp)) {
             byte[] buf = new byte[16384];
             for (int k; (k = in.read(buf)) > 0; n += k) o.write(buf, 0, k);
-        }
+        } catch (Exception e) { tmp.delete(); throw e; } // cut in the middle: half a file is of no use
         if (!tmp.renameTo(f)) { tmp.delete(); return -1; }
         return n;
+    }
+
+    // Halves of files whose download was cut by the app being closed: they took room without being counted. Only those
+    // from before this start: a newer one may be on its way.
+    private void dropHalves(long started) {
+        dropHalves(extDir, started);
+        for (String kind : new String[] { "tafsir", "audio" }) {
+            File[] dirs = new File(extDir, kind).listFiles();
+            if (dirs != null) for (File d : dirs) dropHalves(d, started);
+        }
+    }
+
+    private static void dropHalves(File dir, long started) {
+        String[] names = dir.list();
+        if (names != null) for (String n : names) if (n.endsWith(".tmp")) {
+            File f = new File(dir, n);
+            if (f.lastModified() < started) f.delete();
+        }
     }
 
     private HttpURLConnection open(String url) throws Exception {
@@ -463,8 +491,8 @@ public class MainActivity extends Activity {
         byte[] b = out.toString().getBytes(StandardCharsets.UTF_8);
         f.getParentFile().mkdirs();
         File tmp = new File(f.getPath() + ".tmp");
-        try (OutputStream o = new FileOutputStream(tmp)) { o.write(b); }
-        if (!tmp.renameTo(f)) throw new Exception("save " + f);
+        try (OutputStream o = new FileOutputStream(tmp)) { o.write(b); } catch (Exception e) { tmp.delete(); throw e; }
+        if (!tmp.renameTo(f)) { tmp.delete(); throw new Exception("save " + f); }
         synchronized (surahCache) { surahCache.remove(f.getPath()); }
         synchronized (this) { if (holed != null && holed.remove(id + "/" + surah)) keepHoled(); }
         return b.length;

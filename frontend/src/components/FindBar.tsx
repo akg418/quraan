@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { normalizeArabic, pageOf, toArabicDigits } from '../api'
+import { surahNamed } from '../surahNames'
 import type { Occ } from '../find'
 import SurahRow from './SurahRow'
 import { clearFind, runFind, selectFind, useFind } from '../find'
@@ -41,10 +42,12 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
     const raw = q.trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
     if (/^\d+$/.test(raw)) return surahs.filter(x => x.id === +raw)
     const name = normalizeArabic(raw).replace(/^(ال)?سور(ه|ة)?\s*/, '').trim()
-    if (name.length < 2) return surahs.filter(x => normalizeArabic(x.name) === name) // ص and ق
-    return surahs.filter(x => normalizeArabic(x.name).includes(name)).slice(0, 6)
+    const known = name && surahNamed(name, surahs) // «ياسين», «تبارك»
+    if (name.length < 2) return known ? [known] : [] // ص, ق and ن
+    return surahs.filter(x => normalizeArabic(x.name).includes(name) || x === known).slice(0, 6)
   }, [q, surahs])
   const [moved, setMoved] = useState(false) // going through the matches: the surahs of that name make way for the page
+  const run = () => { runFind(q, here).then(o => o && onGo(o)) }
   const step = (d: number) => { setMoved(true); const o = selectFind(f.idx + d); if (o) onGo(o) }
   const close = () => { clearFind(); onClose() }
   useBack(true, close)
@@ -59,12 +62,12 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
           <svg viewBox="0 0 24 24" className="mr-1 size-4 shrink-0 text-muted" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
           <input ref={input} value={q} onChange={e => { setQ(e.target.value); setMoved(false) }} placeholder="ابحث في المصحف…"
             onKeyDown={e => {
-              if (e.key === 'Enter') { e.preventDefault(); if (q !== f.q) runFind(q, here).then(o => o && onGo(o)); else step(e.shiftKey ? -1 : 1) }
+              if (e.key === 'Enter') { e.preventDefault(); if (q !== f.q || f.error) run(); else step(e.shiftKey ? -1 : 1) }
               if (e.key === 'Escape') close()
             }}
             className={`min-w-0 flex-1 bg-transparent px-1 font-quran text-lg outline-none placeholder:font-ui placeholder:text-sm placeholder:text-muted/70 ${inBar ? 'h-10 leading-10' : 'py-0.5 leading-[2.2]'}`} />
           <span className="shrink-0 px-1 text-xs tabular-nums text-muted">
-            {f.loading ? '…' : f.q && (n ? <><b className="text-ink">{toArabicDigits(f.idx + 1)}</b> من {toArabicDigits(n)}</> : 'لا نتائج')}
+            {f.loading ? '…' : f.error ? <button onClick={run} title="تعذّر البحث" className="text-accent underline underline-offset-4">تعذّر، أعد المحاولة</button> : f.q && (n ? <><b className="text-ink">{toArabicDigits(f.idx + 1)}</b> من {toArabicDigits(n)}</> : 'لا نتائج')}
           </span>
           {/* RTL: "previous" points right, "next" points left */}
           <button className={iconBtn} disabled={!n} onClick={() => step(-1)} title="السابقة (Shift+Enter)" aria-label="النتيجة السابقة">

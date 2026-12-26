@@ -318,6 +318,7 @@ function on(e: Event) {
 // said once, the first time: what the recitation check can and can't be relied on for
 const NOTICE = 'voice.notice'
 export function startVoice() {
+  if (st.status === 'loading') return // the menu's line pressed again: it is on its way
   try {
     if (!localStorage.getItem(NOTICE)) { localStorage.setItem(NOTICE, '1'); set({ ...idle, tajweed: st.tajweed, status: 'notice' }); return }
   } catch { /* blocked: it can't be known whether it was said */ }
@@ -326,6 +327,7 @@ export function startVoice() {
 }
 
 export async function beginVoice() {
+  stopVoice() // started again while listening: the microphone open now is closed first
   const my = ++run
   stopPlayer()
   openPlayer(false)
