@@ -239,9 +239,9 @@ let slowUntil = 0 // it was late: for a while both are asked at once
 async function fetchPart(v: VRef): Promise<ArrayBuffer> {
   const { from, to } = await versePart({ s: v.s, a: v.a }), name = `${pad(v.s)}.mp3`, ctl = new AbortController()
   let onPhone = false
-  try { onPhone = !!audioBridge?.have(st.reciter).includes(`"${name}"`) } catch { /* old app */ }
-  const r = onPhone ? await answer(`https://everyayah.com/data/${st.reciter}/${name}?from=${from}`, 6000, ctl)
-    : await answer(reciterBase(st.reciter) + name, 6000, ctl, { Range: `bytes=${from}-${to}` })
+  try { onPhone = !!audioBridge?.have(ISMAIL).includes(`"${name}"`) } catch { /* old app */ }
+  const r = onPhone ? await answer(`https://everyayah.com/data/${ISMAIL}/${name}?from=${from}`, 6000, ctl)
+    : await answer(reciterBase(ISMAIL) + name, 6000, ctl, { Range: `bytes=${from}-${to}` })
   const part = new Uint8Array(to - from + 1), body = r.body!.getReader()
   let at = r.status === 206 ? 0 : -from // where in the part the next bytes go
   while (at < part.length) {

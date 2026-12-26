@@ -3,7 +3,7 @@ import type { Division, Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { AudioJob, Usage, V } from '../offline'
 import {
-  CAN_DOWNLOAD, ISMAIL, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, formatBytes, mainFolder, reciterBase, reciterFolders, recitedBytes, verseFiles,
+  CAN_DOWNLOAD, ISMAIL, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, basmalaFile, formatBytes, mainFolder, reciterBase, reciterFolders, recitedBytes, verseFiles,
   versesBetween, wordBase, wordCounts, wordFiles,
 } from '../offline'
 import { RECITERS } from '../player'
@@ -197,9 +197,9 @@ function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; have
   const r = RECITERS.find(x => x.id === rec) ?? RECITERS[0]
   const { refresh } = p, id = r.id
   useEffect(() => { refresh(...reciterFolders(id)) }, [id, refresh])
-  // the word timings of every surah with audio on the phone (001001 comes with any download: it is the basmala)
+  // the word timings of every surah with audio on the phone (the basmala's file comes with any download)
   const have = p.haveOf(r.id)
-  useEffect(() => { saveTimings(r.id, [...have].filter(f => f !== '001001.mp3').map(f => Number(f.slice(0, 3)))) }, [r.id, have])
+  useEffect(() => { saveTimings(r.id, [...have].filter(f => f !== basmalaFile(r.id)).map(f => Number(f.slice(0, 3)))) }, [r.id, have])
   const all = new Set(reciterFolders(id).flatMap(f => [...p.haveOf(f)].map(n => (f === id ? n : `${f}/${n}`))))
   const files = useCallback((vs: V[]) => verseFiles(id, vs), [id])
   const wordsIn = (vs: V[]) => vs.reduce((n, v) => n + (words[v.s - 1]?.[v.a - 1] ?? 0), 0)
@@ -211,17 +211,18 @@ function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; have
           {RECITERS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
-      <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={files}
+      <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={files} shared={basmalaFile(id)}
         onDownload={vs => saveTimings(r.id, vs.map(v => v.s))}
-        estimate={vs => recitedBytes(r.id, id === ISMAIL ? [...new Set([1, ...vs.map(v => v.s)])].reduce((n, s) => n + (words[s - 1] ?? []).reduce((x, y) => x + y, 0), 0) : wordsIn(vs))} {...p} have={all} refresh={() => refresh(...reciterFolders(id))} />
+        estimate={vs => recitedBytes(r.id, id === ISMAIL ? [...new Set(vs.map(v => v.s))].reduce((n, s) => n + (words[s - 1] ?? []).reduce((x, y) => x + y, 0), 0) : wordsIn(vs))} {...p} have={all} refresh={() => refresh(...reciterFolders(id))} />
     </>
   )
 }
 
 // pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it.
-// A file named "x/file" is in the folder x, not in the card's own
-function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz, hizb, counts, jobs, refresh, onDownload }: ScopeProps & {
-  folder: string; base: (folder: string) => string; label: string; files: (vs: V[]) => string[]; estimate: (vs: V[]) => number; have: Set<string>
+// A file named "x/file" is in the folder x, not in the card's own.
+// shared: a file every part needs. It comes with any of them, is not counted, and goes when nothing else is left
+function ScopeDownload({ folder, base, label, files, shared, estimate, have, surahs, juz, hizb, counts, jobs, refresh, onDownload }: ScopeProps & {
+  folder: string; base: (folder: string) => string; label: string; files: (vs: V[]) => string[]; shared?: string; estimate: (vs: V[]) => number; have: Set<string>
   onDownload?: (vs: V[]) => void
 }) {
   const [kind, setKind] = useState<Kind>('surah')
@@ -251,19 +252,22 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
   }
   const mine = jobs.filter(j => active(j) && mainFolder(folderOf(j)) === folder && j.key === keyIn(folderOf(j)))
   const job = mine.find(j => folderOf(j) === folder) ?? mine[0]
-  const full = list.length > 0 && missing === 0
+  const full = list.length > 0 && missing === 0 && (!shared || have.has(shared))
   const pct = list.length ? Math.floor((present.length / list.length) * 100) : 0
-  const est = useMemo(() => estimate(verses), [estimate, verses]) * (missing / Math.max(1, list.length))
+  const est = useMemo(() => estimate(verses.filter(v => files([v]).some(f => !have.has(f)))), [estimate, verses, files, have])
 
   const download = () => {
     onDownload?.(verses)
     // the other folders' few files first, so what is waited for is the card's own
-    for (const [f, names] of [...byFolder(list.filter(x => !have.has(x)))].sort(([a], [b]) => Number(a === folder) - Number(b === folder)))
+    for (const [f, names] of [...byFolder([...new Set(shared ? [shared, ...list] : list)].filter(x => !have.has(x)))].sort(([a], [b]) => Number(a === folder) - Number(b === folder)))
       audioBridge?.enqueue(JSON.stringify({ key: keyIn(f), title: `${label} — ${scopeName}`, folder: f, base: base(f), files: names }))
   }
   const remove = async () => {
     if (!await askConfirm('تنبيه: سيتم الحذف', `سيُحذف «${label} — ${scopeName}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) return
-    for (const [f, names] of byFolder(present)) audioBridge?.remove(f, JSON.stringify(names))
+    const going = new Set(present), left = [...have].some(f => f !== shared && !going.has(f))
+    if (shared && left) going.delete(shared)
+    else if (shared) going.add(shared)
+    for (const [f, names] of byFolder([...going])) audioBridge?.remove(f, JSON.stringify(names))
     refresh(folder)
   }
 

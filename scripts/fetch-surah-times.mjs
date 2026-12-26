@@ -20,7 +20,8 @@ const steady = b => { for (let i = 0; i < 420; i++) if ([0, 1, 2].every((_, k) =
 const frame = (b, i) => b[i] === 0xff && (b[i + 1] & 0xfe) === 0xfa && (b[i + 2] & 0xfc) === 0x90
 const next = (b, k, i) => { for (; k; k--) i += 417 + ((b[i + 2] >> 1) & 1); return i }
 
-const out = { size: [], head: [], times: [] }, queue = [...surahs]
+// basmala: when the one before verse 1 ends (0: none)
+const out = { size: [], head: [], basmala: [], times: [] }, queue = [...surahs]
 await Promise.all(Array.from({ length: 10 }, async () => {
   for (let s; (s = queue.shift());) {
     const url = `${BASE}${String(s.id).padStart(3, '0')}.mp3`
@@ -30,7 +31,9 @@ await Promise.all(Array.from({ length: 10 }, async () => {
       const from = head + Math.floor((size - head - 5000) * at)
       if (!steady(await bytes(url, from, from + 3000))) throw new Error(`${s.id}: not 128 kbps at ${at}`)
     }
-    const t = (await (await ask(`https://mp3quran.net/api/v3/ayat_timing?surah=${s.id}&read=${READ}`)).json()).filter(x => x.ayah > 0)
+    const all = await (await ask(`https://mp3quran.net/api/v3/ayat_timing?surah=${s.id}&read=${READ}`)).json()
+    const t = all.filter(x => x.ayah > 0), basmala = all.find(x => x.ayah === 0)?.end_time ?? 0
+    if (basmala > t[0].start_time) throw new Error(`${s.id}: the basmala ends after verse 1 begins`)
     const ms = (size - head) / 16
     if (t.length !== s.versesCount) throw new Error(`${s.id}: ${t.length} verses of ${s.versesCount}`)
     t.forEach((x, i) => {
@@ -38,6 +41,7 @@ await Promise.all(Array.from({ length: 10 }, async () => {
     })
     out.size[s.id - 1] = size
     out.head[s.id - 1] = head
+    out.basmala[s.id - 1] = basmala
     out.times[s.id - 1] = t.flatMap(x => [x.start_time, x.end_time])
   }
 }))

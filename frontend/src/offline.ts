@@ -63,21 +63,22 @@ const CUT: Record<string, { folder: string; files: string[] }> = {
 export const folderOfFile = (id: string, file: string) => (CUT[id]?.files.includes(file) ? CUT[id].folder : id)
 export const reciterFolders = (id: string) => (id === ISMAIL ? [id, OLD_ISMAIL] : CUT[id] ? [id, CUT[id].folder] : [id])
 
-// scripts/fetch-surah-times.mjs: each file's size, the length of the tag before its sound, and when its verses begin and
-// end (ms, two numbers a verse)
-type Times = { size: number[]; head: number[]; times: number[][] }
+// scripts/fetch-surah-times.mjs: each file's size, the length of the tag before its sound, when the basmala before
+// verse 1 ends (0: none), and when its verses begin and end (ms, two numbers a verse)
+type Times = { size: number[]; head: number[]; basmala: number[]; times: number[][] }
 let ismail: Promise<Times> | null = null
 const loadIsmail = () => ismail ??= fetch(ismailTimes).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).catch(e => { ismail = null; throw e })
 const FRAME = 1152 / 44100, FRAME_BYTES = FRAME * 16000 // of a 128 kbps mp3
 // Where a verse is in its surah's file: the bytes to ask for, and its seconds within them. A little of the quiet on each
 // side comes too, never more than half of it, so nothing of the next verse is heard; and a few frames before all that,
-// which the first one needs to be unpacked. Where two verses are given with hardly any quiet between them (380 places) the
+// which the first one needs to be unpacked. Where two verses are given with hardly any quiet between them (392 places) the
 // time may be a little off, inside the voice: `tight` says so of each end, and half a second more comes to find the quiet in.
 export async function versePart(v: V) {
   const d = await loadIsmail(), t = d.times[v.s - 1], i = (v.a - 1) * 2, head = d.head[v.s - 1], size = d.size[v.s - 1]
   const quiet = (gap: number) => Math.max(0, Math.min(400, gap / 2))
-  const before = i ? t[i] - t[i - 1] : t[i], after = i + 2 < t.length ? t[i + 2] - t[i + 1] : 800
-  const tight = [i > 0 && before < 300, after < 300]
+  const prev = i ? t[i - 1] : d.basmala[v.s - 1] // the end of what is recited before it
+  const before = t[i] - prev, after = i + 2 < t.length ? t[i + 2] - t[i + 1] : 800
+  const tight = [prev > 0 && before < 300, after < 300]
   const a = (t[i] - quiet(before)) / 1000, b = (t[i + 1] + quiet(after)) / 1000
   const first = Math.max(0, Math.floor((a - (tight[0] ? 0.5 : 0)) / FRAME) - 4)
   return {
@@ -112,11 +113,12 @@ export const WORD_FOLDERS = Object.keys(WORD_BASE)
 // the folder whose files these go with: the words', or the reciter's
 export const mainFolder = (f: string) => (WORD_FOLDERS.includes(f) ? WBW : Object.keys(CUT).find(id => CUT[id].folder === f) ?? (f === OLD_ISMAIL ? ISMAIL : f))
 export const wordBase = (folder: string) => WORD_BASE[folder]
-// 001001 is also the basmala the player recites before each surah (001 where a surah is one file)
-export const verseFiles = (id: string, vs: V[]) => id === ISMAIL ? [...new Set([1, ...vs.map(v => v.s)])].map(s => `${pad(s)}.mp3`) : ['001001.mp3', ...vs.filter(v => v.s !== 1 || v.a !== 1).map(v => {
+export const verseFiles = (id: string, vs: V[]) => id === ISMAIL ? [...new Set(vs.map(v => v.s))].map(s => `${pad(s)}.mp3`) : vs.map(v => {
   const f = `${pad(v.s)}${pad(v.a)}.mp3`, folder = folderOfFile(id, f)
   return folder === id ? f : `${folder}/${f}`
-})]
+})
+// the file of the basmala the player recites before each surah: it comes with any download
+export const basmalaFile = (id: string) => (id === ISMAIL ? '001.mp3' : '001001.mp3')
 
 // rough sizes for showing before a download: word files average ~58 KB; a recited word lasts ~1 s
 // (longer for mujawwad and the teaching recording), at the reciter's bitrate
