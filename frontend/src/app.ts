@@ -35,6 +35,9 @@ export function updateLink(l: Latest) {
   return x.href
 }
 
+// the site's page for reporting a mistake: in the phone's browser when pressed in the app
+export const REPORT_URL = (APP_BUILD ?? 0) >= OPENS_BROWSER ? '/about/report/?open=browser' : '/about/report/'
+
 export async function fetchLatest(): Promise<Latest | null> {
   try {
     const r = await fetch('/api/app/latest', { cache: 'no-store' })
