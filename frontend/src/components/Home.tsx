@@ -2,7 +2,7 @@ import { memo, startTransition, useEffect, useMemo, useState } from 'react'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, parseRef, searchText, surahAtPage, toArabicDigits } from '../api'
-import { surahNamed } from '../surahNames'
+import { JUZ_NAMES, surahNamed } from '../surahNames'
 import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
@@ -126,7 +126,8 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
     }
     const pick = (list: Division[], k: string) =>
       hint === k ? (num !== null ? list.filter(d => d.number === num) : list) : !hint && num !== null ? list.filter(d => d.number === num) : []
-    const j = pick(juz, 'juz')
+    const juzNamed = hint === 'juz' && num === null ? JUZ_NAMES[text.replace(/^(ال)?جزء?\s*/, '')] : undefined // «جزء عم»
+    const j = juzNamed ? juz.filter(d => d.number === juzNamed) : pick(juz, 'juz')
     const h = pick(hizb, 'hizb')
     const page = num !== null && num >= 1 && num <= TOTAL_PAGES && (!hint || hint === 'page') ? num : null
     return { s, j, h, page }

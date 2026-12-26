@@ -3,7 +3,7 @@ import type { Division, Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { AudioJob, Usage, V } from '../offline'
 import {
-  CAN_DOWNLOAD, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, formatBytes, reciterBase, recitedBytes, verseFiles,
+  CAN_DOWNLOAD, ISMAIL, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, formatBytes, mainFolder, reciterBase, reciterFolders, recitedBytes, verseFiles,
   versesBetween, wordBase, wordCounts, wordFiles,
 } from '../offline'
 import { RECITERS } from '../player'
@@ -24,8 +24,9 @@ const size = (b: number) => ar(formatBytes(b))
 const NONE = new Set<string>()
 const folderOf = (j: AudioJob) => j.key.split('|')[0]
 const active = (j: AudioJob) => j.state === 'running' || j.state === 'queued'
-// the recordings a few of the words are cut from go with the words: they have no line of their own unless they fail
-const aside = (folder: string) => folder !== WBW && WORD_FOLDERS.includes(folder)
+// the recordings a few of the words are cut from go with the words, and a reciter's other copy with the reciter: they have
+// no line of their own unless they fail
+const aside = (folder: string) => mainFolder(folder) !== folder
 
 export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   surahs: Surah[]; juz: Division[]; hizb: Division[]; theme: 'dark' | 'light'; onToggleTheme: () => void
@@ -77,9 +78,9 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   const wbwBytes = useCallback((vs: V[]) => wbwFiles(vs).length * WORD_FILE_BYTES, [wbwFiles])
   const reciterName = (f: string) => (f === WBW ? 'نطق الكلمات' : RECITERS.find(r => r.id === f)?.name ?? f)
   const sums: Record<string, [number, number]> = {}
-  for (const [f, [n, b]] of Object.entries(usage?.folders ?? {})) { const s = sums[aside(f) ? WBW : f] ??= [0, 0]; s[0] += n; s[1] += b }
+  for (const [f, [n, b]] of Object.entries(usage?.folders ?? {})) { const s = sums[mainFolder(f)] ??= [0, 0]; s[0] += n; s[1] += b }
   const folders = Object.entries(sums).filter(([, [n]]) => n > 0)
-  const removeAll = (f: string) => { const all = f === WBW ? WORD_FOLDERS : [f]; all.forEach(x => audioBridge!.remove(x, '[]')); refresh(...all) }
+  const removeAll = (f: string) => { const all = f === WBW ? WORD_FOLDERS : reciterFolders(f); all.forEach(x => audioBridge!.remove(x, '[]')); refresh(...all) }
   const shown = jobs.filter(j => !aside(folderOf(j)) || j.state === 'error')
 
   if (!CAN_DOWNLOAD)
@@ -194,11 +195,13 @@ type ScopeProps = {
 function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
   const [rec, setRec] = useState(() => { try { return JSON.parse(localStorage.getItem('player.reciter') ?? 'null') ?? RECITERS[0].id } catch { return RECITERS[0].id } })
   const r = RECITERS.find(x => x.id === rec) ?? RECITERS[0]
-  const { refresh } = p
-  useEffect(() => { refresh(r.id) }, [r.id, refresh])
+  const { refresh } = p, id = r.id
+  useEffect(() => { refresh(...reciterFolders(id)) }, [id, refresh])
   // the word timings of every surah with audio on the phone (001001 comes with any download: it is the basmala)
   const have = p.haveOf(r.id)
   useEffect(() => { saveTimings(r.id, [...have].filter(f => f !== '001001.mp3').map(f => Number(f.slice(0, 3)))) }, [r.id, have])
+  const all = new Set(reciterFolders(id).flatMap(f => [...p.haveOf(f)].map(n => (f === id ? n : `${f}/${n}`))))
+  const files = useCallback((vs: V[]) => verseFiles(id, vs), [id])
   const wordsIn = (vs: V[]) => vs.reduce((n, v) => n + (words[v.s - 1]?.[v.a - 1] ?? 0), 0)
   return (
     <>
@@ -208,9 +211,9 @@ function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; have
           {RECITERS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
-      <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={verseFiles}
+      <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={files}
         onDownload={vs => saveTimings(r.id, vs.map(v => v.s))}
-        estimate={vs => recitedBytes(r.id, wordsIn(vs))} {...p} have={have} />
+        estimate={vs => recitedBytes(r.id, id === ISMAIL ? [...new Set([1, ...vs.map(v => v.s)])].reduce((n, s) => n + (words[s - 1] ?? []).reduce((x, y) => x + y, 0), 0) : wordsIn(vs))} {...p} have={all} refresh={() => refresh(...reciterFolders(id))} />
     </>
   )
 }
@@ -246,7 +249,7 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
     }
     return m
   }
-  const mine = jobs.filter(j => active(j) && (folderOf(j) === folder || (folder === WBW && aside(folderOf(j)))) && j.key === keyIn(folderOf(j)))
+  const mine = jobs.filter(j => active(j) && mainFolder(folderOf(j)) === folder && j.key === keyIn(folderOf(j)))
   const job = mine.find(j => folderOf(j) === folder) ?? mine[0]
   const full = list.length > 0 && missing === 0
   const pct = list.length ? Math.floor((present.length / list.length) * 100) : 0

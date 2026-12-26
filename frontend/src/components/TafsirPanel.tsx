@@ -222,7 +222,6 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
             </section>
           )}
           </>}
-          <p className="mt-6 text-center text-[10px] text-muted">التفاسير من quran.com · أسباب النزول وغريب القرآن من quranpedia.net</p>
         </div>
       </aside>
     </div>
