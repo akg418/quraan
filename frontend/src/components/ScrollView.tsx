@@ -367,7 +367,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
                 className="flex justify-center py-1.5"
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
-                  <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH} air={air}
+                  <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air}
                     scope={scope} zoom={zoom} autoHeight={reflow} hl={hl} />
                 )}
               </div>
