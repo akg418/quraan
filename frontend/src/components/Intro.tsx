@@ -16,7 +16,9 @@ const inView = (el: Element) => {
 // A notice that it can't be had is something to see too
 function ready() {
   const root = document.getElementById('root')
-  if (!root?.firstElementChild || root.querySelector('[data-page-loading]:not(:has([role="status"]))')) return false
+  if (!root?.firstElementChild) return false
+  const loading = root.querySelector('[data-page-loading]')
+  if (loading) return !!loading.querySelector('[role="status"]')
   if (root.querySelector('[data-site]') || location.hash.startsWith('#/admin')) return true
   const pages = [...root.querySelectorAll('.mushaf-page')].filter(inView)
   if (pages.some(p => p.querySelector('[role="status"]'))) return true
@@ -40,6 +42,7 @@ function finish(el: HTMLElement) {
   const look = () => {
     if (leaving) return
     if (!ready() && performance.now() < end) { setTimeout(look, 60); return }
+    if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: it can't be hurried
     const strokes = el.getAnimations({ subtree: true })
     const left = Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0))) / 1000
     if (left > REST) for (const a of strokes) a.updatePlaybackRate(left / REST)
