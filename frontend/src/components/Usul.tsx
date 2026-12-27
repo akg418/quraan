@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadUsulChapter, loadUsulList, type QiraatSource, type UsulChapter, type UsulTocItem } from '../qiraat'
-import { toArabicDigits } from '../api'
+import { loadUsulChapter, loadUsulList, type UsulChapter, type UsulTocItem } from '../qiraat'
 import TopNav from './TopNav'
 import { SvgIcon } from './Icons'
 
@@ -18,7 +17,6 @@ function currentUsulId() {
 export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const [selectedId, setSelectedId] = useState(currentUsulId)
   const [toc, setToc] = useState<UsulTocItem[]>([])
-  const [source, setSource] = useState<QiraatSource | undefined>()
   const [chapter, setChapter] = useState<UsulChapter | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(false)
@@ -37,7 +35,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
       .then(d => {
         if (!live) return
         setToc(d.chapters ?? [])
-        setSource(d.source)
         if (!selectedId) setLoading(false)
       })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
@@ -75,11 +72,8 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
               <span>أصول القراءات العشر</span>
             </div>
             <h1 className="mt-1 font-quran text-2xl sm:text-3xl">
-              {chapter ? chapter.title : 'أصول القراءات — شرح طيبة النشر'}
+              {chapter ? chapter.title : 'أصول القراءات'}
             </h1>
-            <p className="mt-1 text-xs text-muted">
-              {source ? toArabicDigits(`${source.name} · ${source.author}`) : 'شرح طيبة النشر في القراءات العشر — أبو القاسم النويري (ت ٨٥٧هـ)'}
-            </p>
           </div>
           <div className="flex items-center gap-2">
             {selectedId && (
@@ -128,9 +122,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
               ))}
             </div>
 
-            <p className="mt-6 rounded-2xl border border-line/60 bg-bg-2/50 px-4 py-3 text-xs leading-relaxed text-muted">
-              المصدر: متن <b className="text-ink">شرح طيبة النشر في القراءات العشر</b> لأبي القاسم النويري (ت ٨٥٧هـ) من أرشيف Quranpedia — حُذفت مقدمات التحقيق وهوامش المحقق بالكامل، وأُبقي على متن النويري فقط.
-            </p>
           </>
         )}
 

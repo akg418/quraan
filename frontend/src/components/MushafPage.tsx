@@ -342,13 +342,14 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} data-style={settings.style} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
         style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
         <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} page-heads flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
           <span>{surah ? `سورة ${surah.name}` : ''}</span>
+          {feat.sajda && page?.lines.some(l => l.type === 'text' && l.words.some(w => w.t.includes('۩'))) && <span className="text-accent">موضع سجدة</span>}
           <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>
 
@@ -373,7 +374,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
         <div
           ref={linesRef}
           data-hold={(glyph && !isShort) || undefined}
-          className={`flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
+          className={`page-lines flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}
         >
           {(!page || (glyph && !fontReady)) && <Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" />}
@@ -413,7 +414,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
             return (
               <div
-                className="inline-flex items-center gap-[0.75em] rounded-full border border-accent/35 bg-accent-soft/60 px-[0.95em] py-[0.22em] font-quran"
+                className="foot-pill inline-flex items-center gap-[0.75em] rounded-full border border-accent/35 bg-accent-soft/60 px-[0.95em] py-[0.22em] font-quran"
                 style={{ boxShadow: 'inset 0 0 0 0.16em var(--page), inset 0 0 0 0.22em color-mix(in srgb, var(--accent) 22%, transparent)' }}
                 title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · ${hizbLabel(page.hizb, page.rub)}`}
                 aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، ${hizbLabel(page.hizb, page.rub)}`}
@@ -461,7 +462,7 @@ export function CoverPage({ width, height, side, title, subtitle, end }: {
 }) {
   const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
   return (
-    <div className={`mushaf-page relative overflow-hidden rounded-[18px] select-none ${spine}`} style={{ width, height }}>
+    <div data-style={useSettings().style} className={`mushaf-page relative overflow-hidden rounded-[18px] select-none ${spine}`} style={{ width, height }}>
       <div className="absolute inset-[3.2%] flex flex-col items-center justify-center rounded-[10px] text-center">
         <svg viewBox="0 0 40 40" className="mb-[6%] w-[16%] text-accent/70" fill="none" stroke="currentColor" strokeWidth="1">
           <rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />

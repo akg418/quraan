@@ -5,43 +5,25 @@ import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import TopNav from './TopNav'
-import { CloseIcon } from './Icons'
+import { ScopeRows, newSeg, surahOpts } from './ScopeRows'
+import { DueText, EarLine, HowRow, VerseText, VoiceButton, askWord } from './Answering'
+import { closeEar, dueAfter, getEar, hush, listenFor, openEar, useEar, verseWords, type Due } from '../voice/answer'
+import type { Expected } from '../voice/track'
 import { CFG_KEY, inPool, indexOf, loadCfg, ls, poolOf, stepIn, type Cfg, type Ix, type Pool, type Seg } from '../recitePool'
 
 // Recitation drill («أكمل الآية»): the user builds a scope out of segments — each one a run of juz, a run of
 // hizb, or an ayah range in one surah — then starts from a random verse or from a verse they pick. We show a
 // verse, they recite the one after it, then reveal it. Previous / next / random move through the scope.
 
-type QV = { s: number; a: number; p: number; words: string[] }
-type Q = { verse: QV; next: QV; gi: number }
+type Q = { gi: number; verse: Expected[]; due: Due }
 type Hist = { s: number; a: number; p: number }
 
 const HIST_KEY = 'recite.history'
 const HIST_MAX = 20
-// verse + the verse after it (into the next surah at a surah's end); cached so stepping back is instant
-const qcache = new Map<string, Promise<{ verse: QV; next: QV }>>()
-function fetchQ(s: number, a: number) {
-  const k = `${s}:${a}`
-  let p = qcache.get(k)
-  if (!p) {
-    p = (async () => {
-      const r = await fetch(`/api/verse?s=${s}&a=${a}`)
-      if (!r.ok) throw new Error()
-      const d: { verse: QV; next: QV | null } = await r.json()
-      if (d.next) return { verse: d.verse, next: d.next }
-      const r2 = await fetch(`/api/verse?s=${s + 1}&a=1`)
-      if (!r2.ok) throw new Error()
-      return { verse: d.verse, next: (await r2.json()).verse as QV }
-    })()
-    p.catch(() => qcache.delete(k))
-    qcache.set(k, p)
-    if (qcache.size > 80) qcache.delete(qcache.keys().next().value!)
-  }
-  return p
-}
-
+const HOW_KEY = 'recite.how'
+type How = { ahead: number; opening: boolean } // how many verses to go on with, and whether their first words are enough
+const AHEAD_MAX = 10
 const card = 'rounded-2xl border border-line bg-bg-2/70'
-const KINDS: [Seg['kind'], string][] = [['juz', 'أجزاء'], ['hizb', 'أحزاب'], ['surah', 'سورة']]
 
 export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpenVerse }: {
   surahs: Surah[]; juz: Division[]; hizb: Division[]
@@ -61,28 +43,45 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   useEffect(() => ls.set(HIST_KEY, hist), [hist])
   const pool = useMemo(() => poolOf(cfg.segs, ix, surahs, juz, hizb), [cfg.segs, ix, surahs, juz, hizb])
   const poolSize = pool.reduce((n, [lo, hi]) => n + hi - lo + 1, 0)
-  const count = (s: number) => surahs[s - 1]?.versesCount ?? 0
-
   const update = (segs: Seg[]) => { setCfg({ segs }); setCur(null); setPicking(false); setNote('') }
-  const setSeg = (i: number, g: Seg) => update(cfg.segs.map((x, j) => (j === i ? g : x)))
-  const setKind = (i: number, kind: Seg['kind']) => {
-    const g = cfg.segs[i]
-    if (g.kind === kind) return
-    setSeg(i, kind === 'surah' ? { kind, s: 1, from: 1, to: count(1) } : { kind, from: 1, to: 1 })
-  }
+  const [how, setHow] = useState<How>(() => { const h = ls.get<Partial<How>>(HOW_KEY, {}); return { ahead: Math.min(AHEAD_MAX, Math.max(1, Number(h?.ahead) || 1)), opening: !!h?.opening } })
+  useEffect(() => ls.set(HOW_KEY, how), [how])
+  const ear = useEar()
+  const [byVoice, setByVoice] = useState(false)
 
+  const load = useCallback(async (g: number): Promise<Q> => {
+    const [verse, due] = await Promise.all([verseWords(g), dueAfter(g, Math.min(ix.total - 1, g + how.ahead), how.opening)])
+    return { gi: g, verse, due }
+  }, [ix, how])
   const show = useCallback(async (g: number) => {
     const my = ++seq.current
-    const { s, a } = ix.ref(g)
     try {
-      const q = await fetchQ(s, a)
+      const q = await load(g)
       if (my !== seq.current) return
-      setCur({ ...q, gi: g }); setShown(false); setNote('')
-      setHist(h => [{ s, a, p: q.verse.p }, ...h.filter(x => x.s !== s || x.a !== a)].slice(0, HIST_MAX))
+      const { s, a, page: p } = q.verse[0]
+      setCur(q); setShown(false); setNote('')
+      setHist(h => [{ s, a, p }, ...h.filter(x => x.s !== s || x.a !== a)].slice(0, HIST_MAX))
       const n = stepIn(pool, g, 1) // the likely next question loads in the background
-      if (n != null) { const r = ix.ref(n); fetchQ(r.s, r.a).catch(() => {}) }
+      if (n != null) load(n).catch(() => {})
     } catch { if (my === seq.current) setNote('تعذّر التحميل. تأكّد من اتصالك بالإنترنت.') }
-  }, [ix, pool])
+  }, [load, pool])
+  // asked otherwise: the same verse, with what is now to be said after it
+  const asked = useRef(how)
+  useEffect(() => { if (asked.current === how) return; asked.current = how; if (cur) show(cur.gi) }, [how, cur, show])
+
+  // by voice: each question is listened to until it is answered or uncovered
+  useEffect(() => { if (byVoice && ear.status === 'off') setByVoice(false) }, [byVoice, ear.status])
+  const hears = byVoice && ear.status !== 'off' && ear.status !== 'loading'
+  useEffect(() => {
+    if (!hears || !cur || shown) return
+    listenFor(cur.due, () => setShown(true))
+    return () => { if (getEar().status === 'listening') hush() }
+  }, [hears, cur, shown])
+  useEffect(() => closeEar, [])
+  const toggleVoice = async () => {
+    if (byVoice || ear.status !== 'off') { setByVoice(false); closeEar(); return }
+    if (await openEar()) setByVoice(true)
+  }
 
   const random = useCallback(() => {
     if (!poolSize) return
@@ -119,12 +118,6 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
     return () => removeEventListener('keydown', onKey)
   }, [cur, shown, step, random])
 
-  const surahOpts = useMemo(() => surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: versesWord(s.versesCount) })), [surahs])
-  const divOpts = (list: Division[], word: string) => list.map(d => ({ value: d.number, text: `${word} ${d.number} ${toArabicDigits(d.number)} ${surahs[d.first.s - 1]?.name ?? ''}`, label: `${word} ${toArabicDigits(d.number)}`, hint: <span className="font-quran">{surahs[d.first.s - 1]?.name} {toArabicDigits(d.first.a)}</span> }))
-  const juzOpts = useMemo(() => divOpts(juz, 'الجزء'), [juz, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const hizbOpts = useMemo(() => divOpts(hizb, 'الحزب'), [hizb, surahs]) // eslint-disable-line react-hooks/exhaustive-deps
-  const seg = (on: boolean) => `rounded-lg px-3 py-1.5 transition ${on ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`
-  const verseText = (v: QV) => <>{v.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(v.a)}﴾</span></>
   const sname = (s: number) => surahs[s - 1]?.name ?? ''
 
   return (
@@ -133,7 +126,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         <TopNav theme={theme} onToggleTheme={onToggleTheme} />
         <header className="mb-4">
           <h1 className="text-xl font-semibold">تسميع الآيات</h1>
-          <p className="mt-1 text-sm text-muted">تُعرض لك آية لتسمّع الآية التي تليها، ثم تكشفها للتحقّق.</p>
+          <p className="mt-1 text-sm text-muted">تُعرض لك آية لتسمّع ما بعدها بصوتك أو في نفسك، ثم تكشفه للتحقّق.</p>
         </header>
 
         {/* scope: segments of juz / hizb / surah ranges */}
@@ -142,31 +135,10 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
             <h2 className="font-medium">نطاق التسميع</h2>
             <span className="text-[11px] text-muted">{versesWord(poolSize)}</span>
           </header>
-          <div className="divide-y divide-line/70">
-            {cfg.segs.map((g, i) => (
-              <div key={i} className="flex flex-wrap items-center gap-2 px-5 py-3 text-sm">
-                <div className="flex rounded-xl border border-line bg-bg-2/60 p-0.5 text-xs" role="radiogroup" aria-label="نوع النطاق">
-                  {KINDS.map(([k, label]) => <button key={k} role="radio" aria-checked={g.kind === k} onClick={() => setKind(i, k)} className={seg(g.kind === k)}>{label}</button>)}
-                </div>
-                {g.kind === 'surah' ? <>
-                  <Select className="w-44" wide value={g.s} onChange={s => setSeg(i, { kind: 'surah', s, from: 1, to: count(s) })} options={surahOpts} />
-                  <span className="text-muted">من آية</span>
-                  <NumBox label="من آية" value={g.from} max={count(g.s)} onChange={from => setSeg(i, { ...g, from })} />
-                  <span className="text-muted">إلى آية</span>
-                  <NumBox label="إلى آية" value={g.to} max={count(g.s)} onChange={to => setSeg(i, { ...g, to })} />
-                  {(g.from !== 1 || g.to !== count(g.s)) && <button onClick={() => setSeg(i, { ...g, from: 1, to: count(g.s) })} className="text-xs text-muted hover:text-accent">السورة كاملة</button>}
-                </> : <>
-                  <span className="text-muted">من</span>
-                  <Select className="w-36" wide value={g.from} onChange={from => setSeg(i, { ...g, from, to: Math.max(from, g.to) })} options={g.kind === 'juz' ? juzOpts : hizbOpts} />
-                  <span className="text-muted">إلى</span>
-                  <Select className="w-36" wide value={g.to} onChange={to => setSeg(i, { ...g, to, from: Math.min(to, g.from) })} options={g.kind === 'juz' ? juzOpts : hizbOpts} />
-                </>}
-                {cfg.segs.length > 1 && <button onClick={() => update(cfg.segs.filter((_, j) => j !== i))} className="mr-auto grid size-7 place-items-center rounded-full text-muted hover:text-[#e0626f]" aria-label="إزالة النطاق"><CloseIcon /></button>}
-              </div>
-            ))}
-          </div>
+          <ScopeRows segs={cfg.segs} onChange={update} />
+          <HowRow ahead={how.ahead} opening={how.opening} max={AHEAD_MAX} onChange={setHow} />
           <div className="flex flex-wrap items-center gap-2 border-t border-line px-5 py-3.5">
-            <button onClick={() => update([...cfg.segs, { kind: 'surah', s: 1, from: 1, to: count(1) }])}
+            <button onClick={() => update([...cfg.segs, newSeg()])}
               className="rounded-lg border border-dashed border-line px-3 py-1.5 text-xs text-muted transition hover:border-accent/50 hover:text-accent">+ إضافة نطاق</button>
             <span className="mr-auto" />
             <button onClick={() => setPicking(p => !p)} disabled={!poolSize}
@@ -174,7 +146,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
             <button onClick={() => { setPicking(false); random() }} disabled={!poolSize}
               className="rounded-xl bg-accent px-4 py-2 text-sm font-medium text-bg transition hover:opacity-90 disabled:opacity-40">ابدأ بآية عشوائية</button>
           </div>
-          {picking && <StartPicker pool={pool} ix={ix} surahs={surahs} surahOpts={surahOpts} onStart={g => { setPicking(false); show(g) }} />}
+          {picking && <StartPicker pool={pool} ix={ix} surahs={surahs} onStart={g => { setPicking(false); show(g) }} />}
         </section>
 
         {/* the drill */}
@@ -183,15 +155,20 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
           {!cur ? <p className="text-sm text-muted">{poolSize ? 'اختر النطاق ثم اضغط «ابدأ».' : 'اختر نطاقًا يحتوي على آيات.'}</p> : (
             <>
               <div className="mb-1 flex items-center justify-between gap-2 text-xs text-muted">
-                <span>سورة {sname(cur.verse.s)} – آية {toArabicDigits(cur.verse.a)} · ما الآية التي تليها؟</span>
-                <button onClick={() => onOpenVerse(cur.verse.s, cur.verse.a, pageOf(cur.verse))} className="shrink-0 hover:text-accent">في المصحف</button>
+                <span>سورة {sname(cur.verse[0].s)} – آية {toArabicDigits(cur.verse[0].a)} · {askWord(cur.due, how.opening)}</span>
+                <button onClick={() => onOpenVerse(cur.verse[0].s, cur.verse[0].a, pageOf({ s: cur.verse[0].s, a: cur.verse[0].a, p: cur.verse[0].page }))} className="shrink-0 hover:text-accent">في المصحف</button>
               </div>
-              <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.4]">{verseText(cur.verse)}</p>
-              {/* the answer's space is reserved (rendered invisible) so nothing moves when it appears */}
-              <div className="relative mt-3 rounded-xl border border-dashed border-line p-4">
-                {cur.next.s !== cur.verse.s && <p className={`mb-1 text-xs text-muted ${shown ? '' : 'invisible'}`}>بداية سورة {sname(cur.next.s)}</p>}
-                <p className={`font-quran text-2xl leading-[2.4] ${shown ? 'fade-in' : 'invisible'}`} aria-hidden={!shown}>{verseText(cur.next)}</p>
-                {!shown && <button autoFocus onClick={() => setShown(true)} className="absolute inset-0 grid place-items-center rounded-xl text-sm text-muted transition hover:bg-accent-soft/40 hover:text-accent">سمّع الآية التالية، ثم اضغط هنا لكشفها</button>}
+              <p key={cur.gi} className="fade-in font-quran text-2xl leading-[2.4]"><VerseText words={cur.verse} /></p>
+              {/* the answer's space is reserved (its words are covered) so nothing moves when it appears */}
+              <div className={`relative mt-3 rounded-xl border border-dashed p-4 transition-colors ${hears && !shown ? 'border-accent/60' : 'border-line'}`}>
+                <div className="font-quran text-2xl leading-[2.4]"><DueText due={cur.due} from={cur.verse[0].s} open={shown} ear={hears ? ear : null} /></div>
+                {!shown && !hears && <button autoFocus onClick={() => setShown(true)} className="absolute inset-0 grid place-items-center rounded-xl text-sm text-muted transition hover:bg-accent-soft/40 hover:text-accent">سمّع، ثم اضغط هنا للكشف</button>}
+              </div>
+              <div className="mt-3 flex min-h-11 flex-wrap items-center gap-2">
+                <VoiceButton on={byVoice} loading={ear.status === 'loading'} onClick={toggleVoice} />
+                {hears && <EarLine ear={ear} />}
+                {hears && !shown && <button onClick={() => setShown(true)} className="mr-auto rounded-xl px-3 py-2 text-sm text-muted transition hover:text-accent">اكشفها</button>}
+                {!hears && ear.error && <p className="text-xs text-[#e3a948]" role="alert">{ear.error}</p>}
               </div>
               <div className="mt-4 grid grid-cols-3 gap-2">
                 <button onClick={() => step(-1)} disabled={atStart} className="flex items-center justify-center gap-1.5 rounded-xl border border-line py-2.5 text-sm transition hover:border-accent/50 hover:text-accent disabled:opacity-35">
@@ -234,12 +211,11 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
 }
 
 // pick the starting verse: only surahs that are in the scope, and the ayah must be inside it too
-function StartPicker({ pool, ix, surahs, surahOpts, onStart }: {
+function StartPicker({ pool, ix, surahs, onStart }: {
   pool: Pool; ix: Ix; surahs: Surah[]
-  surahOpts: { value: number; text: string; label: React.ReactNode; hint: string }[]
   onStart: (g: number) => void
 }) {
-  const ok = useMemo(() => new Set(surahOpts.filter(o => pool.some(([lo, hi]) => ix.gi(o.value, 1) <= hi && ix.gi(o.value, surahs[o.value - 1].versesCount) >= lo)).map(o => o.value)), [pool, ix, surahs, surahOpts])
+  const ok = useMemo(() => new Set(surahOpts.filter(o => pool.some(([lo, hi]) => ix.gi(o.value, 1) <= hi && ix.gi(o.value, surahs[o.value - 1].versesCount) >= lo)).map(o => o.value)), [pool, ix, surahs])
   const first = pool.length ? ix.ref(pool[0][0]) : { s: 1, a: 1 }
   const [s, setS] = useState(first.s)
   const [a, setA] = useState(first.a)

@@ -2,14 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { layoutOf } from './api'
 import { getSettings } from './settings'
 
-// Qira'at (القراءات المتواترة) + Tawjih (حجة القراءات لابن زنجلة، شرح طيبة النشر للنويري), fetched per page only when the opt-in feature is on.
+// Qira'at (القراءات المتواترة) + Tawjih (توجيه مبسّط، حجة القراءات لابن زنجلة، شرح طيبة النشر للنويري), fetched per page only when the opt-in feature is on.
 
 // audio: the whole verse from the recorded mushaf of audioRawi, a rawi who reads only this face of the word
 export type QiraaFace = [text: string, rawiIds: number[], audio?: string, audioRawi?: number]
 export type QiraaWord = [pos: number, len: number, wordText: string, faces: QiraaFace[]]
-// t / n: tawjih texts (ابن زنجلة / النويري) attached to the verse; tm / nm: for each of them, the indexes of the
+// t / n / e: tawjih texts (ابن زنجلة / النويري / the simplified one) attached to the verse; tm / nm / em: for each of them, the indexes of the
 // verse's words it actually discusses (empty: it names none of them)
-export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; tm?: number[][]; nm?: number[][] }
+export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; tm?: number[][]; nm?: number[][]; e?: number[]; em?: number[][] }
 
 export type QiraatSource = { id: number; name: string; author: string; edition: string }
 export type UsulTocItem = { id: string; title: string; summary?: string; sectionCount?: number }
@@ -28,6 +28,8 @@ export type PageQiraat = {
   rawis: [rawiName: string, qiraaShort: string][]
   tawjih: Record<string, string>
   nuwayri?: Record<string, string>
+  easyBook?: string
+  easy?: Record<string, string>
   v: Record<string, VerseQiraat>
 }
 
@@ -102,7 +104,7 @@ export function verseHasUnmatchedQiraat(data: PageQiraat | null, s: number, a: n
 export function verseHasAnyQiraat(data: PageQiraat | null, s: number, a: number): boolean {
   if (!data) return false
   const entry = data.v[`${s}:${a}`]
-  return !!entry && (entry.w.length > 0 || !!entry.t?.length || !!entry.n?.length)
+  return !!entry && (entry.w.length > 0 || !!entry.t?.length || !!entry.n?.length || !!entry.e?.length)
 }
 
 export function cachedPageQiraat(page: number): PageQiraat | null {

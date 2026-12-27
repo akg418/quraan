@@ -14,10 +14,11 @@ import FindBar from './components/FindBar'
 const Similar = lazyPage(() => import('./components/Similar'))
 const Hifz = lazyPage(() => import('./components/Hifz'))
 const Recite = lazyPage(() => import('./components/Recite'))
+const Contest = lazyPage(() => import('./components/Contest'))
 const Downloads = lazyPage(() => import('./components/Downloads'))
 const Usul = lazyPage(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
-const Admin = lazyPage(() => import('./components/Admin'))
+const Admin = lazyPage(() => import('./components/Admin'), false)
 import { getFeatures, useFeatures, verseMenuOn } from './features'
 import { useMarks, vkey } from './marks'
 import { hasSystemBars, setImmersive } from './systemBars'
@@ -39,6 +40,7 @@ import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
+import BackupSheet from './components/BackupSheet'
 import ShareVerseModal from './components/ShareVerseModal'
 import VoiceBar, { VoiceButton } from './components/VoiceBar'
 import { getVoice, startVoice, stopVoice, useVoice } from './voice/voice'
@@ -93,11 +95,12 @@ const isSearchHash = () => location.hash.startsWith('#/search')
 const isSimilarHash = () => location.hash.startsWith('#/similar')
 const isHifzHash = () => location.hash.startsWith('#/hifz')
 const isReciteHash = () => location.hash.startsWith('#/recite')
+const isContestHash = () => location.hash.startsWith('#/contest')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
 const isUsulHash = () => location.hash.startsWith('#/usul')
 const isAdminHash = () => location.hash.startsWith('#/admin')
-const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isFeaturesHash() || isDownloadsHash() || isUsulHash() || isAdminHash()
+const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isContestHash() || isFeaturesHash() || isDownloadsHash() || isUsulHash() || isAdminHash()
 
 function defaultRoute(): NonNullable<Route> {
   const l = store.get<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>('last', null)
@@ -185,6 +188,7 @@ export default function App() {
   const [similar, setSimilar] = useState(isSimilarHash)
   const [hifzPage, setHifzPage] = useState(isHifzHash)
   const [recitePage, setRecitePage] = useState(isReciteHash)
+  const [contestPage, setContestPage] = useState(isContestHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
   const [usulPage, setUsulPage] = useState(isUsulHash)
@@ -227,6 +231,7 @@ export default function App() {
   const cancelMark = useCallback(() => { setMarkAsk(null); setFromAsk(null) }, [])
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
   const [microOpen, setMicroOpen] = useState(false)
+  const [backupOpen, setBackupOpen] = useState(false)
   const [wirdToast, setWirdToast] = useState(false)
   const wirdToastTimer = useRef<number>(0)
   const showWirdToast = useCallback(() => {
@@ -248,12 +253,13 @@ export default function App() {
   const [bookmarks, setBookmarks] = useState<Mark[]>(readMarks)
   useEffect(() => whenStored(['bookmarks'], () => setBookmarks(readMarks())), [])
   const posRef = useRef<Pos | null>(null)
+  const arrive = useRef(() => {}) // takes up the address at once, without waiting for its event
   const [last, setLast] = useState<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>(() => store.get('last', null))
   const vp = useViewport()
   const tafsirState = useTafsir()
   // on a phone the side menu covers the screen, so every bar goes while it is open, ours and the phone's
-  const menuCovers = !!navOpen && !!route && isOverlay(vp.w, vp.h)
-  const barsHidden = menuCovers || (barsHiddenRaw && !!route && !zoomOpen && !navOpen && !findOpen)
+  // (once it has slid in, below)
+  const barsHidden = barsHiddenRaw && !!route && !zoomOpen && (!navOpen || isOverlay(vp.w, vp.h)) && !findOpen
   const overlay = isOverlay(vp.w, vp.h)
   const slim = vp.w < 640 // phone bars
   const short = vp.h < 700 ? 6 : 0 // a short screen has less empty room
@@ -263,7 +269,13 @@ export default function App() {
   // the page starts full screen where the bars float over it (a tap brings them back)
   useEffect(() => setBarsHidden(overlay), [overlay])
   // and closing the side menu goes back to the full-screen page, not to the bars it was opened from
-  useEffect(() => { if (navOpen && overlay) setBarsHidden(true) }, [navOpen, overlay])
+  // The bars go after the menu has slid in: hiding them, ours and the phone's, during it made it stutter
+  const menuOpen = !!navOpen
+  useEffect(() => {
+    if (!menuOpen || !overlay) return
+    const t = setTimeout(() => setBarsHidden(true), 340)
+    return () => { clearTimeout(t); setBarsHidden(true) }
+  }, [menuOpen, overlay])
   // in the Android app the phone's own bars go with ours: hidden together, back together on a tap. The page keeps the
   // whole screen whatever is open: giving some of it back resizes the page, which was seen as it stretching and jumping.
   // Panels leave room for the phone's bars themselves (--sys-top / --sys-bottom)
@@ -518,6 +530,7 @@ export default function App() {
       setSimilar(isSimilarHash())
       setHifzPage(isHifzHash())
       setRecitePage(isReciteHash())
+      setContestPage(isContestHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
       setUsulPage(isUsulHash())
@@ -528,6 +541,7 @@ export default function App() {
       setHl(v)
       if (r) go(r.page ?? 0, false, { frac: r.y, verse: v ?? undefined })
     }
+    arrive.current = change
     // Between the page and the index the new one comes up softly. Not a view transition: taking its pictures of the two
     // screens held the phone for longer than drawing them.
     const home = (url: string) => url.includes('#/home')
@@ -548,11 +562,13 @@ export default function App() {
     setMarkFrom(b.page)
     open(b.id ? b.kind : 'surah', b.id || (surahAtPage(surahs, b.page)?.id ?? 1), b.page, b.frac)
   }
+  // from the side menu: the page it opens and the menu's closing are drawn once together, not one after the other
   const goHome = () => {
     setMarkFrom(0)
     // remember the exact scroll spot for "continue reading"
     if (route && posRef.current) { const l = { kind: route.kind, id: currentId, ...posRef.current }; store.set('last', l); setLast(l) }
     location.hash = '#/home'
+    arrive.current()
   }
   const toggleTheme = toggleBase
   const switchMode = (m: Mode) => { if (m === mode) return; setMode(m); setJump(j => ({ page, smooth: false, n: j.n + 1 })) }
@@ -810,13 +826,14 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  useWakeLock(!!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
+  useWakeLock(contestPage || !!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
   const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
   if (downloads && !feat.downloads) return off('downloads', 'التنزيلات')
   if (hifzPage && !feat.hifzPage) return off('hifzPage', 'الحفظ والمراجعة')
   if (recitePage && !feat.recite) return off('recite', 'تسميع الآيات')
+  if (contestPage && !feat.contest) return off('contest', 'مسابقة التسميع')
   if (similar && !feat.similar) return off('similar', 'المتشابهات')
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
@@ -834,6 +851,8 @@ export default function App() {
   if (recitePage)
     return <Recite surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme}
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+
+  if (contestPage) return <Contest theme={theme} onToggleTheme={toggleTheme} />
 
   if (similar)
     return <Similar surahs={surahs} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
@@ -956,6 +975,7 @@ export default function App() {
       {/* pages span the full viewport under the header/footer so hiding the bars causes zero layout shift */}
       <main
         ref={main}
+        data-still={menuOpen || undefined}
         data-slide=".5"
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
@@ -976,7 +996,8 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} />
+          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage}
+            auto={feat.autoscroll && !hifz.test && !voiceOn ? `calc(${FOOT + (player.open ? 76 : 10)}px + var(--sys-bottom, 0px) + var(--gest))` : undefined} />
         )}
       </main>
 
@@ -1026,6 +1047,8 @@ export default function App() {
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => setSurahInfoOpen(true),
             onOpenMicroSession: () => setMicroOpen(true),
+            onArrive: () => arrive.current(),
+            onOpenBackup: () => setBackupOpen(true),
             onVoice: startVoice,
             onWirdDone: showWirdToast,
           }}
@@ -1067,6 +1090,7 @@ export default function App() {
         onChoose={how => { markFromHere(fromAsk, how); setFromAsk(null) }} />}
       <QiraatModal surahs={surahs} />
       {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
+      {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
       {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"

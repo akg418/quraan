@@ -44,10 +44,12 @@ export default function SurahFrame({ id, name, dim }: { id?: number; name: strin
     <div ref={box} className={`h-full w-full ${dim ? 'opacity-30' : ''}`}>
       <svg viewBox={`0 0 ${W.toFixed(2)} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`سورة ${name}`}
         data-w={`سورة ${name}`} className="block h-full w-full select-none">
+        <g className="surah-art">
         <rect width={W} height={h} fill={c.bg} />
         <Piece p={art.left} x={0} />
         {Array.from({ length: links }, (_, i) => <Piece key={i} p={art.tile} x={cutL + i * period} />)}
         <Piece p={art.right} x={cutL + links * period} />
+        </g>
         {thuluth ? (
           // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
           // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,

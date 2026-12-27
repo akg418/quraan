@@ -8,7 +8,6 @@ import { decode, features, type DecodeOut } from './mel.ts'
 // HisnLabs Tajweed v2 (int8 matmul ONNX, Apache-2.0, distilled from obadx/muaalem-model-v3_2 on Whisper-base Quran encoder), pinned to one revision
 const MODEL = 'https://huggingface.co/quran-program/practice-listener-models/resolve/20da8c9e2699533e921eab14c43b8661be741116/tajweed-v2/model-int8-matmul.onnx'
 const SHA256 = '7e87e867afff6561a4238df33b84ddc9a685c6265eb5e6294693ed97c20be459'
-export const MODEL_SIZE = 25902589
 const CACHE = 'voice-model-2'
 const OLD_CACHE = 'voice-model-1' // the model before this one: deleted to free its space
 

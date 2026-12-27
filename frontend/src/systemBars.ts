@@ -30,7 +30,8 @@ export function setImmersive(on: boolean, hidden: boolean, max = { top: Infinity
   top = Math.min(top, max.top)
   bottom = Math.min(bottom, max.bottom)
   const st = document.documentElement.style
-  if (bridge?.setImmersive) st.setProperty('--gest', '0px')
-  st.setProperty('--sys-top', `${top}px`)
-  st.setProperty('--sys-bottom', `${bottom}px`)
+  if (bridge?.setImmersive) { if (st.getPropertyValue('--gest') !== '0px') st.setProperty('--gest', '0px') }
+  // only a change: writing them makes the browser work out the style of the whole page again
+  if (st.getPropertyValue('--sys-top') !== `${top}px`) st.setProperty('--sys-top', `${top}px`)
+  if (st.getPropertyValue('--sys-bottom') !== `${bottom}px`) st.setProperty('--sys-bottom', `${bottom}px`)
 }

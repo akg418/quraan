@@ -26,9 +26,14 @@ export function setKeepAwake(on: boolean) {
   subs.forEach(f => f())
 }
 
+// The page moving by itself: nobody touches the screen, so it is kept on whatever the setting says.
+let held = false
+export function holdAwake(on: boolean) { held = on; subs.forEach(f => f()) }
+const useOn = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => cur || held)
+
 // Holds the wake lock only while `active` is true (in the reader) and the user enabled the toggle.
 export function useWakeLock(active: boolean) {
-  const on = useKeepAwake()
+  const on = useOn()
   useEffect(() => {
     if (!active || !on) return
     if (hasBridge) {

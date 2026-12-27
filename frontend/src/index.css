@@ -143,6 +143,7 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
+html.opening, html.opening body { background: var(--opening); } /* until the intro is drawn (index.html) */
 
 /* theme switch: the whole screen changes at once (settings.ts recolor) */
 .recoloring, .recoloring *, .recoloring *::before, .recoloring *::after { transition: none !important; }
@@ -201,6 +202,37 @@ body {
 
 /* one page under another has no fold beside it */
 .page-scroll :is(.spine-right, .spine-left)::after { display: none; }
+
+/* ---------- Page styles (settings.ts STYLES) ---------- */
+/* each has its frame around the lines, and its colour in the verse numbers, the surah's heading and the foot of the page.
+   The frame stands in the page's margins, so the lines keep their size and place in all of them */
+.mushaf-page[data-style="rawda"] { --accent: #2b7a78; --accent-soft: rgba(43, 122, 120, .12); }
+.mushaf-page[data-style="nile"] { --accent: #9c3a2b; --accent-soft: rgba(156, 58, 43, .1); }
+.mushaf-page[data-style="atlas"] { --accent: #2c7441; --accent-soft: rgba(44, 116, 65, .12); }
+.mushaf-page[data-style="bosphorus"] { --accent: #97701c; --accent-soft: rgba(151, 112, 28, .13); --navy: #27497d; }
+[data-base="dark"] .mushaf-page[data-style="rawda"] { --accent: #74bdb5; --accent-soft: rgba(116, 189, 181, .14); }
+[data-base="dark"] .mushaf-page[data-style="nile"] { --accent: #dc9079; --accent-soft: rgba(220, 144, 121, .13); }
+[data-base="dark"] .mushaf-page[data-style="atlas"] { --accent: #86c28f; --accent-soft: rgba(134, 194, 143, .14); }
+[data-base="dark"] .mushaf-page[data-style="bosphorus"] { --accent: #d6b25c; --accent-soft: rgba(214, 178, 92, .14); --navy: #7f9fd0; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines { position: relative; isolation: isolate; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines::before {
+  content: ""; position: absolute; z-index: -1; inset: -2.7cqw -5.6cqw -2.1cqw; pointer-events: none; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-1.5cqw); } /* clear of the frame */
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(.9cqw); }
+/* the Amiri type reaches further above and below its lines than the prints */
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -2.8cqw; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-heads { transform: translateY(-2.5cqw); }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(1.5cqw); }
+.mushaf-page[data-style="rawda"] .page-lines::before { border: 2.5cqw solid transparent; border-image: url("/frames/rawda.svg") 30 round; }
+.mushaf-page[data-style="atlas"] .page-lines::before { border: 2.5cqw solid transparent; border-image: url("/frames/atlas.svg") 30 round; }
+.mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 82%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw var(--accent), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 60%, var(--page)); }
+.mushaf-page[data-style="bosphorus"] .page-lines::before { border-radius: .6cqw; box-shadow: inset 0 0 0 .3cqw var(--navy), inset 0 0 0 .6cqw var(--page), inset 0 0 0 2cqw color-mix(in srgb, var(--accent) 62%, var(--page)), inset 0 0 0 2.25cqw var(--page), inset 0 0 0 2.5cqw var(--navy); }
+/* the plain one: paper, text and nothing else */
+.mushaf-page[data-style="clean"], [data-page-style="clean"] .book::before { background: var(--page); }
+.mushaf-page[data-style="clean"]::after { display: none; }
+.mushaf-page[data-style="clean"] .surah-art { display: none; }
+.mushaf-page[data-style="clean"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; }
+.mushaf-page[data-style="clean"] .foot-pill svg { display: none; }
 
 /* ---------- Page slide ---------- */
 /* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */
@@ -343,8 +375,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
    stutter on middling phones; a nearly solid panel over a plain shade looks the same at a glance. */
 @media (pointer: coarse) {
   .nav-dim { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgb(0 0 0 / 0.4) !important; }
-  .nav-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg-2) 97%, var(--ink)) !important; will-change: transform; }
+  .nav-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg-2) 97%, var(--ink)) !important; will-change: transform; animation-delay: .034s; animation-fill-mode: both; } /* drawn whole before it moves */
+  .nav-glow > i { filter: none; mix-blend-mode: normal !important; } /* the light is soft already: blurring it on every frame was felt under each switch */
 }
+.nav-panel { contain: layout paint style; }
 @keyframes nav-in { from { transform: translateX(100%); } to { transform: none; } }
 /* the menu's lines: a light opens from under the finger (glow.ts). On a light page it has to be stronger to be seen */
 .nav-row { position: relative; -webkit-tap-highlight-color: transparent; }
@@ -632,11 +666,18 @@ input[type="range"].page-range { accent-color: var(--accent); }
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); box-shadow: 0 0 0 0.03em var(--page); }
 
 /* first-visit hint: verse numbers pulse until the reader taps one */
-.hint-marks .q-mark { z-index: 1; animation: mark-pulse 1.8s ease-in-out infinite; }
+.hint-marks .q-mark { z-index: 1; }
+/* a few beats on the page being read, not for ever nor on the pages beside it, and none under the side menu: each beat
+   makes the browser draw the whole screen, and the menu stuttered with it */
+.hint-marks [data-pg] .q-mark { animation: mark-pulse 1.8s ease-in-out 4; }
+.hint-marks .book [aria-hidden="true"] .q-mark { animation: none; }
+main[data-still] .q-mark { animation-play-state: paused !important; }
+@media (pointer: coarse) { .hint-marks [data-pg] .q-mark { animation-name: mark-beat; } }
+@keyframes mark-beat { 0%, 100% { transform: none; } 50% { transform: scale(1.18); } }
 @keyframes mark-pulse { 0%, 100% { transform: none; filter: none; } 50% { transform: scale(1.18); filter: drop-shadow(0 0 0.25em var(--accent)); } }
 .verse-hint { animation: hint-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.8s both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .hint-marks .q-mark, .verse-hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .hint-marks [data-pg] .q-mark, .verse-hint { animation: none; } }
 
 /* site top bar (TopNav) */
 .topnav { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -14px rgb(0 0 0 / 0.45), 0 2px 6px -3px rgb(0 0 0 / 0.18); }

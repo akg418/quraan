@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
+import { useFeatures } from '../features'
 import type { VRef } from '../player'
 import type { Division } from '../api'
-import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
+import { RECITERS, WORD_SYNC_COUNT, closeSide, getPlayer, hasWordSync, openPlayer, openSheet, parseCommand, play, setJuz, setRange, setReciter, setRepeat, setFollow, setSurahs, setBreath, setSleep, skip, soundNow, stop, setVolume, toggle, toggleLoop, toggleWordSync, usePlayer, warm } from '../player'
 import { Folded, useFold } from './Fold'
 import type { Place } from './Fold'
 import { CloseButton, SvgIcon } from './Icons'
@@ -35,6 +36,8 @@ const ar = toArabicDigits
 export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, folds, onFold, barsHidden }: { surahs: Surah[]; juz: Division[]; side: number; phone: boolean; tafsir: boolean; bottom: number | string; folds: Place; onFold: (folded: boolean) => void; barsHidden: boolean }) {
   setSurahs(surahs); setJuz(juz) // the command parser and queue need them (module state survives hot reloads poorly)
   const p = usePlayer()
+  const feat = useFeatures()
+  const [nap, setNap] = useState(0) // the minutes chosen, for the buttons
   const sheet = p.sheet, setSheet = openSheet
   const [listen, setListen] = useState(false)
   const [tab, setTab] = useState<'quick' | 'range'>('quick')
@@ -176,6 +179,10 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
               <Toggle on={p.follow} title="تتبّع التلاوة" note="الصفحة تمشي مع القارئ" onClick={() => setFollow(!p.follow)} />
               <Toggle on={p.wordSync} title="تظليل كلمة بكلمة" onClick={toggleWordSync}
                 note={hasWordSync(p.reciter) ? undefined : `غير متاح لهذا القارئ، ومتاح لـ${ar(WORD_SYNC_COUNT)} قارئًا في القائمة`} />
+              {feat.sleep && <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">
+                <span>مؤقت النوم<span className="block text-xs text-muted">{p.sleepAt ? `تتوقف التلاوة ${new Date(p.sleepAt).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' })}` : 'بالدقائق'}</span></span>
+                <Pills name="مؤقت النوم" value={p.sleepAt ? nap || -1 : 0} onChange={n => { setNap(n); setSleep(n) }} items={[[0, 'بلا'], [15, ar(15)], [30, ar(30)], [45, ar(45)], [60, ar(60)]]} />
+              </div>}
             </Card>
           </>
         ) : (
@@ -191,6 +198,7 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
             </Card>
             <Card>
               <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">تكرار الآية<Pills name="تكرار كل آية" value={p.repeat} onChange={setRepeat} items={REPEATS.map(n => [n, n === 1 ? 'مرة' : ar(n)])} /></div>
+              {feat.breath && <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-3 px-4 py-2">وقفة للترديد<Pills name="وقفة بعد كل آية للترديد" value={p.breath} onChange={setBreath} items={[[0, 'بلا'], [1, 'بطول الآية'], [1.5, 'أطول']]} /></div>}
               <Toggle on={p.loopAll} title="إعادة النطاق" note="يبدأ من الأول بعد آخر آية" onClick={toggleLoop} />
             </Card>
             <Main onClick={() => { play(p.from, p.to); close() }}>{same ? `شغّل من آية ${ar(p.from.a)} إلى ${ar(p.to.a)}` : 'شغّل النطاق'}</Main>
