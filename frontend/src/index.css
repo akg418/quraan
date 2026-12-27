@@ -656,10 +656,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* printed mushaf (page fonts): a word's glyph brings its own spacing, and the fit leaves the rest between the words. A gap
    asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
 .mushaf-print .q-line { gap: 0; }
-/* the ink of the verses and their numbers: a hair around the letters gives them the weight they have on paper. More than
-   this fills the small figures in. The tajweed print cannot take it (its letters are drawn in colours of their own) */
-.mushaf-page[data-ink="print"] :is(.q-word, .q-gmark) { -webkit-text-stroke: .01em; }
-.mushaf-page[data-ink="amiri"] .q-word { -webkit-text-stroke: .012em; }
+/* no stroke round the letters (-webkit-text-stroke), however thin: the browser then draws every word as a shape instead of
+   from its store of letters, and turning pages took about twice the work, on phones three times */
 /* a phone's page: narrower margins, so larger letters. The framed styles need theirs for the frame */
 @media (max-width: 639px) { .mushaf-page:is([data-style="own"], [data-style="clean"]) .page-in { padding-inline: 1.9%; } }
 .mushaf-print .q-line.centered { gap: 0.2em; }
@@ -673,10 +671,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 /* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another.
-   Its ink is lighter than the verses'. No point in the font may pass 16383: past it the browser's sums overflow, and a
+   No point in the font may pass 16383: past it the browser's sums overflow, and a
    stroke round the letters came out as a black bar across the page */
 @font-face { font-family: basmala; src: url("./fonts/basmala.woff2") format("woff2"); font-display: block; }
-.q-bsm { display: inline-block; width: 9.55em; font-family: basmala; line-height: 1.251; white-space: nowrap; text-align: left; direction: ltr; vertical-align: middle; user-select: none; -webkit-text-stroke: .0085em; }
+.q-bsm { display: inline-block; width: 9.55em; font-family: basmala; line-height: 1.251; white-space: nowrap; text-align: left; direction: ltr; vertical-align: middle; user-select: none; }
 /* the surah's name in its frame (SurahFrame.tsx): U+E000 + n is «سورة» and the name of surah n, centred */
 @font-face { font-family: surah-frame; src: url("./fonts/surah-names.woff2") format("woff2"); font-display: block; }
 
@@ -718,11 +716,6 @@ main[data-still] .q-mark { animation-play-state: paused !important; }
 .topnav { box-shadow: 0 1px 0 0 color-mix(in srgb, var(--ink) 6%, transparent) inset, 0 10px 30px -14px rgb(0 0 0 / 0.45), 0 2px 6px -3px rgb(0 0 0 / 0.18); }
 [data-base="light"] .topnav { box-shadow: 0 1px 0 0 rgb(255 255 255 / 0.6) inset, 0 10px 30px -16px rgb(70 50 20 / 0.28), 0 2px 6px -3px rgb(70 50 20 / 0.12); }
 
-/* the opening intro (components/Intro.tsx): each pen stroke draws itself in, uncovering the logo */
-.intro-hint { opacity: 0; animation: intro-hint .4s ease-out .6s forwards; }
-@keyframes intro-hint { to { opacity: .8; } }
-.intro-stroke { stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-draw linear forwards; }
-@keyframes intro-draw { to { stroke-dashoffset: 0; } }
 
 /* phones, in the reader: the page colour runs edge to edge, under the status bar and home indicator too
    (components/ReaderChrome.tsx) */

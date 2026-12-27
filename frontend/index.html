@@ -34,7 +34,7 @@
         if (s && s.autoTheme && (light[t] ? 'light' : 'dark') !== night) { s = (s.kept && s.kept[night]) || { theme: night }; t = s.theme; }
         document.documentElement.dataset.theme = t = t || 'light';
         document.documentElement.dataset.base = light[t] ? 'light' : 'dark';
-        // the opening (components/Intro.tsx) comes up on the page's colour: the screen and the phone's bars take it from the
+        // the opening (vite.config.ts draws it into this page, components/Intro.tsx ends it) comes up on the page's colour: the screen and the phone's bars take it from the
         // first paint, not the app's background, whose gold glow at the top flashed before it in the dark themes
         var intro = !sessionStorage.getItem('intro-seen') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
         // without it, the same on a phone that opens on the mushaf: there the page fills the screen
@@ -43,6 +43,21 @@
           var bg = (s && s.page) || pages[t];
           document.documentElement.style.setProperty('--opening', bg);
           document.documentElement.classList.add('opening');
+          if (intro) {
+            // the name in the colour of the page's text, or in black or white where the reader's own two are too close to read it
+            var inks = { dark: '#e6dfcf', black: '#f4f4f4', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#000000', green: '#071a10', blue: '#04090e' };
+            var ink = (s && s.ink) || inks[t];
+            var lum = function (hex) {
+              return [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {
+                var v = parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255;
+                return sum + k * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+              }, 0);
+            };
+            var a = lum(bg), b = lum(ink);
+            if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) ink = a > 0.18 ? '#111111' : '#f4f4f4';
+            document.documentElement.style.setProperty('--opening-ink', ink);
+            document.documentElement.classList.add('intro');
+          }
           document.querySelector('meta[name="theme-color"]').content = bg;
         }
       } catch (e) {}
@@ -77,6 +92,7 @@
     <title>بالحق أنزلناه</title>
   </head>
   <body>
+    <!--intro-->
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
