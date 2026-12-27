@@ -338,9 +338,9 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} data-style={settings.style} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} data-style={settings.style} data-ink={mushaf === 'v4' ? undefined : glyph ? 'print' : 'amiri'} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
-      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
+      <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} page-in flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
         style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
         <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} page-heads flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>

@@ -54,7 +54,7 @@ export default function SurahFrame({ id, name, dim }: { id?: number; name: strin
           // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
           // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,
           // alone of all the names: the two words ran into each other
-          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text}
+          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.011 * h} /* lighter than the verses under it: the ground eats a hair of the letters */
             style={{ fontFamily: SURAH_FONT, fontSize: 0.645 * h, unicodeBidi: 'isolate' }}>{[...surahGlyph(id)].map((g, i) => <tspan key={i} dx={i && id === 12 ? '0.27em' : undefined}>{g}</tspan>)}</text>
         ) : (
           <text x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>

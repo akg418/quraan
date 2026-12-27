@@ -638,6 +638,12 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* printed mushaf (page fonts): a word's glyph brings its own spacing, and the fit leaves the rest between the words. A gap
    asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
 .mushaf-print .q-line { gap: 0; }
+/* the ink of the verses: a hair around the letters gives them the weight they have on paper. The numbers keep theirs, and
+   the tajweed print cannot take it (its letters are drawn in colours of their own) */
+.mushaf-page[data-ink="print"] :is(.q-word, .q-bsm) { -webkit-text-stroke: .02em; }
+.mushaf-page[data-ink="amiri"] .q-word { -webkit-text-stroke: .012em; }
+/* a phone's page: narrower margins, so larger letters. The framed styles need theirs for the frame */
+@media (max-width: 639px) { .mushaf-page:is([data-style="own"], [data-style="clean"]) .page-in { padding-inline: 1.9%; } }
 .mushaf-print .q-line.centered { gap: 0.2em; }
 /* a line off screen, still waiting to be drawn (prepare.ts): it keeps its place, and the browser skips its words */
 .q-line.q-wait { content-visibility: hidden; }
