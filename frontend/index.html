@@ -28,9 +28,43 @@
       // apply the saved theme before first paint (settings.ts owns the full logic)
       try {
         var s = JSON.parse(localStorage.getItem('reader.settings') || 'null'), t = s ? s.theme : JSON.parse(localStorage.getItem('theme') || '"light"');
+        var night = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         var light = { light: 1, cream: 1, white: 1, green: 1, blue: 1 };
+        // «as the phone»: the look kept for the side the phone is on now
+        if (s && s.autoTheme && (light[t] ? 'light' : 'dark') !== night) { s = (s.kept && s.kept[night]) || { theme: night }; t = s.theme; }
         document.documentElement.dataset.theme = t = t || 'light';
         document.documentElement.dataset.base = light[t] ? 'light' : 'dark';
+        // the opening (components/Intro.tsx) comes up on the page's colour: the screen and the phone's bars take it from the
+        // first paint, not the app's background, whose gold glow at the top flashed before it in the dark themes
+        var intro = !sessionStorage.getItem('intro-seen') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        // without it, the same on a phone that opens on the mushaf: there the page fills the screen
+        if (intro || (innerWidth < 640 && innerHeight > innerWidth && /^(#\/?|#\/(surah|juz|hizb)\/.*)?$/.test(location.hash))) {
+          var pages = { dark: '#15181e', black: '#000000', navy: '#101b2c', light: '#fbf7ee', cream: '#fdf3df', white: '#ffffff', green: '#eef6ee', blue: '#fafdff' };
+          var bg = (s && s.page) || pages[t];
+          document.documentElement.style.setProperty('--opening', bg);
+          document.documentElement.classList.add('opening');
+          document.querySelector('meta[name="theme-color"]').content = bg;
+        }
+      } catch (e) {}
+    </script>
+    <script>
+      // the page to be read and its font start with the document, not after the app has come. The same addresses as in
+      // api.ts (fetchPage) and qcf.ts (url): another one would be a second download
+      try {
+        var at = location.hash.match(/^#\/(?:surah|juz|hizb)\/\d+\/(\d+)/), last = JSON.parse(localStorage.getItem('last') || 'null');
+        var n = at ? +at[1] : /^(#\/?)?$/.test(location.hash) ? (last && last.page) || 1 : 0;
+        var saved = JSON.parse(localStorage.getItem('reader.settings') || 'null');
+        var m = (localStorage.getItem('reader.mushaf-v2') && saved && saved.mushaf) || 'v2';
+        if (n >= 1 && n <= 604 && /^(default|v1|v2|v4)$/.test(m)) {
+          var ahead = function (as, href) {
+            var l = document.createElement('link');
+            l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous';
+            if (as === 'font') l.type = 'font/woff2';
+            document.head.appendChild(l);
+          };
+          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
+          if (m !== 'default') ahead('font', 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
+        }
       } catch (e) {}
     </script>
     <meta property="og:title" content="بالحق أنزلناه" />

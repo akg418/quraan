@@ -85,6 +85,7 @@ func meta(mux *http.ServeMux) {
 	st := newStore()
 	admin := os.Getenv("ADMIN_TOKEN")
 
+	contest(mux, st)
 	// The counts are open to anyone, so one address adds perDay to each of them a day and no more. The address itself is
 	// not kept: only a keyed hash of it with the date, for two days.
 	key := []byte(admin + os.Getenv("KV_REST_API_TOKEN") + os.Getenv("UPSTASH_REDIS_REST_TOKEN"))
@@ -353,10 +354,11 @@ type memStore struct {
 	mu   sync.Mutex
 	strs map[string]string
 	sets map[string]map[string]bool
+	ends map[string]time.Time // when a key goes
 }
 
 func newMemStore() *memStore {
-	return &memStore{strs: map[string]string{}, sets: map[string]map[string]bool{}}
+	return &memStore{strs: map[string]string{}, sets: map[string]map[string]bool{}, ends: map[string]time.Time{}}
 }
 
 func (m *memStore) name() string { return "memory" }
@@ -364,6 +366,12 @@ func (m *memStore) name() string { return "memory" }
 func (m *memStore) do(cmds ...[]any) ([]any, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	now := time.Now()
+	for k, t := range m.ends {
+		if now.After(t) {
+			m.drop(k)
+		}
+	}
 	res := make([]any, len(cmds))
 	for i, c := range cmds {
 		a := make([]string, len(c))
@@ -376,8 +384,28 @@ func (m *memStore) do(cmds ...[]any) ([]any, error) {
 				res[i] = v
 			}
 		case "SET":
-			m.strs[a[1]] = a[2]
+			nx, ttl := false, 0
+			for j := 3; j < len(a); j++ {
+				if a[j] == "NX" {
+					nx = true
+				} else if a[j] == "EX" && j+1 < len(a) {
+					ttl, _ = strconv.Atoi(a[j+1])
+				}
+			}
+			if _, had := m.strs[a[1]]; had && nx {
+				continue
+			}
+			m.put(a[1], a[2], ttl)
 			res[i] = "OK"
+		case "DEL":
+			m.drop(a[1])
+			res[i] = float64(1)
+		case "EVAL": // one of our own scripts, with one key: EVAL script 1 key args...
+			f, ok := scripts[a[1]]
+			if !ok {
+				return nil, errors.New("memStore: unknown script")
+			}
+			res[i] = float64(f(m, a[3], a[4:]))
 		case "MGET":
 			out := make([]any, len(a)-1)
 			for j, k := range a[1:] {
@@ -414,13 +442,31 @@ func (m *memStore) do(cmds ...[]any) ([]any, error) {
 				out = append(out, v)
 			}
 			res[i] = out
+		case "SREM":
+			for _, v := range a[2:] {
+				delete(m.sets[a[1]], v)
+			}
+			res[i] = float64(1)
 		case "EXPIRE":
+			ttl, _ := strconv.Atoi(a[2])
+			m.ends[a[1]] = now.Add(time.Duration(ttl) * time.Second)
 			res[i] = float64(1)
 		default:
 			return nil, errors.New("memStore: unsupported " + a[0])
 		}
 	}
 	return res, nil
+}
+
+func (m *memStore) drop(k string) { delete(m.strs, k); delete(m.sets, k); delete(m.ends, k) }
+
+// put sets a key as Redis does: what was left of its time is forgotten. ttl 0: it stays
+func (m *memStore) put(k, v string, ttl int) {
+	m.strs[k] = v
+	delete(m.ends, k)
+	if ttl > 0 {
+		m.ends[k] = time.Now().Add(time.Duration(ttl) * time.Second)
+	}
 }
 
 // ---------- reply helpers (Upstash returns numbers as JSON numbers and GET values as strings) ----------

@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { loadUsulChapter, loadUsulList, type QiraatSource, type UsulChapter, type UsulTocItem } from '../qiraat'
-import { toArabicDigits } from '../api'
-import TopNav from './TopNav'
+import { loadUsulChapter, loadUsulList, type UsulChapter, type UsulTocItem } from '../qiraat'
 import { SvgIcon } from './Icons'
 import Failed from './Failed'
+import { siteBox } from './Site'
 
 type Props = {
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
   onBackToMushaf: () => void
 }
 
@@ -16,10 +13,9 @@ function currentUsulId() {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
-export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
+export default function Usul({ onBackToMushaf }: Props) {
   const [selectedId, setSelectedId] = useState(currentUsulId)
   const [toc, setToc] = useState<UsulTocItem[]>([])
-  const [source, setSource] = useState<QiraatSource | undefined>()
   const [chapter, setChapter] = useState<UsulChapter | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(false)
@@ -39,7 +35,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
       .then(d => {
         if (!live) return
         setToc(d.chapters ?? [])
-        setSource(d.source)
         if (!selectedId) setLoading(false)
       })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
@@ -52,7 +47,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
     setLoading(true)
     setErr(false)
     loadUsulChapter(selectedId)
-      .then(c => { if (live) { setChapter(c); setLoading(false); scroller.current?.scrollTo({ top: 0 }) } })
+      .then(c => { if (live) { setChapter(c); setLoading(false); siteBox(scroller.current)?.scrollTo({ top: 0 }) } })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
     return () => { live = false }
   }, [selectedId, attempt])
@@ -66,9 +61,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const nextCh = curIdx >= 0 && curIdx < toc.length - 1 ? toc[curIdx + 1] : null
 
   return (
-    <div ref={scroller} className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-      <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={scroller}>
       <main>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -77,11 +70,8 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
               <span>أصول القراءات العشر</span>
             </div>
             <h1 className="mt-1 font-quran text-2xl sm:text-3xl">
-              {chapter ? chapter.title : 'أصول القراءات — شرح طيبة النشر'}
+              {chapter ? chapter.title : 'أصول القراءات'}
             </h1>
-            <p className="mt-1 text-xs text-muted">
-              {source ? toArabicDigits(`${source.name} · ${source.author}`) : 'شرح طيبة النشر في القراءات العشر — أبو القاسم النويري (ت ٨٥٧هـ)'}
-            </p>
           </div>
           <div className="flex items-center gap-2">
             {selectedId && (
@@ -130,9 +120,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
               ))}
             </div>
 
-            <p className="mt-6 rounded-2xl border border-line/60 bg-bg-2/50 px-4 py-3 text-xs leading-relaxed text-muted">
-              متن <b className="text-ink">شرح طيبة النشر في القراءات العشر</b> لأبي القاسم النويري (ت ٨٥٧هـ) — حُذفت مقدمات التحقيق وهوامش المحقق بالكامل، وأُبقي على متن النويري فقط.
-            </p>
           </>
         )}
 
@@ -167,7 +154,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
           </article>
         )}
       </main>
-      </div>
     </div>
   )
 }

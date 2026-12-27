@@ -56,7 +56,8 @@ export function fetchPage(n: number, layout: Layout = 'v1'): Promise<PageData> {
   const k = `${layout}:${n}`
   let p = cache.get(k)
   if (!p) {
-    // ?v: bump when page data changes, so day-cached copies from older builds are skipped
+    // ?v: bump when page data changes, so day-cached copies from older builds are skipped. index.html asks for the
+    // open page at this same address before the app has come: change both
     p = fetch(`/api/pages/${n}?v=7${layout === 'v1' ? '' : `&m=${layout}`}`).then(r => {
       if (!r.ok) throw new Error('page ' + n)
       return r.json()

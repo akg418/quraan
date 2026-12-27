@@ -33,6 +33,9 @@ export default function Intro() {
     } catch { return 'off' } // storage blocked: it can't be known whether it was shown
   })
 
+  // the screen was given this colour before the app was there (index.html): from now on the intro covers it
+  useEffect(() => { document.documentElement.classList.remove('opening') }, [])
+
   useEffect(() => {
     if (state === 'on') { const t = setTimeout(() => setState('out'), (WRITE_END + HOLD) * 1000); return () => clearTimeout(t) }
     if (state === 'out') { const t = setTimeout(() => setState('off'), FADE * 1000); return () => clearTimeout(t) }

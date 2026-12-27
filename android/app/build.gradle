@@ -11,8 +11,8 @@ android {
         applicationId 'app.quraan'
         minSdk 24
         targetSdk 36
-        versionCode 27
-        versionName '1.26'
+        versionCode 34
+        versionName '1.33'
     }
     signingConfigs {
         release {

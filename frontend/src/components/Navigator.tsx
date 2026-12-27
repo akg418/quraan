@@ -36,6 +36,11 @@ const D = {
   index: 'M4 6h11M4 12h11M4 18h11M19.5 6h.01M19.5 12h.01M19.5 18h.01',
   clock: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z',
   voice: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',
+  scrolling: 'M12 4v15M6 13l6 6 6-6',
+  khatma: 'M5 4h14v17l-7-4-7 4zM9 10l2 2 4-4',
+  sajda: 'M4 20h16M6 20c0-7 3-11 6-14 3 3 6 7 6 14',
+  backup: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
+  contest: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.500v1A3.5 3.5 0 008 10.5M16 6h3.5v1A3.5 3.5 0 0116 10.5M12 14v6M8.5 20h7',
   recite: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   hidden: 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1',
   hifz: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4',
@@ -62,10 +67,17 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'hifzTest', label: 'اختبار الحفظ على الصفحة', d: D.hidden },
   { id: 'hifzPage', label: 'جدول المراجعة بالتكرار المتباعد', d: D.hifz },
   { id: 'recite', label: 'تسميع الآيات (أكمل الآية)', d: D.recite },
+  { id: 'contest', label: 'مسابقة التسميع مع غيرك', d: D.contest },
   { id: 'similar', label: 'الآيات المتشابهة', d: D.similar },
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها', d: D.qiraat },
   { id: 'gharib', label: 'معنى الكلمة', d: D.meaning },
   { id: 'wordAudio', label: 'نطق الكلمة عند لمسها', d: D.speaker },
+  { id: 'breath', label: 'وقفة بعد كل آية للترديد', d: D.headphones },
+  { id: 'sleep', label: 'مؤقت النوم للتلاوة', d: D.moon },
+  { id: 'khatma', label: 'خطة ختمة بوردٍ يومي', d: D.khatma },
+  { id: 'sajda', label: 'التنبيه إلى موضع السجدة', d: D.sajda },
+  { id: 'autoscroll', label: 'التمرير التلقائي', d: D.scrolling },
+  { id: 'backup', label: 'نسخة احتياطية', d: D.backup },
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', d: D.downloads, appOnly: true },
 ]
 
@@ -96,6 +108,8 @@ export type DrawerMenu = {
   onHome: () => void
   onOpenSurahInfo?: () => void
   onOpenMicroSession?: () => void
+  onOpenBackup?: () => void
+  onArrive: () => void // the address was changed: draw its page now
   onVoice?: () => void
   onWirdDone?: () => void
 }
@@ -205,7 +219,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const openDiv = (k: 'juz' | 'hizb') => () => { setDivKind(k); setTab('juz') }
   const navRow = 'flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-right transition hover:bg-accent-soft'
   const run = (fn: () => void) => () => { onClose(); fn() }
-  const goHash = (hash: string) => () => { onClose(); location.hash = hash }
+  const goHash = (hash: string) => () => { onClose(); location.hash = hash; menu?.onArrive() }
 
   const marksCount = (tabs.marks ? marks.fawasil.length + hlRanges(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
   const showMarksTab = tabs.marks || !!tabs.bookmark
@@ -232,6 +246,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     hifz: { id: 'hifz', label: 'الحفظ والتسميع', d: MIC, items: [
       ...has(menu.onVoice, { label: 'التسميع بالصوت (بيتا)', d: D.voice, fn: run(menu.onVoice!) }),
       ...has(feat.recite, { label: 'إكمال الآيات', d: D.recite, fn: goHash('#/recite') }),
+      ...has(feat.contest, { label: 'مسابقة التسميع', d: D.contest, fn: goHash('#/contest') }),
       ...has(feat.hifzTest, { label: 'إخفاء الآيات للتسميع', d: D.hidden, fn: run(menu.onToggleHifzTest), on: menu.hifzTest, toggle: true }),
       ...has(feat.hifzPage, { label: 'جدول الحفظ والمراجعة', d: D.hifz, fn: goHash('#/hifz') }),
       ...has(feat.similar, { label: 'المتشابهات', d: D.similar, fn: goHash('#/similar') }),
@@ -247,6 +262,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
       { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
+      ...has(feat.khatma, { label: 'خطة الختمة', d: D.khatma, fn: goHash('#/home') }),
+      ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
       ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
     ] },
     view: { id: 'view', label: 'العرض والتخصيص', d: D.palette, items: [

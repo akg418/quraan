@@ -12,7 +12,8 @@ import type { DecodeOut } from './mel'
 import { openMic } from './mic'
 import { openers } from './openers'
 import type { Expected } from './track'
-import { MODEL_SIZE, type FromWorker, type ToWorker } from './worker'
+import { MODEL_SIZE } from './model'
+import type { FromWorker, ToWorker } from './worker'
 
 // Recitation by voice (beta): press the microphone and the verses are covered; recite from anywhere, the verse is found,
 // and each word shows once it has been said right. A wrong or missed word, or a slip in the vowels or tajweed, stops
@@ -60,17 +61,17 @@ export const useWrongWord = (on: (v: VerseRef) => boolean): Expected | null =>
   useSyncExternalStore(subscribe, () => (st.wrong && on(st.wrong.at) ? st.wrong.at : null))
 
 export const VOICE_OLD_APP = IN_APP && (APP_BUILD ?? 0) < 23 // the app before build 23 can't pass the microphone on
-const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && 'caches' in window
+export const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof WebAssembly === 'object' && typeof AudioWorkletNode === 'function' && 'caches' in window
 
 const HAVE = 'voice.ready.v2'
-const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { return false } }
+export const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { return false } }
 
 // ---- the model, loaded once per visit ----
 const EMPTY: DecodeOut = { symbols: [], endT: 0 }
 let worker: Worker | null = null, loaded: Promise<void> | null = null, ids = 0
 const waiting = new Map<number, (out: DecodeOut) => void>()
 const ONE_THREAD = 'voice.oneThread' // the threads did not start in this browser: not tried again
-function loadModel() {
+export function loadModel() {
   return (loaded ??= new Promise<void>((ok, fail) => open(!ls.get<boolean>(ONE_THREAD, false), ok, fail)))
 }
 function open(threads: boolean, ok: () => void, fail: (e: Error) => void) {
@@ -90,7 +91,7 @@ function open(threads: boolean, ok: () => void, fail: (e: Error) => void) {
   }
   worker.postMessage({ type: 'load', threads } satisfies ToWorker)
 }
-const read = (wave: Float32Array) => new Promise<DecodeOut>(done => {
+export const read = (wave: Float32Array) => new Promise<DecodeOut>(done => {
   if (!worker) { done(EMPTY); return }
   const id = ++ids
   waiting.set(id, done)
@@ -108,7 +109,7 @@ function textFrom(s: number, a: number): Promise<Text> {
   lastText = { k, p }
   return p
 }
-async function words(s: number, a: number): Promise<Expected[]> {
+export async function words(s: number, a: number): Promise<Expected[]> {
   return (await textFrom(s, a)).flatMap(v => [
     // the basmala that opens a surah may be said or left out
     ...(v.a === 1 && v.s !== 1 && v.s !== 9 ? BASMALA.map((t, i) => ({ s: v.s, a: 0, p: i + 1, page: v.page, t, f: fold(t), optional: true })) : []),
@@ -120,7 +121,7 @@ async function search<T>(letters: string, more = ''): Promise<T[]> {
   if (!r.ok) throw new Error(String(r.status))
   return (await r.json()).hits
 }
-const find = (letters: string) => search<Hit>(letters), begins = (letters: string) => search<Start>(letters, '&start=1')
+export const find = (letters: string) => search<Hit>(letters), begins = (letters: string) => search<Start>(letters, '&start=1')
 
 // the words of the open page and a little after it, where the reciter most likely is
 let around: { page: number; layout: string; w: Promise<Expected[]> } | null = null
@@ -234,7 +235,7 @@ function cover() {
 function uncover() { if (covered) setTest(false); covered = false }
 const shown = (words: Expected[]) => { words.forEach(w => right.add(key(w.s, w.a, w.p))); if (covered) reveal(words.map(w => key(w.s, w.a, w.p))) }
 
-function chime(freq = 220, peak = 0.12) { // a low, short tone: the eyes may be off the screen
+export function chime(freq = 220, peak = 0.12) { // a low, short tone: the eyes may be off the screen
   try {
     const c = new AudioContext(), o = c.createOscillator(), g = c.createGain()
     o.frequency.value = freq

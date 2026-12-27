@@ -7,13 +7,15 @@ import { useBack } from '../back'
 import { pauseRecitation } from '../player'
 import Failed from './Failed'
 
+type Source = 'easy' | 'zanjala' | 'nuwayri'
+
 export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const target = useQiraatModal()
   const [data, setData] = useState<PageQiraat | null>(null)
   const [err, setErr] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [wordIdx, setWordIdx] = useState(0)
-  const [sourceTab, setSourceTab] = useState<'zanjala' | 'nuwayri'>('zanjala')
+  const [sourceTab, setSourceTab] = useState<Source | null>(null)
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -39,12 +41,10 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
         if (entry) {
           const hit = entry.w.findIndex(([pos, len]) => pos > 0 && target.p >= pos && target.p < pos + Math.max(1, len))
           setWordIdx(hit >= 0 ? hit : 0)
-          // open on Ibn Zanjala when he has a text for the verse, else Al-Nuwayri
-          setSourceTab((entry.t?.length ?? 0) > 0 ? 'zanjala' : 'nuwayri')
         } else {
           setWordIdx(0)
-          setSourceTab('zanjala')
         }
+        setSourceTab(null)
       })
       .catch(() => { if (live) setErr(true) })
     return () => { live = false; stopAudio() }
@@ -79,6 +79,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   }
   const zanjala = split(entry?.t, entry?.tm, data?.tawjih)
   const nuwayri = split(entry?.n, entry?.nm, data?.nuwayri)
+  const easy = split(entry?.e, entry?.em, data?.easy)
 
   const playRiwayah = (path: string) => {
     if (!data) return
@@ -195,14 +196,14 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
 
               {/* Per-source Classical Tawjih tabs (NEVER merged) */}
               {(() => {
-                const hasZ = zanjala.own.length + zanjala.other.length > 0
-                const hasN = nuwayri.own.length + nuwayri.other.length > 0
-                if (!hasZ && !hasN) return null
-                const activeTab = (sourceTab === 'zanjala' && hasZ) || !hasN ? 'zanjala' : 'nuwayri'
-                const active = activeTab === 'zanjala' ? zanjala : nuwayri
-                const activeBookLabel = activeTab === 'zanjala'
-                  ? (data.tawjihBook || 'حجة القراءات — أبو زرعة ابن زنجلة')
-                  : (data.nuwayriBook || 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)')
+                const books: { id: Source; tab: string; label: string; own: string[]; other: string[] }[] = [
+                  { id: 'easy' as const, tab: 'توجيه مبسّط', label: 'توجيه مبسّط', ...easy },
+                  { id: 'zanjala' as const, tab: 'حجة القراءات · ابن زنجلة', label: data.tawjihBook || 'حجة القراءات — أبو زرعة ابن زنجلة', ...zanjala },
+                  { id: 'nuwayri' as const, tab: 'شرح طيبة النشر · النويري', label: data.nuwayriBook || 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)', ...nuwayri },
+                ].filter(b => b.own.length + b.other.length > 0)
+                if (!books.length) return null
+                const active = books.find(b => b.id === sourceTab) ?? books.find(b => b.own.length) ?? books[0] // until one is picked: the first that speaks of this word
+                const activeBookLabel = toArabicDigits(active.label)
                 const body = (list: string[]) => (
                   <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
                     {list.map((html, idx) => (
@@ -212,27 +213,13 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                 )
                 return (
                   <div className="space-y-2.5">
-                    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="مصادر توجيه القراءة">
-                      {hasZ && (
-                        <button
-                          role="tab"
-                          aria-selected={activeTab === 'zanjala'}
-                          onClick={() => setSourceTab('zanjala')}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${activeTab === 'zanjala' ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}
-                        >
-                          حجة القراءات · ابن زنجلة
+                    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="كتب توجيه القراءة">
+                      {books.map(b => (
+                        <button key={b.id} role="tab" aria-selected={b === active} onClick={() => setSourceTab(b.id)}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${b === active ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}>
+                          {b.tab}
                         </button>
-                      )}
-                      {hasN && (
-                        <button
-                          role="tab"
-                          aria-selected={activeTab === 'nuwayri'}
-                          onClick={() => setSourceTab('nuwayri')}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${activeTab === 'nuwayri' ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}
-                        >
-                          شرح طيبة النشر · النويري
-                        </button>
-                      )}
+                      ))}
                     </div>
 
                     {active.own.length > 0 && (

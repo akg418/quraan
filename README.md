@@ -18,6 +18,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 **Reading**
 - Four scripts: the 1405H and 1422H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
 - Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
+- Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
 
 **Listening**
@@ -36,7 +37,13 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - Recite aloud (beta): the verses are covered, and each word shows once you say it right. It stops at a missed
   or wrong word. Speech is recognized on your own device and never uploaded.
 - Hide the page and uncover it by word, line or verse, then grade it. Spaced repetition schedules the next review.
-- Complete-the-verse drills and a list of similar verses with their differences marked.
+- Complete-the-verse drills, answered aloud or uncovered: one verse or several after the one shown, whole or only their opening.
+- Recitation contests online, in public or password rooms, by turns or all at once, with a report at the end.
+- A list of similar verses with their differences marked.
+
+**Off until you switch them on**
+- A khatma plan with a daily portion, auto-scroll, a sleep timer, a silence after each verse to repeat it, a notice on
+  pages with a verse of sajda, and a backup file of your marks, notes and settings.
 
 The reader starts simple. Recitation, tafsir, marks and search are on from the beginning; the rest is switched on from
 the side menu or the [features page](https://quraan-xi.vercel.app/#/features). Everything you save stays in your browser.
@@ -111,6 +118,12 @@ mushaf's «ٱلصَّلَوٰةَ» in 61 verses (64 times).
 - **Memorization.** `hifz.ts` keeps word marks and an SM-2 schedule per page. A grade below 3 brings the page back
   tomorrow; otherwise it returns after 1 day, then 3, then the last interval multiplied by the page's ease.
 
+### Contests
+
+A room is one JSON value in Redis, changed by compare-and-set, and the players poll it, so no server process has to stay
+up. Without `KV_REST_API_URL` and `KV_REST_API_TOKEN` it is kept in memory. A name is held while its owner is present and
+free once they leave. Speech is judged on each player's own device, so the server trusts the result it is sent.
+
 ### Reciting by voice (beta)
 
 `frontend/src/voice` turns speech into Quranic phonetic symbols in the browser with
@@ -140,6 +153,7 @@ and basic tajweed (madd, shaddah, ghunnah, ikhfa, iqlab, qalqalah). It can be wr
 | `GET /api/meanings/{n}`, `/api/asbab?s=&a=`, `/api/asbab/page/{n}`, `/api/surah-info/{id}` | Meanings, reasons for revelation, surah introductions |
 | `GET /api/qiraat/{n}`, `/api/qiraat/usul`, `/api/qiraat/usul/{id}` | Qira'at |
 | `GET /api/quiz?scope=`, `/api/voice/find`, `/api/voice/words` | Drills and voice recitation |
+| `POST /api/contest/name`, `/api/contest/rooms`, `/api/contest/rooms/{id}/…` | Recitation contests |
 
 A scope is `surah:2`, `surah:2-5`, `juz:30`, `hizb:7` or `page:1-50`.
 
@@ -170,6 +184,8 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 - **Recitations:** [everyayah.com](https://everyayah.com).
 - **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The
   qira'at explanations are from *Hujjat al-Qira'at* by Ibn Zanjala and *Sharh Tayyibat an-Nashr* by an-Nuwayri.
+- **Simplified qira'at explanations:** the Quran with the explanation and grammar of the ten qira'at, prepared by
+  Fa'iq Fu'ad al-Ghandur (`scripts/build-tawjih-easy.py`).
 - **Roots and lemmas:** Quranic Arabic Corpus, through [quran-morphology](https://github.com/mustafa0x/quran-morphology).
 - **Voice model:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 ONNX via [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), distilled from `obadx/muaalem-model-v3_2` on `tarteel-ai/whisper-base-ar-quran`), Apache-2.0.
 - **Other fonts:** Amiri Quran and IBM Plex Sans Arabic, under the SIL Open Font License.

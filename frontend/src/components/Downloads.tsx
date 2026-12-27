@@ -9,7 +9,6 @@ import {
 import { RECITERS } from '../player'
 import { saveTimings } from '../timings'
 import OfflineDownload from './OfflineDownload'
-import TopNav from './TopNav'
 import { CheckIcon, CloseIcon } from './Icons'
 import Failed from './Failed'
 
@@ -27,8 +26,8 @@ const active = (j: AudioJob) => j.state === 'running' || j.state === 'queued'
 // no line of their own unless they fail
 const aside = (folder: string) => mainFolder(folder) !== folder
 
-export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
-  surahs: Surah[]; juz: Division[]; hizb: Division[]; theme: 'dark' | 'light'; onToggleTheme: () => void
+export default function Downloads({ surahs, juz, hizb }: {
+  surahs: Surah[]; juz: Division[]; hizb: Division[]
 }) {
   const [jobs, setJobs] = useState<AudioJob[]>([])
   const [usage, setUsage] = useState<Usage | null>(null)
@@ -83,13 +82,13 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
 
   if (!CAN_DOWNLOAD)
     return (
-      <Shell theme={theme} onToggleTheme={onToggleTheme}>
+      <Shell>
         <p className="rounded-2xl border border-line p-5 text-sm text-muted">التنزيل للعمل دون اتصال بالإنترنت متاح في تطبيق أندرويد فقط.</p>
       </Shell>
     )
 
   return (
-    <Shell theme={theme} onToggleTheme={onToggleTheme}>
+    <Shell>
       {usage && <p className="-mt-4 mb-5 text-xs text-muted">المساحة المتاحة على الجهاز: {size(usage.free)}</p>}
 
       {shown.length > 0 && (
@@ -133,17 +132,14 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   )
 }
 
-function Shell({ theme, onToggleTheme, children }: { theme: 'dark' | 'light'; onToggleTheme: () => void; children: React.ReactNode }) {
+function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-2xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
         <header className="mb-6">
           <h1 className="text-2xl font-semibold">التنزيلات</h1>
           <p className="mt-1.5 text-sm text-muted">نزّل ما تحتاجه مرة واحدة أثناء الاتصال بالإنترنت، ليعمل بعد ذلك دون اتصال. يُفضّل استخدام شبكة Wi-Fi، وفي حال التوقّف يُستأنف التنزيل من موضعه. أبقِ التطبيق مفتوحًا حتى يكتمل التنزيل.</p>
         </header>
         {children}
-      </div>
     </div>
   )
 }
