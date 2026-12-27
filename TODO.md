@@ -4,11 +4,11 @@ Changes that are still to be made. Write your name next to one when you start it
 
 ## Changes
 
-- [ ] **A loading screen in place of the intro.** The app's name shows from the first moment, while the app loads, and goes when the mushaf is ready. Now it runs for a fixed time (about 4.25 seconds).
+- [x] **A loading screen in place of the intro.** The app's name shows from the first moment, while the app loads, and goes when the mushaf is ready. Now it runs for a fixed time (about 4.25 seconds).
   - If the mushaf is ready before the name is finished, the rest is drawn fast, in about a third of a second, then the mushaf opens.
   - The "tap anywhere to skip" hint goes.
-  - Now in `frontend/src/components/Intro.tsx`.
-- [ ] **Draw the dots of the letters.** The letters are drawn by a pen, but their dots appear all at once. Each dot should be drawn on its own, like the rest.
+  - In `frontend/src/components/Intro.tsx` and `frontend/vite.config.ts`.
+- [x] **Draw the dots of the letters.** The letters are drawn by a pen, but their dots appear all at once. Each dot should be drawn on its own, like the rest.
   - The pen strokes are in `frontend/src/introArt.ts`.
 - [x] **A golden flash in dark mode.** When the app opens, a faint golden light shows at the top for about a quarter of a second, before the intro starts.
   - Likely cause, not proven yet: the app's own background shows until the intro's code runs. The loading screen will probably fix it.
