@@ -13,6 +13,9 @@ const NAMES: Record<string, number> = {
 }
 export const SURAH_ALIAS: Record<string, number> = Object.fromEntries(Object.entries(NAMES).map(([k, v]) => [foldName(k), v]))
 
+// juz called by how they open
+export const JUZ_NAMES: Record<string, number> = { 'عم': 30, 'تبارك': 29, 'قد سمع': 28, 'الذاريات': 27, 'الاحقاف': 26, 'الم': 1 }
+
 // the surah of a whole name, as in the mushaf (with or without its ال) or as people call it
 export function surahNamed(name: string, surahs: Surah[]): Surah | undefined {
   const n = foldName(name).trim()
