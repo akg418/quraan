@@ -305,7 +305,8 @@ function on(e: Event) {
     }
     listener?.hold(true) // stopped: until they choose how to go on
     set({ stopped: true, wrong: { at: e.at, kind: e.kind, msg: e.msg, heard: e.heard }, mistakes: st.mistakes + (again ? 0 : 1), unsure: false, right: false })
-    for (const w of verseOf(e.at)) if (w.p >= e.at.p) right.delete(key(w.s, w.a, w.p)) // to be said again
+    const all = listener?.tracker?.words ?? verseOf(e.at)
+    for (const w of all.slice(Math.max(0, all.findIndex(w => w.s === e.at.s && w.a === e.at.a && w.p === e.at.p)))) right.delete(key(w.s, w.a, w.p)) // to be said again, and what was shown after it
     cover()
     if (!again) note(true)
     if (again && Date.now() - chimed < 5000) return // reminded, not nagged
