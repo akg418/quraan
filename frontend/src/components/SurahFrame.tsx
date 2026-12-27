@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { SURAH_FONT, surahGlyph, useSurahFont } from '../qcf'
 import { baseOf, useSettings } from '../settings'
 import { FRAMES } from '../surahFrameArt'
 
@@ -37,7 +36,6 @@ export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; nam
     return () => ro.disconnect()
   }, [h, ends, period])
 
-  const thuluth = useSurahFont() && !!id
   const W = ends + links * period
   // each tile is traced a little past its cut on both sides, so neighbours overlap and leave no seam
   return (
@@ -50,12 +48,12 @@ export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; nam
         {Array.from({ length: links }, (_, i) => <Piece key={i} p={art.tile} x={cutL + i * period} />)}
         <Piece p={art.right} x={cutL + links * period} />
         </g>
-        {thuluth ? (
-          // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
-          // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,
-          // alone of all the names: the two words ran into each other
-          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.011 * h} /* lighter than the verses under it: the ground eats a hair of the letters */
-            style={{ fontFamily: SURAH_FONT, fontSize: 0.645 * h, unicodeBidi: 'isolate' }}>{[...surahGlyph(id)].map((g, i) => <tspan key={i} dx={i && id === 12 ? '0.27em' : undefined}>{g}</tspan>)}</text>
+        {id ? (
+          // "سورة" and the name are one glyph (fonts/surah-names.woff2), its ink centred on the baseline and in its width, so
+          // every name stands in the very middle. The ground eats a hair of the letters, which are heavier in the font than
+          // they should look
+          <text x={W / 2} y={h / 2} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.003 * h} strokeLinejoin="round"
+            style={{ fontFamily: 'surah-frame', fontSize: 0.76 * h, unicodeBidi: 'isolate' }}>{String.fromCharCode(0xe000 + id)}</text>
         ) : (
           <text x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>
         )}

@@ -62,7 +62,7 @@
             if (as === 'font') l.type = 'font/woff2';
             document.head.appendChild(l);
           };
-          ahead('fetch', '/api/pages/' + n + '?v=6' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
+          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
           if (m !== 'default') ahead('font', 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
         }
       } catch (e) {}

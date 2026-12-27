@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // the reader, plus the plain-HTML site pages under /about/
-      input: ['index.html', 'about/index.html', 'about/features/index.html', 'about/download/index.html'],
+      input: ['index.html', 'about/index.html', 'about/features/index.html', 'about/download/index.html', 'about/report/index.html'],
     },
   },
   server: {

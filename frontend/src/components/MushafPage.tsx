@@ -28,7 +28,6 @@ const BASE_FONT = 5.15 // cqw
 type Props = {
   page?: PageData
   surahs: Surah[]
-  side: 'single' | 'right' | 'left'
   width: number
   height: number
   air?: number // px left empty above and below the text
@@ -85,9 +84,11 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
   )
 }
 
-function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
+// inLine: on a page of 15 lines, where the letters of the line above come down into the frame's (مَطْلَعِ over البينة) and the
+// basmala under it leaves room. The frame stands low in its line; over التوبة, which has no basmala, high
+function SurahHeader({ surah, dim, inLine }: { surah?: Surah; dim: boolean; inLine?: boolean }) {
   return (
-    <div className="w-full" style={{ height: '94%' }}>
+    <div className={`w-full ${!inLine ? '' : surah?.id === 9 ? 'self-start' : 'self-end'}`} style={{ height: inLine ? '87%' : '94%', transform: inLine && surah?.id === 9 ? 'translateY(-8%)' : undefined }}>
       <SurahFrame id={surah?.id} name={surah?.name ?? ''} dim={dim} onInfo={surah && (() => openSurahInfo(surah.id))} />
     </div>
   )
@@ -170,7 +171,7 @@ const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.
 // line's edge → the width it lacks
 const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
 
-function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
+function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
@@ -259,8 +260,6 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   useLayoutEffect(() => { if (linesRef.current && page && !reflow && !(glyph && !fontReady)) setGaps(linesRef.current, fitKey) })
 
   const surah = page && surahs.find(s => s.id === pageSurahId(page))
-  const at = side === 'single' && page ? (page.number % 2 ? 'right' : 'left') : side
-  const spine = at === 'right' ? 'spine-right' : at === 'left' ? 'spine-left' : ''
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
   const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
@@ -343,7 +342,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} data-style={settings.style} data-print={print} data-ink={mushaf === 'v4' ? undefined : glyph ? 'print' : 'amiri'} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} data-style={settings.style} data-print={print} data-ink={mushaf === 'v4' ? undefined : glyph ? 'print' : 'amiri'} className={`mushaf-page relative overflow-hidden rounded-[18px] ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} page-in flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
         style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
@@ -388,7 +387,7 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
             if (line.type === 'surah')
               return (
                 <div key={i} data-surah-head={line.surah} className="flex items-center" style={{ height: h ?? '1.5em' }}>
-                  <SurahHeader surah={surahs.find(s => s.id === line.surah)} dim={out({ s: line.surah, a: 1 })} />
+                  <SurahHeader surah={surahs.find(s => s.id === line.surah)} dim={out({ s: line.surah, a: 1 })} inLine={!isShort} />
                 </div>
               )
             if (line.type === 'bismillah')
@@ -458,12 +457,11 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
 }
 
 // Shown in a spread where a page falls outside the current surah/juz/hizb.
-export function CoverPage({ width, height, side, title, subtitle, end }: {
-  width: number; height: number; side: 'single' | 'right' | 'left'; title: string; subtitle: string; end?: boolean
+export function CoverPage({ width, height, title, subtitle, end }: {
+  width: number; height: number; title: string; subtitle: string; end?: boolean
 }) {
-  const spine = side === 'right' ? 'spine-right' : side === 'left' ? 'spine-left' : ''
   return (
-    <div data-style={useSettings().style} className={`mushaf-page relative overflow-hidden rounded-[18px] select-none ${spine}`} style={{ width, height }}>
+    <div data-style={useSettings().style} className="mushaf-page relative overflow-hidden rounded-[18px] select-none" style={{ width, height }}>
       <div className="absolute inset-[3.2%] flex flex-col items-center justify-center rounded-[10px] text-center">
         <svg viewBox="0 0 40 40" className="mb-[6%] w-[16%] text-accent/70" fill="none" stroke="currentColor" strokeWidth="1">
           <rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" />

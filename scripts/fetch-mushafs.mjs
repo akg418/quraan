@@ -7,6 +7,7 @@
 // Same shape as pages.json plus `g` (glyph) on each word. Usage: node scripts/fetch-mushafs.mjs
 import { readFile, writeFile } from 'node:fs/promises';
 import { fixLines } from './print-lines.mjs';
+import { fixWords } from './text-fixes.mjs';
 const API = 'https://api.qurancdn.com/api/qdc';
 const out = new URL('../backend/app/data/', import.meta.url);
 
@@ -73,7 +74,7 @@ async function build(mushaf, code) {
   });
 }
 
-const v2 = fixLines(await build(1, 'code_v2'), 'v2');
+const v2 = fixWords(fixLines(await build(1, 'code_v2'), 'v2'));
 await writeFile(new URL('pages-v2.json', out), JSON.stringify(v2));
 console.log('pages-v2.json non-15-line pages', v2.filter(p => p.number > 2 && p.lines.length !== 15).map(p => p.number));
 
@@ -95,5 +96,5 @@ cur.forEach((p, i) => {
   if (breaks(p) === breaks(v1[i]) && a.every((w, j) => w.s === b[j].s && w.a === b[j].a && w.e === b[j].e)) a.forEach((w, j) => { w.g = b[j].g });
   else { cur[i] = v1[i]; replaced.push(i + 1) }
 });
-await writeFile(new URL('pages.json', out), JSON.stringify(cur));
+await writeFile(new URL('pages.json', out), JSON.stringify(fixWords(cur)));
 console.log('pages.json: glyphs merged; pages taken whole from v1:', replaced);

@@ -5,8 +5,8 @@
   --bg: #0b0d10;
   --bg-2: #111419;
   --page: #15181e;
-  --page-edge: #1b1f26;
   --ink: #e6dfcf;
+  --page-ink: #e6dfcf;
   --muted: #8b9099;
   --accent: #c8a565;
   --accent-soft: rgba(200, 165, 101, 0.14);
@@ -19,8 +19,8 @@
   --bg: #ece6d8;
   --bg-2: #e4dccb;
   --page: #fbf7ee;
-  --page-edge: #f3ecdd;
   --ink: #2a2418;
+  --page-ink: #14100a;
   --muted: #7d7464;
   --accent: #9b7a3a;
   --accent-soft: rgba(155, 122, 58, 0.12);
@@ -33,8 +33,8 @@
   --bg: #000000;
   --bg-2: #0c0c0c;
   --page: #000000;
-  --page-edge: #000000;
   --ink: #f4f4f4;
+  --page-ink: #f4f4f4;
   --muted: #8d8d8d;
   --accent: #c8a565;
   --accent-soft: rgba(200, 165, 101, 0.13);
@@ -46,8 +46,8 @@
   --bg: #08101c;
   --bg-2: #0d1726;
   --page: #101b2c;
-  --page-edge: #152238;
   --ink: #dde6f2;
+  --page-ink: #dde6f2;
   --muted: #8392a8;
   --accent: #7fb0e0;
   --accent-soft: rgba(127, 176, 224, 0.14);
@@ -59,8 +59,8 @@
   --bg: #e9dcc2;
   --bg-2: #e1d2b4;
   --page: #fdf3df;
-  --page-edge: #f4e6c8;
   --ink: #1d1710;
+  --page-ink: #0f0b07;
   --muted: #7a6c55;
   --accent: #a0742c;
   --accent-soft: rgba(160, 116, 44, 0.13);
@@ -72,8 +72,8 @@
   --bg: #eeeeee;
   --bg-2: #e6e6e6;
   --page: #ffffff;
-  --page-edge: #f6f6f6;
   --ink: #111111;
+  --page-ink: #000000;
   --muted: #6f6f6f;
   --accent: #2f6f4f;
   --accent-soft: rgba(47, 111, 79, 0.11);
@@ -85,8 +85,8 @@
   --bg: #d7e7d9;
   --bg-2: #cfe1d2;
   --page: #eef6ee;
-  --page-edge: #e2efe3;
   --ink: #13301f;
+  --page-ink: #071a10;
   --muted: #5f7766;
   --accent: #2f7d4f;
   --accent-soft: rgba(47, 125, 79, 0.12);
@@ -98,8 +98,8 @@
   --bg: #e7f1f8;
   --bg-2: #eff6fb;
   --page: #fafdff;
-  --page-edge: #f0f6fb;
   --ink: #111c26;
+  --page-ink: #04090e;
   --muted: #586d7e;
   --accent: #1a6da8;
   --accent-soft: rgba(26, 109, 168, 0.12);
@@ -151,7 +151,8 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 /* ---------- Mushaf page ---------- */
 .mushaf-page {
   container-type: inline-size;
-  background: linear-gradient(180deg, var(--page-edge), var(--page) 12%, var(--page) 88%, var(--page-edge));
+  --ink: var(--page-ink); /* the text of the page is darker than the rest of the app's */
+  background: var(--page);
   box-shadow: var(--shadow);
 }
 .q-line {
@@ -181,7 +182,8 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
   text-underline-offset: 0.52em;
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
-.q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 88%, var(--ink)); color: var(--rare); }
+.q-word.q-gharib { --rare: var(--accent); color: var(--rare); }
+:is([data-theme="light"], [data-theme="cream"]) .q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 88%, #2a2418); } /* their gold alone is too pale to read */
 .q-word.q-gharib.q-hc { --rare: color-mix(in srgb, var(--accent) 40%, var(--ink)); } /* still read over a yellow or an orange */
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
 .q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
@@ -192,19 +194,9 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
 .q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
-.spine-right::after, .spine-left::after {
-  content: ""; position: absolute; top: 0; bottom: 0; width: 7%; pointer-events: none;
-}
-.spine-right::after { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.22), transparent); border-radius: inherit; }
-.spine-left::after { right: 0; background: linear-gradient(-90deg, rgba(0,0,0,.22), transparent); border-radius: inherit; }
-[data-base="light"] .spine-right::after { background: linear-gradient(90deg, rgba(90,60,20,.12), transparent); }
-[data-base="light"] .spine-left::after { background: linear-gradient(-90deg, rgba(90,60,20,.12), transparent); }
-
-/* one page under another has no fold beside it */
-.page-scroll :is(.spine-right, .spine-left)::after { display: none; }
 /* scrolled, one page runs into the next, with a thin line of the theme's colour half way between them: the whole strip is
    the card, not each page */
-.page-strip { border-radius: 18px; background: var(--page-edge); box-shadow: var(--shadow); }
+.page-strip { border-radius: 18px; background: var(--page); box-shadow: var(--shadow); }
 .page-strip .mushaf-page { border-radius: 0; box-shadow: none; }
 .page-strip > :first-child .mushaf-page { border-start-start-radius: 18px; border-start-end-radius: 18px; }
 .page-strip > :last-child .mushaf-page { border-end-start-radius: 18px; border-end-end-radius: 18px; }
@@ -272,16 +264,15 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 .page-stop { position: absolute; top: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
 .book-pages .mushaf-page { border-radius: 0; box-shadow: none; }
 /* upright phones: the page is the screen, not a card on it: no round corners, no edge. A screen wider than the page has the
-   page's own shading go on to its sides, and no fold drawn in the middle of it. (the same phones as in App.tsx layoutFor) */
+   page's colour go on to its sides. (the same phones as in App.tsx layoutFor) */
 @media (max-width: 639px) and (orientation: portrait), (max-width: 639px) and (min-height: 520px) {
   .book, .mushaf-page { border-radius: 0; box-shadow: none; }
   .book.by-touch::after { display: none; }
   .book-pages { border-radius: 0; }
-  .page-scroll { background: var(--page-edge); }
+  .page-scroll { background: var(--page); }
   .page-strip, .page-strip > * .mushaf-page { border-radius: 0 !important; box-shadow: none; }
-  .book::before { content: ""; position: absolute; inset: 0 -50vw; pointer-events: none; background: linear-gradient(180deg, var(--page-edge), var(--page) 12%, var(--page) 88%, var(--page-edge)); }
+  .book::before { content: ""; position: absolute; inset: 0 -50vw; pointer-events: none; background: var(--page); }
 }
-@media (max-width: 639px) and (min-height: 520px) and (min-aspect-ratio: 67/100) { .spine-right::after, .spine-left::after { display: none; } }
 .grab-zone { cursor: grab; }
 @media not all and (any-hover: hover) { .grab-zone { display: none; } }
 .grab-zone:active { cursor: grabbing; }
@@ -665,9 +656,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* printed mushaf (page fonts): a word's glyph brings its own spacing, and the fit leaves the rest between the words. A gap
    asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
 .mushaf-print .q-line { gap: 0; }
-/* the ink of the verses: a hair around the letters gives them the weight they have on paper. The numbers keep theirs, and
-   the tajweed print cannot take it (its letters are drawn in colours of their own) */
-.mushaf-page[data-ink="print"] :is(.q-word, .q-bsm) { -webkit-text-stroke: .02em; }
+/* the ink of the verses and their numbers: a hair around the letters gives them the weight they have on paper. More than
+   this fills the small figures in. The tajweed print cannot take it (its letters are drawn in colours of their own) */
+.mushaf-page[data-ink="print"] :is(.q-word, .q-gmark) { -webkit-text-stroke: .01em; }
 .mushaf-page[data-ink="amiri"] .q-word { -webkit-text-stroke: .012em; }
 /* a phone's page: narrower margins, so larger letters. The framed styles need theirs for the frame */
 @media (max-width: 639px) { .mushaf-page:is([data-style="own"], [data-style="clean"]) .page-in { padding-inline: 1.9%; } }
@@ -681,10 +672,13 @@ input[type="range"].page-range { accent-color: var(--accent); }
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
-/* the bismillah of the printed mushafs (Basmala.tsx): its letter groups, each put in its place */
+/* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another.
+   Its ink is lighter than the verses'. No point in the font may pass 16383: past it the browser's sums overflow, and a
+   stroke round the letters came out as a black bar across the page */
 @font-face { font-family: basmala; src: url("./fonts/basmala.woff2") format("woff2"); font-display: block; }
-.q-bsm { position: relative; display: inline-block; width: 9.55em; height: 1.251em; font-family: basmala; line-height: 1.251; white-space: nowrap; text-align: left; direction: ltr; vertical-align: middle; user-select: none; }
-.q-bsm > span { position: absolute; top: 0; }
+.q-bsm { display: inline-block; width: 9.55em; font-family: basmala; line-height: 1.251; white-space: nowrap; text-align: left; direction: ltr; vertical-align: middle; user-select: none; -webkit-text-stroke: .0085em; }
+/* the surah's name in its frame (SurahFrame.tsx): U+E000 + n is «سورة» and the name of surah n, centred */
+@font-face { font-family: surah-frame; src: url("./fonts/surah-names.woff2") format("woff2"); font-display: block; }
 
 
 /* تحديد: a highlighter stroke behind a verse's words. Drawn by ::after (the ::before is the hit area);

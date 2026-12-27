@@ -1,5 +1,6 @@
 // Downloads full Quran (Madani 15-line, 604 pages) from api.quran.com into backend/app/data
 import { writeFile } from 'node:fs/promises';
+import { fixWords } from './text-fixes.mjs';
 const API = 'https://api.quran.com/api/v4';
 const out = new URL('../backend/app/data/', import.meta.url);
 
@@ -75,7 +76,7 @@ const pages = raw.map((d, i) => {
   return { number: i + 1, juz: v0.juz_number, hizb: v0.hizb_number, rub: v0.rub_el_hizb_number, lines };
 });
 
-await writeFile(new URL('pages.json', out), JSON.stringify(pages));
+await writeFile(new URL('pages.json', out), JSON.stringify(fixWords(pages)));
 console.log('pages', pages.length, 'charTypes', [...charTypes]);
 console.log('p1', JSON.stringify(pages[0].lines.map(l => l.type)));
 console.log('p2', JSON.stringify(pages[1].lines.map(l => l.type)));
