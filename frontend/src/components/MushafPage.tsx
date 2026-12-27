@@ -9,10 +9,11 @@ import { hasWordSync, usePlayerOn } from '../player'
 import { useWrongWord } from '../voice/voice'
 import { baseOf, useSettings } from '../settings'
 import type { MushafId } from '../settings'
-import { fontFamily, usePageFont } from '../qcf'
+import { SURAH_FONT, fontFamily, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
+import { openSurahInfo } from '../surahInfo'
 import Basmala, { BISMILLAH } from './Basmala'
 import { useMarks, vkey } from '../marks'
 import { usePick } from '../pick'
@@ -87,7 +88,7 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
 function SurahHeader({ surah, dim }: { surah?: Surah; dim: boolean }) {
   return (
     <div className="w-full" style={{ height: '94%' }}>
-      <SurahFrame id={surah?.id} name={surah?.name ?? ''} dim={dim} />
+      <SurahFrame id={surah?.id} name={surah?.name ?? ''} dim={dim} onInfo={surah && (() => openSurahInfo(surah.id))} />
     </div>
   )
 }
@@ -182,8 +183,9 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const mushaf: MushafId = printed && !glyph ? 'default' : print
   const font = glyph && page ? fontFamily(mushaf, page.number) : undefined
   const dark = baseOf(settings) === 'dark'
+  const thuluth = useSurahFont()
 
-  const fitKey = `${mushaf === print ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
+  const fitKey = `${settings.style}:${mushaf === print ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
 
   // Fit the 15 lines to the page width. Amiri: shrink if any line overflows. Printed mushaf glyphs: size
   // the font so the longest line spans the page, as in print (never taller than a line's slot).
@@ -341,13 +343,13 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
 
   return (
-    <div data-pg={page?.number} data-style={settings.style} data-ink={mushaf === 'v4' ? undefined : glyph ? 'print' : 'amiri'} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
+    <div data-pg={page?.number} data-style={settings.style} data-print={print} data-ink={mushaf === 'v4' ? undefined : glyph ? 'print' : 'amiri'} className={`mushaf-page relative overflow-hidden rounded-[18px] ${spine} ${glyph ? 'mushaf-print' : ''} ${autoHeight && reflow ? 'p-[3.2%]' : ''}`}
       style={{ width, height: autoHeight && reflow ? undefined : height, minHeight: autoHeight && reflow ? height : undefined }}>
       <div className={`${autoHeight && reflow ? 'relative min-h-full' : 'absolute inset-[2.6%]'} page-in flex flex-col rounded-[10px] px-[4.5%] pt-[1.8%] pb-[1.5%]`}
         style={air && !(autoHeight && reflow) ? { top: `calc(2.6% + ${air}px)`, bottom: `calc(2.6% + ${air}px)` } : undefined}>
         {/* the page's running heads: light and small, so they don't pull the eye from the text */}
         <div className={`${glyph ? 'mb-[2.2%]' : 'mb-[1.5%]'} page-heads flex items-center justify-between font-quran text-muted/90 select-none`} style={{ fontSize: '2.6cqw', lineHeight: 1.6 }}>
-          <span>{surah ? `سورة ${surah.name}` : ''}</span>
+          <span>{!surah ? '' : settings.style === 'rawda' && thuluth ? <span aria-label={`سورة ${surah.name}`} dir="ltr" style={{ fontFamily: SURAH_FONT, fontSize: '1.35em', lineHeight: 1, unicodeBidi: 'isolate' }}>{surahGlyph(surah.id)}</span> : `سورة ${surah.name}`}</span>
           {feat.sajda && page?.lines.some(l => l.type === 'text' && l.words.some(w => w.t.includes('۩'))) && <span className="text-accent">موضع سجدة</span>}
           <span>{page ? `الجزء ${ordinal(page.juz)}` : ''}</span>
         </div>

@@ -20,6 +20,7 @@ DATA = ROOT / 'backend/app/data'
 BOOK = 'توجيه وإعراب القراءات العشر — فائق فؤاد الغندور'
 FIRST, LAST, OFFSET = 4, 607, 3  # the PDF's pages of the mushaf; page 4 is the mushaf's first
 MIDDLE = 300  # x between the two columns
+FOOT = 766  # y of the last line of text, above the page's number
 
 # the PDF names these glyphs by their vowel alone: they are a shadda with it
 SHADDA = {839: '\u0651\u064c', 840: '\u0651\u064d', 841: '\u0651\u064e', 842: '\u0651\u064f', 843: '\u0651\u0650', 786: '\u0651\u064b'}
@@ -67,6 +68,8 @@ def glyphs(page):
                 s = SIGNS.get(gid, '')
             elif gid in SHADDA and font.startswith(('Times', 'Arial')):
                 s = SHADDA[gid]
+            elif 761 <= gid <= 770 and font.startswith(('Times', 'Arial')):
+                s = str(gid - 761)  # the drawn ٠ to ٩: the PDF names some of them as another number
             elif s and 0xFE70 <= ord(s[0]) <= 0xFEFF:
                 s = U.normalize('NFKC', s)
             if s:
@@ -107,7 +110,7 @@ def read_line(gs):
 
 
 def book_lines(page):
-    gs = [g for g in glyphs(page) if 38 < g['y'] < 752]
+    gs = [g for g in glyphs(page) if g['y'] < FOOT]
     side = lambda g: 'R' if g['x0'] + g['x1'] > 2 * MIDDLE else 'L'
     quran = Counter(side(g) for g in gs if g['quran'] and not g['s'].isspace())
     words = Counter(side(g) for g in gs if not g['quran'] and g['s'][0].isalpha())
@@ -389,20 +392,23 @@ path = DATA / 'qiraat.json'
 data = json.load(open(path))
 for e in data['v'].values():
     e.pop('e', None), e.pop('em', None)
+data['v'] = {k: e for k, e in data['v'].items() if e['w'] or e.get('t') or e.get('n')}  # those this script made
+# printed under a verse where all ten read alike: the verse the note speaks of
+MEANT = {'7:66': '7:75', '8:28': '8:19', '27:91': '27:93', '30:46': '30:48', '78:28': '78:35', '86:16': '87:16'}
 easy, at, weak, noword = [], {}, [], []
 for note in notes:
     h = to_html(note)
     if len(re.sub('<[^>]+>', '', h)) < 15:
         continue
     s, a = note['k']
-    key = f'{s}:{a}'
+    key = MEANT.get(f'{s}:{a}', f'{s}:{a}')
     if h not in at:
         at[h] = len(easy)
         easy.append(h)
     e = data['v'].get(key)
     if not e or not e['w']:
         noword.append({'at': key, 'page': note['page'], 'text': re.sub('<[^>]+>', '', h)[:120]})
-        continue
+        e = data['v'].setdefault(key, {'w': []})  # shown from the verse's own menu
     if at[h] in e.get('e', []):
         continue
     first = re.search(r'tafsir-q">\(([^)]+)\)', h)
@@ -440,6 +446,69 @@ path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), 'ut
 (ROOT / 'scripts/tawjih-easy-review.json').write_text(json.dumps(
     {'note': 'Notes whose red word was not found in their verse, notes on verses with no differing word, and lines under no verse.',
      'weak': weak, 'noWord': noword, 'unplaced': unplaced, 'mushafFont': quotes, 'carriedOver': carried}, ensure_ascii=False, indent=1), 'utf8')
+
+# The pages after the mushaf's: the ten readers, what they are called together, and who they were → the first of the
+# chapters of usul.json (written by build-qiraat.mjs too). The table is a drawing of cells: copied by hand.
+READERS = [  # reader, his sign, city; his two: name, sign, joined madd, separate madd; imala, taqlil; plural mim and ha; «وهو»
+    ('نافع', 'أ', 'مدني', ('قالون', 'ب', '4', '2 أو 4'), ('ورش', 'ج', '6', '6'), 1, 1, 'قالون: صلة أو بدونها. ورش: صلة قبل الهمزة', 'قالون: وهْو. ورش: وهُو'),
+    ('ابن كثير', 'د', 'مكي', ('البزي', 'هـ', '4', '2'), ('قنبل', '', '4', '2'), 0, 0, 'صلة', 'وهُو'),
+    ('أبو عمرو', 'ح', 'بصري', ('الدوري', 'ط', '4', '2 أو 4'), ('السوسي', 'ي', '4', '2'), 1, 1, 'كسر الميم', 'وهْو'),
+    ('ابن عامر', 'ك', 'شامي', ('هشام', 'ل', '4', '4'), ('ابن ذكوان', 'م', '4', '4'), 1, 0, '', 'وهُو'),
+    ('عاصم', 'ن', 'كوفي', ('شعبة', 'ص', '4', '4'), ('حفص', 'ع', '4', '4'), 1, 0, '', 'وهُو'),
+    ('حمزة', 'ف', 'كوفي', ('خلف', 'ض', '6', '6'), ('خلاد', 'ق', '6', '6'), 1, 1, 'ضم الهاء وصلًا', 'وهُو'),
+    ('الكسائي', 'ز', 'كوفي', ('أبو الحارث', 'س', '4', '4'), ('الدوري', 'ت', '4', '4'), 1, 0, 'ضم الهاء وصلًا', 'وهْو'),
+    ('أبو جعفر', 'أ8', 'مدني', ('ابن وردان', 'ب8', '4', '2'), ('ابن جماز', 'ج8', '4', '2'), 0, 0, 'صلة', 'وهْو'),
+    ('يعقوب', 'ح9', 'حضرمي', ('رويس', 'ط9', '4', '2'), ('روح', 'ي9', '4', '2'), 1, 0, 'ضم الهاء وصلًا', 'وهُو'),
+    ('خلف العاشر', 'ف10', 'كوفي', ('إدريس', 'ض10', '4', '4'), ('إسحاق', 'ق10', '4', '4'), 1, 0, 'ضم الهاء وصلًا', 'وهُو'),
+]
+sign = lambda n, r: f'{n} ({r})' if r else n
+rows = ''.join('<tr>' + ''.join(f'<td>{c or "–"}</td>' for c in (
+    f'<strong>{sign(n, r)}</strong><br />{city}', f'{sign(*a[:2])}<br />{sign(*b[:2])}', f'{a[2]}<br />{b[2]}', f'{a[3]}<br />{b[3]}',
+    'نعم' if im else '', 'نعم' if tq else '', mim, he)) + '</tr>' for n, r, city, a, b, im, tq, mim, he in READERS)
+heads = ''.join(f'<th>{h}</th>' for h in ('القارئ', 'الراويان', 'المتصل', 'المنفصل', 'الإمالة', 'التقليل', 'ميم الجمع وهاؤه', 'هاء الضمير'))
+sections = [
+    {'title': 'القراء ورواتهم ورموزهم وما لهم في المد والإمالة', 'html': (f'<div class="readers"><table><thead><tr>{heads}</tr></thead><tbody>{rows}</tbody></table></div>'
+        '<p>١. التقاء الساكنين بالضم: قالون وورش وابن عامر وأبو جعفر ورويس والكسائي وخلف العاشر والسوسي (قل ادعوا، أو ادعوا) فقط إذا كان الابتداء بالساكن الثاني (بالضم). الباقون (بالكسر).</p>'
+        '<p>٢. إشمام الصاد صوت الزاي: (حمزة، الكسائي، رويس، خلف العاشر) الصاد الساكنة وبعدها (دال): (أصدق، يصدقون، يصدر، فاصدع، تصدية). وأضاف حمزة (الصراط الموضع الأول، خلف حيث ورد في القرآن، المصيطرون، بمصيطر (بخلف خلاد)).</p>'
+        '<p>٣. إشمام الكسر بالضم: (حيل، قيل، غيض، جيء، سيق، سيئت) نافع وأبو جعفر (هشام، الكسائي، رويس).</p>').translate(AR)},
+    {'title': 'ألقاب القراء', 'html': ''.join(f'<p><strong>{a}:</strong> {b}.</p>' for a, b in (
+        ('الكوفيون', 'عاصم وحمزة والكسائي وخلف'), ('المدنيان', 'نافع وأبو جعفر'), ('المدني', 'الإمام نافع'), ('البصريان', 'أبو عمرو ويعقوب'),
+        ('الحرميان', 'نافع وابن كثير'), ('الأخوان', 'حمزة والكسائي'), ('المكي', 'ابن كثير')))},
+]
+for n in range(609, 613):
+    rows = []
+    for g in sorted((g for g in glyphs(doc[n]) if g['y'] < FOOT), key=lambda g: g['y']):
+        if rows and g['y'] - rows[-1][0]['y'] <= 6:
+            rows[-1].append(g)
+        else:
+            rows.append([g])
+    for row in rows:
+        t = re.sub(r'\s+', ' ', ''.join(x[0] for x in read_line(row))).strip().replace(',', '،')
+        m = re.match(r'(\d+)[\s\-]*(.+?)\s*:$', t)
+        if m and any(g['red'] for g in row):
+            sections.append({'title': m.group(2).replace('ی', 'ي'), 'html': []})
+        elif len(sections) > 2 and t:
+            sections[-1]['html'].append(t)
+for sec in sections[2:]:
+    out = ['']
+    for t in sec['html']:
+        head = re.match(r'[أب] (.{2,20}):$', t)
+        if head:
+            out += [f'<strong>{head.group(1)}:</strong>', '']
+        elif t.startswith('وأشهر الرواة عنه'):
+            out += ['وأشهر الرواة عنه:', '']
+        else:
+            out[-1] = f'{out[-1]} {t}'.strip()
+    s = ''.join(f'<p>{p}</p>' for p in out if p).replace('ی', 'ي').replace('</strong></p><p>', '</strong> ')
+    s = re.sub(r'\s+([،.])', r'\1', re.sub(r'(?<=\d) (?=\d)', '', s))
+    s = re.sub(r'([،.])(?=[\u0621-\u064A])', r'\1 ', s).replace('القراءالسبعة', 'القراء السبعة').replace('\u0651\u0651', '\u0651')
+    s = re.sub(r'(?<=[^\d ])(\d)', r' \1', s)
+    s = re.sub(r'(\d) ?ه(?=عرض)', r'\1 ه ', s)
+    sec['html'] = re.sub(r'(\d) ?ه(?![\u0621-\u064A])', r'\1 هـ', s).replace('317 هـ', '173 هـ').translate(AR)  # ١٧ ٣ is typed apart
+usul = json.load(open(DATA / 'usul.json'))
+usul['chapters'] = [{'id': 'qurra', 'title': 'القراء العشرة ورواتهم', 'summary': 'أسماؤهم ورموزهم وألقابهم، وما لهم في المد والإمالة وميم الجمع، وترجمة كل قارئ وراوييه.',
+                     'book': BOOK, 'sections': sections}] + [c for c in usul['chapters'] if c['id'] != 'qurra']
+(DATA / 'usul.json').write_text(json.dumps(usul, ensure_ascii=False, separators=(',', ':')), 'utf8')
 w = [e for e in data['v'].values() if e['w']]
 print(f'{len(notes)} notes, {len(easy)} texts, {sum("e" in e for e in w)}/{len(w)} verses; weak {len(weak)}, no word {len(noword)}, '
       f'unplaced lines {len(unplaced)}, unread quotes {len(quote_misses)}; naming a word {sum(bool(m) for e in w for m in e.get("em", []))}')

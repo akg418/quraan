@@ -241,6 +241,7 @@ var usulData struct {
 		ID       string `json:"id"`
 		Title    string `json:"title"`
 		Summary  string `json:"summary"`
+		Book     string `json:"book"` // the book it is from, where it is not the source of all the others
 		Sections []struct {
 			Title string `json:"title"`
 			HTML  string `json:"html"`
@@ -486,8 +487,12 @@ func build() http.Handler {
 		id := r.PathValue("id")
 		for _, ch := range usulData.Chapters {
 			if ch.ID == id {
+				var source any = usulData.Source
+				if ch.Book != "" {
+					source = map[string]string{"name": ch.Book}
+				}
 				writeJSON(w, 200, map[string]any{
-					"source":   usulData.Source,
+					"source":   source,
 					"id":       ch.ID,
 					"title":    ch.Title,
 					"sections": ch.Sections,

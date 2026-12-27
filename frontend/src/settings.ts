@@ -39,7 +39,7 @@ export const STYLES: { id: StyleId; name: string; note: string }[] = [
 
 type Look = Pick<Settings, 'theme' | 'page' | 'ink'>
 // kept: the last look chosen among the dark themes and among the light ones, for the switch between the two
-export type Settings = { mushaf: MushafId; style: StyleId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean; kept?: { dark?: Look; light?: Look } }
+export type Settings = { mushaf: MushafId; style: StyleId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean; kept?: { dark?: Look; light?: Look }; before?: Look & Pick<Settings, 'kept' | 'autoTheme'> } // before: the colours in use when a style with its own paper was chosen
 export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? THEMES[0] }
 export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
@@ -83,6 +83,24 @@ export function setSettings(p: Partial<Settings>) {
   if (p.autoTheme === true && baseOf(next) !== systemBase()) Object.assign(next, lookFor(st, systemBase()))
   next.kept = { ...st.kept, [baseOf(st)]: { theme: st.theme, page: st.page, ink: st.ink }, [baseOf(next)]: { theme: next.theme, page: next.page, ink: next.ink } }
   st = next
+  try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
+  show(prev)
+}
+// Two styles come with the paper and ink of what they are like; the theme can be changed after. Leaving them for another
+// gives back the colours there were, unless others have been chosen meanwhile.
+export const PAPER: Partial<Record<StyleId, { light: ThemeId; dark: ThemeId }>> = { clean: { light: 'white', dark: 'black' }, rawda: { light: 'white', dark: 'dark' } }
+export function pickStyle(style: StyleId) {
+  const was = PAPER[st.style], now = PAPER[style], base = baseOf(st)
+  const plain = (theme: ThemeId): Look => ({ theme, page: null, ink: null })
+  const untouched = !!was && !!st.before && st.theme === was[base] && !st.page && !st.ink
+  const mine = untouched ? st.before! : { theme: st.theme, page: st.page, ink: st.ink, kept: st.kept, autoTheme: st.autoTheme }
+  const prev = st
+  if (now) st = { ...st, ...plain(now[base]), style, kept: { light: plain(now.light), dark: plain(now.dark) }, before: mine }
+  else if (untouched) {
+    // the side (light or dark) stays the one on the screen now
+    const look = baseOf(mine) === base ? mine : mine.kept?.[base] ?? plain(base)
+    st = { ...st, theme: look.theme, page: look.page, ink: look.ink, kept: { ...mine.kept, [baseOf(mine)]: { theme: mine.theme, page: mine.page, ink: mine.ink } }, style, before: undefined }
+  } else st = { ...st, style, before: undefined }
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
   show(prev)
 }

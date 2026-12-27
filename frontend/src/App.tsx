@@ -48,6 +48,7 @@ import { PageMarkAsk, PageMarkButton, PageMarkFromAsk } from './components/PageM
 import { getMarkFrom, setMarkFrom, useFromMark, usePageMarkMode } from './pageMark'
 import QiraatModal from './components/QiraatModal'
 import { openQiraat } from './qiraat'
+import { closeSurahInfo, openSurahInfo, useSurahInfoShown } from './surahInfo'
 import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
@@ -230,7 +231,7 @@ export default function App() {
   const fromMark = useFromMark()
   const [fromAsk, setFromAsk] = useState<Mark | null>(null) // reading from a saved mark: move it here, or add another?
   const cancelMark = useCallback(() => { setMarkAsk(null); setFromAsk(null) }, [])
-  const [surahInfoOpen, setSurahInfoOpen] = useState(false)
+  const surahInfo = useSurahInfoShown()
   const [microOpen, setMicroOpen] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
   const [wirdToast, setWirdToast] = useState(false)
@@ -1049,7 +1050,7 @@ export default function App() {
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
             marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
-            onOpenSurahInfo: () => setSurahInfoOpen(true),
+            onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
             onOpenMicroSession: () => setMicroOpen(true),
             onArrive: () => arrive.current(),
             onOpenBackup: () => setBackupOpen(true),
@@ -1093,7 +1094,7 @@ export default function App() {
       {fromAsk && <PageMarkFromAsk page={fromAsk.page} from={getMarkFrom()} onCancel={cancelMark}
         onChoose={how => { markFromHere(fromAsk, how); setFromAsk(null) }} />}
       <QiraatModal surahs={surahs} />
-      {surahInfoOpen && curSurah && <SurahInfoModal surah={curSurah} onClose={() => setSurahInfoOpen(false)} />}
+      {surahs[surahInfo - 1] && <SurahInfoModal surah={surahs[surahInfo - 1]} onClose={closeSurahInfo} />}
       {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}
       {wirdToast && !navOpen && (
