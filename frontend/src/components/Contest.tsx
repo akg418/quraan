@@ -212,14 +212,16 @@ function Pick<T extends number | string>({ name, value, items, onChange }: { nam
   return <div className="flex flex-wrap rounded-xl border border-line bg-bg-2/60 p-0.5 text-xs" role="radiogroup" aria-label={name}>{items.map(([v, t]) => <button type="button" key={v} role="radio" aria-checked={v === value} onClick={() => onChange(v)} className={pill(v === value)}>{t}</button>)}</div>
 }
 
+// Not a <form>: any button of the choices, or Enter in a number, would open the room
 function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => void; onCancel: () => void }) {
   const [rules, setRules] = useState(startRules)
   const [max, setMax] = useState(MOST)
   const [locked, setLocked] = useState(false)
   const [password, setPassword] = useState('')
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const make = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const can = !busy && askable(rules) && (!locked || !!password.trim())
+  const make = async () => {
+    if (!can) return
     setBusy(true); setErr('')
     ls.set(RULES, rules)
     const pw = locked ? password.trim() : ''
@@ -230,20 +232,20 @@ function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => vo
     } catch (x) { setErr(why(x)); setBusy(false) }
   }
   return (
-    <form onSubmit={make} className={card}>
+    <section className={card}>
       <h2 className="border-b border-line px-5 py-3.5 font-medium">غرفة جديدة</h2>
       <RulesFields rules={rules} onChange={setRules} />
       <SizeRow value={max} onChange={setMax} />
       <Row title="من يدخلها">
         <Pick name="من يدخلها" value={locked ? 'pass' : 'all'} items={[['all', 'أي أحد'], ['pass', 'بكلمة مرور']]} onChange={v => setLocked(v === 'pass')} />
-        {locked && <input autoFocus value={password} onChange={e => setPassword(e.target.value)} maxLength={30} dir="auto" autoComplete="off" placeholder="كلمة المرور" aria-label="كلمة المرور" className={`${field} max-w-48`} />}
+        {locked && <input autoFocus value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') make() }} maxLength={30} dir="auto" autoComplete="off" placeholder="كلمة المرور" aria-label="كلمة المرور" className={`${field} max-w-48`} />}
       </Row>
       {err && <p className="px-5 pb-2 text-sm text-[#e0626f]" role="alert">{err}</p>}
       <div className="flex gap-2 border-t border-line px-5 py-4">
-        <button disabled={busy || !askable(rules) || (locked && !password.trim())} className={main}>افتح الغرفة</button>
+        <button onClick={make} disabled={!can} className={main}>افتح الغرفة</button>
         <button type="button" onClick={onCancel} className={quiet}>رجوع</button>
       </div>
-    </form>
+    </section>
   )
 }
 
