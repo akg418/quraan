@@ -13,7 +13,7 @@ export const PLATFORMS: Platform[] = [
   { id: 'x', name: 'إكس', color: 'var(--ink)', url: 'https://x.com/compose/post', d: 'M4 4l16 16M20 4L4 20' },
 ]
 
-type Bridge = { shareImage?: (base64: string, app: string) => boolean; saveImage?: (base64: string, name: string) => boolean }
+type Bridge = { shareText?: (text: string, app: string) => boolean; shareImage?: (base64: string, app: string) => boolean; saveImage?: (base64: string, name: string) => boolean }
 const bridge = () => (window as unknown as { QuraanScreen?: Bridge }).QuraanScreen
 const PHONE = /Android/i.test(navigator.userAgent) || IS_IOS
 // kept left-to-right inside the Arabic text (else it shows as V⌘)
@@ -68,6 +68,9 @@ const base64 = (blob: Blob) => new Promise<string>((ok, fail) => {
 
 // app '' = let the phone list every app
 export const shareInApp = (card: Card, app: string) => !!bridge()?.shareImage?.(card.base64, app)
+
+// words (an invitation with its link) to an app, or '' for the phone's list; false where the app can't (build 28+)
+export const textToApp = Object.assign((text: string, app: string) => !!bridge()?.shareText?.(text, app), { can: () => !!bridge()?.shareText })
 
 // The picture alone: with a title beside it some targets (copying on a Mac) received it twice.
 export const shareOnSheet = (blob: Blob, name: string) => navigator.share({ files: [toFile(blob, name)] })

@@ -683,6 +683,20 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        // words with a link (a contest's invitation), sent the same way as the card below
+        @JavascriptInterface
+        public boolean shareText(String text, String app) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> {
+                String[] packages = SHARE_APPS.get(app);
+                if (packages != null) for (String p : packages) {
+                    try { startActivity(new Intent(i).setPackage(p)); return; } catch (Exception notInstalled) { }
+                }
+                try { startActivity(Intent.createChooser(i, null)); } catch (Exception ignored) { }
+            });
+            return true;
+        }
+
         // the verse card, sent to one app (see SHARE_APPS) or, with an unknown or absent one, to any the reader picks
         @JavascriptInterface
         public boolean shareImage(String base64, String app) {

@@ -9,6 +9,7 @@ import ContestPlay from './ContestPlay'
 import ContestReport from './ContestReport'
 import Credit from './Credit'
 import { CheckIcon } from './Icons'
+import InviteSheet from './InviteSheet'
 import { ScopeRows, newSeg, segName } from './ScopeRows'
 import TopNav from './TopNav'
 
@@ -358,25 +359,21 @@ function PasswordForm({ err, onDone, onBack }: { err: string; onDone: (pw: strin
 function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, body?: unknown) => void; onLeave: () => void }) {
   const ear = useEar()
   const [edit, setEdit] = useState<Rules | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const mine = room.me === room.host, ready = room.players[room.me].ready
   const waiting = room.players.filter(p => !p.ready).length
   const hears = ear.status !== 'off' && ear.status !== 'loading'
   // readiness follows the microphone: closed, or lost with a reload, one is not ready
   useEffect(() => { if (ready !== hears) press('ready', { on: hears }) }, [ready, hears, room.v]) // eslint-disable-line react-hooks/exhaustive-deps
   const link = `${location.origin}/#/contest/${room.id}`
-  const invite = async () => {
-    const text = `سمّع معي القرآن في مسابقة، رمز الغرفة ${room.id}`
-    try { if (navigator.share) { await navigator.share({ text, url: link }); return } } catch (e) { if ((e as Error).name === 'AbortError') return }
-    try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000) } catch { /* the code is on the screen */ }
-  }
   return (
     <>
+      {inviting && <InviteSheet text={`سمّع معي القرآن في مسابقة، رمز الغرفة ${room.id}`} link={link} onClose={() => setInviting(false)} />}
       <section className={card}>
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
           <h2 className="flex items-center gap-1.5 font-medium">غرفة <bdi>{room.players[room.host].name}</bdi>{room.locked && <Lock />}</h2>
           <span className="mr-auto text-sm text-muted">الرمز <b className="font-mono tracking-widest text-ink select-all" dir="ltr">{room.id}</b></span>
-          <button onClick={invite} className="rounded-lg border border-line px-3 py-1.5 text-xs transition hover:border-accent/50 hover:text-accent">{copied ? 'نُسخ الرابط' : 'ادعُ غيرك'}</button>
+          <button onClick={() => setInviting(true)} className="rounded-lg border border-line px-3 py-1.5 text-xs transition hover:border-accent/50 hover:text-accent">ادعُ غيرك</button>
         </div>
         <ul className="divide-y divide-line/70">
           {room.players.map((p, i) => (
