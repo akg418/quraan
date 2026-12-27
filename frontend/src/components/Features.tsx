@@ -1,5 +1,4 @@
 import Credit from './Credit'
-import TopNav from './TopNav'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
 import { SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
@@ -70,6 +69,41 @@ const GROUPS: Group[] = [
         hint: 'من أعلى القائمة الجانبية',
       }] : []),
       {
+        id: 'khatma',
+        title: 'خطة ختمة',
+        what: 'اختر مدة الختمة فيُقسَم المصحف على وردٍ يومي، وتضغط «أتممت ورد اليوم» حين تنتهي. وما فاتك يُوزَّع على الأيام الباقية.',
+        go: { label: 'الخطة', hash: '#/home' },
+      },
+      {
+        id: 'autoscroll',
+        title: 'التمرير التلقائي',
+        what: 'تتحرك الصفحات وحدها بالسرعة التي تختارها، وتبقى الشاشة مضاءة.',
+        hint: 'من زر السهم أسفل الصفحة، حين يكون اتجاه المصحف «رأسي»',
+      },
+      {
+        id: 'sajda',
+        title: 'موضع السجدة',
+        what: 'تنبيه أعلى الصفحة التي فيها موضع سجدة تلاوة.',
+      },
+      {
+        id: 'breath',
+        title: 'وقفة للترديد',
+        what: 'يسكت القارئ بعد كل آية بقدر طولها أو أطول، لتردّدها.',
+        hint: 'من «التحفيظ والتكرار» في إعدادات المشغّل',
+      },
+      {
+        id: 'sleep',
+        title: 'مؤقت النوم',
+        what: 'تتوقف التلاوة بعد المدة التي تختارها، عند نهاية الآية.',
+        hint: 'من «تشغيل سريع» في إعدادات المشغّل',
+      },
+      {
+        id: 'backup',
+        title: 'نسخة احتياطية',
+        what: 'حفظ علاماتك وملاحظاتك وحفظك وإعداداتك في ملف، واستعادتها على أي جهاز.',
+        hint: 'من «الأدوات والخواص» في القائمة الجانبية',
+      },
+      {
         basic: true,
         title: 'دقيقة مع القرآن',
         what: 'وقفة سريعة مع ٣ آيات متتالية مع الاستماع والتفسير الميسّر، وإمكانية إكمال القراءة مباشرة من نفس الصفحة في المصحف.',
@@ -101,7 +135,7 @@ const GROUPS: Group[] = [
       {
         id: 'display',
         title: 'طبعات المصحف والألوان',
-        what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع سمات لونية جاهزة وتخصيص الألوان.',
+        what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع أشكال للصفحة وسمات لونية جاهزة وتخصيص الألوان.',
         hint: 'من «العرض والتخصيص» في القائمة الجانبية',
       },
     ],
@@ -124,7 +158,7 @@ const GROUPS: Group[] = [
       {
         id: 'qiraat',
         title: 'القراءات المتواترة وتوجيهها',
-        what: 'خط سفلي منقّط خفيف تحت الكلمات التي فيها خلاف بين القراء العشرة؛ بالضغط عليها تُعرض أوجه القراءة والقرّاء والرواة مع استماع للرواية وتوجيه القراءة من «حجة القراءات» لابن زنجلة و«شرح طيبة النشر» للنويري، كلٌّ في تبويب مستقل، مع صفحة «أصول القراءات» (موقوفة افتراضيًا للحفاظ على بساطة المصحف).',
+        what: 'خط سفلي منقّط خفيف تحت الكلمات التي فيها خلاف بين القراء العشرة؛ بالضغط عليها تُعرض أوجه القراءة والقرّاء والرواة مع استماع للرواية وتوجيه القراءة، المبسّط منه والمفصّل، مع صفحة «أصول القراءات» (موقوفة افتراضيًا للحفاظ على بساطة المصحف).',
       },
       {
         id: 'wordAudio',
@@ -135,7 +169,7 @@ const GROUPS: Group[] = [
       {
         id: 'gharib',
         title: 'معاني غريب القرآن على الصفحة',
-        what: 'كلمات غريب القرآن تظهر بلون السمة على صفحة المصحف، وبلمسة على الكلمة يظهر معناها في بطاقة صغيرة. ومصدرها الأساسي «السراج في بيان غريب القرآن».',
+        what: 'كلمات غريب القرآن تظهر بلون السمة على صفحة المصحف، وبلمسة على الكلمة يظهر معناها في بطاقة صغيرة.',
       },
       {
         id: 'find',
@@ -180,8 +214,14 @@ const GROUPS: Group[] = [
       {
         id: 'recite',
         title: 'تسميع الآيات (أكمل الآية)',
-        what: 'تدريب إكمال الآية التالية ضمن أي نطاق تختاره من الأجزاء أو الأحزاب أو السور.',
+        what: 'تُعرض لك آية وتكمل ما بعدها، آية أو أكثر، كاملة أو أولها فقط، من أي نطاق تختاره. أجب بصوتك فيُصحَّح لك، أو اكشف الإجابة بنفسك.',
         go: { label: 'التسميع', hash: '#/recite' },
+      },
+      {
+        id: 'contest',
+        title: 'مسابقة التسميع',
+        what: 'سمّع مع غيرك عبر الإنترنت في غرفة عامة أو بكلمة مرور: بالدور أو في وقت واحد، ولكلٍّ نقاطه، وفي النهاية تقرير بمن فاز وأين أخطأ كل متسابق.',
+        go: { label: 'المسابقة', hash: '#/contest' },
       },
       {
         id: 'similar',
@@ -214,16 +254,14 @@ const GROUPS: Group[] = [
 
 const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnly && IN_APP)
 
-export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+export default function Features() {
   const on = useFeatures()
   const all = allOn(on)
   const ids = SWITCHED // as the menu counts them
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
 
         <header className="mb-6">
           <h1 className="font-quran text-3xl leading-snug">دليل المميزات</h1>
@@ -293,17 +331,14 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
           تُحفظ علاماتك وملاحظاتك وجدول حفظك محليًا على هذا الجهاز فقط، دون تسجيل أو إرسال أي بيانات.
         </p>
         <Credit />
-      </div>
     </div>
   )
 }
 
 // A page that belongs to a switched-off feature: say so, and offer to switch it on right here.
-export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; name: string; theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+export function FeatureOff({ id, name }: { id: FeatureId; name: string }) {
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
         <div className="mx-auto mt-16 max-w-md rounded-2xl border border-line bg-bg-2/70 p-6 text-center">
           <h1 className="text-lg font-semibold">ميزة «{name}» معطّلة حاليًا</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من صفحة المميزات.</p>
@@ -312,7 +347,6 @@ export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; 
             <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">دليل المميزات</a>
           </div>
         </div>
-      </div>
     </div>
   )
 }

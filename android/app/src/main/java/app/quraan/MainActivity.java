@@ -86,7 +86,9 @@ public class MainActivity extends Activity {
     private File extDir;
     private String ua;
 
-    private static final int ASK_MIC = 2;
+    private static final int ASK_MIC = 2, SAVE_TEXT = 3, OPEN_TEXT = 4;
+    private String textToSave;
+    private android.webkit.ValueCallback<Uri[]> opening; // the page's file field, waiting for the reader's choice
     private PermissionRequest micRequest; // the page's request, waiting for the reader's answer
 
     @Override
@@ -119,7 +121,9 @@ public class MainActivity extends Activity {
         // can hide them without the page changing size
         if (android.os.Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         // the bars take the colour the site last asked for (its page colour), so a light page opens with light bars
-        applyBars(getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#ECE6D8")));
+        int bars = getSharedPreferences("screen", MODE_PRIVATE).getInt("bars", Color.parseColor("#ECE6D8"));
+        applyBars(bars);
+        web.setBackgroundColor(bars); // and so does the page before its first paint, which was white
         // Android 15+ draws apps edge to edge: keep the site clear of the status bar, the navigation bar and
         // camera cutouts (in both orientations), with the bars' area painted in the page background
         root.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -135,17 +139,17 @@ public class MainActivity extends Activity {
                 // reading on a phone: the page takes the whole screen, and the system bars come and go over it with the
                 // site's own bars (which leave room for them), so showing them never resizes the page. Only the side
                 // insets (landscape cutouts) and the keyboard still push it in.
-                android.graphics.Insets bars = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
+                android.graphics.Insets room = insets.getInsetsIgnoringVisibility(WindowInsets.Type.systemBars());
                 android.graphics.Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
                 float d = getResources().getDisplayMetrics().density;
-                int top = Math.round(Math.max(bars.top, cut.top) / d), bottom = Math.round(bars.bottom / d);
+                int top = Math.round(Math.max(room.top, cut.top) / d), bottom = Math.round(room.bottom / d);
                 boolean moved = top != barTop || bottom != barBottom;
                 barTop = top;
                 barBottom = bottom;
                 // the screen turned, or the phone changed the kind of its bars: the page asks for them again
                 if (moved) web.evaluateJavascript("dispatchEvent(new Event('system-bars'))", null);
-                v.setPadding(Math.max(bars.left, cut.left), 0, Math.max(bars.right, cut.right), ime.bottom);
+                v.setPadding(Math.max(room.left, cut.left), 0, Math.max(room.right, cut.right), ime.bottom);
             } else v.setPadding(l, t, r, b);
             return insets;
         });
@@ -181,6 +185,17 @@ public class MainActivity extends Activity {
 
             @Override
             public void onPermissionRequestCanceled(PermissionRequest r) { if (micRequest == r) micRequest = null; }
+
+            // a file field in the page: a backup to put back
+            @Override
+            public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> done, FileChooserParams p) {
+                if (opening != null) opening.onReceiveValue(null);
+                opening = done;
+                try {
+                    startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN_TEXT);
+                    return true;
+                } catch (Exception e) { opening = null; return false; }
+            }
         });
         // the WebView can't save files: hand downloads (an APK update) to the browser
         web.setDownloadListener((url, agent, disposition, mime, length) -> {
@@ -255,6 +270,8 @@ public class MainActivity extends Activity {
         String h = u.getHost(), path = u.getPath() == null ? "/" : u.getPath();
         if (host.equals(h)) {
             if (r.isForMainFrame()) local = siteDown || !online();
+            // a contest is with others: never the API on the phone, even when this page came from the APK
+            if (path.startsWith("/api/contest/")) return online() ? null : respond(503, "application/json", bytes("{\"error\":\"المسابقة تحتاج إلى الإنترنت\"}"), "no-store");
             if (path.startsWith("/api/")) return local || !online() ? localApi(r) : null;
             return local ? asset(path) : null;
         }
@@ -653,6 +670,31 @@ public class MainActivity extends Activity {
                     ? (android.os.Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.KEYBOARD_TAP)
                     : HapticFeedbackConstants.CLOCK_TICK;
             runOnUiThread(() -> { if (web != null) web.performHapticFeedback(code); });
+        }
+
+        // a backup of what the reader made, saved where they choose
+        @JavascriptInterface
+        public boolean saveText(String name, String text) {
+            runOnUiThread(() -> {
+                textToSave = text;
+                try { startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), SAVE_TEXT); }
+                catch (Exception e) { textToSave = null; }
+            });
+            return true;
+        }
+
+        // words with a link (a contest's invitation), sent the same way as the card below
+        @JavascriptInterface
+        public boolean shareText(String text, String app) {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+            runOnUiThread(() -> {
+                String[] packages = SHARE_APPS.get(app);
+                if (packages != null) for (String p : packages) {
+                    try { startActivity(new Intent(i).setPackage(p)); return; } catch (Exception notInstalled) { }
+                }
+                try { startActivity(Intent.createChooser(i, null)); } catch (Exception ignored) { }
+            });
+            return true;
         }
 
         // the verse card, sent to one app (see SHARE_APPS) or, with an unknown or absent one, to any the reader picks
@@ -1071,6 +1113,25 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         siteDown = false;
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (code == OPEN_TEXT && opening != null) {
+            opening.onReceiveValue(uri == null ? null : new Uri[] { uri });
+            opening = null;
+        } else if (code == SAVE_TEXT) {
+            String text = textToSave;
+            textToSave = null;
+            if (uri == null) return;
+            boolean ok = false;
+            try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                if (text != null) { o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8)); ok = true; }
+            } catch (Exception ignored) { }
+            android.widget.Toast.makeText(this, ok ? "حُفظت النسخة" : "تعذّر الحفظ، حاول مرة أخرى", android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     @Override

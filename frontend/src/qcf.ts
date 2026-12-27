@@ -73,24 +73,34 @@ function paletteRules(fam: string) {
   sheet.textContent += `@font-palette-values --${fam}-d{font-family:'${fam}';base-palette:1}@font-palette-values --${fam}-h{font-family:'${fam}';override-colors:${clear}}`
 }
 
-export function usePageFont(m: MushafId, page?: number) {
+// Fonts that would not come (offline and not kept on the phone yet): their pages are set in Amiri, which comes with the
+// app, until they do
+const absent = new Set<string>()
+if (typeof window !== 'undefined') window.addEventListener('online', () => absent.clear())
+const PATIENCE = 8000 // ms: connected, but nothing arrives
+
+export function usePageFont(m: MushafId, page?: number): 'ready' | 'waiting' | 'absent' {
   const fam = page ? fontFamily(m, page) : ''
   const [, tick] = useState(0)
+  const [gaveUp, giveUp] = useState('')
   useEffect(() => {
     if (!page || m === 'default' || ready.has(fam)) return
     let live = true, tries = 0, timer = 0
-    // without its font a printed page can't be drawn: asked for again until it comes, at once when back online
+    const missing = () => { if (live && !ready.has(fam)) { absent.add(fam); giveUp(fam) } }
+    const patience = setTimeout(missing, PATIENCE)
+    // a printed page can't be drawn as in print without its font: asked for again until it comes, at once when back online
     const ask = () => {
       clearTimeout(timer)
       timer = 0
-      loadPageFont(m, page).then(() => live && tick(n => n + 1), () => { if (live) timer = window.setTimeout(ask, retryDelay(tries++)) })
+      loadPageFont(m, page).then(() => { absent.delete(fam); if (live) tick(n => n + 1) }, () => { missing(); if (live) timer = window.setTimeout(ask, retryDelay(tries++)) })
     }
     const online = () => { if (timer) { tries = 0; ask() } }
     ask()
     window.addEventListener('online', online)
-    return () => { live = false; clearTimeout(timer); window.removeEventListener('online', online) }
+    return () => { live = false; clearTimeout(timer); clearTimeout(patience); window.removeEventListener('online', online) }
   }, [m, page, fam])
-  return m === 'default' || (!!page && ready.has(fam))
+  if (m === 'default' || (page && ready.has(fam))) return 'ready'
+  return page && (gaveUp === fam || absent.has(fam)) ? 'absent' : 'waiting'
 }
 
 // Surah names in Thuluth: the King Fahd Complex surah-name font, from the same CDN as the page fonts (so the

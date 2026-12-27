@@ -4,11 +4,11 @@ import { normalizeArabic, pageOf, parseRef, toArabicDigits, versesWord, type Hit
 import Select, { type Option } from './Select'
 import { NumBox } from './NumBox'
 import Credit from './Credit'
-import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
 import { replaceUrl } from '../back'
 import Failed from './Failed'
 import { listOf, nums, whenStored } from '../stored'
+import { siteBox } from './Site'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
 type SimOther = SimVerse & { score: number; same: boolean; vdiff?: number[] }
@@ -100,11 +100,8 @@ function Text({ v, tone }: { v: SimVerse; tone: 'main' | 'other' }) {
 }
 
 // Mutashabihat: verses whose wording nearly matches another verse, with the differences marked.
-export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
+export default function Similar({ surahs, onOpenVerse }: {
   surahs: Surah[]
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
-  onHome: () => void
   onOpenVerse: (s: number, a: number, p: number) => void
 }) {
   const init = readHash()
@@ -123,6 +120,13 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   const [jump, setJump] = useState('') // element id to scroll to once the surah loads
   const [showTop, setShowTop] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = siteBox(scroller.current)
+    if (!el) return
+    const on = () => setShowTop(el.scrollTop > 600)
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
   const isMarked = (v: { s: number; a: number }) => marks.some(m => m.s === v.s && m.a === v.a)
   const toggleMark = (v: { s: number; a: number }) => {
     const next = isMarked(v) ? marks.filter(m => !(m.s === v.s && m.a === v.a)) : [...marks, { s: v.s, a: v.a, at: Date.now() }]
@@ -173,9 +177,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   const surahOpts = surahs.map(s => ({ value: s.id, text: `${s.name} ${s.nameSimple} ${s.id}`, label: <span className="font-quran text-base leading-none">{s.name}</span>, hint: res?.bySurah?.[s.id] ? versesWord(res.bySurah[s.id]) : toArabicDigits(s.id) }))
 
   return (
-    <div ref={scroller} onScroll={e => setShowTop(e.currentTarget.scrollTop > 600)} className="scroll-thin h-full overflow-y-auto">{/* body doesn't scroll (reader layout); pages scroll themselves */}
-      <div className="mx-auto max-w-4xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={scroller}>
 
         <div className={`${card} mb-4 p-4 text-sm leading-relaxed text-ink/85`}>
           آيات متقاربة في ألفاظها، وهي من أكثر ما يُلتبس على الحافظ. الكلمات الملوّنة تمثّل <span className="sim-diff">مواضع الاختلاف</span> في الآية، و<span className="sim-diff-o">مقابلها</span> في الآية المشابهة.
@@ -251,8 +253,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
           ))}
         </div>
         <Credit />
-      </div>
-      <button onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="لفوق" title="لفوق"
+      <button onClick={() => siteBox(scroller.current)?.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="لفوق" title="لفوق"
         className={`fixed bottom-6 left-6 z-30 grid size-11 place-items-center rounded-full border border-accent/40 bg-bg-2/95 text-accent shadow-xl backdrop-blur transition hover:bg-accent hover:text-bg ${showTop ? '' : 'pointer-events-none translate-y-4 opacity-0'}`}>
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
       </button>

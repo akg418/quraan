@@ -26,14 +26,25 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#111c26', bg: '#e7f1f8' },
 ]
 
+// How the page is dressed: its frame and the colour of its ornaments (index.css, «Page styles»). The names are ours.
+export type StyleId = 'own' | 'clean' | 'rawda' | 'nile' | 'atlas' | 'bosphorus'
+export const STYLES: { id: StyleId; name: string; note: string }[] = [
+  { id: 'own', name: 'الأصلي', note: 'بلا إطار' },
+  { id: 'clean', name: 'الصافي', note: 'النص وحده' },
+  { id: 'rawda', name: 'الروضة', note: 'إطار مزخرف' },
+  { id: 'nile', name: 'النيل', note: 'خطوط رفيعة' },
+  { id: 'atlas', name: 'الأطلس', note: 'زخرفة هندسية' },
+  { id: 'bosphorus', name: 'البوسفور', note: 'إطار ذهبي' },
+]
+
 type Look = Pick<Settings, 'theme' | 'page' | 'ink'>
 // kept: the last look chosen among the dark themes and among the light ones, for the switch between the two
-export type Settings = { mushaf: MushafId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean; kept?: { dark?: Look; light?: Look } }
+export type Settings = { mushaf: MushafId; style: StyleId; theme: ThemeId; page: string | null; ink: string | null; autoTheme?: boolean; kept?: { dark?: Look; light?: Look }; before?: Look & Pick<Settings, 'kept' | 'autoTheme'> } // before: the colours in use when a style with its own paper was chosen
 export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? THEMES[0] }
 export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
-const DEFAULTS: Settings = { mushaf: 'v2', theme: 'light', page: null, ink: null, autoTheme: false }
+const DEFAULTS: Settings = { mushaf: 'v2', style: 'own', theme: 'light', page: null, ink: null, autoTheme: false }
 const systemBase = () => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' as const : 'light' as const)
 const lookFor = (s: Settings, base: 'dark' | 'light'): Look => s.kept?.[base] ?? { theme: base, page: null, ink: null }
 
@@ -44,6 +55,7 @@ function read(): Settings {
       const { markStyle: _gone, ...rest } = JSON.parse(v) // markStyle: the number-only highlight was removed
       const saved: Settings = { ...DEFAULTS, ...rest }
       if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf
+      if (!STYLES.some(x => x.id === saved.style)) saved.style = DEFAULTS.style
       // v2 became the default after many had already saved the old one: move everyone to it once
       if (!localStorage.getItem(V2_KEY)) {
         saved.mushaf = 'v2'
@@ -71,6 +83,24 @@ export function setSettings(p: Partial<Settings>) {
   if (p.autoTheme === true && baseOf(next) !== systemBase()) Object.assign(next, lookFor(st, systemBase()))
   next.kept = { ...st.kept, [baseOf(st)]: { theme: st.theme, page: st.page, ink: st.ink }, [baseOf(next)]: { theme: next.theme, page: next.page, ink: next.ink } }
   st = next
+  try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
+  show(prev)
+}
+// Two styles come with the paper and ink of what they are like; the theme can be changed after. Leaving them for another
+// gives back the colours there were, unless others have been chosen meanwhile.
+export const PAPER: Partial<Record<StyleId, { light: ThemeId; dark: ThemeId }>> = { clean: { light: 'white', dark: 'black' }, rawda: { light: 'white', dark: 'dark' } }
+export function pickStyle(style: StyleId) {
+  const was = PAPER[st.style], now = PAPER[style], base = baseOf(st)
+  const plain = (theme: ThemeId): Look => ({ theme, page: null, ink: null })
+  const untouched = !!was && !!st.before && st.theme === was[base] && !st.page && !st.ink
+  const mine = untouched ? st.before! : { theme: st.theme, page: st.page, ink: st.ink, kept: st.kept, autoTheme: st.autoTheme }
+  const prev = st
+  if (now) st = { ...st, ...plain(now[base]), style, kept: { light: plain(now.light), dark: plain(now.dark) }, before: mine }
+  else if (untouched) {
+    // the side (light or dark) stays the one on the screen now
+    const look = baseOf(mine) === base ? mine : mine.kept?.[base] ?? plain(base)
+    st = { ...st, theme: look.theme, page: look.page, ink: look.ink, kept: { ...mine.kept, [baseOf(mine)]: { theme: mine.theme, page: mine.page, ink: mine.ink } }, style, before: undefined }
+  } else st = { ...st, style, before: undefined }
   try { localStorage.setItem(KEY, JSON.stringify(st)) } catch { /* blocked */ }
   show(prev)
 }
@@ -110,6 +140,7 @@ export function apply() {
   const t = themeOf(st.theme)
   root.dataset.theme = t.id
   root.dataset.base = t.base
+  root.dataset.pageStyle = st.style
   let css = ''
   if (st.page && HEX.test(st.page)) css += `--page:${st.page};--page-edge:color-mix(in srgb, ${st.page} 94%, ${t.base === 'dark' ? 'white' : 'black'});`
   if (st.ink && HEX.test(st.ink)) css += `--ink:${st.ink};`

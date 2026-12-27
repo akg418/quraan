@@ -16,7 +16,7 @@ const Piece = ({ p, x }: { p: Art; x: number }) => (
   </g>
 )
 
-export default function SurahFrame({ id, name, dim }: { id?: number; name: string; dim: boolean }) {
+export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; name: string; dim: boolean; onInfo?: () => void }) {
   const mode = baseOf(useSettings()) === 'dark' ? 'dark' : 'light'
   const art = FRAMES[mode]
   const { w, h, cutL, cutR, period } = art
@@ -41,23 +41,30 @@ export default function SurahFrame({ id, name, dim }: { id?: number; name: strin
   const W = ends + links * period
   // each tile is traced a little past its cut on both sides, so neighbours overlap and leave no seam
   return (
-    <div ref={box} className={`h-full w-full ${dim ? 'opacity-30' : ''}`}>
+    <div ref={box} className={`relative h-full w-full ${dim ? 'opacity-30' : ''}`}>
       <svg viewBox={`0 0 ${W.toFixed(2)} ${h}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`سورة ${name}`}
         data-w={`سورة ${name}`} className="block h-full w-full select-none">
+        <g className="surah-art">
         <rect width={W} height={h} fill={c.bg} />
         <Piece p={art.left} x={0} />
         {Array.from({ length: links }, (_, i) => <Piece key={i} p={art.tile} x={cutL + i * period} />)}
         <Piece p={art.right} x={cutL + links * period} />
+        </g>
         {thuluth ? (
           // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
           // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,
           // alone of all the names: the two words ran into each other
-          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text}
+          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.011 * h} /* lighter than the verses under it: the ground eats a hair of the letters */
             style={{ fontFamily: SURAH_FONT, fontSize: 0.645 * h, unicodeBidi: 'isolate' }}>{[...surahGlyph(id)].map((g, i) => <tspan key={i} dx={i && id === 12 ? '0.27em' : undefined}>{g}</tspan>)}</text>
         ) : (
           <text x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>
         )}
       </svg>
+      {/* pressing the frame opens the surah's introduction */}
+      {onInfo && !dim && (
+        <button aria-label={`تعريف سورة ${name} ومقاصدها`} title="تعريف السورة ومقاصدها" onClick={e => { e.stopPropagation(); onInfo() }}
+          className="absolute inset-0 z-10 cursor-pointer rounded-md" />
+      )}
     </div>
   )
 }

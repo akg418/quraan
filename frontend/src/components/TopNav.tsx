@@ -12,6 +12,7 @@ export const NAV: { hash: string; label: string; short?: string; d: string; feat
   { hash: '#/similar', label: 'المتشابهات', d: 'M4 7h10M4 12h16M4 17h10M18 5l2 2-2 2', feature: 'similar' },
   { hash: '#/hifz', label: 'الحفظ والمراجعة', short: 'الحفظ', d: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4', feature: 'hifzPage' },
   { hash: '#/recite', label: 'تسميع الآيات', short: 'التسميع', d: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2', feature: 'recite' },
+  { hash: '#/contest', label: 'مسابقة التسميع', short: 'المسابقة', d: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.500v1A3.5 3.5 0 008 10.5M16 6h3.5v1A3.5 3.5 0 0116 10.5M12 14v6M8.5 20h7', feature: 'contest' },
   { hash: '#/features', label: 'المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
 ]
 // the downloads page exists only in the Android app (the app's QuraanAudio bridge)
@@ -26,10 +27,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
     return () => removeEventListener('hashchange', on)
   }, [])
   // phones: keep the current section's tab in sight in the swipeable row
-  const row = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null), opened = useRef(false)
   useEffect(() => {
     const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current]')
-    if (el && on) el.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2
+    if (el && on) el.scrollBy({ left: on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2,
+      behavior: opened.current && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' })
+    opened.current = true
   }, [active])
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
@@ -38,12 +41,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
       {/* no flat background behind the bar (it showed as a dark box over the page's top glow): content scrolling
           under it is blurred, fading out downwards */}
       {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge. Its parts size to
-          the bar's own width (container queries), since pages differ in width */}
+          the bar's own width (container queries) */}
       <div className="topnav @container rounded-3xl border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
       <div className="flex h-14 items-center gap-2">
         <a href="#/" className="flex shrink-0 items-center gap-2 ps-1 font-semibold" aria-label="الصفحة الرئيسية">
           <Logo className="size-10 shrink-0" />
-          <span className="@max-3xl:hidden">بالحق أنزلناه</span>
+          <span className="@max-5xl:hidden">بالحق أنزلناه</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto px-1.5 scroll-px-2 @max-2xl:hidden">
           {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}

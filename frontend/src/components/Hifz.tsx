@@ -6,7 +6,6 @@ import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, lateWord, marksWord, today, useHifz } from '../hifz'
 import Credit from './Credit'
 import Select from './Select'
-import TopNav from './TopNav'
 import { CloseIcon, SvgIcon } from './Icons'
 import { askConfirm } from './ConfirmDialog'
 
@@ -21,12 +20,9 @@ const GRADE: Record<number, string> = { 0: 'نسيت', 3: 'صعب', 4: 'جيد',
 const shade = (c?: Card) => !c ? 'bg-line/40' : c.interval >= 30 ? 'bg-accent' : c.interval >= 10 ? 'bg-accent/75' : c.interval >= 4 ? 'bg-accent/50' : c.grade < 3 ? 'bg-[#e0626f]/70' : 'bg-accent/25'
 
 // Memorization review: what is due today, a map of all 604 pages, logged mistakes, and a random quiz.
-export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, onOpenVerse }: {
+export default function Hifz({ surahs, juz, onOpenPage, onOpenVerse }: {
   surahs: Surah[]
   juz: Division[]
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
-  onHome: () => void
   onOpenPage: (page: number, test: boolean) => void
   onOpenVerse: (s: number, a: number, p: number) => void
 }) {
@@ -92,9 +88,7 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
   )
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
 
         <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {tile('صفحات تراجعها', cards.length)}
@@ -289,7 +283,6 @@ export default function Hifz({ surahs, juz, theme, onToggleTheme, onOpenPage, on
           </p>
         )}
         <Credit />
-      </div>
     </div>
   )
 }

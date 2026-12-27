@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
+import { isOn } from './features'
 import { isNetError, showOffline } from './notice'
 import { wordCounts } from './offline'
 import { SURAH_ALIAS, foldName } from './surahNames'
@@ -50,6 +51,8 @@ type State = {
   playing: boolean
   loading: boolean
   repeat: number // times to play each verse
+  breath: number // silence after each verse to say it back, in lengths of that verse (feature: breath)
+  sleepAt: number // when to stop, once the verse being recited is over; 0: never (feature: sleep)
   volume: number // how loud, 0..1
   loopAll: boolean // start over at the end
   error: string
@@ -60,7 +63,7 @@ const persist = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.
 
 let st: State = {
   open: false, sheet: false, reciter: load('player.reciter', RECITERS[0].id), from: { s: 1, a: 1 }, to: { s: 1, a: 7 },
-  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), volume: load('player.volume', 1), loopAll: false, error: '',
+  cur: null, seek: 0, follow: true, curWord: null, wordSync: load('player.wordSync', true), playing: false, loading: false, repeat: load('player.repeat', 1), breath: load('player.breath', 0), sleepAt: 0, volume: load('player.volume', 1), loopAll: false, error: '',
 }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -297,6 +300,9 @@ function following(v: VRef, rep: number): { v: VRef; rep: number } | null {
   if (n && cmp(n, st.to) <= 0) return { v: withBasmala(n), rep: 0 }
   return st.loopAll ? { v: withBasmala(st.from), rep: 0 } : null
 }
+// the silence before what follows this verse
+const gapAfter = (it: Item) => (isOn('breath') && it.v.a > 0 ? st.breath * (it.end - it.start) : 0)
+const asleep = () => st.sleepAt > 0 && Date.now() >= st.sleepAt
 // voice: when its voice is to be heard
 async function schedule(v: VRef, rep: number, voice: number, g: number) {
   prefetchSegments(st.reciter, v)
@@ -326,7 +332,7 @@ const NO_FILE = 'هذا الملف غير متاح لهذا القارئ'
 function tick() {
   if (!ctx) return
   const now = ctx.currentTime, g = gen
-  items = items.filter((it, i) => it.end > now - 1 || i === items.length - 1) // the last one stays, for what follows it
+  items = items.filter((it, i) => it.end > now - 1 || i >= items.length - 2) // the last ones stay: for what follows, and through a silence
   const curIt = [...items].reverse().find(it => it.start <= now + 0.005)
   if (curIt) {
     const ms = (curIt.off + Math.max(0, now - curIt.start)) * 1000
@@ -336,13 +342,14 @@ function tick() {
       set({ ...(verseChanged ? { cur: curIt.v } : {}), curWord: nextWord })
     }
   }
+  if (asleep() && items.length > 1 && items.at(-1)!.start > now) items.pop()!.src.stop() // set to come next, and not to be heard
   const last = items.at(-1)
   if (st.playing && last && !pending && last.start <= now) { // the last scheduled clip is playing → queue its follower
-    const f = following(last.v, last.rep)
+    const sleep = asleep(), f = sleep ? null : following(last.v, last.rep)
     if (f && missing !== url(f.v)) {
       if (Date.now() >= retryAt) {
         pending = true
-        schedule(f.v, f.rep, last.next, g).catch(e => {
+        schedule(f.v, f.rep, last.next + gapAfter(last), g).catch(e => {
           if (g !== gen) return
           if ((e as Error).message === '404' || (e as Error).name === 'EncodingError') missing = url(f.v)
           else retryAt = Date.now() + Math.min(8000, 1000 * 2 ** tries++)
@@ -351,7 +358,8 @@ function tick() {
     } else if (now >= last.end) {
       halt()
       clearInterval(ticker)
-      finished = !f
+      finished = !f && !sleep
+      if (sleep) set({ sleepAt: 0 })
       set({ playing: false, loading: false, curWord: null, ...(f ? { cur: f.v, error: NO_FILE } : {}) })
       return
     }
@@ -373,6 +381,7 @@ function halt() {
 function start(v: VRef, basmala = true) {
   halt()
   warmed = ''
+  if (asleep()) set({ sleepAt: 0 }) // it passed while paused
   const g = gen
   set({ cur: v, seek: st.seek + 1, follow: true, curWord: null, playing: true, loading: true, error: '' })
   const x = ac()
@@ -407,6 +416,8 @@ export function setReciter(id: string) {
   else if (st.cur && !finished) halt() // paused: it goes on in the new voice, from the start of the verse
 }
 export const setRepeat = (n: number) => { persist('player.repeat', n); set({ repeat: n }) }
+export const setBreath = (n: number) => { persist('player.breath', n); set({ breath: n }) }
+export const setSleep = (minutes: number) => set({ sleepAt: minutes ? Date.now() + minutes * 60_000 : 0 })
 export function setVolume(volume: number) {
   persist('player.volume', volume)
   set({ volume })
@@ -427,7 +438,7 @@ export function play(from?: VRef, to?: VRef) {
 export const playFrom = (v: VRef) => start(v)
 export function toggle() {
   if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) }
-  else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, seek: st.seek + 1, follow: true }) } // resume exactly where it paused
+  else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, sleepAt: asleep() ? 0 : st.sleepAt, seek: st.seek + 1, follow: true }) } // resume exactly where it paused
   else if (finished) start(st.from)
   else play()
 }
@@ -438,7 +449,7 @@ export function upcoming(): { v: VRef; left: number } | null {
   const now = ctx?.currentTime ?? 0
   const it = [...items].reverse().find(x => x.start <= now)
   const f = st.playing && it ? following(it.v, it.rep) : null
-  return f && it ? { v: f.v, left: it.next - now } : null
+  return f && it ? { v: f.v, left: it.next + gapAfter(it) - now } : null
 }
 // how far into the verse the recitation is, 0..1 (null: nothing is sounding)
 export function verseProgress(): number | null {

@@ -1,5 +1,14 @@
 // Arabic Surah info & maqasid (تعريف ومقاصد السور) served from the app's own Go API (offline-ready).
 
+import { useSyncExternalStore } from 'react'
+
+// the surah whose introduction is open, 0 when none: from the side menu, or from its frame in the page
+let shown = 0
+const subs = new Set<() => void>()
+export const openSurahInfo = (id: number) => { shown = id; subs.forEach(f => f()) }
+export const closeSurahInfo = () => openSurahInfo(0)
+export const useSurahInfoShown = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => shown)
+
 export type SurahInfoSection = {
   key: string
   title: string

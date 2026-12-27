@@ -2,11 +2,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { PageData } from '../api'
 import { fetchPage, toArabicDigits } from '../api'
 import { fontFamily, loadPageFont } from '../qcf'
-import type { MushafId } from '../settings'
+import type { MushafId, StyleId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
 import { useFeatures } from '../features'
-import { MUSHAFS, baseOf, setSettings, useSettings } from '../settings'
+import { MUSHAFS, PAPER, STYLES, baseOf, pickStyle, setSettings, themeOf, useSettings } from '../settings'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
@@ -65,6 +65,12 @@ export default function DisplaySettings({ zoom, setZoom, top, onClose }: {
       </section>
 
       {f.display && <section className="mt-5">
+        <h3 className={h}>شكل الصفحة</h3>
+        <StylePicker value={s.style} onPick={pickStyle} />
+        {zoom > 1.01 && <p className="mt-2 text-[11px] text-muted">الإطار يظهر بالحجم الأصلي للخط.</p>}
+      </section>}
+
+      {f.display && <section className="mt-5">
         <h3 className={h}>المصحف</h3>
         <MushafPicker value={s.mushaf} onPick={m => setSettings({ mushaf: m })} />
       </section>}
@@ -81,6 +87,33 @@ export default function DisplaySettings({ zoom, setZoom, top, onClose }: {
           اختيار المصحف والألوان من صفحة المميزات ←
         </a>
       )}
+    </div>
+  )
+}
+
+// Each page style on a small page of its own
+function StylePicker({ value, onPick }: { value: StyleId; onPick: (v: StyleId) => void }) {
+  const base = baseOf(useSettings())
+  // its own paper, where it has one
+  const paper = (id: StyleId) => { const t = PAPER[id] && themeOf(PAPER[id][base]); return t ? { '--page': t.page, '--page-edge': t.page, '--ink': t.ink } as React.CSSProperties : undefined }
+  return (
+    <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="شكل الصفحة">
+      {STYLES.map(x => (
+        <button key={x.id} role="radio" aria-checked={value === x.id} onClick={() => onPick(x.id)}
+          className={`rounded-xl border p-1.5 text-center transition ${value === x.id ? 'border-accent bg-accent-soft' : 'border-line hover:border-accent/50'}`}>
+          <span aria-hidden data-style={x.id} style={paper(x.id)} className="mushaf-page relative block overflow-hidden rounded-md px-[13%] py-[12%]">
+            <span className="page-lines flex flex-col items-stretch gap-[8cqw] py-[5cqw]">
+              {[100, 100, 100, 100, 62].map((w, i) => (
+                <span key={i} className="flex items-center gap-[4cqw]" style={{ width: `${w}%`, marginInline: 'auto' }}>
+                  <i className="h-[4cqw] flex-1 rounded-full bg-ink/55" /><i className="size-[7cqw] shrink-0 rounded-full border-[1.2cqw] border-accent" />
+                </span>
+              ))}
+            </span>
+          </span>
+          <span className="mt-1 block text-[13px] font-medium">{x.name}</span>
+          <span className="block text-[10px] text-muted">{x.note}</span>
+        </button>
+      ))}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
 import { useSettings } from '../settings'
 import { usePageFont } from '../qcf'
+import { holdAwake } from '../wakelock'
 
 export type Jump = { page: number; smooth: boolean; n: number; surah?: number; frac?: number; verse?: VerseRef }
 // Reading position: page + how far down that page (0..1) the top of the view is.
@@ -23,12 +24,52 @@ type Props = {
   juz: Division[]
   posRef: React.MutableRefObject<Pos | null>
   hl?: VerseRef | null
+  auto?: string // the feature is on: where its button sits above the bottom
   onVisible: (page: number) => void
+}
+
+// The page moving by itself, for reading without a hand on it (feature: autoscroll). A finger still moves it as it likes.
+const SPEEDS = [12, 20, 30, 44, 62, 85] // px a second, at the size of a phone's page
+const SPEED = 'scroll.speed'
+function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElement | null>; bottom: string; onStart: () => void }) {
+  const [on, setOn] = useState(false)
+  const [speed, setSpeed] = useState(() => { try { const n = Number(localStorage.getItem(SPEED) ?? 2); return SPEEDS[n] ? n : 2 } catch { return 2 } })
+  const pick = (n: number) => { setSpeed(n); try { localStorage.setItem(SPEED, String(n)) } catch { /* blocked */ } }
+  useEffect(() => {
+    const c = box.current
+    if (!on || !c) return
+    holdAwake(true)
+    let y = c.scrollTop, before = 0, f = 0, touch = false
+    const down = () => { touch = true }, up = () => { touch = false }
+    const go = (now: number) => {
+      if (Math.abs(c.scrollTop - y) > 2) y = c.scrollTop // moved by hand, or a page above took its height
+      if (before && !touch) { y += SPEEDS[speed] * Math.max(1, c.clientWidth / 600) * Math.min(0.1, (now - before) / 1000); c.scrollTop = y }
+      before = now
+      if (c.scrollTop + c.clientHeight >= c.scrollHeight - 1) setOn(false)
+      else f = requestAnimationFrame(go)
+    }
+    f = requestAnimationFrame(go)
+    c.addEventListener('touchstart', down, { passive: true })
+    c.addEventListener('touchend', up)
+    c.addEventListener('touchcancel', up)
+    return () => { cancelAnimationFrame(f); holdAwake(false); c.removeEventListener('touchstart', down); c.removeEventListener('touchend', up); c.removeEventListener('touchcancel', up) }
+  }, [on, speed, box])
+  const btn = 'grid size-10 place-items-center rounded-full transition hover:bg-accent-soft disabled:opacity-30'
+  const icon = (d: string, fill = 'none') => <svg viewBox="0 0 24 24" className="size-5" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+  return (
+    <div className={`absolute right-3 z-20 flex items-center rounded-full border border-line bg-bg-2/95 text-muted shadow-lg transition-opacity ${on ? 'opacity-60 hover:opacity-100 focus-within:opacity-100' : ''}`} style={{ bottom }}>
+      <button onClick={() => { onStart(); setOn(o => !o) }} aria-pressed={on} aria-label={on ? 'إيقاف التمرير التلقائي' : 'التمرير التلقائي'} title={on ? 'إيقاف التمرير التلقائي' : 'التمرير التلقائي'} className={`${btn} text-accent`}>{on ? icon('M8 6v12M16 6v12') : icon('M12 4v15M6 13l6 6 6-6')}</button>
+      {on && <>
+        <button onClick={() => pick(speed + 1)} disabled={speed === SPEEDS.length - 1} aria-label="أسرع" title="أسرع" className={btn}>{icon('M12 6v12M6 12h12')}</button>
+        <button onClick={() => pick(speed - 1)} disabled={!speed} aria-label="أبطأ" title="أبطأ" className={btn}>{icon('M6 12h12')}</button>
+      </>}
+    </div>
+  )
 }
 
 // Single pages stacked vertically. Pages mount only near the viewport; when text is
 // enlarged they grow with their content, so heights are measured rather than assumed.
-export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, juz, posRef, hl, onVisible }: Props) {
+export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, juz, posRef, hl, auto, onVisible }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const slots = useRef(new Map<number, HTMLDivElement>())
   const heights = useRef(new Map<number, number>())
@@ -211,10 +252,19 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   // Where the view should land; resolved once the target page has rendered.
   type Target = { page: number; smooth: boolean; surah?: number; frac?: number; verse?: VerseRef; rough?: boolean }
   const pending = useRef<Target | null>(null)
+  // where the view landed: the pages above it take their real height once their fonts come, late on a slow connection. It
+  // stays with its page meanwhile, until the reader moves (letGo)
+  const settled = useRef<{ page: number; by: number; until: number; to: Target } | null>(null)
   const resolve = () => {
     const t = pending.current
     const c = ref.current
-    if (!t || !c) return
+    if (!c) return
+    const kept = settled.current
+    if (!t) {
+      const el = kept && performance.now() < kept.until ? slots.current.get(kept.page) : undefined
+      if (el && Math.abs(el.offsetTop + kept!.by - c.scrollTop) > 1) c.scrollTop = el.offsetTop + kept!.by
+      return
+    }
     const el = slots.current.get(t.page)
     if (!el) return
     if (!near.has(t.page)) setNear(prev => new Set([...prev, t.page - 1, t.page, t.page + 1]))
@@ -232,18 +282,31 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     } else if (t.surah != null) {
       const h = el.querySelector(`[data-surah-head="${t.surah}"]`)
       if (h) top = c.scrollTop + h.getBoundingClientRect().top - c.getBoundingClientRect().top - 24 - padTop
-    } else if (t.frac != null) top = el.offsetTop + t.frac * el.offsetHeight - padTop
+    } else if (t.frac != null) top = el.offsetTop + t.frac * el.offsetHeight - padTop - 5
     pending.current = null
     current.current = t.page
     setCur(t.page)
     c.scrollTo({ top, behavior: t.smooth && !t.rough ? 'smooth' : 'auto' })
+    settled.current = t.smooth && !t.rough ? null : { page: t.page, by: top - el.offsetTop, until: performance.now() + 20_000, to: t }
     measure()
   }
   const mushaf = useSettings().mushaf
   usePageFont(mushaf, jump.page) // renders again when the font is there
   // the reader moved while the page was loading: stay where they went
-  const letGo = () => { if (pending.current?.rough) pending.current = null }
+  const letGo = () => { settled.current = null; if (pending.current?.rough) pending.current = null }
+  useEffect(() => { // and by the keys
+    const key = () => { settled.current = null }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
   useLayoutEffect(() => { resolve() }) // retry after every render until the page is ready
+  const again = useRef(resolve)
+  useLayoutEffect(() => { again.current = resolve })
+  useEffect(() => { // a page takes its height with its font, without a render here
+    const o = new ResizeObserver(() => again.current())
+    o.observe(ref.current!.firstElementChild!)
+    return () => o.disconnect()
+  }, [])
 
   useLayoutEffect(() => {
     pending.current = { page: jump.page, smooth: jump.smooth, surah: jump.surah, frac: jump.frac, verse: jump.verse }
@@ -255,13 +318,15 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   useEffect(() => {
     heights.current.clear()
     const p = lastPos.current
-    if (p) { pending.current = { page: p.page, smooth: false, frac: p.frac }; requestAnimationFrame(resolve) }
+    const kept = settled.current
+    if (kept && performance.now() < kept.until) { pending.current = { ...kept.to, smooth: false, rough: false }; requestAnimationFrame(resolve) } // just opened: still to the same place
+    else if (p) { pending.current = { page: p.page, smooth: false, frac: p.frac }; requestAnimationFrame(resolve) }
   }, [zoom, pageW, mushaf]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const trackPos = () => {
     const c = ref.current
     if (!c) return
-    const y = c.scrollTop + padTop + 1
+    const y = c.scrollTop + padTop + 5 // past the gap a page is given above it when gone to
     for (const p of [current.current - 1, current.current, current.current + 1]) {
       const el = slots.current.get(p)
       if (el && y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) {
@@ -311,11 +376,13 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} onPointerDown={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
           <div className="page-strip mx-auto" style={{ width: pageW }}>{pageList}</div>
         </div>
       </div>
+
+      {auto && <AutoScroll box={ref} bottom={auto} onStart={letGo} />}
 
       {/* custom scrollbar: slim rail with a gold capsule; its surah/juz/page label is hidden on phones, upright
           (narrow) or sideways (short) */}

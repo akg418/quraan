@@ -207,24 +207,28 @@ var index = sync.OnceValue(func() *search.Index {
 	return ix
 })
 
-// القراءات المتواترة وتوجيهها (حجة القراءات لابن زنجلة + شرح طيبة النشر للنويري), decoded on first request
+// القراءات المتواترة وتوجيهها (توجيه مبسّط + حجة القراءات لابن زنجلة + شرح طيبة النشر للنويري), decoded on first request
 var qiraatData struct {
 	once        sync.Once
 	Source      string          `json:"source"`
 	DumpVersion string          `json:"quranpedia_dump_version"`
 	TawjihBook  string          `json:"tawjihBook"`
 	NuwayriBook string          `json:"nuwayriBook"`
+	EasyBook    string          `json:"easyBook"`
 	Sources     json.RawMessage `json:"sources"`
 	AudioBase   string          `json:"audioBase"`
 	Rawis       [][]string      `json:"rawis"`
 	Tawjih      []string        `json:"tawjih"`
 	Nuwayri     []string        `json:"nuwayri"`
+	Easy        []string        `json:"easy"`
 	V           map[string]struct {
 		W  json.RawMessage `json:"w"`
 		T  []int           `json:"t,omitempty"`
 		N  []int           `json:"n,omitempty"`
 		TM [][]int         `json:"tm,omitempty"` // per tawjih text: the verse's words it discusses
 		NM [][]int         `json:"nm,omitempty"`
+		E  []int           `json:"e,omitempty"` // the simplified tawjih
+		EM [][]int         `json:"em,omitempty"`
 		U  []string        `json:"u,omitempty"`
 	} `json:"v"`
 }
@@ -237,6 +241,7 @@ var usulData struct {
 		ID       string `json:"id"`
 		Title    string `json:"title"`
 		Summary  string `json:"summary"`
+		Book     string `json:"book"` // the book it is from, where it is not the source of all the others
 		Sections []struct {
 			Title string `json:"title"`
 			HTML  string `json:"html"`
@@ -482,8 +487,12 @@ func build() http.Handler {
 		id := r.PathValue("id")
 		for _, ch := range usulData.Chapters {
 			if ch.ID == id {
+				var source any = usulData.Source
+				if ch.Book != "" {
+					source = map[string]string{"name": ch.Book}
+				}
 				writeJSON(w, 200, map[string]any{
-					"source":   usulData.Source,
+					"source":   source,
 					"id":       ch.ID,
 					"title":    ch.Title,
 					"sections": ch.Sections,
@@ -504,6 +513,7 @@ func build() http.Handler {
 		v := map[string]any{}
 		tawjih := map[string]string{}
 		nuwayri := map[string]string{}
+		easy := map[string]string{}
 		seen := map[string]bool{}
 		for _, l := range printPages(r.URL.Query().Get("m"))[n-1].Lines {
 			for _, wd := range l.Words {
@@ -524,6 +534,11 @@ func build() http.Handler {
 							nuwayri[strconv.Itoa(ni)] = qiraatData.Nuwayri[ni]
 						}
 					}
+					for _, ei := range entry.E {
+						if ei >= 0 && ei < len(qiraatData.Easy) {
+							easy[strconv.Itoa(ei)] = qiraatData.Easy[ei]
+						}
+					}
 				}
 			}
 		}
@@ -535,6 +550,8 @@ func build() http.Handler {
 			"rawis":       qiraatData.Rawis,
 			"tawjih":      tawjih,
 			"nuwayri":     nuwayri,
+			"easyBook":    qiraatData.EasyBook,
+			"easy":        easy,
 			"v":           v,
 		})
 	})

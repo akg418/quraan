@@ -1,4 +1,4 @@
-import { memo, startTransition, useEffect, useMemo, useState } from 'react'
+import { memo, startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AllMarks } from './Marks'
 import type { Division, ScopeKind, SearchResult, Surah } from '../api'
 import { TOTAL_PAGES, normalizeArabic, parseRef, searchText, surahAtPage, toArabicDigits } from '../api'
@@ -6,8 +6,10 @@ import { surahNamed } from '../surahNames'
 import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
-import TopNav from './TopNav'
+import KhatmaCard from './KhatmaCard'
+import { useFeatures } from '../features'
 import { Tabs } from './Sheet'
+import { siteBox } from './Site'
 
 type PageMark = { page: number; frac?: number; kind: ScopeKind; id: number }
 type Props = {
@@ -16,8 +18,6 @@ type Props = {
   hizb: Division[]
   bookmarks: PageMark[]
   last: { kind: ScopeKind; id: number; page: number; frac?: number } | null
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
   onOpenMark: (m: PageMark) => void // reading from a page mark
   onRemoveBookmark: (page: number) => void
@@ -60,10 +60,11 @@ const SurahCard = memo(({ s: x, onOpen }: { s: Surah; onOpen: Open }) => (
     </button>
 ))
 
-const FIRST = 24 // surahs drawn at once, more than a phone shows; the rest a moment later, so that the index opens without a wait
+let left: { tab: Tab; top: number } = { tab: 'surah', top: 0 } // how the index was left, for coming back to it
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
+  const { khatma } = useFeatures()
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
   const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null }) // null: the search failed
   const [attempt, setAttempt] = useState(0)
@@ -99,12 +100,22 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
     return () => ctl.abort()
   }, [atKey, attempt])
   const verseLost = !!at && lost === atKey
-  const [tab, setTab] = useState<Tab>('surah')
+  const [tab, setTab] = useState<Tab>(left.tab === 'marks' && !showMarks ? 'surah' : left.tab)
   const [side, setSide] = useState(0) // where the section comes in from: 1 the right, -1 the left, 0 the page has just opened
   const tabs: [Tab, string][] = [['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب']]
   if (showMarks) tabs.push(['marks', 'العلامات'])
-  const [all, setAll] = useState(false)
-  useEffect(() => { const t = setTimeout(() => startTransition(() => setAll(true)), 450); return () => clearTimeout(t) }, []) // once it has come in
+  const [rest, setRest] = useState(false) // the sections not shown; every surah is drawn at once, so that no row comes in late
+  const box = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = siteBox(box.current)
+    if (!el) return
+    el.scrollTop = left.top
+    const on = () => { left.top = el.scrollTop }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
+  useEffect(() => { left.tab = tab }, [tab])
+  useEffect(() => { const t = setTimeout(() => startTransition(() => setRest(true)), 450); return () => clearTimeout(t) }, []) // once it has come in
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
 
   const results = useMemo(() => {
@@ -144,9 +155,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   )
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={box}>
 
         {/* the index opens straight onto the surahs: a filter box and "continue reading", then the list */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
@@ -228,14 +237,15 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           )
         ) : (
           <>
+            {khatma && <KhatmaCard surahs={surahs} onOpen={onOpen} />}
             <div className="sm:max-w-md"><div className="mb-5 rounded-2xl bg-bg-2 [&>div]:mb-0">
               <Tabs name="أقسام الفهرس" value={tab} tabs={tabs} onChange={k => { setSide(tabs.findIndex(x => x[0] === k) > tabs.findIndex(x => x[0] === tab) ? -1 : 1); setTab(k) }} />
             </div></div>
             {/* a section once drawn stays, so going back to it is at once; it comes in from its tab's side */}
             <div style={{ '--side': side } as React.CSSProperties} className="overflow-x-clip">
-            <div hidden={tab !== 'surah'} className={`tab-pane ${side ? 'has-side' : ''}`}><div className={surahGrid}>{(all ? surahs : surahs.slice(0, FIRST)).map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></div>
-            {(all || tab === 'juz') && <div hidden={tab !== 'juz'} className="tab-pane has-side"><div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
-            {(all || tab === 'hizb') && <div hidden={tab !== 'hizb'} className="tab-pane has-side"><div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
+            <div hidden={tab !== 'surah'} className={`tab-pane ${side ? 'has-side' : ''}`}><div className={surahGrid}>{surahs.map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></div>
+            {(rest || tab === 'juz') && <div hidden={tab !== 'juz'} className="tab-pane has-side"><div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
+            {(rest || tab === 'hizb') && <div hidden={tab !== 'hizb'} className="tab-pane has-side"><div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
             {tab === 'marks' && showMarks && (
               <div className="tab-pane has-side grid items-start gap-5 lg:grid-cols-2">
                 <section aria-label="علامات الصفحات" className="rounded-3xl bg-bg-2/60 p-3 sm:p-4">
@@ -267,7 +277,6 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           </>
         )}
         <Credit />
-      </div>
     </div>
   )
 }
