@@ -53,7 +53,7 @@ export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; nam
           // every name stands in the very middle. The ground eats a hair of the letters, which are heavier in the font than
           // they should look
           <text x={W / 2} y={h / 2} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.003 * h} strokeLinejoin="round"
-            style={{ fontFamily: 'surah-frame', fontSize: 0.66 * h, unicodeBidi: 'isolate' }}>{String.fromCharCode(0xe000 + id)}</text>
+            style={{ fontFamily: 'surah-frame', fontSize: 0.7 * h, unicodeBidi: 'isolate' }}>{String.fromCharCode(0xe000 + id)}</text>
         ) : (
           <text x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>
         )}

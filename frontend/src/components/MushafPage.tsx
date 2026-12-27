@@ -84,11 +84,16 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
   )
 }
 
-// inLine: on a page of 15 lines, where the letters of the line above come down into the frame's (مَطْلَعِ over البينة) and the
-// basmala under it leaves room. The frame stands low in its line; over التوبة, which has no basmala, high
-function SurahHeader({ surah, dim, inLine }: { surah?: Surah; dim: boolean; inLine?: boolean }) {
+// at: where the frame stands.
+// 'line': on a page of 15 lines, where the letters of the line above come down into the frame's (تَسْمَعُ over طه, the small meem over القلم) and the
+// basmala under it leaves room. The frame stands low, a little into the basmala's line; over التوبة, which has no basmala, high.
+// 'open': on the two short opening pages, whose lines are lower. The frame is as tall as on the other pages, in the empty
+// space around its line, and moves nothing (its height is a part of .page-lines, which is `relative` for it)
+function SurahHeader({ surah, dim, at }: { surah?: Surah; dim: boolean; at?: 'line' | 'open' }) {
+  const style = at === 'line' ? { height: '93%', transform: `translateY(${surah?.id === 9 ? -9.7 : 14.5}%)` }
+    : at === 'open' ? { height: 'max(1.41em, 6.33%)', transform: 'translateY(-6%)' } : { height: '94%' }
   return (
-    <div className={`w-full ${!inLine ? '' : surah?.id === 9 ? 'self-start' : 'self-end'}`} style={{ height: inLine ? '87%' : '94%', transform: inLine && surah?.id === 9 ? 'translateY(-8%)' : undefined }}>
+    <div className={at === 'line' ? 'w-full self-start' : at === 'open' ? 'absolute inset-x-[6%]' : 'w-full'} style={style}>
       <SurahFrame id={surah?.id} name={surah?.name ?? ''} dim={dim} onInfo={surah && (() => openSurahInfo(surah.id))} />
     </div>
   )
@@ -374,7 +379,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         <div
           ref={linesRef}
           data-hold={(glyph && !isShort) || undefined}
-          className={`page-lines flex flex-1 flex-col text-ink ${isShort ? 'justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
+          className={`page-lines flex flex-1 flex-col text-ink ${isShort ? 'relative justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}
         >
           {(!page || (glyph && !fontReady)) && <Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" />}
@@ -387,7 +392,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
             if (line.type === 'surah')
               return (
                 <div key={i} data-surah-head={line.surah} className="flex items-center" style={{ height: h ?? '1.5em' }}>
-                  <SurahHeader surah={surahs.find(s => s.id === line.surah)} dim={out({ s: line.surah, a: 1 })} inLine={!isShort} />
+                  <SurahHeader surah={surahs.find(s => s.id === line.surah)} dim={out({ s: line.surah, a: 1 })} at={isShort ? 'open' : 'line'} />
                 </div>
               )
             if (line.type === 'bismillah')
