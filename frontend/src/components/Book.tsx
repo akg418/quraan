@@ -259,11 +259,11 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   // on the first and last page a swipe towards nothing would be taken by the browser as its own "back": not allowed to start
   const swipes = shown === maxUnit ? 'pan-right pan-y pinch-zoom' : shown === minUnit ? 'pan-left pan-y pinch-zoom' : undefined
 
-  const P = (n: number, side: 'single' | 'right' | 'left') =>
+  const P = (n: number) =>
     n < scope.start || n > scope.end ? (
-      <CoverPage width={pageW} height={pageH} side={side} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
+      <CoverPage width={pageW} height={pageH} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} side={side} width={pageW} height={pageH} air={air} scope={scope} zoom={zoom} hl={hl} />
+      <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air} scope={scope} zoom={zoom} hl={hl} />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )
@@ -271,12 +271,12 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const renderUnit = (pages: number[]) =>
     spread ? (
       <div className="relative flex" style={{ width: totalW, height: pageH }}>
-        <div className="absolute inset-y-0 right-0">{P(pages[0], 'right')}</div>
-        <div className="absolute inset-y-0 left-0">{P(pages[1], 'left')}</div>
+        <div className="absolute inset-y-0 right-0">{P(pages[0])}</div>
+        <div className="absolute inset-y-0 left-0">{P(pages[1])}</div>
         <div className="pointer-events-none absolute inset-y-[2%] left-1/2 z-20 w-px -translate-x-1/2 bg-gradient-to-b from-transparent via-black/30 to-transparent" />
       </div>
     ) : (
-      P(pages[0], 'single')
+      P(pages[0])
     )
 
   return (

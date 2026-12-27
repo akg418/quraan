@@ -19,11 +19,11 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
   { id: 'black', name: 'أسود', base: 'dark', page: '#000000', ink: '#f4f4f4', bg: '#000000' },
   { id: 'navy', name: 'ليلي', base: 'dark', page: '#101b2c', ink: '#dde6f2', bg: '#08101c' },
-  { id: 'light', name: 'فاتح', base: 'light', page: '#fbf7ee', ink: '#2a2418', bg: '#ece6d8' },
-  { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#1d1710', bg: '#e9dcc2' },
-  { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#111111', bg: '#eeeeee' },
-  { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#13301f', bg: '#d7e7d9' },
-  { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#111c26', bg: '#e7f1f8' },
+  { id: 'light', name: 'فاتح', base: 'light', page: '#fbf7ee', ink: '#14100a', bg: '#ece6d8' },
+  { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#0f0b07', bg: '#e9dcc2' },
+  { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#000000', bg: '#eeeeee' },
+  { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#071a10', bg: '#d7e7d9' },
+  { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#04090e', bg: '#e7f1f8' },
 ]
 
 // How the page is dressed: its frame and the colour of its ornaments (index.css, «Page styles»). The names are ours.
@@ -142,8 +142,8 @@ export function apply() {
   root.dataset.base = t.base
   root.dataset.pageStyle = st.style
   let css = ''
-  if (st.page && HEX.test(st.page)) css += `--page:${st.page};--page-edge:color-mix(in srgb, ${st.page} 94%, ${t.base === 'dark' ? 'white' : 'black'});`
-  if (st.ink && HEX.test(st.ink)) css += `--ink:${st.ink};`
+  if (st.page && HEX.test(st.page)) css += `--page:${st.page};`
+  if (st.ink && HEX.test(st.ink)) css += `--page-ink:${st.ink};`
   let el = document.getElementById('custom-colors')
   if (!el) { el = document.createElement('style'); el.id = 'custom-colors'; document.head.appendChild(el) }
   el.textContent = css ? `.mushaf-page{${css}}` : ''

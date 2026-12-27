@@ -95,7 +95,7 @@ export default function DisplaySettings({ zoom, setZoom, top, onClose }: {
 function StylePicker({ value, onPick }: { value: StyleId; onPick: (v: StyleId) => void }) {
   const base = baseOf(useSettings())
   // its own paper, where it has one
-  const paper = (id: StyleId) => { const t = PAPER[id] && themeOf(PAPER[id][base]); return t ? { '--page': t.page, '--page-edge': t.page, '--ink': t.ink } as React.CSSProperties : undefined }
+  const paper = (id: StyleId) => { const t = PAPER[id] && themeOf(PAPER[id][base]); return t ? { '--page': t.page, '--ink': t.ink } as React.CSSProperties : undefined }
   return (
     <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="شكل الصفحة">
       {STYLES.map(x => (
