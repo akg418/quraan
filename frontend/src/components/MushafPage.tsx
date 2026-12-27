@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef } from 'react'
 import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
-import { inRange, toArabicDigits } from '../api'
+import { inRange, layoutOf, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
 import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
@@ -174,13 +174,16 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
   const settings = useSettings()
-  const mushaf: MushafId = settings.mushaf
-  const glyph = mushaf !== 'default' && !!page?.lines.some(l => l.type === 'text' && l.words[0]?.g)
+  const print = settings.mushaf
+  const printed = print !== 'default' && !!page?.lines.some(l => l.type === 'text' && l.words[0]?.g)
+  const fontState = usePageFont(printed ? print : 'default', page?.number)
+  // a print whose font can't be had now: its lines, in Amiri
+  const glyph = printed && fontState !== 'absent', fontReady = fontState === 'ready'
+  const mushaf: MushafId = printed && !glyph ? 'default' : print
   const font = glyph && page ? fontFamily(mushaf, page.number) : undefined
-  const fontReady = usePageFont(glyph ? mushaf : 'default', page?.number)
   const dark = baseOf(settings) === 'dark'
 
-  const fitKey = `${mushaf}:${page?.number}:${(width / height).toFixed(2)}:${air}`
+  const fitKey = `${mushaf === print ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
 
   // Fit the 15 lines to the page width. Amiri: shrink if any line overflows. Printed mushaf glyphs: size
   // the font so the longest line spans the page, as in print (never taller than a line's slot).
@@ -196,13 +199,13 @@ function MushafPage({ page, surahs, side, width, height, air = 0, scope, zoom = 
     const key = fitKey
     const hit = fitted.get(key)
     // the few lines the print sets in the middle, with normal word gaps, instead of stretching them to the edges
-    // (scripts/print-lines.json); Amiri has the lines of the 1405 print
-    const short = ((glyph ? pageFit[mushaf] : pageFit.v1) as { short: Record<string, number[]> }).short[page.number] ?? []
+    // (scripts/print-lines.json); Amiri has the lines of the 1405 print, or of the one it stands in for
+    const short = (pageFit[layoutOf(print)] as { short: Record<string, number[]> }).short[page.number] ?? []
     const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     // printed mushafs: the width of the page's fullest line is known (scripts/build-page-fit.py), so the size is
     // worked out without drawing the words at a first size just to measure them
-    const known = glyph ? (pageFit[mushaf] as { w: number[] }) : undefined
+    const known = glyph ? (pageFit[layoutOf(print)] as { w: number[] }) : undefined
     const line = box.querySelector<HTMLElement>('.q-line')
     if (known && line) {
       const cqw = width / 100

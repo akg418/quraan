@@ -83,8 +83,9 @@ const TAFSIR_KEY = 'listen.tafsir' // under the verse unless it was switched off
 // under: what stands below it, which gets the room it leaves, and no less than a third of the screen
 function Verse({ text, under }: { text: Text; under?: ReactNode }) {
   const p = usePlayer()
-  const settings = useSettings(), { mushaf } = settings
-  const ready = usePageFont(mushaf, text.page)
+  const settings = useSettings()
+  const state = usePageFont(settings.mushaf, text.page), ready = state !== 'waiting'
+  const mushaf = state === 'absent' ? 'default' : settings.mushaf // its font can't be had now: Amiri
   const font = mushaf === 'default' ? undefined : fontFamily(mushaf, text.page)
   const dark = baseOf(settings) === 'dark'
   const space = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null), par = useRef<HTMLParagraphElement>(null)
@@ -108,7 +109,7 @@ function Verse({ text, under }: { text: Text; under?: ReactNode }) {
     const o = new ResizeObserver(fit)
     o.observe(all)
     return () => o.disconnect()
-  }, [ready, text, shared])
+  }, [ready, mushaf, text, shared])
 
   // the word is known for some reciters, else judged from how far the verse's audio is
   useEffect(() => {
