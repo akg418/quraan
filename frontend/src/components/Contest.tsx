@@ -11,7 +11,6 @@ import Credit from './Credit'
 import { CheckIcon } from './Icons'
 import InviteSheet from './InviteSheet'
 import { ScopeRows, newSeg, segName } from './ScopeRows'
-import TopNav from './TopNav'
 
 // The recitation contest (#/contest, a room at #/contest/<id>): a name for as long as one is here, the rooms that are
 // waiting, one's own room, and the contest in it. Everyone's speech is judged on their own device.
@@ -31,7 +30,7 @@ const why = (e: unknown) => (e as Error).message
 const secsWord = (s: number) => (s < 60 ? `${ar(s)} ثانية` : s === 60 ? 'دقيقة' : s === 120 ? 'دقيقتان' : s % 60 ? `${ar(s)} ثانية` : `${ar(s / 60)} ${s > 600 ? 'دقيقة' : 'دقائق'}`)
 const Warn = ({ children }: { children: ReactNode }) => (children ? <p className="rounded-xl border border-[#e3a948]/40 bg-[#e3a948]/10 px-4 py-3 text-sm" role="alert">{children}</p> : null)
 
-export default function Contest({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+export default function Contest() {
   const [me, setMe] = useState<Me | null>(loadMe)
   const [id, setId] = useState(roomInHash)
   const [note, setNote] = useState('')
@@ -56,9 +55,7 @@ export default function Contest({ theme, onToggleTheme }: { theme: 'dark' | 'lig
 
   const rename = async () => { if (me) call('POST', 'bye', me).catch(() => {}); setNote(''); enter(null) }
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
         <header className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-xl font-semibold">مسابقة التسميع</h1>
@@ -73,7 +70,6 @@ export default function Contest({ theme, onToggleTheme }: { theme: 'dark' | 'lig
               : <Rooms me={me} onLost={lost} onNote={setNote} />}
         </div>
         <Credit />
-      </div>
     </div>
   )
 }

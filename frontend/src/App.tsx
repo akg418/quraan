@@ -6,6 +6,7 @@ import { lazyPage } from './lazyPage'
 import { HIZB, JUZ, SURAHS, TOTAL_PAGES, fetchHizb, fetchJuz, fetchSurahs, makeScope, pageOf, surahAtPage, toArabicDigits, versePage } from './api'
 import Book from './components/Book'
 import Home from './components/Home'
+import Site from './components/Site'
 const Search = lazyPage(() => import('./components/Search'))
 import { playWord, preload } from './audio'
 import Navigator, { NAV_OUT } from './components/Navigator'
@@ -547,11 +548,12 @@ export default function App() {
       if (r) go(r.page ?? 0, false, { frac: r.y, verse: v ?? undefined })
     }
     arrive.current = change
-    // Between the page and the index the new one comes up softly. Not a view transition: taking its pictures of the two
-    // screens held the phone for longer than drawing them.
-    const home = (url: string) => url.includes('#/home')
-    const on = (e: HashChangeEvent) => { 
-      if (home(e.oldURL) === home(e.newURL)) return change()
+    // Between the mushaf and the pages outside it the new one comes up softly; from one of those to another only what
+    // is under the bar changes (Site.tsx). Not a view transition: taking its pictures of the two screens held the
+    // phone for longer than drawing them.
+    const on = () => {
+      const was = !!document.querySelector('[data-site]')
+      if (was === !resolveRoute()) return change()
       flushSync(change)
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('root')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
     }
@@ -834,7 +836,9 @@ export default function App() {
   useWakeLock(contestPage || !!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
-  const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => <FeatureOff id={id} name={name} theme={theme} onToggleTheme={toggleTheme} />
+  // every page outside the reader stands in the same frame: only what is in it changes
+  const inSite = (at: string, el: React.ReactNode) => <Site page={at} theme={theme} onToggleTheme={toggleTheme}>{el}</Site>
+  const off = (id: Parameters<typeof FeatureOff>[0]['id'], name: string) => inSite(id, <FeatureOff id={id} name={name} />)
   if (downloads && !feat.downloads) return off('downloads', 'التنزيلات')
   if (hifzPage && !feat.hifzPage) return off('hifzPage', 'الحفظ والمراجعة')
   if (recitePage && !feat.recite) return off('recite', 'تسميع الآيات')
@@ -842,35 +846,34 @@ export default function App() {
   if (similar && !feat.similar) return off('similar', 'المتشابهات')
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
-    return <Downloads surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} />
+    return inSite('downloads', <Downloads surahs={surahs} juz={juz} hizb={hizb} />)
   if (usulPage && !feat.qiraat) return off('qiraat', 'أصول القراءات')
   if (usulPage)
-    return <Usul theme={theme} onToggleTheme={toggleTheme} onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />
+    return inSite('qiraat', <Usul onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />)
   if (features)
-    return <Features theme={theme} onToggleTheme={toggleTheme} />
+    return inSite('features', <Features />)
   if (hifzPage)
-    return <Hifz surahs={surahs} juz={juz} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
+    return inSite('hifzPage', <Hifz surahs={surahs} juz={juz}
       onOpenPage={(p, test) => { setTest(test && feat.hifzTest); location.hash = `#/surah/${surahAtPage(surahs, p)?.id ?? 1}/${p}` }}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
   if (recitePage)
-    return <Recite surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+    return inSite('recite', <Recite surahs={surahs} juz={juz} hizb={hizb}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
-  if (contestPage) return <Contest theme={theme} onToggleTheme={toggleTheme} />
+  if (contestPage) return inSite('contest', <Contest />)
 
   if (similar)
-    return <Similar surahs={surahs} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+    return inSite('similar', <Similar surahs={surahs}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
   if (searching)
-    return <Search surahs={surahs} juz={juz} hizb={hizb} theme={theme} onToggleTheme={toggleTheme} onHome={goHome}
-      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+    return inSite('search', <Search surahs={surahs} juz={juz} hizb={hizb}
+      onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
   if (!route)
-    return <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} theme={theme}
-      onToggleTheme={toggleTheme} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
-      onOpenVerse={(s, a, p) => { setMarkFrom(0); location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />
+    return inSite('home', <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
+      onOpenVerse={(s, a, p) => { setMarkFrom(0); location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />)
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page

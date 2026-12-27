@@ -6,7 +6,6 @@ import Credit from './Credit'
 import { NumBox } from './NumBox'
 import Select from './Select'
 import { listOf, nums } from '../stored'
-import TopNav from './TopNav'
 import { ScopeRows, newSeg, surahOpts } from './ScopeRows'
 import { DueText, EarLine, HowRow, VerseText, VoiceButton, askWord } from './Answering'
 import { closeEar, dueAfter, getEar, hush, listenFor, openEar, useEar, verseWords, type Due } from '../voice/answer'
@@ -27,9 +26,8 @@ type How = { ahead: number; opening: boolean } // how many verses to go on with,
 const AHEAD_MAX = 10
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 
-export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpenVerse }: {
+export default function Recite({ surahs, juz, hizb, onOpenVerse }: {
   surahs: Surah[]; juz: Division[]; hizb: Division[]
-  theme: 'dark' | 'light'; onToggleTheme: () => void
   onOpenVerse: (s: number, a: number, p: number) => void
 }) {
   const ix = useMemo(() => indexOf(surahs), [surahs])
@@ -123,9 +121,7 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const sname = (s: number) => surahs[s - 1]?.name ?? ''
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
         <header className="mb-4">
           <h1 className="text-xl font-semibold">تسميع الآيات</h1>
           <p className="mt-1 text-sm text-muted">تُعرض لك آية لتسمّع ما بعدها بصوتك أو في نفسك، ثم تكشفه للتحقّق.</p>
@@ -207,7 +203,6 @@ export default function Recite({ surahs, juz, hizb, theme, onToggleTheme, onOpen
           </details>
         )}
         <Credit />
-      </div>
     </div>
   )
 }

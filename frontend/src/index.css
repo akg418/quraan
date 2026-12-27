@@ -334,6 +334,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 @keyframes tab-in { from { opacity: 0; transform: translateX(calc(var(--side, 0) * 1.75rem)); } }
 @media (prefers-reduced-motion: reduce) { .tab-pane.has-side { animation: none; } }
 @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+/* a page under the bar that stays (Site.tsx) */
+.site-page { animation: site-in .18s ease-out; }
+@keyframes site-in { from { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .site-page { animation: none; } }
 
 /* bookmark ribbon (book view) */
 .ribbon { width: 18px; clip-path: inset(0 0 100% 0); transition: clip-path 0.75s cubic-bezier(0.65, 0, 0.35, 1), opacity 0.3s; opacity: 0; }

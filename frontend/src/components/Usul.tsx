@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadUsulChapter, loadUsulList, type UsulChapter, type UsulTocItem } from '../qiraat'
-import TopNav from './TopNav'
 import { SvgIcon } from './Icons'
 import Failed from './Failed'
+import { siteBox } from './Site'
 
 type Props = {
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
   onBackToMushaf: () => void
 }
 
@@ -15,7 +13,7 @@ function currentUsulId() {
   return m ? decodeURIComponent(m[1]) : ''
 }
 
-export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
+export default function Usul({ onBackToMushaf }: Props) {
   const [selectedId, setSelectedId] = useState(currentUsulId)
   const [toc, setToc] = useState<UsulTocItem[]>([])
   const [chapter, setChapter] = useState<UsulChapter | null>(null)
@@ -49,7 +47,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
     setLoading(true)
     setErr(false)
     loadUsulChapter(selectedId)
-      .then(c => { if (live) { setChapter(c); setLoading(false); scroller.current?.scrollTo({ top: 0 }) } })
+      .then(c => { if (live) { setChapter(c); setLoading(false); siteBox(scroller.current)?.scrollTo({ top: 0 }) } })
       .catch(() => { if (live) { setErr(true); setLoading(false) } })
     return () => { live = false }
   }, [selectedId, attempt])
@@ -63,9 +61,7 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
   const nextCh = curIdx >= 0 && curIdx < toc.length - 1 ? toc[curIdx + 1] : null
 
   return (
-    <div ref={scroller} className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-      <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={scroller}>
       <main>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -158,7 +154,6 @@ export default function Usul({ theme, onToggleTheme, onBackToMushaf }: Props) {
           </article>
         )}
       </main>
-      </div>
     </div>
   )
 }

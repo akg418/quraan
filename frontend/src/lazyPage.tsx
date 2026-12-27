@@ -6,7 +6,7 @@ const RELOADED = 'chunk.reloaded'
 
 // Shown while a page's file is on its way. Around each page, not around the app: the app must be there to follow the link.
 const Loading = () => (
-  <div data-page-loading className="grid h-full place-items-center p-6 text-muted">
+  <div data-page-loading className="grid min-h-[60dvh] place-items-center p-6 text-muted">
     <Waiting><a href="#/home" className="mt-3 block text-accent">العودة إلى المصحف</a></Waiting>
   </div>
 )

@@ -1,5 +1,4 @@
 import Credit from './Credit'
-import TopNav from './TopNav'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
 import { SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
@@ -255,16 +254,14 @@ const GROUPS: Group[] = [
 
 const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnly && IN_APP)
 
-export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+export default function Features() {
   const on = useFeatures()
   const all = allOn(on)
   const ids = SWITCHED // as the menu counts them
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
 
         <header className="mb-6">
           <h1 className="font-quran text-3xl leading-snug">دليل المميزات</h1>
@@ -334,17 +331,14 @@ export default function Features({ theme, onToggleTheme }: { theme: 'dark' | 'li
           تُحفظ علاماتك وملاحظاتك وجدول حفظك محليًا على هذا الجهاز فقط، دون تسجيل أو إرسال أي بيانات.
         </p>
         <Credit />
-      </div>
     </div>
   )
 }
 
 // A page that belongs to a switched-off feature: say so, and offer to switch it on right here.
-export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; name: string; theme: 'dark' | 'light'; onToggleTheme: () => void }) {
+export function FeatureOff({ id, name }: { id: FeatureId; name: string }) {
   return (
-    <div className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div>
         <div className="mx-auto mt-16 max-w-md rounded-2xl border border-line bg-bg-2/70 p-6 text-center">
           <h1 className="text-lg font-semibold">ميزة «{name}» معطّلة حاليًا</h1>
           <p className="mt-2 text-sm leading-relaxed text-muted">للحفاظ على بساطة المصحف تبدأ الميزات الإضافية معطّلة؛ يمكنك تفعيلها الآن أو التحكم في جميع الميزات من صفحة المميزات.</p>
@@ -353,7 +347,6 @@ export function FeatureOff({ id, name, theme, onToggleTheme }: { id: FeatureId; 
             <a href="#/features" className="inline-flex min-h-10 items-center rounded-xl border border-line px-5 py-2 text-sm text-muted transition hover:text-ink">دليل المميزات</a>
           </div>
         </div>
-      </div>
     </div>
   )
 }

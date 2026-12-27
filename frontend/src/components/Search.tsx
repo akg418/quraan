@@ -5,19 +5,16 @@ import type { CountResult, Division, SearchResult, Stats, Surah, Variant } from 
 import { BadQuery, countText, fetchStats, countNoun, formatTook, pageOf, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
 import SurahChart from './SurahChart'
 import Credit from './Credit'
-import TopNav from './TopNav'
 import Verse from './VerseHit'
 import { replaceUrl } from '../back'
 import Failed from './Failed'
+import { siteBox } from './Site'
 
 type Tab = 'words' | 'count' | 'stats' | 'guide'
 type Props = {
   surahs: Surah[]
   juz: Division[]
   hizb: Division[]
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
-  onHome: () => void
   onOpenVerse: (s: number, a: number, p: number) => void
 }
 
@@ -98,7 +95,7 @@ function ScopePicker({ value, onChange, surahs, juz, hizb }: { value: string; on
   )
 }
 
-export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpenVerse }: Props) {
+export default function Search({ surahs, juz, hizb, onOpenVerse }: Props) {
   const init = readHash()
   const [tab, setTab] = useState<Tab>(init.tab)
   const [scope, setScope] = useState(init.scope)
@@ -214,7 +211,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
     if (x.tab === 'words') { setMode(x.mode); setWhole(!!x.whole); setExact(!!x.exact); setNear(x.near ?? 0); setWq(x.q) }
     if (x.tab === 'count') { setScript(x.script ?? null); setFold(x.fold ?? null); setCsort(x.sort ?? ''); setCq(x.q) }
     setTab(x.tab)
-    scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }) // the page scrolls in its own container, not the window
+    siteBox(scroller.current)?.scrollTo({ top: 0, behavior: 'smooth' }) // the page scrolls in its own container, not the window
   }
   const [cres, setCres] = useState<CountResult | null>(null)
   const casked = useRef<Parameters<typeof countText>[0] | null>(null)
@@ -268,9 +265,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const toggle = (on: boolean) => `rounded-xl border px-3 py-2 text-sm transition ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-bg-2 text-muted hover:text-ink'}`
 
   return (
-    <div ref={scroller} className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-4 pb-[max(5rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={scroller}>
 
         {/* tabs */}
         <div className="mt-2 mb-5 grid grid-cols-4 rounded-2xl bg-bg-2 p-1 text-sm">
@@ -604,7 +599,6 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
           </>
         )}
         <Credit />
-      </div>
     </div>
   )
 }

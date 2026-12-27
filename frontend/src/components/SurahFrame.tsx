@@ -39,16 +39,6 @@ export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; nam
 
   const thuluth = useSurahFont() && !!id
   const W = ends + links * period
-  // the mark stands just past the end of the name, raised like a note's number
-  const title = useRef<SVGTextElement>(null)
-  const [end, setEnd] = useState(0)
-  useLayoutEffect(() => {
-    const measure = () => { const b = title.current?.getBBox(); if (b?.width) setEnd(b.x) }
-    measure()
-    document.fonts?.addEventListener('loadingdone', measure)
-    return () => document.fonts?.removeEventListener('loadingdone', measure)
-  }, [thuluth, W, h, name])
-  const markX = (end || W / 2 - h) - (thuluth ? 0.09 : 0.24) * h
   // each tile is traced a little past its cut on both sides, so neighbours overlap and leave no seam
   return (
     <div ref={box} className={`relative h-full w-full ${dim ? 'opacity-30' : ''}`}>
@@ -64,20 +54,16 @@ export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; nam
           // the glyphs are left-to-right characters (name, then "سورة"); they sit on the baseline, 0.75em above
           // it and 0.08em below, so the baseline is set to centre them in the frame. The font leaves no room before يوسف,
           // alone of all the names: the two words ran into each other
-          <text ref={title} x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.011 * h} /* lighter than the verses under it: the ground eats a hair of the letters */
+          <text x={W / 2} y={h / 2 + 0.335 * 0.645 * h} textAnchor="middle" direction="ltr" fill={c.text} stroke={c.bg} strokeWidth={0.011 * h} /* lighter than the verses under it: the ground eats a hair of the letters */
             style={{ fontFamily: SURAH_FONT, fontSize: 0.645 * h, unicodeBidi: 'isolate' }}>{[...surahGlyph(id)].map((g, i) => <tspan key={i} dx={i && id === 12 ? '0.27em' : undefined}>{g}</tspan>)}</text>
         ) : (
-          <text ref={title} x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>
-        )}
-        {onInfo && !dim && (
-          <g className="surah-info" fill="none" stroke={c.gold} strokeWidth={0.03 * h} strokeLinecap="round" transform={`translate(${markX.toFixed(1)} ${(0.36 * h).toFixed(1)})`}>
-            <circle r={0.165 * h} fill="color-mix(in srgb, var(--accent) 16%, var(--page))" /><path d={`M0 ${-0.078 * h}v0.01M0 ${-0.012 * h}V${0.082 * h}`} />
-          </g>
+          <text x={W / 2} y={h / 2 + 0.125 * h} textAnchor="middle" fill={c.text} className="font-quran" style={{ fontSize: 0.354 * h }}>سُورَةُ {name}</text>
         )}
       </svg>
+      {/* pressing the frame opens the surah's introduction */}
       {onInfo && !dim && (
         <button aria-label={`تعريف سورة ${name} ومقاصدها`} title="تعريف السورة ومقاصدها" onClick={e => { e.stopPropagation(); onInfo() }}
-          className="absolute top-1/2 z-10 size-10 -translate-1/2 rounded-full" style={{ left: `${(markX / W) * 100}%` }} />
+          className="absolute inset-0 z-10 cursor-pointer rounded-md" />
       )}
     </div>
   )

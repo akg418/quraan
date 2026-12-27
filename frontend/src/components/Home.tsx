@@ -8,8 +8,8 @@ import Verse from './VerseHit'
 import Credit from './Credit'
 import KhatmaCard from './KhatmaCard'
 import { useFeatures } from '../features'
-import TopNav from './TopNav'
 import { Tabs } from './Sheet'
+import { siteBox } from './Site'
 
 type PageMark = { page: number; frac?: number; kind: ScopeKind; id: number }
 type Props = {
@@ -18,8 +18,6 @@ type Props = {
   hizb: Division[]
   bookmarks: PageMark[]
   last: { kind: ScopeKind; id: number; page: number; frac?: number } | null
-  theme: 'dark' | 'light'
-  onToggleTheme: () => void
   onOpen: (kind: ScopeKind, id: number, page?: number, frac?: number) => void
   onOpenMark: (m: PageMark) => void // reading from a page mark
   onRemoveBookmark: (page: number) => void
@@ -65,7 +63,7 @@ const SurahCard = memo(({ s: x, onOpen }: { s: Surah; onOpen: Open }) => (
 let left: { tab: Tab; top: number } = { tab: 'surah', top: 0 } // how the index was left, for coming back to it
 const FIRST = 24 // surahs drawn at once, more than a phone shows; the rest a moment later, so that the index opens without a wait
 
-export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onToggleTheme, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
+export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
   const { khatma } = useFeatures()
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
@@ -109,7 +107,14 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   if (showMarks) tabs.push(['marks', 'العلامات'])
   const [all, setAll] = useState(left.top > 0) // the place one comes back to may be further down
   const box = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => { const el = box.current; if (el) el.scrollTop = left.top }, [])
+  useLayoutEffect(() => {
+    const el = siteBox(box.current)
+    if (!el) return
+    el.scrollTop = left.top
+    const on = () => { left.top = el.scrollTop }
+    el.addEventListener('scroll', on, { passive: true })
+    return () => el.removeEventListener('scroll', on)
+  }, [])
   useEffect(() => { left.tab = tab }, [tab])
   useEffect(() => { const t = setTimeout(() => startTransition(() => setAll(true)), 450); return () => clearTimeout(t) }, []) // once it has come in
   const name = (id: number) => surahs.find(s => s.id === id)?.name ?? ''
@@ -151,9 +156,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
   )
 
   return (
-    <div ref={box} onScroll={e => { left.top = e.currentTarget.scrollTop }} className="scroll-thin h-full overflow-y-auto">
-      <div className="mx-auto max-w-6xl px-4 pb-[max(4rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-8">
-        <TopNav theme={theme} onToggleTheme={onToggleTheme} />
+    <div ref={box}>
 
         {/* the index opens straight onto the surahs: a filter box and "continue reading", then the list */}
         <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-stretch">
@@ -275,7 +278,6 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, theme, onTogg
           </>
         )}
         <Credit />
-      </div>
     </div>
   )
 }

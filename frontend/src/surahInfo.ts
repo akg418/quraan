@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-// the surah whose introduction is open, 0 when none: from the side menu, or from the mark on its heading in the page
+// the surah whose introduction is open, 0 when none: from the side menu, or from its frame in the page
 let shown = 0
 const subs = new Set<() => void>()
 export const openSurahInfo = (id: number) => { shown = id; subs.forEach(f => f()) }

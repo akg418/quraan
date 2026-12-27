@@ -27,10 +27,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
     return () => removeEventListener('hashchange', on)
   }, [])
   // phones: keep the current section's tab in sight in the swipeable row
-  const row = useRef<HTMLDivElement>(null)
+  const row = useRef<HTMLDivElement>(null), opened = useRef(false)
   useEffect(() => {
     const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current]')
-    if (el && on) el.scrollLeft += on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2
+    if (el && on) el.scrollBy({ left: on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2,
+      behavior: opened.current && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' })
+    opened.current = true
   }, [active])
   const f = useFeatures()
   const nav = NAV.filter(n => !n.feature || f[n.feature])
@@ -39,12 +41,12 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
       {/* no flat background behind the bar (it showed as a dark box over the page's top glow): content scrolling
           under it is blurred, fading out downwards */}
       {/* floating bar: rounded, soft shadow and a faint top highlight instead of a hard edge. Its parts size to
-          the bar's own width (container queries), since pages differ in width */}
+          the bar's own width (container queries) */}
       <div className="topnav @container rounded-3xl border border-line/50 bg-bg-2/70 px-2.5 backdrop-blur-xl sm:px-3">
       <div className="flex h-14 items-center gap-2">
         <a href="#/" className="flex shrink-0 items-center gap-2 ps-1 font-semibold" aria-label="الصفحة الرئيسية">
           <Logo className="size-10 shrink-0" />
-          <span className="@max-3xl:hidden">بالحق أنزلناه</span>
+          <span className="@max-5xl:hidden">بالحق أنزلناه</span>
         </a>
         <div className="scroll-none mx-auto flex min-w-0 items-center gap-1 overflow-x-auto px-1.5 scroll-px-2 @max-2xl:hidden">
           {nav.map(n => <Link key={n.hash} n={n} on={active === n.hash} />)}
