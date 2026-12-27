@@ -57,6 +57,29 @@ const PENCIL = 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4'
 const TRASH = 'M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3'
 const UNDO = 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3'
 
+// A mark on the verse whose menu is open, in one line of it: what it is, its colour to change in place, and taking it off.
+export function MarkLine({ color, name, onName, onColor, onRemove }: { color: string; name: string; onName?: () => void; onColor: (c: string) => void; onRemove: () => void }) {
+  const [picking, setPicking] = useState(false)
+  const icon = onName ? <Ribbon color={color} className="size-5 shrink-0" /> : <span className="size-4 shrink-0 rounded-[5px]" style={{ background: color }} aria-hidden />
+  const btn = 'grid size-9 shrink-0 place-items-center rounded-full transition hover:bg-accent-soft'
+  return (
+    <div className="mark-line">
+      {icon}
+      {picking ? (
+        <div className="scroll-none fade-in min-w-0 flex-1 overflow-x-auto"><ColorChoices row value={color} onPick={c => { onColor(c); hapticConfirm(); setPicking(false) }} size="" /></div>
+      ) : <>
+        {onName ? <button onClick={onName} title="تعديل الفاصل" className="min-w-0 flex-1 truncate py-2 text-right text-[13px] font-medium hover:text-accent">{name}</button>
+          : <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>}
+        <button onClick={() => setPicking(true)} aria-label={`تغيير لون ${name}`} title="تغيير اللون" className={btn}><span className="size-5 rounded-full ring-2 ring-line ring-offset-2 ring-offset-bg-2" style={{ background: color }} /></button>
+        <button onClick={onRemove} aria-label={`إزالة ${name}`} title="إزالة" className={`${btn} text-muted hover:text-[#e5484d]`}><SvgIcon d={TRASH} className="size-[18px]" /></button>
+      </>}
+      {picking && <button onClick={() => setPicking(false)} aria-label="رجوع" title="رجوع" className={`${btn} text-muted`}><CloseIcon className="size-4" /></button>}
+    </div>
+  )
+}
+
+export const removeFasil = async (f: Fasil) => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }
+
 // One فاصل: its name and verse, then edit (name, colour, order) and delete. With `here` (the verse menu) it can also
 // be moved to that verse, and put back where it was; with onGo, tapping it opens its verse.
 export function FasilRow({ f, name, index, count, here, onGo }: {
@@ -65,7 +88,6 @@ export function FasilRow({ f, name, index, count, here, onGo }: {
   const [edit, setEdit] = useState(false)
   const isHere = !!here && f.s === here.s && f.a === here.a
   const back = f.back?.[f.back.length - 1]
-  const del = async () => { if (await askConfirm('حذف الفاصل', `سيُحذف الفاصل «${f.name}». لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) deleteFasil(f.id) }
   const text = <>
     <span className="block truncate text-sm font-medium">{f.name}</span>
     <span className="block truncate text-[11px] text-muted"><span className="font-quran text-sm">{name(f.s)}</span>: {toArabicDigits(f.a)}{!here && <> – الصفحة {toArabicDigits(markPage(f))} · {when(f.at)}</>}</span>
@@ -98,7 +120,7 @@ export function FasilRow({ f, name, index, count, here, onGo }: {
         <button className={iconBtn} onClick={() => { undoFasil(f.id); hapticConfirm() }} aria-label="إرجاع الفاصل" title={`إرجاعه إلى ${name(back.s)}: ${toArabicDigits(back.a)}`}><SvgIcon d={UNDO} className="size-4" /></button>
       )}
       <button className={iconBtn} onClick={() => setEdit(true)} aria-label="تعديل الفاصل" title="تعديل"><SvgIcon d={PENCIL} className="size-4" /></button>
-      <button className={`${iconBtn} hover:text-[#e5484d]`} onClick={del} aria-label="حذف الفاصل" title="حذف"><SvgIcon d={TRASH} className="size-4" /></button>
+      <button className={`${iconBtn} hover:text-[#e5484d]`} onClick={() => removeFasil(f)} aria-label="حذف الفاصل" title="حذف"><SvgIcon d={TRASH} className="size-4" /></button>
     </div>
   )
 }

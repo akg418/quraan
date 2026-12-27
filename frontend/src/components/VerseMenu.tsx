@@ -3,8 +3,8 @@ import { toArabicDigits } from '../api'
 import { openTafsir } from '../meanings'
 import { openNote, useNotes } from '../notes'
 import { openPlayer, play, warm } from '../player'
-import { COLORS, addFasil, useMarks } from '../marks'
-import { ColorChoices, FasilRow } from './Marks'
+import { COLORS, addFasil, colorVerses, editFasil, removeHighlight, useMarks, vkey } from '../marks'
+import { ColorChoices, FasilRow, MarkLine, removeFasil } from './Marks'
 import { MARKER, startPick } from '../pick'
 import { getHifz } from '../hifz'
 import { CloseButton, SvgIcon } from './Icons'
@@ -77,12 +77,13 @@ export function VerseHint({ bottom }: { bottom: number }) {
 }
 
 type Item = { label: string; title?: string; d: string; fn: () => void; dot?: boolean }
+const HIGH = 68, LINE = 44 // px: the choices, and each of the verse's marks under them
 const GAP = 6 // px between the verse's shade and the arrow
 
 // where the card stands: under the verse, its arrow at the middle of the verse's last line there; over it where the
 // screen has no room below
-function place(m: NonNullable<M>, wide: number): Box {
-  const W = document.documentElement.clientWidth, H = innerHeight, h = 68
+function place(m: NonNullable<M>, wide: number, h: number): Box {
+  const W = document.documentElement.clientWidth, H = innerHeight
   const w = Math.min(W - 16, wide)
   const top = 8 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sys-top')) || 0)
   const words = [...document.querySelectorAll<HTMLElement>(`[data-pg="${m.page}"] :is([data-v="${m.s}:${m.a}"], [data-mark="${m.s}:${m.a}"])`)].filter(e => !e.closest('.book [aria-hidden]')).map(e => {
@@ -115,7 +116,7 @@ function Choices({ items }: { items: Item[] }) {
   }
   const to = (i: number) => { if (i !== at) { if (i >= 0 && at >= 0) hapticTick(); if (i >= 0) setLight({ i, slid: at >= 0 }); setAt(i) } }
   return (
-    <div ref={row} className="card-view flex touch-none items-stretch px-3.5 select-none"
+    <div ref={row} className="card-view flex touch-none items-stretch px-3.5 select-none" style={{ bottom: 'auto', height: HIGH }}
       onPointerDown={e => { if (e.button === 0) { from.current = under(e); to(from.current) } }}
       onPointerMove={e => { if (e.pointerType === 'mouse' || from.current >= 0) to(under(e)) }}
       onPointerUp={e => {
@@ -204,7 +205,12 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
     ...(more.length ? [{ label: 'المزيد', d: 'M4 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0M18 12a1 1 0 102 0 1 1 0 10-2 0', fn: () => setView('more'), dot: hasNote && f.notes }] : []),
   ]
   const wide = view === 'marks' ? 0 : items.length * (view === 'more' ? 78 : 62) // المزيد has the longer names
-  useLayoutEffect(() => { setBox(m && wide ? place(m, wide) : null) }, [m, wide])
+  // the marks already on this verse stand under the choices, three in sight and the rest by scrolling
+  const onIt = m && f.marks && view === 'menu' ? marks.fawasil.filter(x => x.s === m.s && x.a === m.a) : []
+  const tint = m && f.marks && view === 'menu' ? marks.hl[vkey(m.s, m.a)] : undefined
+  const lines = onIt.length + (tint ? 1 : 0)
+  const w = lines ? Math.max(wide, 320) : wide, high = HIGH + (lines ? Math.min(3, lines) * LINE + 8 : 0)
+  useLayoutEffect(() => { setBox(m && wide ? place(m, w, high) : null) }, [m, wide, w, high])
   if (!m || !here) return copied && (
     <div role="status" aria-live="polite" style={{ top: 'calc(4.25rem + var(--sys-top, 0px))' }}
       className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl backdrop-blur">
@@ -215,6 +221,12 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
   if (view !== 'marks') return box && (
     <VerseCard box={box} role="menu" aria-label={`خيارات الآية ${toArabicDigits(m.a)} من سورة ${name(m.s)}`} className="verse-menu z-[58]">
       <Choices key={view} items={items} />
+      {lines > 0 && (
+        <div className="mark-lines scroll-none" role="group" aria-label="علامات هذه الآية" style={{ top: HIGH }}>
+          {onIt.map(x => <MarkLine key={x.id} color={x.color} name={x.name} onName={() => setView('marks')} onColor={color => editFasil(x.id, { color })} onRemove={() => removeFasil(x)} />)}
+          {tint && <MarkLine key="tint" color={tint.color} name="آية محدّدة بلون" onColor={c => colorVerses([here], c)} onRemove={() => { removeHighlight(here.s, here.a); hapticConfirm() }} />}
+        </div>
+      )}
     </VerseCard>
   )
 

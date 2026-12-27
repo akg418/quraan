@@ -800,6 +800,9 @@ button.slim-hit::before { inset-inline: -4px; }
 .card-light { position: absolute; inset-block: 5px; inset-inline-start: 0.875rem; border-radius: 26px; opacity: 0; background: color-mix(in srgb, var(--accent) 16%, transparent); transition: opacity .12s; }
 .card-light[data-on] { opacity: 1; }
 .card-light[data-on="slid"] { transition: opacity .12s, translate .3s cubic-bezier(.3, 1.35, .5, 1); }
+/* the verse's own marks, under the choices */
+.mark-lines { position: absolute; inset: 0 0 8px; overflow-y: auto; overscroll-behavior: contain; margin-inline: 1.25rem; animation: now-in .25s; }
+.mark-line { display: flex; align-items: center; gap: .5rem; height: 44px; border-top: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); }
 .going.verse-card { animation: card-out .16s ease-in forwards; }
 @keyframes card-out { to { scale: 0.12; opacity: 0; } }
 /* all in view on a narrow phone too; with many of the reader's own colours the row scrolls */
