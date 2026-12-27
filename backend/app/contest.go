@@ -854,7 +854,10 @@ func contest(mux *http.ServeMux, s store) {
 		return nil
 	})
 	act("POST /api/contest/rooms/{id}/rules", func(r *ctRoom, me int, _ int64, body func(any) error) error {
-		var p ctRules
+		var p struct {
+			ctRules
+			Max int // 0 from a page older than this: as it was
+		}
 		if err := body(&p); err != nil {
 			return err
 		}
@@ -867,7 +870,16 @@ func contest(mux *http.ServeMux, s store) {
 		if err := p.valid(); err != nil {
 			return err
 		}
-		r.Rules = p
+		if p.Max != 0 {
+			if p.Max < 2 || p.Max > 10 {
+				return errBad
+			}
+			if p.Max < len(r.Players) {
+				return ctFail(409, "في الغرفة متسابقون أكثر من ذلك")
+			}
+			r.Max = p.Max
+		}
+		r.Rules = p.ctRules
 		return nil
 	})
 	act("POST /api/contest/rooms/{id}/start", func(r *ctRoom, me int, now int64, _ func(any) error) error {

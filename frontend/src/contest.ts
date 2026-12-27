@@ -1,5 +1,6 @@
 import type { Expected } from './voice/track'
 import type { Seg } from './recitePool'
+import { whenStored } from './stored'
 
 // The recitation contest's side of the server (backend/app/contest.go): the name one goes by while here, and the rooms.
 export type Rules = { mode: 'turns' | 'together'; secs: number; rounds: number; ahead: number; opening: boolean; segs: Seg[] }
@@ -22,11 +23,35 @@ export class Refused extends Error { status: number; constructor(status: number,
 export type Me = { name: string; token: string }
 const ME = 'contest.me', NAME = 'contest.name'
 const stored = (s: Storage, k: string) => { try { return s.getItem(k) } catch { return null } }
-// for this tab only: a second one is another person
-export function loadMe(): Me | null { try { const m = JSON.parse(stored(sessionStorage, ME) ?? 'null'); return m?.name && m.token ? m : null } catch { return null } }
+// one person in every tab of the browser. (sessionStorage: where it was kept before)
+export function loadMe(): Me | null { try { const m = JSON.parse(stored(localStorage, ME) ?? stored(sessionStorage, ME) ?? 'null'); return m?.name && m.token ? m : null } catch { return null } }
 export function keepMe(m: Me | null) {
-  try { if (m) { sessionStorage.setItem(ME, JSON.stringify(m)); localStorage.setItem(NAME, m.name) } else sessionStorage.removeItem(ME) } catch { /* blocked */ }
+  try { sessionStorage.removeItem(ME); if (m) { localStorage.setItem(ME, JSON.stringify(m)); localStorage.setItem(NAME, m.name) } else localStorage.removeItem(ME) } catch { /* blocked */ }
 }
+export const onMe = (f: () => void) => whenStored([ME], f) // another tab took a name, or let it go
+
+// What the tabs know of each other, by locks: the browser lets go of a closed tab's by itself. Where there are none each
+// tab goes by itself.
+const HERE = 'contest.here', MIC = 'contest.mic'
+const locks = () => navigator.locks as LockManager | undefined
+const holders = async (name: string) => new Set((await locks()?.query())?.held?.filter(l => l.name === name).map(l => l.clientId)).size
+let others = false // asked for ahead: a page that is closing has no time to
+const look = () => holders(HERE).then(n => { others = n > 1 }, () => {})
+// this tab is in the contest, until what it gives back is called
+export function standHere() {
+  let leave = () => {}
+  const out = new AbortController()
+  locks()?.request(HERE, { mode: 'shared', signal: out.signal }, () => new Promise<void>(done => { leave = done; look() })).catch(() => {})
+  const t = setInterval(look, 2000)
+  return () => { clearInterval(t); out.abort(); leave() }
+}
+// The microphone is open in one tab at a time: opened in another, `lost` closes it here
+export function holdMic(lost: () => void) {
+  let free = () => {}, over = false
+  locks()?.request(MIC, { steal: true }, () => new Promise<void>(done => { if (over) done(); else free = done })).catch(() => { if (!over) lost() })
+  return () => { over = true; free() }
+}
+export const micElsewhere = () => holders(MIC).then(n => n > 0, () => false) // asked where it is closed
 export const lastName = () => stored(localStorage, NAME) ?? ''
 
 export async function call<T = Room>(method: 'GET' | 'POST', path: string, me: Me | null, body?: unknown): Promise<T> {
@@ -44,7 +69,9 @@ export async function call<T = Room>(method: 'GET' | 'POST', path: string, me: M
   return j
 }
 // The page is closing or was left: name and place are let go in a quarter of a minute unless it comes back. Sent even as it closes.
+// Not while another tab is still in the contest: it is the same person.
 export function goodbye(me: Me, room: string | null) {
+  if (others) return
   const send = (path: string, body: string) => { fetch(`/api/contest/${path}`, { method: 'POST', keepalive: true, headers: { Authorization: `Bearer ${me.token}`, 'Content-Type': 'application/json' }, body }).catch(() => {}) }
   if (room) send(`rooms/${room}/leave`, '{"soon":true}')
   send('bye?soon', '{}')

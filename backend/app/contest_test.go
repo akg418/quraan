@@ -101,6 +101,17 @@ func TestContestTurns(t *testing.T) {
 	if code, _ := c.call("GET", at, ""); code != 403 {
 		t.Fatalf("a stranger: %d", code)
 	}
+	if v := a.must("POST", at+"/rules", `{"max":3,`+byTurns[1:]); num(v["max"]) != 3 {
+		t.Fatalf("a bigger room: %v", v)
+	}
+	c.must("POST", at+"/join", `{"password":"سر"}`)
+	if code, _ := a.call("POST", at+"/rules", `{"max":2,`+byTurns[1:]); code != 409 {
+		t.Fatalf("a room smaller than those in it: %d", code)
+	}
+	c.must("POST", at+"/leave", `{}`)
+	if v := a.must("POST", at+"/rules", byTurns); num(v["max"]) != 3 { // as pages older than this ask
+		t.Fatalf("the size was lost: %v", v)
+	}
 	if code, _ := a.call("POST", at+"/start", ""); code != 409 {
 		t.Fatalf("started before all were ready: %d", code)
 	}

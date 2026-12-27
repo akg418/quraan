@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { HIZB, JUZ, SURAHS, toArabicDigits as ar, versesWord } from '../api'
-import { Refused, call, goodbye, keepMe, lastName, loadMe, type Listed, type Me, type Room, type Rules } from '../contest'
+import { Refused, call, goodbye, holdMic, keepMe, lastName, loadMe, micElsewhere, onMe, standHere, type Listed, type Me, type Room, type Rules } from '../contest'
 import { indexOf, loadCfg, ls, poolOf } from '../recitePool'
 import { closeEar, getEar, openEar, useEar } from '../voice/answer'
 import { HowRow, VoiceButton, versesOf } from './Answering'
@@ -41,8 +41,19 @@ export default function Contest() {
   }, [])
   const enter = useCallback((m: Me | null) => { keepMe(m); setMe(m) }, [])
   const out = useCallback((why = '') => { setNote(why); closeEar(); if (roomInHash()) location.hash = '#/contest' }, [])
-  // the name lapsed and someone else took it
-  const lost = useCallback((why: string) => { setNote(why); closeEar(); enter(null) }, [enter])
+  const mine = me?.token
+  // the name lapsed and someone else took it (unless another tab has a new one already)
+  const lost = useCallback((why: string) => {
+    closeEar()
+    const m = loadMe()
+    if (m && m.token !== mine) { setMe(m); return }
+    setNote(why)
+    enter(null)
+  }, [enter, mine])
+  useEffect(() => onMe(() => setMe(was => { const m = loadMe(); return m?.token === was?.token ? was : m })), [])
+  useEffect(standHere, [])
+  const mic = useEar().status !== 'off'
+  useEffect(() => { if (mic) return holdMic(closeEar) }, [mic])
 
   // leaving the page or closing it lets the name go
   const now = useRef({ me, id })
@@ -141,7 +152,7 @@ function Rooms({ me, onLost, onNote }: { me: Me; onLost: (why: string) => void; 
                       <span className="mt-0.5 block truncate text-xs text-muted">{summary(r.rules)}</span>
                       <span className="block truncate text-xs text-muted">{scopeText(r.rules)}</span>
                     </span>
-                    <span className="shrink-0 text-sm tabular-nums text-muted">{r.n >= r.max ? 'مكتملة' : `${ar(r.n)} من ${ar(r.max)}`}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-muted">{r.n >= r.max ? 'مكتملة' : r.max < MOST ? `${ar(r.n)} من ${ar(r.max)}` : `فيها ${ar(r.n)}`}</span>
                   </button>
                 </li>
               ))}</ul>}
@@ -161,6 +172,12 @@ const startRules = (): Rules => {
 }
 const ix = indexOf(SURAHS)
 const askable = (r: Rules) => poolOf(r.segs, ix, SURAHS, JUZ, HIZB, ix.total - 1).some(([lo, hi]) => hi > lo)
+
+// how many the room takes; unless its owner sets a number it is open, as far as a room can hold
+const MOST = 10
+const SizeRow = ({ value, least = 2, onChange }: { value: number; least?: number; onChange: (n: number) => void }) => (
+  <Row title="عدد المتسابقين"><Pick name="عدد المتسابقين" value={value} items={[[MOST, `مفتوح (حتى ${ar(MOST)})`] as [number, string], ...[2, 3, 4, 6, 8].filter(n => n >= least).map(n => [n, ar(n)] as [number, string])]} onChange={onChange} /></Row>
+)
 
 function RulesFields({ rules: r, onChange }: { rules: Rules; onChange: (r: Rules) => void }) {
   const set = (p: Partial<Rules>) => onChange({ ...r, ...p })
@@ -197,7 +214,7 @@ function Pick<T extends number | string>({ name, value, items, onChange }: { nam
 
 function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => void; onCancel: () => void }) {
   const [rules, setRules] = useState(startRules)
-  const [max, setMax] = useState(4)
+  const [max, setMax] = useState(MOST)
   const [locked, setLocked] = useState(false)
   const [password, setPassword] = useState('')
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
@@ -216,7 +233,7 @@ function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => vo
     <form onSubmit={make} className={card}>
       <h2 className="border-b border-line px-5 py-3.5 font-medium">غرفة جديدة</h2>
       <RulesFields rules={rules} onChange={setRules} />
-      <Row title="أقصى عدد"><Pick name="أقصى عدد" value={max} items={[2, 3, 4, 6, 8, 10].map(n => [n, ar(n)])} onChange={setMax} /></Row>
+      <SizeRow value={max} onChange={setMax} />
       <Row title="من يدخلها">
         <Pick name="من يدخلها" value={locked ? 'pass' : 'all'} items={[['all', 'أي أحد'], ['pass', 'بكلمة مرور']]} onChange={v => setLocked(v === 'pass')} />
         {locked && <input autoFocus value={password} onChange={e => setPassword(e.target.value)} maxLength={30} dir="auto" autoComplete="off" placeholder="كلمة المرور" aria-label="كلمة المرور" className={`${field} max-w-48`} />}
@@ -263,7 +280,7 @@ function RoomPage({ id, me, onOut, onLost }: { id: string; me: Me; onOut: (why?:
     if (!alive.current) return
     const s = e instanceof Refused ? e.status : 0
     if (s === 401) onLost(why(e))
-    else if (s === 404 || (s === 403 && latest.current)) onOut(s === 404 ? why(e) : 'خرجت من الغرفة لانقطاع اتصالك')
+    else if (s === 404 || (s === 403 && latest.current)) onOut(s === 404 ? why(e) : 'لم تعد في الغرفة: انقطع اتصالك أو خرجت منها')
     else if (s === 0 || s >= 500) setOff(true)
     else setErr(why(e))
   }, [onLost, onOut])
@@ -355,12 +372,20 @@ function PasswordForm({ err, onDone, onBack }: { err: string; onDone: (pw: strin
 function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, body?: unknown) => void; onLeave: () => void }) {
   const ear = useEar()
   const [edit, setEdit] = useState<Rules | null>(null)
+  const [size, setSize] = useState(MOST)
   const [inviting, setInviting] = useState(false)
   const mine = room.me === room.host, ready = room.players[room.me].ready
   const waiting = room.players.filter(p => !p.ready).length
   const hears = ear.status !== 'off' && ear.status !== 'loading'
   // readiness follows the microphone: closed, or lost with a reload, one is not ready
-  useEffect(() => { if (ready !== hears) press('ready', { on: hears }) }, [ready, hears, room.v]) // eslint-disable-line react-hooks/exhaustive-deps
+  // (when it is another tab of theirs that listens, that one says so)
+  useEffect(() => {
+    if (ready === hears) return
+    let on = true
+    if (hears) press('ready', { on: true })
+    else micElsewhere().then(yes => { if (on && !yes) press('ready', { on: false }) })
+    return () => { on = false }
+  }, [ready, hears, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const link = `${location.origin}/#/contest/${room.id}`
   return (
     <>
@@ -379,20 +404,21 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
               <span className={`mr-auto flex items-center gap-1 text-xs ${p.ready ? 'text-accent' : 'text-muted'}`}>{p.ready ? <><CheckIcon />مستعد</> : 'لم يستعد بعد'}</span>
             </li>
           ))}
-          {room.players.length < room.max && <li className="px-5 py-3 text-xs text-muted">{ar(room.players.length)} من {ar(room.max)}، بانتظار متسابقين</li>}
+          {room.players.length < room.max && <li className="px-5 py-3 text-xs text-muted">{room.max < MOST && `${ar(room.players.length)} من ${ar(room.max)}، `}بانتظار متسابقين</li>}
         </ul>
       </section>
       <section className={card}>
         {edit ? <>
           <RulesFields rules={edit} onChange={setEdit} />
+          <SizeRow value={size} least={room.players.length} onChange={setSize} />
           <div className="flex gap-2 border-t border-line px-5 py-4">
-            <button disabled={!askable(edit)} onClick={() => { ls.set(RULES, edit); press('rules', edit); setEdit(null) }} className={main}>حفظ</button>
+            <button disabled={!askable(edit)} onClick={() => { ls.set(RULES, edit); press('rules', { ...edit, max: size }); setEdit(null) }} className={main}>حفظ</button>
             <button onClick={() => setEdit(null)} className={quiet}>رجوع</button>
           </div>
         </> : (
           <div className="flex items-start gap-3 px-5 py-4 text-sm">
             <p className="min-w-0 flex-1 leading-relaxed">{summary(room.rules)}{room.rules.mode === 'turns' && ` · ${ar(room.rules.rounds)} لكل متسابق`}<span className="block text-muted">{scopeText(room.rules)}</span></p>
-            {mine && <button onClick={() => setEdit(room.rules)} className="shrink-0 text-muted transition hover:text-accent">تعديل</button>}
+            {mine && <button onClick={() => { setEdit(room.rules); setSize(room.max) }} className="shrink-0 text-muted transition hover:text-accent">تعديل</button>}
           </div>
         )}
       </section>

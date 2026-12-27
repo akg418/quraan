@@ -105,6 +105,7 @@ function place(m: NonNullable<M>, wide: number): Box {
 // next; lifting the finger takes the one it is on.
 function Choices({ items }: { items: Item[] }) {
   const [at, setAt] = useState(-1)
+  const [light, setLight] = useState({ i: 0, slid: false }) // it goes out where it was, and comes up where it is wanted
   const from = useRef(-1)
   const row = useRef<HTMLDivElement>(null)
   const under = (e: React.PointerEvent) => {
@@ -112,7 +113,7 @@ function Choices({ items }: { items: Item[] }) {
     if (e.clientY < box.top - 30 || e.clientY > box.bottom + 30) return -1
     return [...row.current!.querySelectorAll('button')].findIndex(b => { const r = b.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right })
   }
-  const to = (i: number) => { if (i !== at) { if (i >= 0 && at >= 0) hapticTick(); setAt(i) } }
+  const to = (i: number) => { if (i !== at) { if (i >= 0 && at >= 0) hapticTick(); if (i >= 0) setLight({ i, slid: at >= 0 }); setAt(i) } }
   return (
     <div ref={row} className="card-view flex touch-none items-stretch px-3.5 select-none"
       onPointerDown={e => { if (e.button === 0) { from.current = under(e); to(from.current) } }}
@@ -125,7 +126,7 @@ function Choices({ items }: { items: Item[] }) {
       }}
       onPointerCancel={() => { from.current = -1; to(-1) }}
       onPointerLeave={() => { from.current = -1; to(-1) }}>
-      <span className="card-light" data-on={at >= 0 || undefined} style={{ width: `calc((100% - 1.75rem) / ${items.length})`, translate: `${-100 * Math.max(0, at)}%` }} aria-hidden="true" />
+      <span className="card-light" data-on={at < 0 ? undefined : light.slid ? 'slid' : 'up'} style={{ width: `calc((100% - 1.75rem) / ${items.length})`, translate: `${-100 * light.i}%` }} aria-hidden="true" />
       {items.map((item, i) => (
         <button key={item.label} role="menuitem" title={item.title} onClick={item.fn}
           className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[13px] leading-normal font-medium transition-transform duration-200 ${at === i ? 'scale-105' : ''}`}>
