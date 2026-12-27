@@ -259,3 +259,37 @@ func TestContestScripts(t *testing.T) {
 		}
 	}
 }
+
+// the owner makes a room private or public after it is opened
+func TestContestDoor(t *testing.T) {
+	t.Parallel()
+	h := contestAt()
+	a, b, c := enter(t, h, "باب أ"), enter(t, h, "باب ب"), enter(t, h, "باب ج")
+	at := "rooms/" + a.must("POST", "rooms", `{"max":4,"rules":`+byTurns+`}`)["id"].(string)
+	set := func(pw string) map[string]any {
+		return a.must("POST", at+"/rules", `{"password":"`+pw+`",`+byTurns[1:])
+	}
+	if v := set("سر"); v["locked"] != true {
+		t.Fatalf("not private: %v", v)
+	}
+	if code, _ := b.call("POST", at+"/join", `{}`); code != 403 {
+		t.Fatalf("in without the password: %d", code)
+	}
+	if v := a.must("POST", at+"/rules", byTurns); v["locked"] != true { // none given: as it was
+		t.Fatalf("the password was lost: %v", v)
+	}
+	b.must("POST", at+"/join", `{"password":"سر"}`)
+	if code, _ := b.call("POST", at+"/rules", `{"password":"",`+byTurns[1:]); code != 403 {
+		t.Fatalf("a guest opened the room: %d", code)
+	}
+	if code, _ := a.call("POST", at+"/rules", `{"password":"`+strings.Repeat("س", 31)+`",`+byTurns[1:]); code != 400 {
+		t.Fatalf("a password too long: %d", code)
+	}
+	if v := set(""); v["locked"] != false {
+		t.Fatalf("not public: %v", v)
+	}
+	c.must("POST", at+"/join", `{}`)
+	for _, x := range []*ctClient{a, b, c} {
+		x.must("POST", "bye", "")
+	}
+}

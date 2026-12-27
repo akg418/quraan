@@ -179,6 +179,19 @@ const SizeRow = ({ value, least = 2, onChange }: { value: number; least?: number
   <Row title="عدد المتسابقين"><Pick name="عدد المتسابقين" value={value} items={[[MOST, `مفتوح (حتى ${ar(MOST)})`] as [number, string], ...[2, 3, 4, 6, 8].filter(n => n >= least).map(n => [n, ar(n)] as [number, string])]} onChange={onChange} /></Row>
 )
 
+// who may come in: anyone, or those with the password. kept: the room has one that this tab does not know, left as it is unless another is written
+type Door = { locked: boolean; password: string; kept?: boolean }
+const doorOk = (d: Door) => !d.locked || !!d.password.trim() || !!d.kept
+function DoorRow({ door: d, onChange, onEnter }: { door: Door; onChange: (d: Door) => void; onEnter: () => void }) {
+  const [picked, setPicked] = useState(false)
+  return (
+    <Row title="نوع الغرفة">
+      <Pick name="نوع الغرفة" value={d.locked ? 'pass' : 'all'} items={[['all', 'عامة'], ['pass', 'خاصة بكلمة مرور']]} onChange={v => { setPicked(true); onChange({ ...d, locked: v === 'pass' }) }} />
+      {d.locked && <input autoFocus={picked} value={d.password} onChange={e => onChange({ ...d, password: e.target.value })} onKeyDown={e => { if (e.key === 'Enter') onEnter() }} maxLength={30} dir="auto" autoComplete="off" placeholder={d.kept ? 'كلمة مرور جديدة' : 'كلمة المرور'} aria-label="كلمة المرور" className={`${field} max-w-48`} />}
+    </Row>
+  )
+}
+
 function RulesFields({ rules: r, onChange }: { rules: Rules; onChange: (r: Rules) => void }) {
   const set = (p: Partial<Rules>) => onChange({ ...r, ...p })
   const mode = (m: Rules['mode'], title: string, note: string) => (
@@ -216,15 +229,14 @@ function Pick<T extends number | string>({ name, value, items, onChange }: { nam
 function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => void; onCancel: () => void }) {
   const [rules, setRules] = useState(startRules)
   const [max, setMax] = useState(MOST)
-  const [locked, setLocked] = useState(false)
-  const [password, setPassword] = useState('')
+  const [door, setDoor] = useState<Door>({ locked: false, password: '' })
   const [err, setErr] = useState(''), [busy, setBusy] = useState(false)
-  const can = !busy && askable(rules) && (!locked || !!password.trim())
+  const can = !busy && askable(rules) && doorOk(door)
   const make = async () => {
     if (!can) return
     setBusy(true); setErr('')
     ls.set(RULES, rules)
-    const pw = locked ? password.trim() : ''
+    const pw = door.locked ? door.password.trim() : ''
     try {
       const r = await call('POST', 'rooms', me, { rules, max, password: pw })
       keepPass(r.id, pw)
@@ -236,10 +248,7 @@ function RoomForm({ me, onMade, onCancel }: { me: Me; onMade: (id: string) => vo
       <h2 className="border-b border-line px-5 py-3.5 font-medium">غرفة جديدة</h2>
       <RulesFields rules={rules} onChange={setRules} />
       <SizeRow value={max} onChange={setMax} />
-      <Row title="من يدخلها">
-        <Pick name="من يدخلها" value={locked ? 'pass' : 'all'} items={[['all', 'أي أحد'], ['pass', 'بكلمة مرور']]} onChange={v => setLocked(v === 'pass')} />
-        {locked && <input autoFocus value={password} onChange={e => setPassword(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') make() }} maxLength={30} dir="auto" autoComplete="off" placeholder="كلمة المرور" aria-label="كلمة المرور" className={`${field} max-w-48`} />}
-      </Row>
+      <DoorRow door={door} onChange={setDoor} onEnter={make} />
       {err && <p className="px-5 pb-2 text-sm text-[#e0626f]" role="alert">{err}</p>}
       <div className="flex gap-2 border-t border-line px-5 py-4">
         <button onClick={make} disabled={!can} className={main}>افتح الغرفة</button>
@@ -375,6 +384,16 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
   const ear = useEar()
   const [edit, setEdit] = useState<Rules | null>(null)
   const [size, setSize] = useState(MOST)
+  const [door, setDoor] = useState<Door>({ locked: false, password: '' })
+  const can = !!edit && askable(edit) && doorOk(door)
+  const save = () => {
+    if (!edit || !can) return
+    const pw = door.locked ? door.password.trim() : '', same = door.locked && !pw // the password it has
+    ls.set(RULES, edit)
+    if (!same) keepPass(room.id, pw)
+    press('rules', { ...edit, max: size, ...(same ? {} : { password: pw }) })
+    setEdit(null)
+  }
   const [inviting, setInviting] = useState(false)
   const mine = room.me === room.host, ready = room.players[room.me].ready
   const waiting = room.players.filter(p => !p.ready).length
@@ -413,14 +432,15 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
         {edit ? <>
           <RulesFields rules={edit} onChange={setEdit} />
           <SizeRow value={size} least={room.players.length} onChange={setSize} />
+          <DoorRow door={door} onChange={setDoor} onEnter={save} />
           <div className="flex gap-2 border-t border-line px-5 py-4">
-            <button disabled={!askable(edit)} onClick={() => { ls.set(RULES, edit); press('rules', { ...edit, max: size }); setEdit(null) }} className={main}>حفظ</button>
+            <button disabled={!can} onClick={save} className={main}>حفظ</button>
             <button onClick={() => setEdit(null)} className={quiet}>رجوع</button>
           </div>
         </> : (
           <div className="flex items-start gap-3 px-5 py-4 text-sm">
-            <p className="min-w-0 flex-1 leading-relaxed">{summary(room.rules)}{room.rules.mode === 'turns' && ` · ${ar(room.rules.rounds)} لكل متسابق`}<span className="block text-muted">{scopeText(room.rules)}</span></p>
-            {mine && <button onClick={() => { setEdit(room.rules); setSize(room.max) }} className="shrink-0 text-muted transition hover:text-accent">تعديل</button>}
+            <p className="min-w-0 flex-1 leading-relaxed">{summary(room.rules)}{room.rules.mode === 'turns' && ` · ${ar(room.rules.rounds)} لكل متسابق`}<span className="block text-muted">{scopeText(room.rules)}</span><span className="block text-muted">{room.locked ? 'غرفة خاصة بكلمة مرور' : 'غرفة عامة'}</span></p>
+            {mine && <button onClick={() => { setEdit(room.rules); setSize(room.max); const pw = passOf(room.id); setDoor({ locked: room.locked, password: room.locked ? pw : '', kept: room.locked && !pw }) }} className="shrink-0 text-muted transition hover:text-accent">تعديل</button>}
           </div>
         )}
       </section>

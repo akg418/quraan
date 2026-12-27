@@ -856,7 +856,8 @@ func contest(mux *http.ServeMux, s store) {
 	act("POST /api/contest/rooms/{id}/rules", func(r *ctRoom, me int, _ int64, body func(any) error) error {
 		var p struct {
 			ctRules
-			Max int // 0 from a page older than this: as it was
+			Max      int     // 0 from a page older than this: as it was
+			Password *string // none: as it was. Empty: open to anyone
 		}
 		if err := body(&p); err != nil {
 			return err
@@ -878,6 +879,15 @@ func contest(mux *http.ServeMux, s store) {
 				return ctFail(409, "في الغرفة متسابقون أكثر من ذلك")
 			}
 			r.Max = p.Max
+		}
+		if p.Password != nil {
+			if utf8.RuneCountInString(*p.Password) > 30 {
+				return errBad
+			}
+			r.Pass = ""
+			if *p.Password != "" {
+				r.Pass = ctHash(r.ID + *p.Password)
+			}
 		}
 		r.Rules = p.ctRules
 		return nil
