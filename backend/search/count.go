@@ -57,12 +57,21 @@ func (ix *Index) Count(q, script string, fold bool, sc Scope, sortBy string, off
 	} else {
 		r.Method = "suffix-array"
 		t := ix.texts[key]()
-		for _, nd := range spellings(needle) {
-			offs, _ := t.find(nd)
-			for _, off := range offs {
-				if v := t.verseOf(off); v >= sc.Lo && v < sc.Hi {
-					per[v]++
+		count := func(needle string) (found bool) {
+			for _, nd := range spellings(needle) {
+				offs, _ := t.find(nd)
+				for _, off := range offs {
+					if v := t.verseOf(off); v >= sc.Lo && v < sc.Hi {
+						per[v]++
+						found = true
+					}
 				}
+			}
+			return found
+		}
+		if !count(needle) && fold {
+			for _, way := range hamzaWays(needle) {
+				count(way)
 			}
 		}
 	}
@@ -83,9 +92,7 @@ func (ix *Index) Count(q, script string, fold bool, sc Scope, sortBy string, off
 	if sortBy == "count" {
 		sort.SliceStable(order, func(a, b int) bool { return per[order[a]] > per[order[b]] })
 	}
-	if limit <= 0 || limit > 200 {
-		limit = 30
-	}
+	limit = pageSize(limit)
 	for i := offset; i < len(order) && i < offset+limit; i++ {
 		v := ix.Verses[order[i]]
 		r.Hits = append(r.Hits, CountHit{v.S, v.A, v.P, per[order[i]], v.U})

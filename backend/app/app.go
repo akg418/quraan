@@ -14,13 +14,14 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"quraan/backend/search"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 )
 
-//go:embed data/pages.json data/pages-v2.json data/surahs.json data/divisions.json data/verses.json data/moved-v2.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json data/usul.json
+//go:embed data/pages.json data/pages-v2.json data/lines-v4.json data/surahs.json data/divisions.json data/verses.json data/moved-v2.json data/meanings.json data/asbab.json data/surah-info.json data/qiraat.json data/usul.json
 var dataFS embed.FS
 
 type Word struct {
@@ -30,6 +31,7 @@ type Word struct {
 	S int    `json:"s"`
 	A int    `json:"a"`
 	P int    `json:"p,omitempty"` // 1-based position of the word in its verse (names its word-audio file)
+	C int    `json:"c,omitempty"` // 1: goes on from the word before it, which the print breaks over two lines
 }
 
 type Line struct {
@@ -90,7 +92,9 @@ func numberWords(pages []Page) {
 			for wi := range ws {
 				if ws[wi].E == 0 {
 					k := [2]int{ws[wi].S, ws[wi].A}
-					pos[k]++
+					if ws[wi].C == 0 {
+						pos[k]++
+					}
 					ws[wi].P = pos[k]
 				}
 			}
@@ -100,18 +104,47 @@ func numberWords(pages []Page) {
 
 // the 1421 Madinah print (v2) has its own line breaks, loaded on first request; the default layout (pages.json)
 // is the 1405 print (v1) and carries its glyphs too
-var prints = map[string]*struct {
-	once  sync.Once
-	pages []Page
-}{"v2": {}}
+var pagesV2 = sync.OnceValue(func() (ps []Page) { mustDecode("data/pages-v2.json", &ps); numberWords(ps); return })
+
+// the tajweed print (v4) has the 1421 one's words on every page, but breaks most pages into other lines
+var pagesV4 = sync.OnceValue(func() []Page {
+	var own map[int][]int // page → its lines: how many words, 0 for a basmala, or minus a surah's number for its title
+	mustDecode("data/lines-v4.json", &own)
+	ps := slices.Clone(pagesV2())
+	for n, lines := range own {
+		ps[n-1].Lines = relined(ps[n-1].Lines, lines)
+	}
+	return ps
+})
+
+// relined lays a page's words on other lines.
+func relined(from []Line, lines []int) []Line {
+	var words []Word
+	for _, l := range from {
+		words = append(words, l.Words...)
+	}
+	out := make([]Line, len(lines))
+	for i, n := range lines {
+		switch {
+		case n > 0:
+			out[i], words = Line{Type: "text", Words: words[:n:n]}, words[n:]
+		case n < 0:
+			out[i] = Line{Type: "surah", Surah: -n}
+		default:
+			out[i] = Line{Type: "bismillah", Surah: words[0].S}
+		}
+	}
+	return out
+}
 
 func printPages(m string) []Page {
-	p, ok := prints[m]
-	if !ok {
-		return pages
+	switch m {
+	case "v2":
+		return pagesV2()
+	case "v4":
+		return pagesV4()
 	}
-	p.once.Do(func() { mustDecode("data/pages-"+m+".json", &p.pages); numberWords(p.pages) })
-	return p.pages
+	return pages
 }
 
 // أسباب النزول, decoded on first request
@@ -157,7 +190,7 @@ func verseAt(s, a int) int {
 var movedV2 = sync.OnceValue(func() (m map[string]int) { mustDecode("data/moved-v2.json", &m); return })
 
 func pageIn(m string, v search.Verse) int {
-	if m == "v2" {
+	if m == "v2" || m == "v4" {
 		if p, ok := movedV2()[fmt.Sprintf("%d:%d", v.S, v.A)]; ok {
 			return p
 		}

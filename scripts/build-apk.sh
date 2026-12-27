@@ -4,9 +4,17 @@
 # Bump versionCode in android/app/build.gradle for each release, so phones accept it as an update.
 set -euo pipefail
 cd "$(dirname "$0")/../android"
-export JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home}"
-export ANDROID_HOME="${ANDROID_HOME:-$(brew --prefix)/share/android-commandlinetools}"
-export PATH="$JAVA_HOME/bin:$PATH"
+# on a Mac both come from Homebrew; elsewhere set JAVA_HOME (JDK 17) and ANDROID_HOME (the SDK with its cmdline-tools)
+if command -v brew >/dev/null; then
+  JAVA_HOME="${JAVA_HOME:-$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home}"
+  ANDROID_HOME="${ANDROID_HOME:-$(brew --prefix)/share/android-commandlinetools}"
+fi
+export JAVA_HOME="${JAVA_HOME:?set it to a JDK 17}"
+export ANDROID_HOME="${ANDROID_HOME:?set it to the Android SDK}"
+export PATH="$JAVA_HOME/bin:$PATH:$ANDROID_HOME/cmdline-tools/latest/bin"
+for tool in sdkmanager gradle go npm; do
+  command -v "$tool" >/dev/null || { echo "build-apk: $tool is not installed or not on PATH" >&2; exit 1; }
+done
 
 # SDK pieces the build needs (no-ops once installed)
 yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
@@ -25,7 +33,9 @@ fi
 # offline copy: the site (without the APK itself) and the Go API built for the phone's CPUs
 (cd ../frontend && npm run build >/dev/null)
 rm -rf app/src/main/assets/web app/src/main/jniLibs
-rsync -a --exclude quraan.apk ../frontend/dist/ app/src/main/assets/web/
+mkdir -p app/src/main/assets/web
+cp -R ../frontend/dist/. app/src/main/assets/web/
+rm -f app/src/main/assets/web/quraan.apk
 for abi in arm64-v8a:arm64 armeabi-v7a:arm; do
   mkdir -p "app/src/main/jniLibs/${abi%%:*}"
   (cd .. && CGO_ENABLED=0 GOOS=linux GOARCH="${abi##*:}" GOARM=7 go build -trimpath -ldflags="-s -w" \

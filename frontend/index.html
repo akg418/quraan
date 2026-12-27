@@ -62,11 +62,18 @@
             if (as === 'font') l.type = 'font/woff2';
             document.head.appendChild(l);
           };
-          ahead('fetch', '/api/pages/' + n + '?v=5' + (m === 'v2' || m === 'v4' ? '&m=v2' : ''));
+          ahead('fetch', '/api/pages/' + n + '?v=6' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
           if (m !== 'default') ahead('font', 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
         }
       } catch (e) {}
     </script>
+    <meta property="og:title" content="بالحق أنزلناه" />
+    <meta property="og:description" content="مصحف المدينة صفحةً بصفحة، مع التلاوات والتفاسير والقراءات العشر وأدوات الحفظ." />
+    <!-- the picture of a shared link: the light logo. Its address must be whole, and not an SVG, or WhatsApp and the others show none -->
+    <meta property="og:image" content="https://quraan-xi.vercel.app/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <title>بالحق أنزلناه</title>
   </head>
   <body>

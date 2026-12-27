@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES, fetchSurahs } from './api'
-import { WORD_FIX } from './audio'
+import { WORD_FIX, fixFile } from './audio'
 import { TAFASIR } from './meanings'
 import { SURAH_FONT_URL, url as fontUrl } from './qcf'
 import { MUSHAFS } from './settings'
@@ -50,7 +50,7 @@ export type AudioJob = { key: string; title: string; state: 'queued' | 'running'
 export type Usage = { folders: Record<string, [number, number]>; free: number }
 
 export const WBW = 'wbw' // folder of the word-by-word files
-export const WBW_BASE = 'https://audio.qurancdn.com/wbw/'
+const WBW_BASE = 'https://audio.qurancdn.com/wbw/'
 export const reciterBase = (id: string) => `https://everyayah.com/data/${id}/`
 
 let wc: Promise<number[][]> | null = null
@@ -65,10 +65,17 @@ export function versesBetween(first: V, last: V, counts: number[]): V[] {
     for (let a = s === first.s ? first.a : 1; a <= (s === last.s ? last.a : counts[s - 1]); a++) out.push({ s, a })
   return out
 }
-// words in WORD_FIX play from a verse recording instead (their quran.com file is wrong or missing)
+// words in WORD_FIX play from a verse recording instead (their quran.com file is wrong or missing): that recording is
+// what is downloaded for them, as "folder/file"
 export const wordFiles = (vs: V[], words: number[][]) =>
-  vs.flatMap(v => Array.from({ length: words[v.s - 1]?.[v.a - 1] ?? 0 }, (_, i) => i + 1)
-    .filter(p => !WORD_FIX[`${v.s}:${v.a}:${p}`]).map(p => `${pad(v.s)}_${pad(v.a)}_${pad(p)}.mp3`))
+  [...new Set(vs.flatMap(v => Array.from({ length: words[v.s - 1]?.[v.a - 1] ?? 0 }, (_, i) => {
+    const fix = WORD_FIX[`${v.s}:${v.a}:${i + 1}`]
+    return fix ? fixFile(fix[0]).join('/') : `${pad(v.s)}_${pad(v.a)}_${pad(i + 1)}.mp3`
+  })))]
+const WORD_BASE: Record<string, string> = { [WBW]: WBW_BASE }
+for (const [path] of Object.values(WORD_FIX)) WORD_BASE[fixFile(path)[0]] = `https://verses.quran.com/${path.slice(0, path.lastIndexOf('/') + 1)}`
+export const WORD_FOLDERS = Object.keys(WORD_BASE)
+export const wordBase = (folder: string) => WORD_BASE[folder]
 // 001001 is also the basmala the player recites before each surah
 export const verseFiles = (vs: V[]) => ['001001.mp3', ...vs.filter(v => v.s !== 1 || v.a !== 1).map(v => `${pad(v.s)}${pad(v.a)}.mp3`)]
 

@@ -7,6 +7,7 @@ import Credit from './Credit'
 import TopNav from './TopNav'
 import { CloseIcon } from './Icons'
 import { replaceUrl } from '../back'
+import Failed from './Failed'
 import { listOf, nums, whenStored } from '../stored'
 
 type SimVerse = { s: number; a: number; p: number; words: string[]; diff: number[] | null }
@@ -34,6 +35,7 @@ function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; valu
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[] | null>(null) // null = nothing searched
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const at = parseRef(q, surahs)
   const isRef = !!at
   useEffect(() => {
@@ -42,10 +44,10 @@ function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; valu
     const ctl = new AbortController()
     const t = setTimeout(() => {
       fetch(`/api/search?limit=20&q=${encodeURIComponent(q.trim())}`, { signal: ctl.signal })
-        .then(r => (r.ok ? r.json() : { hits: [] })).then(r => setHits(r.hits ?? [])).catch(e => { if (e.name !== 'AbortError') setFailed(true) })
+        .then(r => { if (!r.ok && r.status !== 400) throw new Error(String(r.status)); return r.json() }).then(r => setHits(r.hits ?? [])).catch(e => { if (e.name !== 'AbortError') setFailed(true) })
     }, 300)
     return () => { clearTimeout(t); ctl.abort() }
-  }, [q, isRef])
+  }, [q, isRef, attempt])
   const pick = (v: V) => { setQ(''); onPick(v) }
   const item = 'block w-full rounded-lg px-3 py-2 text-right transition hover:bg-accent-soft'
   const label = (v: V) => <span className="text-xs text-muted"><span className="font-quran text-sm text-accent">{surahs[v.s - 1]?.name}</span> – آية {toArabicDigits(v.a)}</span>
@@ -59,7 +61,7 @@ function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; valu
       {open && (
         <div className="scroll-thin mt-2 max-h-72 overflow-y-auto overscroll-contain rounded-xl border border-line bg-bg p-1">
           {at ? <button className={item} onClick={() => pick(at)}>{label(at)}</button>
-            : failed ? <p className="p-3 text-center text-sm text-muted">تعذّر البحث، حاول مجددًا.</p>
+            : failed ? <Failed text="تعذّر البحث." retry={() => setAttempt(n => n + 1)} className="p-3" />
             : hits?.length ? hits.map(x => (
               <button key={`${x.s}:${x.a}`} className={item} onClick={() => pick({ s: x.s, a: x.a })}>
                 {label(x)}
@@ -117,6 +119,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
   const [err, setErr] = useState('')
   const [marks, setMarks] = useState<SimMark[]>(loadMarks)
   useEffect(() => whenStored([MARKS_KEY], () => setMarks(loadMarks())), [])
+  const [attempt, setAttempt] = useState(0)
   const [jump, setJump] = useState('') // element id to scroll to once the surah loads
   const [showTop, setShowTop] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -149,9 +152,9 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
       return () => ctl.abort()
     }
     fetch(tab === 'top' ? '/api/similar?top=150' : `/api/similar?scope=surah:${surah}`, { signal: ctl.signal })
-      .then(r => r.json()).then(setRes).catch(e => { if (e.name !== 'AbortError') setErr('تعذّر التحميل') })
+      .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() }).then(setRes).catch(e => { if (e.name !== 'AbortError') setErr('تعذّر التحميل') })
     return () => ctl.abort()
-  }, [tab, surah, verse])
+  }, [tab, surah, verse, attempt])
 
   const name = (s: number) => surahs[s - 1]?.name ?? ''
   const ref = (v: SimVerse) => (
@@ -212,7 +215,7 @@ export default function Similar({ surahs, theme, onToggleTheme, onOpenVerse }: {
           </label>
         )}
 
-        {err && <div className={`${card} p-6 text-center text-sm text-muted`}>{err}</div>}
+        {err && <Failed text={err} retry={() => setAttempt(n => n + 1)} className={`${card} p-6`} />}
         {tab === 'verse' && !verse && <div className={`${card} p-6 text-center text-sm text-muted`}>اختر آية لعرض الآيات المتشابهة معها ونسبة تشابه كل منها.</div>}
         {!res && !err && (tab !== 'verse' || verse) && <div className={`${card} p-6 text-center text-sm text-muted`}>جارٍ التحميل…</div>}
         {res && groups.length === 0 && <div className={`${card} p-6 text-center text-sm text-muted`}>{least > floor ? 'لا توجد آيات بهذه النسبة. قلّل نسبة التشابه لعرض المزيد.' : 'لا توجد آيات متشابهة في هذه السورة.'}</div>}

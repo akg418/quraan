@@ -3,14 +3,15 @@ import type { Division, Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { AudioJob, Usage, V } from '../offline'
 import {
-  CAN_DOWNLOAD, WBW, WBW_BASE, WORD_FILE_BYTES, audioBridge, formatBytes, reciterBase, recitedBytes, verseFiles,
-  versesBetween, wordCounts, wordFiles,
+  CAN_DOWNLOAD, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, formatBytes, reciterBase, recitedBytes, verseFiles,
+  versesBetween, wordBase, wordCounts, wordFiles,
 } from '../offline'
 import { RECITERS } from '../player'
 import { saveTimings } from '../timings'
 import OfflineDownload from './OfflineDownload'
 import TopNav from './TopNav'
 import { CheckIcon, CloseIcon } from './Icons'
+import Failed from './Failed'
 import { askConfirm } from './ConfirmDialog'
 
 // The Android app's downloads: mushaf fonts and tafsirs, the word-by-word voice, and any reciter, for a
@@ -21,6 +22,10 @@ const KINDS: [Kind, string][] = [['surah', 'سورة'], ['hizb', 'حزب'], ['ju
 const ar = (s: string | number) => toArabicDigits(s)
 const size = (b: number) => ar(formatBytes(b))
 const NONE = new Set<string>()
+const folderOf = (j: AudioJob) => j.key.split('|')[0]
+const active = (j: AudioJob) => j.state === 'running' || j.state === 'queued'
+// the recordings a few of the words are cut from go with the words: they have no line of their own unless they fail
+const aside = (folder: string) => folder !== WBW && WORD_FOLDERS.includes(folder)
 
 export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   surahs: Surah[]; juz: Division[]; hizb: Division[]; theme: 'dark' | 'light'; onToggleTheme: () => void
@@ -31,17 +36,20 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   const [words, setWords] = useState<number[][] | null>(null)
   const [wordsErr, setWordsErr] = useState(false)
 
-  useEffect(() => { wordCounts().then(setWords).catch(() => setWordsErr(true)) }, [])
+  const loadWords = useCallback(() => { setWordsErr(false); wordCounts().then(setWords).catch(() => setWordsErr(true)) }, [])
+  useEffect(loadWords, [loadWords])
 
-  const refresh = useCallback((folder?: string) => {
+  const refresh = useCallback((...folders: string[]) => {
     const b = audioBridge
     if (!b) return
     setUsage(JSON.parse(b.usage()))
-    if (folder) setHave(h => ({ ...h, [folder]: new Set<string>(JSON.parse(b.have(folder))) }))
+    setHave(h => ({ ...h, ...Object.fromEntries(folders.map(f => [f, new Set<string>(JSON.parse(b.have(f)))])) }))
   }, [])
   const haveOf = (folder: string) => have[folder] ?? NONE
+  const haveWords = useMemo(() => new Set(WORD_FOLDERS.flatMap(f => [...(have[f] ?? NONE)].map(n => (f === WBW ? n : `${f}/${n}`)))), [have])
+  const refreshWords = useCallback(() => refresh(...WORD_FOLDERS), [refresh])
 
-  useEffect(() => { refresh(WBW) }, [refresh])
+  useEffect(refreshWords, [refreshWords])
   // follow the queue; when a download ends, re-read what is on the phone
   useEffect(() => {
     const b = audioBridge
@@ -53,10 +61,10 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
       last = raw
       const j: AudioJob[] = JSON.parse(raw)
       setJobs(j)
-      for (const p of prev) {
-        const now = j.find(x => x.key === p.key)
-        if ((p.state === 'running' || p.state === 'queued') && (!now || now.state === 'done' || now.state === 'error')) refresh(p.key.split('|')[0])
-      }
+      // a small one can begin and end between two looks: any that has ended since the last, seen running or not
+      const seen = new Set(prev.map(p => JSON.stringify(p)))
+      const ended = [...prev.filter(p => active(p) && !j.some(x => x.key === p.key)), ...j.filter(x => !active(x) && !seen.has(JSON.stringify(x)))]
+      if (ended.length) refresh(...new Set(ended.map(folderOf)))
       prev = j
     }
     tick()
@@ -68,7 +76,11 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
   const wbwFiles = useCallback((vs: V[]) => (words ? wordFiles(vs, words) : []), [words])
   const wbwBytes = useCallback((vs: V[]) => wbwFiles(vs).length * WORD_FILE_BYTES, [wbwFiles])
   const reciterName = (f: string) => (f === WBW ? 'نطق الكلمات' : RECITERS.find(r => r.id === f)?.name ?? f)
-  const folders = Object.entries(usage?.folders ?? {}).filter(([, [n]]) => n > 0)
+  const sums: Record<string, [number, number]> = {}
+  for (const [f, [n, b]] of Object.entries(usage?.folders ?? {})) { const s = sums[aside(f) ? WBW : f] ??= [0, 0]; s[0] += n; s[1] += b }
+  const folders = Object.entries(sums).filter(([, [n]]) => n > 0)
+  const removeAll = (f: string) => { const all = f === WBW ? WORD_FOLDERS : [f]; all.forEach(x => audioBridge!.remove(x, '[]')); refresh(...all) }
+  const shown = jobs.filter(j => !aside(folderOf(j)) || j.state === 'error')
 
   if (!CAN_DOWNLOAD)
     return (
@@ -81,10 +93,10 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
     <Shell theme={theme} onToggleTheme={onToggleTheme}>
       {usage && <p className="-mt-4 mb-5 text-xs text-muted">المساحة المتاحة على الجهاز: {size(usage.free)}</p>}
 
-      {jobs.length > 0 && (
+      {shown.length > 0 && (
         <Card title="قيد التنزيل الآن">
           <div className="space-y-3">
-            {jobs.map(j => <JobRow key={j.key} j={j} />)}
+            {shown.map(j => <JobRow key={j.key} j={j} />)}
           </div>
         </Card>
       )}
@@ -94,10 +106,10 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
       </Card>
 
       <Card title="نطق الكلمات" note="الصوت الذي يُسمع عند النقر على أي كلمة في المصحف. لكل كلمة ملف مستقل، لذا فحجم القرآن كاملًا كبير (نحو ٤٫٥ جيجابايت)؛ نزّل ما تقرؤه فقط.">
-        {words ? <ScopeDownload folder={WBW} base={WBW_BASE} label="نطق الكلمات" surahs={surahs} juz={juz} hizb={hizb} counts={counts}
+        {words ? <ScopeDownload folder={WBW} base={wordBase} label="نطق الكلمات" surahs={surahs} juz={juz} hizb={hizb} counts={counts}
           files={wbwFiles} estimate={wbwBytes}
-          have={haveOf(WBW)} jobs={jobs} refresh={refresh} />
-          : <p className="text-xs text-muted">{wordsErr ? 'تعذّر تحميل قائمة الكلمات، أعد فتح الصفحة مجددًا.' : 'يرجى الانتظار…'}</p>}
+          have={haveWords} jobs={jobs} refresh={refreshWords} />
+          : wordsErr ? <Failed text="تعذّر تحميل قائمة الكلمات." retry={loadWords} className="py-2" /> : <p className="text-xs text-muted">يرجى الانتظار…</p>}
       </Card>
 
       <Card title="التلاوة" note="آيةً بآية بصوت القارئ الذي تختاره لمشغّل الاستماع، مع إمكانية التنزيل لأكثر من قارئ.">
@@ -113,7 +125,7 @@ export default function Downloads({ surahs, juz, hizb, theme, onToggleTheme }: {
                   <span className="block truncate text-sm">{reciterName(f)}</span>
                   <span className="block text-[11px] text-muted">{ar(n)} ملف · {size(b)}</span>
                 </span>
-                <button onClick={async () => { if (await askConfirm('تنبيه: سيتم الحذف', `ستُحذف جميع ملفات «${reciterName(f)}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) { audioBridge!.remove(f, '[]'); refresh(f) } }}
+                <button onClick={async () => { if (await askConfirm('تنبيه: سيتم الحذف', `ستُحذف جميع ملفات «${reciterName(f)}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) removeAll(f) }}
                   className="rounded-full border border-line px-3 py-1 text-xs text-muted hover:border-red-400/60 hover:text-red-400">حذف الكل</button>
               </li>
             ))}
@@ -176,7 +188,7 @@ function JobRow({ j }: { j: AudioJob }) {
 
 type ScopeProps = {
   surahs: Surah[]; juz: Division[]; hizb: Division[]; counts: number[]
-  jobs: AudioJob[]; refresh: (folder?: string) => void
+  jobs: AudioJob[]; refresh: (...folders: string[]) => void
 }
 
 function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; haveOf: (f: string) => Set<string> }) {
@@ -196,16 +208,17 @@ function ReciterDownload({ words, ...p }: ScopeProps & { words: number[][]; have
           {RECITERS.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
         </select>
       </label>
-      <ScopeDownload key={r.id} folder={r.id} base={reciterBase(r.id)} label={r.name} files={verseFiles}
+      <ScopeDownload key={r.id} folder={r.id} base={reciterBase} label={r.name} files={verseFiles}
         onDownload={vs => saveTimings(r.id, vs.map(v => v.s))}
         estimate={vs => recitedBytes(r.id, wordsIn(vs))} {...p} have={have} />
     </>
   )
 }
 
-// pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it
+// pick a surah / hizb / juz / the whole Quran, see how much of it is on the phone, download or delete it.
+// A file named "x/file" is in the folder x, not in the card's own
 function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz, hizb, counts, jobs, refresh, onDownload }: ScopeProps & {
-  folder: string; base: string; label: string; files: (vs: V[]) => string[]; estimate: (vs: V[]) => number; have: Set<string>
+  folder: string; base: (folder: string) => string; label: string; files: (vs: V[]) => string[]; estimate: (vs: V[]) => number; have: Set<string>
   onDownload?: (vs: V[]) => void
 }) {
   const [kind, setKind] = useState<Kind>('surah')
@@ -223,19 +236,31 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
   const present = useMemo(() => list.filter(f => have.has(f)), [list, have])
   const missing = list.length - present.length
   const scopeName = kind === 'all' ? 'القرآن كله' : options.find(o => o[0] === id)?.[1].replace(/^[٠-٩]+\. /, 'سورة ') ?? ''
-  const key = `${folder}|${kind}|${id}`
-  const job = jobs.find(j => j.key === key && (j.state === 'running' || j.state === 'queued'))
+  const keyIn = (f: string) => `${f}|${kind}|${id}`
+  const byFolder = (names: string[]) => {
+    const m = new Map<string, string[]>()
+    for (const n of names) {
+      const i = n.indexOf('/'), f = i < 0 ? folder : n.slice(0, i), of = m.get(f)
+      if (of) of.push(n.slice(i + 1))
+      else m.set(f, [n.slice(i + 1)])
+    }
+    return m
+  }
+  const mine = jobs.filter(j => active(j) && (folderOf(j) === folder || (folder === WBW && aside(folderOf(j)))) && j.key === keyIn(folderOf(j)))
+  const job = mine.find(j => folderOf(j) === folder) ?? mine[0]
   const full = list.length > 0 && missing === 0
   const pct = list.length ? Math.floor((present.length / list.length) * 100) : 0
   const est = useMemo(() => estimate(verses), [estimate, verses]) * (missing / Math.max(1, list.length))
 
   const download = () => {
     onDownload?.(verses)
-    audioBridge?.enqueue(JSON.stringify({ key, title: `${label} — ${scopeName}`, folder, base, files: list.filter(f => !have.has(f)) }))
+    // the other folders' few files first, so what is waited for is the card's own
+    for (const [f, names] of [...byFolder(list.filter(x => !have.has(x)))].sort(([a], [b]) => Number(a === folder) - Number(b === folder)))
+      audioBridge?.enqueue(JSON.stringify({ key: keyIn(f), title: `${label} — ${scopeName}`, folder: f, base: base(f), files: names }))
   }
   const remove = async () => {
     if (!await askConfirm('تنبيه: سيتم الحذف', `سيُحذف «${label} — ${scopeName}» من الجهاز. لا يمكن التراجع عن ذلك. إذا كنت متأكدًا فاضغط «احذف».`)) return
-    audioBridge?.remove(folder, JSON.stringify(present))
+    for (const [f, names] of byFolder(present)) audioBridge?.remove(f, JSON.stringify(names))
     refresh(folder)
   }
 
@@ -259,7 +284,7 @@ function ScopeDownload({ folder, base, label, files, estimate, have, surahs, juz
       <Bar pct={pct} />
       <div className="mt-3 flex gap-2">
         {job ? (
-          <button onClick={() => audioBridge?.cancel(key)} className="flex-1 rounded-xl border border-line py-2 text-sm text-muted hover:text-ink">
+          <button onClick={() => mine.forEach(j => audioBridge?.cancel(j.key))} className="flex-1 rounded-xl border border-line py-2 text-sm text-muted hover:text-ink">
             {job.state === 'queued' ? 'في قائمة الانتظار — إلغاء' : `جارٍ التنزيل ${ar(job.total ? Math.floor((job.done / job.total) * 100) : 0)}٪ — إيقاف`}
           </button>
         ) : !full && (

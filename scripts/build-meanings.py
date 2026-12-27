@@ -28,8 +28,8 @@ def dist(t, w):  # tolerate a missing/extra alef or a leading و/ف/ب/ل
     return min(d, lev(t.replace('ا', ''), w.replace('ا', '')) + 0.5)
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-verses = {(v['s'], v['a']): [fold(w) for w in (v.get('i') or v['u'])] for v in json.load(open(os.path.join(root, 'backend/app/data/verses.json')))}
-data = json.load(open(sys.argv[1]))['data']
+verses = {(v['s'], v['a']): [fold(w) for w in (v.get('i') or v['u'])] for v in json.load(open(os.path.join(root, 'backend/app/data/verses.json'), encoding='utf-8'))}
+data = json.load(open(sys.argv[1], encoding='utf-8'))['data']
 # the second place is empty: كلمات القرآن was left out, its text in the dump is shifted onto the wrong words in places.
 # The numbers of the others stay, as saved copies of the data use them
 ORDER = ['السراج في بيان غريب القرآن', None, 'تذكرة الأريب في تفسير الغريب', 'التبيان في تفسير غريب القرآن']
@@ -54,8 +54,9 @@ for x in data:
                 if d < best: best, bp = d, p
             ok = best <= max(1, 0.34 * sum(map(len, toks)) / 2)
             placed += ok
-            # [first word position (1-based, 0 = not located), word count, book, word as written, meaning]
-            rows.append([bp + 1 if ok else 0, k if ok else 0, b, e['text'], meaning])
+            # [first word position (1-based, 0 = not located), word count, book, word as written, meaning]. A text that
+            # runs on into the next verse (91:9) is on the words of its own only
+            rows.append([bp + 1 if ok else 0, min(k, len(F) - bp) if ok else 0, b, e['text'], meaning])
 # السراج was compared entry by entry with another digital copy of the book (shamela.ws/book/14531). siraj-fixes.json holds
 # what came out of it: entries the dump has under another surah or verse, cut short or left out, words that come twice in
 # the verse (0 where the book does not settle which one), and spellings where both copies lost a hamza (يَاخُذ for يَأْخُذ)
@@ -79,5 +80,5 @@ for rows in out.values():
         if r[2] == 0: r[3:] = [WORD.sub(lambda m: fixes['words'].get(m[0], m[0]), x) for x in r[3:]]
 out = {k: r for k, r in out.items() if r}
 placed = sum(1 for rows in out.values() for r in rows if r[0])
-json.dump({'books': SHORT, 'source': 'quranpedia.net', 'v': out}, open(os.path.join(root, 'backend/app/data/meanings.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump({'books': SHORT, 'source': 'quranpedia.net', 'v': out}, open(os.path.join(root, 'backend/app/data/meanings.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(f'{placed}/{sum(map(len, out.values()))} placed on words, {len(out)} verses')

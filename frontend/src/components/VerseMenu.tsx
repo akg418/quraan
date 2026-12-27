@@ -32,7 +32,7 @@ const close = () => set(null)
 export function verseTextOnPage(s: number, a: number) {
   const seen = new Set<string>()
   return [...document.querySelectorAll<HTMLElement>(`.q-word[data-v="${s}:${a}"]`)]
-    .filter(w => { const p = w.dataset.p ?? ''; if (seen.has(p)) return false; seen.add(p); return true })
+    .filter(w => { const p = `${w.dataset.p}:${w.dataset.w}`; if (seen.has(p)) return false; seen.add(p); return true })
     .sort((x, y) => Number(x.dataset.p) - Number(y.dataset.p)).map(w => w.dataset.w).join(' ')
 }
 async function copyVerse(s: number, a: number, surah: string) {

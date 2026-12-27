@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { APP_BUILD, countDownload, fetchLatest, publishedBuild, snooze, snoozed, updateLink, type Latest } from '../app'
+import { useBack } from '../back'
 
 // Inside the Android app: a newer version was published from the dashboard → ask to update.
 export default function UpdateNotice() {
@@ -14,8 +15,9 @@ export default function UpdateNotice() {
       setL(x)
     })
   }, [])
+  const later = () => { if (l) snooze(l.version); setL(null) }
+  useBack(!!l, later)
   if (!l) return null
-  const later = () => { snooze(l.version); setL(null) }
   const update = () => {
     countDownload()
     location.href = updateLink(l)

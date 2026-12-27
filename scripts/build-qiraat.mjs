@@ -53,9 +53,15 @@ function levenshtein(a, b) {
 
 const arDigits = s => String(s).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
 
+// a bold text cut by the end of the book's page is left open, and makes bold all that comes after it
+function closeStrong(html) {
+  const open = (html.match(/<strong>/g) || []).length - (html.match(/<\/strong>/g) || []).length
+  return open > 0 ? html + '</strong>'.repeat(open) : html
+}
+
 function cleanHtml(html) {
   if (!html) return ''
-  return String(html)
+  return closeStrong(String(html)
     .replace(/\r/g, '')
     .replace(/\n/g, ' ')
     .replace(/<span[^>]*class="[^"]*book-ayah[^"]*"[^>]*>/g, '<span class="tafsir-q">')
@@ -64,7 +70,7 @@ function cleanHtml(html) {
     .replace(/<span(?! class="tafsir-q")[^>]*>/g, '<span>')
     .replace(/(<br\s*\/?>\s*){3,}/g, '<br /><br />')
     .replace(/\s{2,}/g, ' ')
-    .trim()
+    .trim())
 }
 
 const [qiraatPath, bookPath, nuwayriPath] = process.argv.slice(2)
@@ -83,7 +89,7 @@ for (const pg of pages) {
   for (const line of pg.lines) {
     if (!line.words) continue
     for (const w of line.words) {
-      if (w.e) continue
+      if (w.e || w.c) continue // c: the rest of the word before it
       const k = `${w.s}:${w.a}`
       if (!pageWords.has(k)) pageWords.set(k, [])
       pageWords.get(k).push(norm(w.t))
@@ -95,7 +101,7 @@ for (const pg of pages) {
 const surahVerses = new Map()
 for (const v of verses) {
   if (!surahVerses.has(v.s)) surahVerses.set(v.s, [])
-  const modernWords = (v.m || v.u || []).map(norm)
+  const modernWords = (v.i || v.u || []).map(norm)
   const uthmaniWords = (v.u || []).map(norm)
   surahVerses.get(v.s).push({
     a: v.a,
@@ -107,6 +113,14 @@ for (const v of verses) {
 
 // Helper: find [pos (1-based), len] of ayah_word inside verse s:a
 function locateWord(s, a, ayahWord) {
+  // "_" stands between two places of one word (e.g. "التوراة _ بالتوراة" in 3:93): the first of them
+  if (String(ayahWord || '').includes('_')) {
+    const firstPart = String(ayahWord).split('_')[0].trim()
+    if (firstPart) {
+      const sub = locateWord(s, a, firstPart)
+      if (sub[0] > 0) return sub
+    }
+  }
   const k = `${s}:${a}`
   const ws = pageWords.get(k) || []
   const sv = (surahVerses.get(s) || []).find(x => x.a === a)
@@ -179,13 +193,10 @@ function locateWord(s, a, ayahWord) {
     return hit
   }
 
-  // 5. Handle "_" multi-spot notation (e.g. "التوراة _ بالتوراة" in 3:93)
-  if (String(ayahWord || '').includes('_')) {
-    const firstPart = String(ayahWord).split('_')[0].trim()
-    if (firstPart) {
-      const sub = locateWord(s, a, firstPart)
-      if (sub[0] > 0) return sub
-    }
+  // 5. A word the mushaf's data keeps in one with the next («إِلْ يَاسِينَ», 37:130)
+  if (needle.length === 1) {
+    const i = ws.findIndex(t => t.includes(' ') && t.split(' ').includes(needle[0]))
+    if (i >= 0) return [i + 1, 1]
   }
 
   // 6. Cross-verse (وصل بين آيتين) matching:
@@ -253,6 +264,15 @@ function locateWord(s, a, ayahWord) {
   return [0, 0]
 }
 
+// Whether the verse has these very words, however they are spelled. locateWord also takes words that are only alike
+// («شهداء إلا أنفسهم» of 24:6 for «شهداء فاجلدوهم» of 24:4), so this is asked first.
+function hasWords(s, a, ayahWord) {
+  const joined = t => skel(norm(t)).replace(/ /g, '')
+  const w = joined(String(ayahWord || ''))
+  const v = (surahVerses.get(s) || []).find(x => x.a === a)
+  return !!v && w.length >= 3 && [v.modern, v.uthmani].some(t => joined(t).includes(w))
+}
+
 // Verify whether an unmatched (pos === 0) entry actually belongs to s:a (or adjacent boundary)
 // vs. being a confirmed corrupted/mis-tagged row in upstream qiraat.json.gz (e.g. Fatiha/Baqarah rows pasted onto 101:6, 102:3, 37:134).
 function belongsToVerseNeighborhood(s, a, ayahWord) {
@@ -305,6 +325,19 @@ for (const item of qRaw.data) {
     let targetA = item.ayah
     let [pos, len, nextSpan] = locateWord(targetS, targetA, qw.ayah_word)
     const faceTextsOf = () => (qw.qiraat || []).map(f => String(f.qiraa_text || '').trim()).filter(Boolean)
+    // a row the source files under a verse beside its own
+    if (pos > 0 && !hasWords(targetS, targetA, qw.ayah_word)) {
+      const home = [1, -1, 2, -2].map(d => item.ayah + d).find(a => hasWords(targetS, a, qw.ayah_word))
+      if (home) {
+        targetA = home
+        ;[pos, len, nextSpan] = locateWord(targetS, targetA, qw.ayah_word)
+        relocatedNeighbor++
+      } else if (norm(qw.ayah_word) === 'الم' && skel((surahVerses.get(targetS) || []).find(x => x.a === targetA)?.modernWords[0] || '') !== skel('الم')) {
+        droppedCorrupted++ // «الم» of the surahs that begin with it, filed under other verses too
+        reviewDropped.push({ at: `${item.surah}:${item.ayah}`, word: String(qw.ayah_word || '').trim(), faces: faceTextsOf() })
+        continue
+      }
+    }
     // If not in s:a, check adjacent ayah (handles Kufi vs Madani 1-ayah numbering offset in upstream dump)
     if (pos === 0) {
       const nextHit = locateWord(targetS, targetA + 1, qw.ayah_word)
@@ -385,7 +418,7 @@ for (const s of surahs) {
 const EXTRA_SURAH_NAMES = {
   'فاتحه الكتاب': 1, 'الفاتحه': 1, 'ام القران': 1,
   'ال عمران': 3, 'براءه': 9, 'بني اسرائيل': 17, 'سبحان': 17,
-  'المومنين': 23, 'مومنين': 23,
+  'المومنين': 23, 'مومنين': 23, 'المنافقين': 63,
   'المومن': 40, 'حم المومن': 40, 'حم المومن او سوره غافر': 40,
   'حم السجده': 41, 'حم السجده او فصلت': 41,
   'حم عسق الشوري': 42, 'حم عسق': 42,
@@ -424,52 +457,6 @@ function detectSurahHeading(name) {
   return 0
 }
 
-// Group book contents by chapter_id in order
-const chapContent = new Map()
-for (const c of book.contents || []) {
-  const arr = chapContent.get(c.chapter_id) || []
-  const cleaned = cleanHtml(c.text)
-  if (cleaned) arr.push(cleaned)
-  chapContent.set(c.chapter_id, arr)
-}
-
-function matchAyahsInSurah(surahId, snippetText) {
-  const svs = surahVerses.get(surahId) || []
-  if (!svs.length) return []
-  const q = norm(snippetText)
-  if (q.length < 3) return []
-
-  // Exact substring match first
-  for (const v of svs) {
-    if (v.modern.includes(q) || v.uthmani.includes(q)) return [v.a]
-  }
-
-  // Consonant-skeleton substring match (handles Uthmani vs Imla'i in book text)
-  const qSkel = skel(q)
-  if (qSkel.length >= 4) {
-    for (const v of svs) {
-      if (skel(v.modern).includes(qSkel)) return [v.a]
-    }
-  }
-
-  // Token overlap match (using consonant skeletons, >= 55% of snippet words matching)
-  const qWords = q.split(' ').map(skel).filter(w => w.length >= 2)
-  if (!qWords.length) return []
-  let bestA = 0
-  let bestScore = 0
-  for (const v of svs) {
-    const vSet = new Set(v.modernWords.map(skel))
-    let hit = 0
-    for (const w of qWords) if (vSet.has(w)) hit++
-    const score = hit / qWords.length
-    if (score > bestScore && score >= 0.55) {
-      bestScore = score
-      bestA = v.a
-    }
-  }
-  return bestA ? [bestA] : []
-}
-
 const tawjihTexts = []
 const tawjihIdx = new Map()
 const addTawjih = html => {
@@ -480,148 +467,145 @@ const addTawjih = html => {
   return i
 }
 
-// Some of Ibn Zanjala's chapters run over a surah heading («… فليعبدوا أي<br /> سُورَة تبت المسد …»): the end of
-// one surah and the start of the next in one text. A verse gets only the part of its own surah.
-const HEADING_ALIASES = { 17: ['سبحان'], 23: ['المؤمنين'], 40: ['المؤمن'], 42: ['عسق'], 82: ['الانقطار'], 84: ['انشقت'] }
-const stripMarks = x => x.replace(/[\u064B-\u065F\u0670]/g, '')
-function partForSurah(surahId, html) {
-  const heads = [...stripMarks(html).matchAll(/<br \/>\s*سورة ([^<]{1,40})/g)]
-  if (!heads.length) return html
-  // cut points in the original html: the n-th «<br />» that a heading follows
-  const brs = [...html.matchAll(/<br \/>/g)].map(m => m.index)
-  const plainBrs = [...stripMarks(html).matchAll(/<br \/>/g)].map(m => m.index)
-  const cuts = heads.map(h => brs[plainBrs.indexOf(h.index)])
-  const sName = stripMarks(surahs.find(x => x.id === surahId)?.name || '').replace(/^ال/, '')
-  const names = [sName, ...(HEADING_ALIASES[surahId] || [])].filter(Boolean)
-  const parts = [html.slice(0, cuts[0]), ...cuts.map((c, i) => html.slice(c, cuts[i + 1] ?? html.length))]
-  // the part under a heading naming this surah; with none, this surah is the one before the first heading
-  const i = heads.findIndex(h => names.some(n => h[1].includes(n)))
-  return (i >= 0 ? parts[i + 1] : parts[0]).replace(/^(?:<br \/>\s*)+/, '').trim() || html
-}
-
-const attachTawjih = (surahId, ayahNum, html) => {
-  const svs = surahVerses.get(surahId) || []
-  if (ayahNum < 1 || ayahNum > svs.length) return false
-  const ti = addTawjih(partForSurah(surahId, html))
-  const k = `${surahId}:${ayahNum}`
+const tawjihVerses = new Set()
+const attachTawjih = (k, html) => {
+  const ti = addTawjih(html)
   if (!vMap[k]) vMap[k] = { w: [] }
   vMap[k].t = vMap[k].t || []
   if (!vMap[k].t.includes(ti)) vMap[k].t.push(ti)
   tawjihVerses.add(k)
-  return true
 }
 
-// Manual overrides for the 3 chapters whose heading/page boundary crosses a surah or Uthmani split
-const overridesPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'tawjih-overrides.json')
-const overrides = fs.existsSync(overridesPath) ? JSON.parse(fs.readFileSync(overridesPath, 'utf8')) : {}
-
-// Split a multi-verse chapter HTML into per-verse sections at <span class="tafsir-q">...</span> markers
-// that start a new verse discussion (followed by an explicit ayah number or at a paragraph break).
-function splitChapterByVerse(curSurah, fullHtml, headingAyahs) {
-  const spanRe = /<span class="tafsir-q">([^<]+)<\/span>(?:\s*([٠-٩0-9]+))?/g
-  const anchors = []
-  for (const m of fullHtml.matchAll(spanRe)) {
-    const qText = m[1]
-    const explicitNum = m[2] ? Number(arDigits(m[2])) : 0
-    const idx = m.index ?? 0
-    // Determine which verse of curSurah this span belongs to
-    let ayah = 0
-    const hits = matchAyahsInSurah(curSurah, qText)
-    if (hits.length) {
-      ayah = hits[0]
-    } else if (explicitNum >= 1 && explicitNum <= (surahVerses.get(curSurah)?.length || 0)) {
-      const sv = (surahVerses.get(curSurah) || []).find(v => v.a === explicitNum)
-      const qSkelWords = norm(qText).split(' ').map(skel).filter(w => w.length >= 2)
-      if (sv && qSkelWords.length) {
-        const vSet = new Set(sv.modernWords.map(skel))
-        if (qSkelWords.some(w => vSet.has(w))) ayah = explicitNum
-      }
-    }
-    if (!ayah) continue
-
-    // Check if this span is a section header (has explicit ayah number, or sits at start / right after <br />)
-    const before = fullHtml.slice(Math.max(0, idx - 32), idx)
-    const isHeader = !!explicitNum || idx < 25 || /<br\s*\/?>\s*$/.test(before)
-    if (isHeader) {
-      // Avoid duplicate consecutive anchors for the same verse
-      if (!anchors.length || anchors[anchors.length - 1].ayah !== ayah) {
-        anchors.push({ ayah, idx })
-      }
-    }
+// The book is filed by page: a page begins with the end of what the page before it says, and a verse quoted at the foot
+// of a page has its commentary on the next one. So it is read as one text, cut at the headings of its surahs, and in each
+// surah at the verses its table of contents (the chapters' names) lists, in their order.
+const bare = x => x.replace(/[\u064B-\u065F\u0670]/g, '')
+const bookText = (book.contents || []).map(c => cleanHtml(c.text)).filter(Boolean)
+  .reduce((all, page) => all + (/^<span class="tafsir-q">|^[٠-٩]+ - |^سورة ن /.test(bare(page)) ? '<br />' : ' ') + page, '')
+const surahTexts = new Map() // surah -> its part of the book
+{
+  const heads = []
+  for (const line of bookText.matchAll(/(?<=^\s*|<br \/>)(?:(?!<br \/>)[\s\S])+/g)) {
+    const t = bare(line[0].replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim()
+    if (!/^(?:[٠-٩]+ - )?سورة /.test(t) || !(/^[٠-٩]/.test(t) || !heads.length || /^سورة ن /.test(t))) continue
+    const id = detectSurahHeading(t.replace(/^[٠-٩]+ - /, '').split('﴿')[0])
+    if (!id) throw new Error(`book-99: no surah known by the heading «${t.slice(0, 60)}»`)
+    if (heads.length && id <= heads.at(-1).id) throw new Error(`book-99: surah ${id} after ${heads.at(-1).id}`)
+    heads.push({ id, at: line.index })
   }
-
-  // If 2+ distinct verse headers exist inside this chapter, slice cleanly per verse
-  const distinctAnchors = new Set(anchors.map(a => a.ayah))
-  if (distinctAnchors.size >= 2) {
-    const segments = []
-    for (let i = 0; i < anchors.length; i++) {
-      const start = anchors[i].idx
-      const end = i + 1 < anchors.length ? anchors[i + 1].idx : fullHtml.length
-      const slice = fullHtml.slice(start, end).replace(/^(?:<br\s*\/?>\s*)+|(?:<br\s*\/?>\s*)+$/g, '').trim()
-      if (slice.length >= 25) segments.push({ ayah: anchors[i].ayah, html: slice })
-    }
-    if (segments.length) return segments
+  heads.forEach((h, i) => surahTexts.set(h.id, bookText.slice(h.at, heads[i + 1]?.at)))
+  // An-Nisa has no heading: it begins at the first quotation that is of it and not of the surah before
+  const has = (s, q) => surahVerses.get(s).some(v => skel(v.modern).includes(skel(q)))
+  const three = surahTexts.get(3)
+  const first = [...three.matchAll(/<br \/>\s*<span class="tafsir-q">([^<]+)<\/span>/g)].find(m => skel(norm(m[1])).length >= 8 && has(4, norm(m[1])) && !has(3, norm(m[1])))
+  if (!first) throw new Error('book-99: where An-Nisa begins was not found')
+  surahTexts.set(3, three.slice(0, first.index))
+  surahTexts.set(4, three.slice(first.index))
+}
+// the verses the table of contents lists, by surah
+const listed = new Map()
+{
+  let cur = 0
+  for (const ch of book.chapters || []) {
+    const name = String(ch.name || '').trim()
+    cur = (/أسورة/.test(name) ? 0 : detectSurahHeading(name)) || cur
+    // a surah the names leave out (62 and 63, 86 and 87 share a page) is found by its heading in the text
+    if (cur) listed.set(cur, [...(listed.get(cur) || []), ...[...name.matchAll(/\{([^}]+)\}/g)].map(m => m[1])])
   }
-
-  // Fallback: single-verse chapter (or no clean split headers) — attach to heading/span verses
-  const all = new Set(headingAyahs)
-  for (const a of anchors) all.add(a.ayah)
-  return [...all].map(ayah => ({ ayah, html: fullHtml }))
 }
 
-let curSurah = 0
+// The verses a quotation is of: the one whose number the book gives after it, else the first that has it from where the
+// book has come to; and those beside it, when the quotation runs over them
+const versesOfQuote = (surahId, quote, numbers, last) => {
+  const svs = surahVerses.get(surahId) || []
+  const q = norm(quote), qs = q.split(' ').map(skel).filter(w => w.length >= 2)
+  if (q.length < 2) return []
+  const sks = v => v.modernWords.map(skel).filter(w => w.length >= 2)
+  const run = v => { // the longest run of the quotation's words that the verse has
+    const ws = sks(v)
+    let best = 0
+    for (let i = 0; i < qs.length; i++) for (let j = 0; j < ws.length; j++) {
+      let n = 0
+      while (i + n < qs.length && ws[j + n] === qs[i + n]) n++
+      if (n > best) best = n
+    }
+    return best
+  }
+  const score = v => qs.length ? qs.filter(w => sks(v).includes(w)).length / qs.length : 0
+  const pick = list => list.find(v => numbers.includes(v.a)) || list.find(v => v.a >= last) || list[0]
+  let main = pick(svs.filter(v => ` ${v.modern} `.includes(` ${q} `))) || pick(svs.filter(v => v.modern.includes(q) || v.uthmani.includes(q)))
+    || (skel(q).length >= 4 && pick(svs.filter(v => skel(v.modern).includes(skel(q)))))
+  if (!main) main = svs.find(v => numbers.includes(v.a) && skel(q).length >= 2 && skel(v.modern).replace(/ /g, '').includes(skel(q).replace(/ /g, '')))
+  // «يا ويلتى» is one word in the mushaf, and its last letter another
+  if (!main && q.length >= 6) main = svs.find(v => numbers.includes(v.a) && skel(v.modern).replace(/ /g, '').includes(skel(q).replace(/ /g, '').slice(0, -1)))
+  if (!main) {
+    const top = Math.max(0, ...svs.map(score))
+    main = top >= 0.5 ? pick(svs.filter(v => score(v) === top)) : svs.find(v => numbers.includes(v.a) && score(v) > 0)
+  }
+  if (!main) return []
+  const beside = svs.filter(v => v !== main && Math.abs(v.a - main.a) <= 3 && (run(v) >= 4 || run(v) === sks(v).length && run(v) >= 2) && !` ${main.modern} `.includes(` ${q} `))
+  // «٧١ و ٧٣», «٢٠ - ١٧»: every one of them that has words of the quotation
+  const said = numbers.length > 1 ? svs.filter(v => v.a >= Math.min(...numbers) && v.a <= Math.max(...numbers) && Math.max(...numbers) - Math.min(...numbers) <= 6 && run(v) >= 2) : []
+  return [...new Set([main.a, ...beside.map(v => v.a), ...said.map(v => v.a)])]
+}
+
 let matchedChapters = 0
 let totalNonEmptyChapters = 0
-const tawjihVerses = new Set()
-
-for (const ch of book.chapters || []) {
-  const name = String(ch.name || '').trim()
-  const detected = detectSurahHeading(name)
-  if (detected) curSurah = detected
-
-  const chunks = chapContent.get(ch.id) || []
-  if (!chunks.length || !curSurah) continue
-  totalNonEmptyChapters++
-
-  const fullHtml = chunks.join('<br /><br />')
-
-  // 0. Explicit manual overrides (for the 3 cross-surah/Uthmani edge chapters)
-  const ov = overrides[String(ch.id)]
-  if (Array.isArray(ov) && ov.length) {
-    let ok = false
-    for (const ref of ov) {
-      const [sStr, aStr] = String(ref).split(':')
-      if (attachTawjih(Number(sStr), Number(aStr), fullHtml)) ok = true
-    }
-    if (ok) { matchedChapters++; continue }
+for (const [surahId, text] of surahTexts) {
+  const spans = [...text.matchAll(/<span class="tafsir-q">([^<]+)<\/span>\s*([٠-٩]+(?:\s*(?:و|-|،)\s*[٠-٩]+)*)?/g)].map(m => ({
+    at: m.index, end: m.index + m[0].length, quote: m[1], key: norm(m[1]), numbers: (arDigits(m[2] || '').match(/\d+/g) || []).map(Number),
+    first: /(?:^|<br \/>)\s*$/.test(text.slice(0, m.index)),
+  }))
+  // a quotation brought as a proof, not as the verse being explained
+  const proof = s => /(?:قول|قال|نحو|مثل|تعالى|وجل|حجت|كما|عليهم|إلا)[^\s<]*(?:\s+(?:قبل|بعد|هذه|ذلك|عز|جل|أيضا)[^\s<]*)*\s*$/.test(bare(text.slice(Math.max(0, s.at - 40), s.at)))
+  const heads = []
+  let from = 0
+  for (const name of listed.get(surahId === 4 ? 3 : surahId) || []) {
+    const key = norm(name)
+    let i = spans.findIndex((s, j) => j >= from && s.key === key && !proof(s))
+    if (i < 0) i = spans.findIndex((s, j) => j >= from && s.key.length > 8 && (s.key.startsWith(key) || key.startsWith(s.key)))
+    if (i < 0) { if (surahId !== 3 && surahId !== 4) console.log(`  [not found] ${surahId} ${name}`); continue }
+    heads.push(spans[i])
+    from = i + 1
+  }
+  // and those the names leave out: the first of a surah; a quotation that begins a line, when the line ends after it (and
+  // after others beside it) or goes on with who read it so («قرأ نافع …»); and one inside a line with its number, when what
+  // follows is «قرأ …» and it is not brought as a proof («وحجتهم قوله ﴿…﴾ ٢٨»)
+  const opens = (s, i) => {
+    let j = i
+    while (spans[j + 1] && !text.slice(spans[j].end, spans[j + 1].at).trim()) j++
+    const after = bare(text.slice(spans[j].end, spans[j].end + 60))
+    if (!s.first) return s.numbers.length > 0 && !proof(s) && /^[\s٠-٩.،-]*(?:[ء-ي](?=[\s<])\s*)?(?:<br \/>\s*)?(?:و?قر[أا]|قد ذكر)/.test(after)
+    return (/^\s*(?:<br \/>|$)/.test(after) || /^[\s٠-٩.،-]*(?:[ء-ي] )?(?:<br \/>\s*)?و?(?:قر[أا]|روي|روى|قد ذكر)/.test(after))
+  }
+  spans.forEach((s, i) => { if (!heads.includes(s) && (i === 0 || opens(s, i))) heads.push(s) })
+  heads.sort((a, b) => a.at - b.at)
+  // and one inside a line, whose verse stands in its place between the two around it («﴿وإذا لا يلبثون …﴾ قرأ نافع»)
+  for (const s of spans) {
+    if (heads.includes(s) || proof(s) || s.key.split(' ').length < 4 || !/^\s*(?:<br \/>\s*)?قر[أا]/.test(bare(text.slice(s.end, s.end + 40)))) continue
+    const verseOf = h => h && versesOfQuote(surahId, h.quote, h.numbers, 1)[0]
+    const [prev, next] = [heads.filter(h => h.at < s.at).at(-1), heads.find(h => h.at > s.at)].map(verseOf)
+    const v = verseOf(s)
+    if (v && prev && v > prev && v < (next || 999)) { heads.push(s); heads.sort((a, b) => a.at - b.at) }
   }
 
-  const braced = [...name.matchAll(/\{([^}]+)\}/g)].map(m => m[1])
-  const snippets = braced.length ? braced : (detected ? [] : [name])
-
-  const headingAyahs = new Set()
-
-  // 1. Match verse snippets from heading against curSurah
-  for (const sn of snippets) {
-    for (const a of matchAyahsInSurah(curSurah, sn)) headingAyahs.add(a)
-  }
-
-  // 2. If heading didn't match curSurah, check curSurah + 1 (handles omitted surah headings like Surah 4)
-  if (headingAyahs.size === 0 && snippets.length && !detected && curSurah < 114) {
-    for (const sn of snippets) {
-      for (const a of matchAyahsInSurah(curSurah + 1, sn)) headingAyahs.add(a)
-    }
-    if (headingAyahs.size > 0) curSurah = curSurah + 1
-  }
-
-  // 3. Split multi-verse chapters cleanly per verse so each verse gets its own Tawjih
-  const segments = splitChapterByVerse(curSurah, fullHtml, headingAyahs)
-  if (segments.length > 0) {
-    matchedChapters++
-    for (const seg of segments) attachTawjih(curSurah, seg.ayah, seg.html)
-  } else {
-    console.log(`  [unmatched chapter] id=${ch.id} curSurah=${curSurah} name=${name}`)
-  }
+  // a quotation with nothing said of it goes with the one after it
+  let group = [], start = 0, last = 1
+  heads.forEach((h, i) => {
+    if (!group.length) start = h.at
+    group.push(h)
+    const end = heads[i + 1]?.at ?? text.length
+    const said = norm(text.slice(h.end, end).replace(/<span class="tafsir-q">[^<]*<\/span>/g, ' ').replace(/<[^>]+>/g, ' ')).replace(/[^\u0621-\u064A]/g, '')
+    if (said.length < 12 && i + 1 < heads.length) return
+    const html = text.slice(start, end).replace(/^(?:<br \/>\s*)+|(?:\s*<br \/>)+\s*$/g, '').trim()
+    const numbers = group.flatMap(g => g.numbers)
+    totalNonEmptyChapters++
+    const found = new Set()
+    for (const g of group) for (const a of versesOfQuote(surahId, g.quote, g.numbers.length ? g.numbers : numbers, last)) found.add(a)
+    if (found.size) { matchedChapters++; last = Math.min(...found) } else console.log(`  [no verse] ${surahId} ${group.map(g => g.quote).join(' ')}`)
+    for (const a of found) attachTawjih(`${surahId}:${a}`, closeStrong(html))
+    group = []
+  })
 }
 
 // ---- 3. Parse book-453.json (شرح طيبة النشر — أبو القاسم النويري ت 857هـ) ----
@@ -662,7 +646,7 @@ function cleanNuwayri(html) {
     .replace(/\s{2,}/g, ' ')
     .replace(/^(?:<br\s*\/?>\s*)+|(?:<br\s*\/?>\s*)+$/gi, '')
     .trim()
-  return s
+  return closeStrong(s)
 }
 
 const USUL_SLUGS = {
@@ -723,7 +707,7 @@ const attachNuwayri = (surahId, ayahNum, html) => {
 const usulChapters = []
 let nuwayriFarshSectionsTotal = 0
 let nuwayriFarshSectionsMatched = 0
-const reviewNuwayriUnplaced = [] // Farsh sections with no verse reference and no Qira'at word of the surah in them
+const reviewNuwayriUnplaced = [] // Farsh sections that name no verse with a reading in it
 
 if (nuwayriPath && fs.existsSync(nuwayriPath)) {
   const book453 = JSON.parse(fs.readFileSync(nuwayriPath, 'utf8'))
@@ -762,7 +746,6 @@ if (nuwayriPath && fs.existsSync(nuwayriPath)) {
     })
   }
 
-  // B. Extract Farsh sections from Al-Fatiha (360470) + باب فرش الحروف (360750 + children 360751..360864)
   // Helper: map any surah name (from [Surah: Ayah] or chapter title) -> surahId
   const resolveSurahName = raw => {
     const id = detectSurahHeading(raw)
@@ -773,98 +756,154 @@ if (nuwayriPath && fs.existsSync(nuwayriPath)) {
     return 0
   }
 
-  // Parse explicit [Surah: Ayah] AND [الآية: Ayah] / [آية: Ayah] / [الآيتان: ...] refs inside a cleaned HTML chunk
-  const CURRENT_SURAH_REF = /^(?:الايه|ايه|الايتان|الايتين|الايات)$/
-  const extractRefsForSurah = (html, surahId) => {
-    const out = new Set()
-    const plain = html.replace(/<[^>]+>/g, ' ')
-    const maxA = surahVerses.get(surahId)?.length || 0
-    for (const m of plain.matchAll(/\[([^\]\[:]{2,30}):\s*([٠-٩0-9]+(?:\s*[-–،,و\s]+\s*[٠-٩0-9]+)*)\]/g)) {
-      const labelNorm = norm(m[1])
-      const refS = CURRENT_SURAH_REF.test(labelNorm) ? surahId : resolveSurahName(m[1])
-      if (refS !== surahId) continue
-      const numStr = arDigits(m[2])
-      for (const part of numStr.split(/[،,و]+/)) {
-        const range = part.split(/[-–]/).map(x => Number(x.trim())).filter(n => n >= 1 && n <= maxA)
-        if (range.length === 2 && range[1] >= range[0] && range[1] - range[0] <= 5) {
-          for (let a = range[0]; a <= range[1]; a++) out.add(a)
-        } else if (range.length >= 1) {
-          out.add(range[0])
+  // B. The Farsh: Al-Fatiha (360470), then باب فرش الحروف (360750 for Al-Baqarah, its children for surahs 3..114)
+  // The pages of the print don't end where a surah ends, and each page is filed whole under one surah: the end of a
+  // surah's last text stood under the next one, and the short surahs under the first of their page. So the pages are
+  // read as one text, and a surah begins at its own heading in it («سورة النمل مكية …»).
+  const HEADING_ALSO = { 70: ['سال'], 83: ['التطفيف'] }
+  const surahsInText = text => {
+    const starts = [{ surah: 2, at: 0 }]
+    let next = 3
+    for (const line of text.matchAll(/(?<=^|<br \/>)(?:(?!<br \/>)[\s\S])+/g)) {
+      const t = norm(line[0].replace(/<[^>]+>/g, ' ').replace(/[[\]«»]/g, ' ')).replace(/\s+/g, ' ').trim()
+      if (next > 114 || !/^(?:و?من )?سوره /.test(t)) continue
+      const names = [...surahNameToId].filter(([, id]) => id === next).map(([n]) => n).concat(HEADING_ALSO[next] || [])
+      if (names.some(n => ` ${t.slice(0, 90)} `.includes(` ${n} `))) starts.push({ surah: next++, at: line.index })
+    }
+    if (next !== 115) throw new Error(`book-453: no heading found for surah ${next}`)
+    return starts.map((s, i) => ({ surah: s.surah, html: text.slice(s.at, starts[i + 1]?.at) }))
+  }
+
+  // Which verse is a number of the book of? «[النور: ٣٣]» says it; «[الآية: ٣٣]» and «[٣٣]» are of the surah named
+  // just before («بالأحزاب [الآية: ٣٣]», «وفى الأنعام [١٤٠]»), else of the surah the text is in. A number that does not
+  // name its surah counts only where the word before it has a reading in that verse, as the surah may be named further off.
+  const THIS_SURAH = /^(?:الايه|ايه|الايتان|الايتين|الايات)$/
+  const surahNamedLast = words => {
+    for (let k = Math.min(3, words.length); k > 0; k--) {
+      const t = words.slice(-k).join(' ')
+      const plainName = t.replace(/^(?:و?في|و?من|اول|اخر|سوره) /, '').replace(/^و(?=ال)/, '')
+      const id = surahNameToId.get(plainName) || (t.startsWith('و') && surahNameToId.get(t.slice(1)))
+      if (id) return { id, sure: plainName !== t && !t.startsWith('و') }
+      const b = t.match(/^و?ب(.{2,})$/)
+      const bid = b && (surahNameToId.get(b[1]) || surahNameToId.get('ال' + b[1]))
+      if (bid) return { id: bid, sure: true }
+    }
+    return null
+  }
+  const hasReading = (surahId, a, words) => (vMap[`${surahId}:${a}`]?.w || []).some(w =>
+    [w[2], ...w[3].flatMap(f => [...f[0].matchAll(/\(([^)]+)\)/g)].map(m => m[1]))].some(c => norm(c).split(' ').some(y =>
+      words.some(b => {
+        if (y.length >= 2 && (y === b || y === b.slice(1) || b === y.slice(1))) return true
+        const [p, q] = [skel(y), skel(b)]
+        return p.length >= 3 && q.length >= 3 && (p === q || p.endsWith(q) || q.endsWith(p))
+      }))))
+  const inVerse = (surahId, a, word) => surahVerses.get(surahId)?.find(v => v.a === a)?.modernWords.some(y => y === word || (skel(word).length >= 2 && skel(y) === skel(word)))
+  // the words quoted before a number: the last three, or as many as run on in that verse («وما كنت متخذ المضلين عضدا
+  // [٥١]») and the one before them, which may be written as another reading has it
+  const quoteBefore = (surahId, a, words) => {
+    let n = 0
+    while (n < words.length && inVerse(surahId, a, words[words.length - 1 - n])) n++
+    return words.slice(-Math.max(3, n + 1))
+  }
+  const versesOfText = (html, surahId, from = 0) => {
+    const plain = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    const own = new Set(), others = new Set(), quoted = new Set()
+    for (const m of plain.matchAll(/\[(?:([^\]\[:٠-٩0-9]{1,30}):)?\s*([٠-٩0-9]+(?:\s*[-–،,و\s]+\s*[٠-٩0-9]+)*)\s*\]/g)) {
+      if (m.index < from) continue
+      const before = norm(plain.slice(Math.max(0, m.index - 70), m.index).replace(/^[\s\S]*[٠-٩]\s*\]/, ' ').replace(/^\S+/, ' ')).split(' ').filter(Boolean)
+      const label = m[1] ? norm(m[1]) : ''
+      let named = label && !THIS_SURAH.test(label) ? resolveSurahName(m[1]) : 0
+      if (label && !THIS_SURAH.test(label) && !named) continue
+      if (before.at(-1) === 'هنا' && !named) { named = surahId; before.pop() }
+      const last = named ? null : surahNamedLast(before)
+      for (const part of arDigits(m[2]).split(/[،,و]+/)) {
+        const [lo, hi = lo] = part.split(/[-–]/).map(x => Number(x.trim()))
+        for (let a = lo; a <= (hi - lo <= 5 ? hi : lo); a++) {
+          const here = !named && !last?.sure && hasReading(surahId, a, quoteBefore(surahId, a, before))
+          const s = named || (here ? surahId : last?.id) || surahId
+          if (!(a >= 1 && a <= (surahVerses.get(s)?.length || 0))) continue
+          if (s === surahId ? named || here || (last && hasReading(s, a, before.slice(-9))) : hasReading(s, a, before.slice(named ? -4 : -9)) || (named && before.slice(-1).some(w => skel(w).length >= 4 && inVerse(s, a, w)))) (s === surahId ? own : others).add(`${s}:${a}`)
+          else if (s === surahId && !from && before.slice(-3).some(b => skel(b).length >= 2 && inVerse(s, a, b))) quoted.add(`${s}:${a}`)
         }
       }
     }
-    // a bare «[٨٨]» after a quoted word is a verse number, but the print uses it for verses of other surahs too
-    // (a section filed under one surah quoting the next): it counts only when the words just before it are
-    // that verse's own Qira'at word in this surah
-    if (!out.size) {
-      for (const m of plain.matchAll(/\[\s*([٠-٩0-9]{1,3})\s*\]/g)) {
-        const a = Number(arDigits(m[1]))
-        const entry = vMap[`${surahId}:${a}`]
-        if (!(a >= 1 && a <= maxA) || !entry?.w?.length) continue
-        const before = new Set(norm(plain.slice(Math.max(0, m.index - 40), m.index)).split(" ").map(skel).filter(w => w.length >= 3))
-        if (entry.w.some(w => norm(w[2]).split(' ').map(skel).some(x => x.length >= 3 && before.has(x)))) out.add(a)
-      }
+    // «خطوات حيث وقع», «لا خوف عليهم حيث وقع»: the words wherever they come in the surah
+    for (const m of plain.slice(from).matchAll(/(\S+) (\S+) (?:حيث|كيف) (?:وقع|أتى|جاء)/g)) {
+      const [p, w] = [skel(norm(m[1])), skel(norm(m[2]))]
+      if (w.length < 3) continue
+      const at = (surahVerses.get(surahId) || []).map(v => ({ a: v.a, ws: v.modernWords.map(skel) })).filter(v => v.ws.includes(w))
+      const both = at.filter(v => v.ws.some((x, i) => x === w && v.ws[i - 1] === p))
+      for (const v of both.length ? both : at) if (hasReading(surahId, v.a, [norm(m[2])])) own.add(`${surahId}:${v.a}`)
     }
-    return [...out]
+    // a text that names no verse of its own surah is about the others it names (the rules gathered in Al-Baqarah), or on a
+    // word our list of readings does not have (113:4)
+    return [...(own.size ? own : quoted.size ? quoted : others)]
   }
 
-  // Match a chunk without explicit [Surah: Ayah] to verses in surahId whose Qira'at words appear in the poem/commentary
-  const matchNuwayriChunkByWords = (html, surahId) => {
-    const plain = html.replace(/<[^>]+>/g, ' ')
-    const headSkels = new Set(norm(plain.slice(0, 650)).split(' ').map(skel).filter(w => w.length >= 4))
-    if (!headSkels.size) return []
-    const hits = new Set()
-    const svs = surahVerses.get(surahId) || []
-    for (const v of svs) {
-      const k = `${surahId}:${v.a}`
-      const entry = vMap[k]
-      if (!entry?.w?.length) continue
-      for (const w of entry.w) {
-        const wSkels = norm(w[2]).split(' ').map(skel).filter(x => x.length >= 4)
-        if (wSkels.some(ws => headSkels.has(ws))) { hits.add(v.a); break }
+  // The verses of a surah with a reading in one of these words, for what the book says with no number. The word is the
+  // verse's own, or as another reading has it («(سِرَاط) بالسين», «السراط (بالسين)», «عليهُمْ»), and not of the verse after
+  // it («الرحيم مالك» read as one)
+  const spelt = reading => reading.startsWith('(') ? [...reading.matchAll(/\(([^)]+)\)/g)].map(m => m[1]) : [reading.split('(')[0]].filter(t => t.trim().split(/\s+/).length <= 2)
+  const versesByWords = (surahId, words) => (surahVerses.get(surahId) || []).map(v => v.a)
+    .filter(a => words.some(w => skel(w).length >= 3 && (vMap[`${surahId}:${a}`]?.w || []).some(x =>
+      [...(inVerse(surahId, a, w) ? [x[2]] : []), ...(inVerse(surahId, a + 1, w) ? [] : x[3].flatMap(f => spelt(f[0])))]
+        .some(c => norm(c).split(' ').some(y => y === w || skel(y) === skel(w))))))
+    .map(a => `${surahId}:${a}`)
+  const wordsOf = t => norm(t.replace(/<[^>]+>/g, ' ').replace(/\([^)]*\)|[[\]«»،.:؛]/g, ' ')).split(' ').filter(Boolean)
+  const versesWithoutNumber = (sec, surahId, opening, previous) => {
+    const plain = sec.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
+    // «تتمة: تقدم كفوا»; an opening that names no reading (where the surah came down, its count of verses) is on the
+    // surah itself, and stands at its first verse
+    if (opening) {
+      const found = versesByWords(surahId, [...plain.matchAll(/تقدم ([^\s.<]+)/g)].flatMap(m => wordsOf(m[1])))
+      return found.length ? found : [`${surahId}:1`]
+    }
+    // «ميم الجمع»: the words of the surah that end in it and have a reading
+    if (/ميم الجمع/.test(plain)) return versesByWords(surahId, surahVerses.get(surahId).flatMap(v => v.modernWords.filter(w => /(?:هم|كم)$/.test(w))))
+    // «قرأ ذو راء (رغد) آخر المتلو»: the end of the poem verse before it, and of its last word
+    if (/المتلو/.test(plain) && previous) {
+      const poem = wordsOf(previous.replace(/<[^>]+>/g, ' ').split(/ش\s*:/)[0])
+      for (let i = poem.length - 1; i >= 0; i--) {
+        const found = versesByWords(surahId, [poem[i]])
+        if (found.length) return found
       }
     }
-    return hits.size <= 8 ? [...hits] : []
+    return []
   }
 
-  // Process a surah's combined Farsh HTML: split by <strong>ص:</strong> (each poem verse + its commentary)
-  const processFarshSurah = (surahId, rawBlocks) => {
-    if (!surahId || !rawBlocks.length) return
-    const full = rawBlocks.join('<br /><br />')
-    // Split on <strong>ص:</strong> (keeping the delimiter with each section)
-    const parts = full.split(/(?=<strong>\s*ص:\s*<\/strong>)/g).map(x => x.trim()).filter(x => x.length >= 30)
-    for (const sec of parts) {
+  // Each poem verse («ص:») and its commentary is a text
+  const processFarshSurah = (surahId, html) => {
+    const parts = []
+    for (const p of html.split(/(?=<strong>\s*ص:\s*<\/strong>)/g).map(x => x.trim()).filter(x => x.length >= 30)) {
+      // the poem alone, its commentary being with the poem verse after it
+      const poemOnly = parts.length && /^<strong>\s*ص:/.test(parts.at(-1)) && parts.at(-1).length < 400 && !/ش:|أى:/.test(parts.at(-1))
+      if (poemOnly) parts.push(`${parts.pop()}<br />${p}`)
+      else parts.push(p)
+    }
+    for (const [i, sec] of parts.entries()) {
+      // what stands before the first poem verse of a surah: where it came down and how many verses it has, and only
+      // then, if at all, words on its readings
+      const opening = !/^<strong>\s*ص:/.test(sec)
+      const from = opening ? sec.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').search(/تتمة|تقدم|ص\s*[:.]|قرأ|من الزوائد|من ياءات/) : 0
       nuwayriFarshSectionsTotal++
-      let ayahs = extractRefsForSurah(sec, surahId)
-      if (!ayahs.length) ayahs = matchNuwayriChunkByWords(sec, surahId)
-      if (ayahs.length) {
+      let verses = from < 0 ? [] : versesOfText(sec, surahId, from)
+      // the texts of Al-Fatiha name its words («عليهم», «السراط») with no number
+      if (surahId === 1 && !opening) verses = [...new Set([...verses, ...versesByWords(1, wordsOf(sec))])]
+      if (!verses.length) verses = versesWithoutNumber(sec, surahId, opening, parts[i - 1])
+      if (verses.length) {
         nuwayriFarshSectionsMatched++
-        for (const a of ayahs) attachNuwayri(surahId, a, sec)
+        for (const k of verses) attachNuwayri(...k.split(':').map(Number), sec)
       } else {
         reviewNuwayriUnplaced.push({ surah: surahId, text: sec.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 400) })
       }
     }
   }
 
-  // 1. Al-Fatiha (360470 + children)
   const fatihaCh = (book453.chapters || []).find(c => c.id === 360470)
-  if (fatihaCh) {
-    const fBlocks = collectSections(fatihaCh, []).map(s => s.html)
-    processFarshSurah(1, fBlocks)
-  }
+  if (fatihaCh) processFarshSurah(1, collectSections(fatihaCh, []).map(s => s.html).join('<br /><br />'))
 
-  // 2. باب فرش الحروف (360750 has Al-Baqarah blocks directly; children 360751..360864 have Surah 2..114)
   const farshRoot = (book453.chapters || []).find(c => c.id === 360750)
-  if (farshRoot) {
-    const rootBlocks = byChap453.get(360750) || []
-    if (rootBlocks.length) processFarshSurah(2, rootBlocks)
-    for (const child of farshRoot.children || []) {
-      const sId = resolveSurahName(child.name)
-      const cBlocks = collectSections(child, []).map(s => s.html)
-      if (sId && cBlocks.length) processFarshSurah(sId, cBlocks)
-    }
-  }
-
+  if (farshRoot) for (const { surah, html } of surahsInText(collectSections(farshRoot, []).map(s => s.html).join('<br /><br />'))) processFarshSurah(surah, html)
 }
 
 // ---- 4. No automatic Usul links ----
@@ -966,7 +1005,7 @@ const threeBefore = threeKeys.filter(k => vMap[k].t?.length).length
 const threeAfter = threeKeys.filter(k => vMap[k].t?.length || vMap[k].n?.length).length
 
 fs.writeFileSync(path.join(root, 'scripts/qiraat-review.json'),
-  JSON.stringify({ note: 'Rows the build dropped (word not found in its verse or the next/previous one) or moved to a neighbouring verse. Check each by hand; put real fixes in tawjih-overrides.json.', dropped: reviewDropped, relocated: reviewRelocated, nuwayriUnplaced: reviewNuwayriUnplaced }, null, 1))
+  JSON.stringify({ note: 'Rows the build dropped (word not found in its verse or the next/previous one) or moved to a neighbouring verse. Check each by hand; put real fixes in the script.', dropped: reviewDropped, relocated: reviewRelocated, nuwayriUnplaced: reviewNuwayriUnplaced }, null, 1))
 console.log(`Review list: ${reviewDropped.length} dropped, ${reviewRelocated.length} relocated, ${reviewNuwayriUnplaced.length} Nuwayri sections unplaced -> scripts/qiraat-review.json`)
 console.log(`Faces without audio (every rawi also in another face): ${facesWithoutAudio}`)
 console.log(`Tawjih texts that name one of their verse's words: ${textsNamingWord}/${textsTotal}`)

@@ -138,6 +138,17 @@ func parseQuery(q string, exact, whole bool, inText func(string) bool) ([]term, 
 	}
 	toks = joinYa(toks)
 
+	respell := func(w string) string {
+		if ways := hamzaWays(w); ways != nil && !inText(w) {
+			for _, way := range ways {
+				if inText(way) {
+					return way
+				}
+			}
+		}
+		return w
+	}
+
 	simple := func(raw string) (term, bool) {
 		t := term{Raw: raw}
 		s := raw
@@ -171,7 +182,7 @@ func parseQuery(q string, exact, whole bool, inText func(string) bool) ([]term, 
 		case !whole:
 			t.kind = kContains // default: the letters may sit inside a longer word (موسى ⊂ وموسى)
 		}
-		t.text = norm(s)
+		t.text = respell(norm(s))
 		return t, t.text != ""
 	}
 
@@ -184,7 +195,7 @@ func parseQuery(q string, exact, whole bool, inText func(string) bool) ([]term, 
 			words := joinYa(strings.Fields(phrase))
 			t := term{Raw: strings.Join(words, " "), kind: kPhrase, neg: tok[0] == '-'}
 			for _, w := range words {
-				if n := norm(w); n != "" {
+				if n := respell(norm(w)); n != "" {
 					t.parts = append(t.parts, n)
 				}
 			}
@@ -390,7 +401,8 @@ func idsFor(ix *Index, v *vocab, t term) []int {
 	return ids
 }
 
-// topVariants keeps the k most frequent with a size-k min-heap: O(n log k).
+// topVariants keeps the k most frequent with a size-k min-heap: O(n log k). Equal counts go by the alphabet: they come out
+// of a map, and would change places from one request to the next.
 func topVariants(vs []Variant, k int) []Variant {
 	if k <= 0 {
 		return []Variant{}
@@ -399,7 +411,7 @@ func topVariants(vs []Variant, k int) []Variant {
 	for _, v := range vs {
 		if h.Len() < k {
 			heap.Push(h, v)
-		} else if v.N > (*h)[0].N {
+		} else if v.before((*h)[0]) {
 			(*h)[0] = v
 			heap.Fix(h, 0)
 		}
@@ -411,10 +423,12 @@ func topVariants(vs []Variant, k int) []Variant {
 	return out
 }
 
+func (v Variant) before(o Variant) bool { return v.N > o.N || v.N == o.N && v.W < o.W }
+
 type varHeap []Variant
 
 func (h varHeap) Len() int           { return len(h) }
-func (h varHeap) Less(i, j int) bool { return h[i].N < h[j].N }
+func (h varHeap) Less(i, j int) bool { return h[j].before(h[i]) }
 func (h varHeap) Swap(i, j int)      { h[i], h[j] = h[j], h[i] }
 func (h *varHeap) Push(x any)        { *h = append(*h, x.(Variant)) }
 func (h *varHeap) Pop() any          { o := *h; x := o[len(o)-1]; *h = o[:len(o)-1]; return x }
@@ -460,6 +474,14 @@ type Options struct {
 	Near          int             // 0 = anywhere in the verse
 	Exclude       map[string]bool // folded word forms removed from the count
 	Offset, Limit int
+}
+
+// pageSize is how many hits an answer holds: 30 unless asked, 200 at most.
+func pageSize(limit int) int {
+	if limit <= 0 {
+		return 30
+	}
+	return min(limit, 200)
 }
 
 func (ix *Index) Search(q string, sc Scope, o Options) (*Result, error) {
@@ -583,9 +605,7 @@ func (ix *Index) Search(q string, sc Scope, o Options) (*Result, error) {
 		r.DistOcc[s] += occ[v]
 	}
 
-	if o.Limit <= 0 || o.Limit > 200 {
-		o.Limit = 30
-	}
+	o.Limit = pageSize(o.Limit)
 	// folded needles used to colour just the matched letters inside each highlighted word
 	var needles []string
 	for _, p := range pos {

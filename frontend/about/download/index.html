@@ -6,6 +6,11 @@
   <title>التحميل | بالحق أنزلناه</title>
   <meta name="description" content="حمّل تطبيق بالحق أنزلناه لأندرويد، أو أضفه إلى الشاشة الرئيسية في آيفون وآيباد، أو اقرأ من المتصفح مباشرة." />
   <meta name="theme-color" content="#08101c" />
+  <!-- the picture of a shared link: the light logo. Its address must be whole, and not an SVG, or WhatsApp and the others show none -->
+  <meta property="og:image" content="https://quraan-xi.vercel.app/share.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <!-- the fonts of the first screen, asked for with the page: a font that comes late lays the whole page out again -->
@@ -18,9 +23,10 @@
     // what site.js reveals is hidden from the first paint on, not shown and then taken away
     document.documentElement.classList.add('js')
     // pick the theme before paint: the reader's own choice if there is one, else the system's
+    var lights = /^(light|cream|white|green|blue)$/ // site.js reads it too
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
-      var dark = t ? !/^(light|cream|white|green|blue)$/.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
+      var dark = t ? !lights.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     } catch (e) {}
   </script>

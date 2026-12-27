@@ -17,6 +17,9 @@ const SECTIONS = [
   ['prophet', 'ما تعلق بها من هدي النبي ﷺ'],
 ]
 
+// the dump repeats the numbers of surahs 13 and 2 here; these are quran.com's
+const DESCENT = { 47: 95, 69: 78 }
+
 function clean(html) {
   if (!html) return ''
   return String(html)
@@ -25,6 +28,9 @@ function clean(html) {
     .replace(/<span[^>]*class="[^"]*book-ayah[^"]*"[^>]*>/g, '<span class="tafsir-q">')
     .replace(/<(?!\/?(?:p|br|strong|b|span|ul|ol|li|h3)\b)[^>]*>/g, '')
     .replace(/<span(?! class="tafsir-q")[^>]*>/g, '<span>')
+    // what Word leaves in a pasted text («Normal 0 false … /* Style Definitions */ table.MsoNormalTable {…}»), and empty paragraphs
+    .replace(/\s*Normal 0 [^<{]*\/\* Style Definitions \*\/[^<{]*\{[^<}]*\}\s*/g, ' ')
+    .replace(/<p[^>]*>\s*<\/p>/g, '')
     .replace(/(<br\s*\/?>\s*){3,}/g, '<br /><br />')
     .replace(/\s{2,}/g, ' ')
     .trim()
@@ -43,7 +49,7 @@ for (const item of raw.data) {
   const sid = String(item.surah)
   const info = item.information || {}
   const m = String(info.descent?.value ?? '').match(/\d+/)
-  const descent = m ? Number(m[0]) : 0
+  const descent = DESCENT[sid] ?? (m ? Number(m[0]) : 0)
   const sections = []
   for (const [key, title] of SECTIONS) {
     const html = clean(info[key]?.value ?? '')

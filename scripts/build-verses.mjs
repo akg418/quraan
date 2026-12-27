@@ -11,7 +11,8 @@ const words = new Map(), pageOf = new Map()
 for (const p of pages) for (const l of p.lines) if (l.type === 'text') for (const w of l.words) {
   const k = `${w.s}:${w.a}`
   if (!pageOf.has(k)) pageOf.set(k, p.number)
-  if (!w.e) { if (!words.has(k)) words.set(k, []); words.get(k).push(w.t) }
+  if (w.c) words.get(k).push(`${words.get(k).pop()} ${w.t}`) // a word the print breaks over two lines
+  else if (!w.e) { if (!words.has(k)) words.set(k, []); words.get(k).push(w.t) }
 }
 const inDiv = (list, s, a) => list.find(d => (s > d.first.s || (s === d.first.s && a >= d.first.a)) && (s < d.last.s || (s === d.last.s && a <= d.last.a)))?.number
 

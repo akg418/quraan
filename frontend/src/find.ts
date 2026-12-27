@@ -27,9 +27,8 @@ export async function runFind(q: string, here: number): Promise<Occ | undefined>
   set({ q, loading: true, error: '' })
   try {
     const r = await fetch(`/api/find?q=${encodeURIComponent(q)}`, { signal: my.signal })
-    const j = await r.json()
-    if (!r.ok) throw new Error(j.error ?? 'search failed')
-    const occ: Occ[] = j.occ
+    if (!r.ok && r.status !== 400) throw new Error(String(r.status))
+    const occ: Occ[] = (await r.json()).occ ?? [] // 400: only signs or digits, which no verse has
     let idx = occ.findIndex(o => pageOf(o) >= here)
     if (idx < 0) idx = occ.length ? 0 : -1 // nothing after: wrap to the first
     set({ occ, idx, loading: false })

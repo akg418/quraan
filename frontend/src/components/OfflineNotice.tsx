@@ -1,8 +1,10 @@
 import { CAN_DOWNLOAD } from '../offline'
 import { hideOffline, useOfflineNotice } from '../notice'
+import { useBack } from '../back'
 
 export default function OfflineNotice() {
   const k = useOfflineNotice()
+  useBack(!!k, hideOffline)
   if (!k) return null
   return (
     <div className="fade-in fixed inset-0 z-[80] grid place-items-center bg-black/50 p-4" onClick={hideOffline}>

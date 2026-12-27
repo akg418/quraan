@@ -108,6 +108,11 @@ function parseWord(raw: string): Seg[] {
   for (const c of raw) {
     if (c === 'ـ') { sawTatweel = true; continue }
     if (c === '۞' || c === '۩' || (c >= '\u06D6' && c <= '\u06DC') || c === '\u06DE' || c === '\u06E9' || c === ' ') { sawTatweel = false; continue }
+    // Five words are written as no other in the mushaf. «إِنَّآ» 108:1, «ٱلسَّمَآءُ» 82:1 and «سَآئِلٌۢ» 70:1 have the alif and its
+    // madd sign as one character
+    if (c === 'آ' && segs.length) { sawTatweel = false; segs.push({ ...letter('ا'), maddah: true }); continue }
+    // «فَٱدَّٰرَْٰٔتُمْ» 2:72 has its hamza over a dagger alif, which only carries it and is not said
+    if (c === '\u0654' && !sawTatweel && segs.at(-1)?.dagger) { segs.at(-1)!.dagger = false; segs.push(letter('ء')); continue }
     if (isBaseChar(c)) {
       sawTatweel = false
       segs.push(letter(c))
@@ -138,6 +143,8 @@ function parseWord(raw: string): Seg[] {
     // the small meems (ۢ ۭ) are passed over: with a tanween this mushaf writes them for every rule but izhar, so the
     // letter that follows is what tells iqlab from ikhfa and idgham
   }
+  // «اَنَّا» 80:25 has the hamza of its first alif left out: an alif with a vowel of its own is one
+  for (const s of segs) if (s.base === 'ا' && s.vowel) s.base = 'أ'
   if (segs.length && raw.trimEnd().endsWith(SAKTAH)) segs.at(-1)!.saktah = true
   return segs
 }

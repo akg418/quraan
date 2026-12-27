@@ -80,6 +80,6 @@ export function saveTimings(reciter: string, surahs: Iterable<number>) {
   const keys = [...new Set(surahs)].map(s => `${RECITATION[reciter]}/${s}`)
   return saving = saving.then(async () => {
     const c = await caches.open(STORE)
-    for (const k of keys) if (!await c.match(storeKey(k))) await store(k, await download(k))
+    for (const k of keys) try { if (!await c.match(storeKey(k))) await store(k, await download(k)) } catch { /* the surahs after it still have theirs */ }
   }).catch(() => {})
 }

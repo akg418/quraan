@@ -252,7 +252,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   // Where the view should land; resolved once the target page has rendered.
   type Target = { page: number; smooth: boolean; surah?: number; frac?: number; verse?: VerseRef; rough?: boolean }
   const pending = useRef<Target | null>(null)
-  // where the view landed: the pages above it take their real height a moment later, and it stays with its page meanwhile
+  // where the view landed: the pages above it take their real height once their fonts come, late on a slow connection. It
+  // stays with its page meanwhile, until the reader moves (letGo)
   const settled = useRef<{ page: number; by: number; until: number; to: Target } | null>(null)
   const resolve = () => {
     const t = pending.current
@@ -286,13 +287,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     current.current = t.page
     setCur(t.page)
     c.scrollTo({ top, behavior: t.smooth && !t.rough ? 'smooth' : 'auto' })
-    settled.current = t.smooth && !t.rough ? null : { page: t.page, by: top - el.offsetTop, until: performance.now() + 2500, to: t }
+    settled.current = t.smooth && !t.rough ? null : { page: t.page, by: top - el.offsetTop, until: performance.now() + 20_000, to: t }
     measure()
   }
   const mushaf = useSettings().mushaf
   usePageFont(mushaf, jump.page) // renders again when the font is there
   // the reader moved while the page was loading: stay where they went
   const letGo = () => { settled.current = null; if (pending.current?.rough) pending.current = null }
+  useEffect(() => { // and by the keys
+    const key = () => { settled.current = null }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
   useLayoutEffect(() => { resolve() }) // retry after every render until the page is ready
   const again = useRef(resolve)
   useLayoutEffect(() => { again.current = resolve })
@@ -358,7 +364,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
             return (
               <div key={n} data-page={n}
                 ref={el => { if (el) slots.current.set(n, el); else slots.current.delete(n) }}
-                className="flex justify-center py-1.5 sm:py-[14px]"
+                className="flex justify-center py-1.5"
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
                   <MushafPage page={data[n]} surahs={surahs} side="single" width={pageW} height={pageH} air={air}
@@ -370,9 +376,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} onPointerDown={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
-          {pageList}
+          <div className="page-strip mx-auto" style={{ width: pageW }}>{pageList}</div>
         </div>
       </div>
 

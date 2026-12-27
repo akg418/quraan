@@ -2,6 +2,8 @@ import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isOn } from './features'
 import { isNetError, showOffline } from './notice'
+import { wordCounts } from './offline'
+import { SURAH_ALIAS, foldName } from './surahNames'
 import { loadTimings, wordTimings } from './timings'
 
 export { WORD_SYNC_COUNT, hasWordSync } from './timings'
@@ -114,12 +116,16 @@ function wordAtMs(reciter: string, v: VRef, ms: number): number | null {
 
 // ---- gapless engine (Web Audio) ----
 // Each verse is decoded ahead of time, its leading/trailing digital silence is trimmed, and the next
-// verse is scheduled on the audio clock to start a few ms before the current one ends, with short
-// fades, so there is no gap or click between files.
-const OVERLAP = 0.04 // seconds the next verse starts before the current ends
+// verse is scheduled on the audio clock so that its voice comes a set moment after the voice before it: no gap or
+// click between files, and no verse over the end of another.
 const FADE = 0.03
-type Clip = { buf: AudioBuffer; off: number; dur: number }
-type Item = { v: VRef; rep: number; start: number; end: number; off: number; src: AudioBufferSourceNode }
+// From the last full sound of a verse to the voice of the next one: a fifth of the time the reciter gives a word, so it is
+// short after a fast one and longer after a slow one. A voice that dies away is heard to its end first, and then a quarter
+// of that pause.
+const pauseOf = (perWord: number) => Math.min(0.35, Math.max(0.14, perWord * 0.2))
+// lead, tail: the quiet kept before and after the voice; full: from the last full sound to the end of what is played
+type Clip = { buf: AudioBuffer; off: number; dur: number; lead: number; tail: number; full: number }
+type Item = { v: VRef; rep: number; start: number; end: number; next: number; off: number; src: AudioBufferSourceNode } // next: when the voice of the following verse is due
 
 let ctx: AudioContext | null = null
 const ac = () => (ctx ??= new AudioContext())
@@ -165,14 +171,33 @@ addEventListener('online', () => { retryAt = 0 })
 let ticker = 0
 
 function trim(buf: AudioBuffer): Clip {
-  const d = buf.getChannelData(0), sr = buf.sampleRate, thr = 0.004
-  let i = 0, j = d.length - 1
-  while (i < d.length && Math.abs(d[i]) < thr) i++
-  while (j > i && Math.abs(d[j]) < thr) j--
-  const off = Math.max(0, i / sr - 0.02)
-  const end = Math.min(buf.duration, j / sr + 0.12) // keep a breath of the natural pause
-  return { buf, off, dur: Math.max(0.05, end - off) }
+  const d = buf.getChannelData(0), sr = buf.sampleRate, n = Math.round(sr * 0.01)
+  // how strong each 10 ms is
+  const s = Array.from({ length: Math.max(1, Math.floor(d.length / n)) }, (_, p) => { let x = 0; for (let k = p * n; k < Math.min(d.length, (p + 1) * n); k += 2) x += d[k] * d[k]; return Math.sqrt(2 * x / n) })
+  const loudest = s.reduce((a, b) => Math.max(a, b), 0)
+  // The voice is what rises above the hiss of an old recording, taken from its quietest moments; never more than a
+  // thirtieth of the loudest, so a soft last letter is still voice, also in a file with no quiet in it at all.
+  const hiss = [...s].sort((a, b) => a - b)[Math.floor(s.length / 50)], thr = Math.min(loudest / 30, Math.max(0.003, hiss * 2.5))
+  let i = 0, j = s.length
+  while (i < j - 1 && s[i] < thr) i++
+  while (j > i + 1 && s[j - 1] < thr) j--
+  let full = j // a tenth of the loudest
+  while (full > i + 1 && s[full - 1] < loudest / 10) full--
+  const at = (p: number) => (p === s.length ? buf.duration : p * n / sr)
+  const off = Math.max(0, at(i) - 0.05), end = Math.min(buf.duration, at(j) + 0.12) // keep a breath of the natural pause
+  return { buf, off, dur: end - off, lead: at(i) - off, tail: end - at(j), full: end - at(full) }
 }
+// The seconds a reciter gives a word, over the verses made ready so far; about one until some have been.
+const paces = new Map<string, { sec: number; words: number }>()
+const paceOf = (id: string) => { const p = paces.get(id); return ((p?.sec ?? 0) + 6) / ((p?.words ?? 0) + 6) }
+async function learnPace(id: string, v: VRef, c: Clip) {
+  const n = (await wordCounts())[v.s - 1]?.[v.a - 1]
+  if (!n || n < 2) return // a single word may be letters drawn out («الٓمٓ»)
+  const p = paces.get(id) ?? { sec: 0, words: 0 }
+  paces.set(id, { sec: p.sec + c.dur - c.lead - c.tail, words: p.words + n })
+}
+// from the end of what is played of a verse to the next one's voice
+const restOf = (c: Clip) => { const p = pauseOf(paceOf(st.reciter)); return Math.max(p - c.full, p / 4 - c.tail) }
 // fetch that gives up if the server hasn't started answering within `ms`
 async function answer(u: string, ms: number, ctl = new AbortController()) {
   const t = setTimeout(() => ctl.abort(), ms)
@@ -258,7 +283,9 @@ function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)
   if (!c) {
+    const id = st.reciter
     c = bytes(v).then(b => { early.delete(u); return unpack(b) }).then(trim)
+    c.then(x => { if (v.a > 0 && !otherVoice.has(u)) return learnPace(id, v, x) }).catch(() => {}) // without it: the usual pause
     c.catch(() => clips.delete(u))
     clips.set(u, c)
     if (clips.size > 12) clips.delete(clips.keys().next().value!) // small LRU-ish cache
@@ -276,23 +303,25 @@ function following(v: VRef, rep: number): { v: VRef; rep: number } | null {
 // the silence before what follows this verse
 const gapAfter = (it: Item) => (isOn('breath') && it.v.a > 0 ? st.breath * (it.end - it.start) : 0)
 const asleep = () => st.sleepAt > 0 && Date.now() >= st.sleepAt
-async function schedule(v: VRef, rep: number, when: number, g: number) {
+// voice: when its voice is to be heard
+async function schedule(v: VRef, rep: number, voice: number, g: number) {
   prefetchSegments(st.reciter, v)
   const c = await clip(v)
   if (g !== gen) return
   tries = 0
   if (st.error === LATE) set({ error: '' })
   if (otherVoice.has(url(v)) && !st.error) set({ error: 'الخادم لا يستجيب حاليًا، المتاح الآن صوت الدوسري فقط' })
-  const x = ac(), t = Math.max(when, x.currentTime + 0.01)
+  const x = ac(), t = Math.max(voice - c.lead, x.currentTime + 0.01), end = t + c.dur
   const src = x.createBufferSource(), gain = x.createGain()
   src.buffer = c.buf
   src.connect(gain).connect(out())
   gain.gain.setValueAtTime(0, t)
-  gain.gain.linearRampToValueAtTime(1, t + FADE)
-  gain.gain.setValueAtTime(1, t + c.dur - FADE)
-  gain.gain.linearRampToValueAtTime(0, t + c.dur)
+  // the fades stay in the quiet around the voice; a file cut right at it gets only what stops a click
+  gain.gain.linearRampToValueAtTime(1, t + Math.min(FADE, Math.max(0.005, c.lead)))
+  gain.gain.setValueAtTime(1, end - Math.min(FADE, Math.max(0.01, c.tail)))
+  gain.gain.linearRampToValueAtTime(0, end)
   src.start(t, c.off, c.dur)
-  items.push({ v, rep, start: t, end: t + c.dur, off: c.off, src })
+  items.push({ v, rep, start: t, end, next: end + restOf(c), off: c.off, src })
   const f = following(v, rep)
   if (f) {
     prefetchSegments(st.reciter, f.v)
@@ -320,7 +349,7 @@ function tick() {
     if (f && missing !== url(f.v)) {
       if (Date.now() >= retryAt) {
         pending = true
-        schedule(f.v, f.rep, last.end + (gapAfter(last) || -OVERLAP), g).catch(e => {
+        schedule(f.v, f.rep, last.next + gapAfter(last), g).catch(e => {
           if (g !== gen) return
           if ((e as Error).message === '404' || (e as Error).name === 'EncodingError') missing = url(f.v)
           else retryAt = Date.now() + Math.min(8000, 1000 * 2 ** tries++)
@@ -335,7 +364,7 @@ function tick() {
       return
     }
   }
-  const waiting = st.playing && (!last || now >= last.end)
+  const waiting = st.playing && (!last || now >= Math.max(last.end, last.next))
   if (waiting !== st.loading) set({ loading: waiting })
   if (waiting && tries && !st.error) set({ error: LATE }) // said only once it is heard: it may yet come in time
 }
@@ -420,13 +449,13 @@ export function upcoming(): { v: VRef; left: number } | null {
   const now = ctx?.currentTime ?? 0
   const it = [...items].reverse().find(x => x.start <= now)
   const f = st.playing && it ? following(it.v, it.rep) : null
-  return f && it ? { v: f.v, left: it.end + (gapAfter(it) || -OVERLAP) - now } : null
+  return f && it ? { v: f.v, left: it.next + gapAfter(it) - now } : null
 }
 // how far into the verse the recitation is, 0..1 (null: nothing is sounding)
 export function verseProgress(): number | null {
   const now = ctx?.currentTime ?? 0
   const it = [...items].reverse().find(x => x.start <= now)
-  return st.playing && it && now < it.end ? (now - it.start) / (it.end - it.start) : null
+  return st.playing && it && now < Math.max(it.end, it.next) ? Math.min(1, (now - it.start) / (it.end - it.start)) : null
 }
 export function stop() { halt(); clearInterval(ticker); set({ playing: false, loading: false, cur: null, curWord: null }) }
 export function skip(dir: 1 | -1) {
@@ -444,8 +473,6 @@ export const pauseRecitation = () => { if (st.playing) { ctx?.suspend(); set({ p
 let juzList: Division[] = []
 export const setJuz = (j: Division[]) => { juzList = j }
 
-const fold = (t: string) => t.toLowerCase().replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
-  .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
 // drop a leading article/particle: البقرة, بالبقرة, للناس (ل+الناس), al-mulk
 const stripAl = (w: string) => w.replace(/^لل(?=..)/, '').replace(/^(و|ف|ب|ل)?ال(?=..)/, '').replace(/^(al|an|ar|as|at|ad|ash|az)[-\s]?(?=...)/, '')
 function lev(a: string, b: string, max: number) { // banded edit distance, > max → max+1
@@ -471,17 +498,39 @@ const UNITS: [string[], number][] = [
   [['تسعه', 'تسع', 'التاسع', 'التاسعه'], 9],
 ]
 const unitOf = new Map<string, number>(UNITS.flatMap(([ws, n]) => ws.map(w => [w, n] as [string, number])))
-const TENS: Record<string, number> = { عشره: 10, عشر: 10, العاشر: 10, العاشره: 10, عشرين: 20, العشرين: 20, تلاتين: 30, ثلاثين: 30, الثلاثين: 30, التلاتين: 30 }
+const TENS: Record<string, number> = {
+  عشره: 10, عشر: 10, العاشر: 10, العاشره: 10,
+  حداشر: 11, اتناشر: 12, تلتاشر: 13, تلاتاشر: 13, اربعتاشر: 14, خمستاشر: 15, ستاشر: 16, سبعتاشر: 17, تمنتاشر: 18, تسعتاشر: 19,
+}
+for (const [stems, n] of [[['عشر'], 20], [['تلات', 'ثلاث'], 30], [['اربع'], 40], [['خمس'], 50], [['ست'], 60], [['سبع'], 70], [['تمان', 'ثمان'], 80], [['تسع'], 90]] as [string[], number][])
+  for (const s of stems) for (const end of ['ين', 'ون']) TENS[s + end] = TENS[`ال${s}${end}`] = n
+const HUNDREDS: Record<string, number> = { ميه: 100, مايه: 100, الميه: 100, المايه: 100, ميتين: 200, مايتين: 200, ميتان: 200, مايتان: 200, الميتين: 200, المايتين: 200, تلتميه: 300, تلتمايه: 300, ثلاثميه: 300, ثلاثمايه: 300 }
+const isNumber = (x: string) => !!(unitOf.get(x) || TENS[x] || HUNDREDS[x])
 function numberWords(t: string) {
-  const w = t.split(/\s+/), out: string[] = []
+  const w = t.replace(/(^|\s)و\s+(\S+)/g, (all, sp, x) => (isNumber(x) ? `${sp}و${x}` : all)).split(/\s+/), out: string[] = []
+  const bare = (x = '') => x.replace(/^و(?=..)/, '')
+  // the number that begins at word i, and how many words it takes: مائة وخمسة وعشرون, خمسة عشر, الثلاثين
+  const at = (i: number): [number, number] => {
+    const h = HUNDREDS[w[i]] ?? 0, k = h ? 1 : 0
+    const x = h ? bare(w[i + k]) : w[i] ?? '', u = x === 'اول' ? 0 : unitOf.get(x) ?? 0, nx = w[i + k + 1] ?? '' // "اول" stays a word ("أول ١٠ آيات")
+    if (u && /^عشره?$/.test(nx)) return [h + 10 + u, k + 2]
+    if (u && nx.startsWith('و') && TENS[nx.slice(1)] >= 20) return [h + u + TENS[nx.slice(1)], k + 2]
+    if (u) return [h + u, k + 1]
+    if (TENS[x]) return [h + TENS[x], k + 1]
+    return [h, k]
+  }
   for (let i = 0; i < w.length; i++) {
-    const u = w[i] === 'اول' ? 0 : unitOf.get(w[i]), nx = w[i + 1], nx2 = w[i + 2] // "اول" stays a word ("أول ١٠ آيات")
-    if (u && nx && /^(عشر|عشره|عشرة)$/.test(nx)) { out.push(String(10 + u)); i++; continue } // الحادي عشر → 11
-    if (u && nx === 'و' && nx2 && TENS[nx2] >= 20) { out.push(String(TENS[nx2] + u)); i += 2; continue } // الحادي و العشرين
-    if (u && nx && /^و/.test(nx) && TENS[nx.slice(1)] >= 20) { out.push(String(TENS[nx.slice(1)] + u)); i++; continue } // خمسه وعشرين
-    if (u) { out.push(String(u)); continue }
-    if (TENS[w[i]]) { out.push(String(TENS[w[i]])); continue }
-    out.push(w[i])
+    let [n, len] = at(i), to = ''
+    if (!n && /^ل../.test(w[i])) { // "من واحد لعشرة"
+      const said = w[i]
+      w[i] = said.slice(1).replace(/^ل(?=.)/, 'ال')
+      ;[n, len] = at(i)
+      if (n) to = 'لحد '
+      else w[i] = said
+    }
+    if (!n) { out.push(w[i]); continue }
+    out.push(to + n)
+    i += len - 1
   }
   return out.join(' ')
 }
@@ -490,14 +539,6 @@ const END = -1 // "آخر"
 // words that are never surah names (they'd otherwise fuzzy-match one: الى ≈ الأعلى)
 const STOP = new Set(['الي', 'الا', 'حتي', 'لحد', 'لغايه', 'لغايت', 'من', 'في', 'ايه', 'الايه', 'ايات', 'الايات', 'سوره', 'شغل', 'شغلي', 'تشغلي', 'شغلها', 'بصوت', 'صوت', 'الشيخ', 'للشيخ', 'كرر', 'لي', 'عن', 'علي', 'مع',
   'بعد', 'قبل', 'لايه', 'للايه', 'اسمع', 'اسمعني', 'عاوز', 'عايز', 'اريد', 'ممكن', 'كمان', 'تاني', 'هات', 'play', 'من', 'to', 'from', 'ayah', 'ayat', 'verse', 'verses', 'by', 'recite', 'the', 'and', 'و', 'كل', 'القارئ', 'قارئ', 'ل', 'لـ', 'الجزء', 'جزء'])
-// surah names in common use besides the mushaf heading (folded; multi-word allowed)
-const SURAH_ALIAS: Record<string, number> = {
-  'ن': 68, 'تبارك': 67, 'عم': 78, 'الحمد': 1, 'ام الكتاب': 1, 'السبع المثاني': 1, 'الدهر': 76, 'هل اتي': 76, 'المومن': 40, 'حم السجده': 41, 'السجده': 32, 'بني اسرائيل': 17, 'سبحان': 17,
-  'براءه': 9, 'براه': 9, 'ياسين': 36, 'سبح': 87, 'سبح اسم ربك': 87, 'الانشراح': 94, 'انشراح': 94, 'الم نشرح': 94, 'اقرا': 96, 'اقرا باسم ربك': 96, 'تبت': 111, 'تبت يدا': 111, 'اللهب': 111, 'ابي لهب': 111,
-  'قل هو الله احد': 112, 'التوحيد': 112, 'قل اعوذ برب الفلق': 113, 'قل اعوذ برب الناس': 114, 'قل يا ايها الكافرون': 109, 'الم تر كيف': 105, 'لايلاف': 106, 'لايلاف قريش': 106, 'ارايت': 107,
-  'الملائكه': 35, 'المضاجع': 32, 'الاخلاص': 112, 'النعم': 16, 'الواقعه': 56, 'الحجر': 15,
-}
-const ALIAS: Record<string, number> = Object.fromEntries(Object.entries(SURAH_ALIAS).map(([k, v]) => [fold(k), v]))
 // passages with their own names
 const PASSAGES: [RegExp, VRef, VRef][] = [
   [/ايه ال?كرسي/, { s: 2, a: 255 }, { s: 2, a: 255 }],
@@ -510,31 +551,32 @@ const JUZ_NAMES: Record<string, number> = { 'عم': 30, 'تبارك': 29, 'قد 
 export type Parsed = { from: VRef; to: VRef; reciter?: string; repeat?: number; loop?: boolean } | { error: string }
 export function parseCommand(text: string): Parsed {
   if (!surahs.length) return { error: 'جارٍ تحميل أسماء السور، يرجى المحاولة بعد قليل' }
-  let t = ' ' + numberWords(fold(text).replace(/[،,.؟?!()«»"'']/g, ' ').replace(/\s+/g, ' ').trim()) + ' '
+  let t = ' ' + numberWords(foldName(text).replace(/[،,.؟?!()«»"'']/g, ' ').replace(/\s+/g, ' ').trim()) + ' '
   t = t.replace(/ (ال)?سور[ةهت]? /g, ' سوره ').replace(/ surah? | sura | soorah? /g, ' سوره ').replace(/ رقم | no\.? | number /g, ' ')
   t = t.replace(/(\d+)\s*[:：]\s*(\d+)/g, ' سوره $1 $2 ') // 2:255
   t = t.replace(/(\d+)\s*[-–]\s*(\d+)/g, ' $1 لحد $2 ') // 1-5
   t = t.replace(/([^\d\s])(\d)/g, '$1 $2').replace(/(\d)([^\d\s])/g, '$1 $2') // "لايه٥" → "لايه ٥"
 
   let repeat: number | undefined, loop: boolean | undefined
-  t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?(\d+)\s+(?:مرات|مره|times?|x)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' })
-  t = t.replace(/\s[x×]\s*(\d+)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' }) // x3
+  t = t.replace(/\s[x×]\s*(\d+)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' }) // x3, before "3 x": in "255 x3" the verse is 255
+  t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?(\d+)\s+(?:مرات|مره|times?|x|×)(?=\s)/, (_, n) => { repeat = Math.min(20, Math.max(1, +n)); return ' ' })
   t = t.replace(/(?:كرر\S*\s+)?(?:كل\s+ايه\s+)?مرتين/, () => { repeat = 2; return ' ' })
   if (/علي طول|بدون توقف|كرر المدي|اعاده المدي|loop|repeat all|على طول/.test(t)) loop = true
 
   // "أول ١٠ آيات" / "آخر ١٠ آيات" of a surah
   let firstN = 0, lastN = 0
+  if (!/ (الي|الا|حتي|لحد|لغايه|لغايت|to) | (ل|لل)(اخر|ايه)| من (اول|اخر) /.test(t)) t = t.replace(/(\s(?:اول|اخر))\s+(ايه|ايتين)(?=\s)/, (_, w, v) => `${w} ${v === 'ايه' ? 1 : 2} ايات`) // "أول آية من …"
   t = t.replace(/(?:^|\s)(اول|اخر|اواخر|first|last)\s+(\d+)\s+(?:ايات|ايه|اية|verses|ayat|ayahs)?/, (_, w, n) => { if (/اول|first/.test(w)) firstN = +n; else lastN = +n; return ' ' })
 
   // reciter: alias or full name as a substring (longest wins), else a fuzzy single word that isn't a surah name
   let reciter: string | undefined, best = 0
-  const recAliases = (r: Reciter) => [...r.alias, r.name.replace(/\s*\(.*\)/, ''), ...(LATIN[r.id] ?? [])].map(fold)
+  const recAliases = (r: Reciter) => [...r.alias, r.name.replace(/\s*\(.*\)/, ''), ...(LATIN[r.id] ?? [])].map(foldName)
   for (const r of RECITERS) for (const f of recAliases(r)) if (f.length > best && t.includes(f)) { best = f.length; reciter = r.id }
   if (reciter) for (const f of recAliases(RECITERS.find(x => x.id === reciter)!).sort((x, y) => y.length - x.length)) t = t.split(f).join(' ')
   // named passages
   for (const [re, from, to] of PASSAGES) if (re.test(t)) return finish({ from, to })
-  const names = surahs.map(x => ({ id: x.id, n: stripAl(fold(x.name).replace(/^ال\s*/, '')).trim(), en: stripAl(fold(x.nameSimple).replace(/['’]/g, '')).replace(/[-\s]/g, '') }))
-  const isSurahWord = (w: string) => names.some(n => n.n === stripAl(w)) || w in ALIAS
+  const names = surahs.map(x => ({ id: x.id, n: stripAl(foldName(x.name).replace(/^ال\s*/, '')).trim(), en: stripAl(foldName(x.nameSimple).replace(/['’]/g, '')).replace(/[-\s]/g, '') }))
+  const isSurahWord = (w: string) => names.some(n => n.n === stripAl(w)) || w in SURAH_ALIAS
   let words = t.split(/\s+/).filter(Boolean)
   if (!reciter) {
     outer: for (let i = 0; i < words.length; i++) {
@@ -555,6 +597,7 @@ export function parseCommand(text: string): Parsed {
     if (/^\d+$/.test(w)) { toks.push(afterSurah && +w >= 1 && +w <= 114 ? { k: 'surah', s: +w } : { k: 'num', n: +w }); continue }
     if (/^(ل|لل|ال|و)?(اخر|اخرها|نهايه|نهايت|النهايه|end)$/.test(w)) { toks.push({ k: 'num', n: END }); continue }
     if (w === 'من' || w === 'from') { toks.push({ k: 'from' }); continue }
+    if (w === 'اول' && words[i - 1] === 'من') { toks.push({ k: 'num', n: 1 }); continue } // "من أول آية لآخر آية"
     if (/^(ال)?جزء$|^juz$|^para$/.test(w)) { // juz by number or name
       const nx = words[i + 1] ?? '', two = `${words[i + 1]} ${words[i + 2]}`
       const n = /^\d+$/.test(nx) ? +nx : JUZ_NAMES[two] ?? JUZ_NAMES[nx] ?? JUZ_NAMES[stripAl(nx)]
@@ -562,7 +605,7 @@ export function parseCommand(text: string): Parsed {
     }
     // multi-word aliases first (longest), then names
     let ali = 0, len = 0
-    for (let L = 5; L >= 1 && !ali; L--) { const k = words.slice(i, i + L).join(' '); if (ALIAS[k] && (L > 1 || w.length > 1 || afterSurah)) { ali = ALIAS[k]; len = L } }
+    for (let L = 5; L >= 1 && !ali; L--) { const k = words.slice(i, i + L).join(' '); if (SURAH_ALIAS[k] && (L > 1 || w.length > 1 || afterSurah)) { ali = SURAH_ALIAS[k]; len = L } }
     if (ali) { toks.push({ k: 'surah', s: ali }); i += len - 1; continue }
     if (STOP.has(w)) continue
     const one = stripAl(w), pair = words[i + 1] ? stripAl(`${w} ${words[i + 1]}`.replace(/^ال\s/, '')) : ''
@@ -589,7 +632,7 @@ export function parseCommand(text: string): Parsed {
     if (!d) return { error: 'جارٍ تحميل الأجزاء، يرجى المحاولة مجددًا' }
     return finish({ from: d.first, to: d.last })
   }
-  if (!ments.length && reciter) return finish({ from: st.cur ?? st.from, to: st.to }) // just a voice: keep the current range
+  if (!ments.length && reciter) return finish({ from: st.cur ? { ...st.cur, a: Math.max(1, st.cur.a) } /* 0: the basmala before the surah */ : st.from, to: st.to }) // just a voice: keep the current range
   if (!ments.length) return { error: 'لم يُعثر على اسم سورة. أمثلة: «الدوسري البقرة من ١ إلى ٥» · «٢:٢٥٥» · «جزء عم بصوت المنشاوي» · «آخر ١٠ آيات من الكهف» · «الملك كرر ٣ مرات»' }
 
   const numsAfter = (i: number, until: number) => toks.slice(i + 1, until).filter(x => x.k === 'num').map(x => (x as { n: number }).n)
@@ -600,7 +643,7 @@ export function parseCommand(text: string): Parsed {
     return finish(firstN ? { from: { s: s0, a: 1 }, to: { s: s0, a: n } } : { from: { s: s0, a: c - n + 1 }, to: { s: s0, a: c } })
   }
   if (m2) {
-    return finish({ from: { s: m1.x.s, a: fix(m1.x.s, numsAfter(m1.i, m2.i)[0] ?? 1) }, to: { s: m2.x.s, a: fix(m2.x.s, numsAfter(m2.i, toks.length)[0] ?? END) } })
+    return finish({ from: { s: m1.x.s, a: numsAfter(m1.i, m2.i).find(n => n !== END) ?? 1 }, to: { s: m2.x.s, a: fix(m2.x.s, numsAfter(m2.i, toks.length)[0] ?? END) } })
   }
   const s0 = m1.x.s
   const ns = [...numsAfter(-1, m1.i), ...numsAfter(m1.i, toks.length)] // numbers before or after the name

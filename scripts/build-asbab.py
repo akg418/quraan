@@ -20,7 +20,7 @@ def clean(html):
     return html.strip()
 
 for path in sys.argv[1:]:
-    d = json.load(open(path))
+    d = json.load(open(path, encoding='utf-8'))
     b = len(books)
     books.append(d['book'].get('short_name') or d['book']['name'])
     for x in d['ayahs']:
@@ -36,5 +36,5 @@ for path in sys.argv[1:]:
                 rows.append([b, index[t]])
 
 json.dump({'books': books, 'source': 'quranpedia.net', 'texts': texts, 'v': v},
-          open(os.path.join(root, 'backend/app/data/asbab.json'), 'w'), ensure_ascii=False, separators=(',', ':'))
+          open(os.path.join(root, 'backend/app/data/asbab.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 print(len(books), 'books', len(texts), 'passages', len(v), 'verses')

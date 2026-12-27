@@ -18,6 +18,18 @@ const SLACK = 6 // px our bars may reach into a system bar, whose icons stand in
 let bars = { top: 0, bottom: 0 }
 export const hasSystemBars = () => bars.top > 0 || bars.bottom > 0
 
+// Their heights change when the screen turns, or when the phone changes the kind of its bars, and sometimes a moment
+// after the page got its new size: `ask` is called to ask for them again. Apps after 1.25 say so themselves
+// ('system-bars'); older ones are asked once the turn is over.
+export function onSystemBars(ask: () => void) {
+  if (!bridge?.setImmersive) return () => {}
+  let t = 0
+  const later = () => { clearTimeout(t); t = window.setTimeout(ask, 400) }
+  addEventListener('system-bars', ask)
+  addEventListener('resize', later)
+  return () => { clearTimeout(t); removeEventListener('system-bars', ask); removeEventListener('resize', later) }
+}
+
 export function setImmersive(on: boolean, hidden: boolean, max = { top: Infinity, bottom: Infinity }) {
   let top = 0, bottom = 0
   try {

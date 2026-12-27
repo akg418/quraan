@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import SearchGuide, { type GuideAction } from './SearchGuide'
 import Select from './Select'
 import type { CountResult, Division, SearchResult, Stats, Surah, Variant } from '../api'
-import { countText, fetchStats, countNoun, formatTook, pageOf, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
+import { BadQuery, countText, fetchStats, countNoun, formatTook, pageOf, searchText, suggest, timesWord, toArabicDigits, versesWord } from '../api'
 import SurahChart from './SurahChart'
 import Credit from './Credit'
 import TopNav from './TopNav'
 import Verse from './VerseHit'
 import { replaceUrl } from '../back'
+import Failed from './Failed'
 
 type Tab = 'words' | 'count' | 'stats' | 'guide'
 type Props = {
@@ -52,9 +53,16 @@ const EXAMPLES: { q: string; d: string }[] = [
 ]
 const KIND: Record<string, string> = { root: 'جذر', lemma: 'أصل الكلمة', text: 'حروف متتالية', word: 'كلمة كاملة', prefix: 'تبدأ بـ', suffix: 'تنتهي بـ', contains: 'داخل الكلمات', fuzzy: 'تقريبي', phrase: 'عبارة', or: 'أيٌّ منها' }
 
+const SCOPES: Record<string, number> = { surah: 114, juz: 30, hizb: 60 }
 function readHash() {
   const p = new URLSearchParams(location.hash.split('?')[1] ?? '')
-  return { tab: (p.get('tab') as Tab) || 'words', q: p.get('q') ?? '', scope: p.get('scope') ?? '' }
+  const tab = p.get('tab') as Tab, mode = p.get('mode'), scope = p.get('scope') ?? '', [kind, n] = scope.split(':')
+  return {
+    tab: (['words', 'count', 'stats', 'guide'] as const).includes(tab) ? tab : 'words',
+    q: p.get('q') ?? '',
+    scope: +n >= 1 && +n <= (SCOPES[kind] ?? 0) ? scope : '', // a broken link searches the whole Quran
+    mode: mode === 'words' || mode === 'root' ? mode : 'text' as const,
+  }
 }
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
@@ -102,27 +110,16 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
       const h = readHash()
       setTab(h.tab)
       setScope(h.scope)
-      if (h.tab === 'words') setWq(h.q)
+      if (h.tab === 'words') { setWq(h.q); setMode(h.mode) }
       if (h.tab === 'count') setCq(h.q)
     }
     window.addEventListener('hashchange', on)
     return () => window.removeEventListener('hashchange', on)
   }, [])
 
-  useEffect(() => {
-    if (!location.hash.startsWith('#/search')) return // never pull the user back after navigating away
-    const q = tab === 'words' ? wq : tab === 'count' ? cq : ''
-    const p = new URLSearchParams()
-    p.set('tab', tab)
-    if (q) p.set('q', q)
-    if (scope) p.set('scope', scope)
-    if (tab === 'words' && mode !== 'text') p.set('mode', mode)
-    replaceUrl(`#/search?${p.toString()}`)
-  })
-
   // ---------- words ----------
   const [wq, setWq] = useState(init.tab === 'words' ? init.q : '')
-  const [mode, setMode] = useState<'text' | 'words' | 'root'>(() => { const m = new URLSearchParams(location.hash.split('?')[1] ?? '').get('mode'); return m === 'words' || m === 'root' ? m : 'text' })
+  const [mode, setMode] = useState(init.mode)
   const [whole, setWhole] = useState(false)
   // word forms the user removed from the count (kept with their last count so they can be restored)
   // forms unchecked per search term (t = the term they belong to), kept with their last count so they stay listed
@@ -132,9 +129,14 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const [exact, setExact] = useState(false)
   const [near, setNear] = useState(0)
   const [res, setRes] = useState<SearchResult | null>(null)
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => setAttempt(n => n + 1)
+  const asked = useRef<Parameters<typeof searchText>[0] | null>(null) // what the results shown answer: "more" goes on from it, whatever is typed since
   const [distMode, setDistMode] = useState<'verses' | 'occ'>('occ')
   const [loadingMore, setLoadingMore] = useState(false)
+  const [moreFailed, setMoreFailed] = useState(false)
+  useEffect(() => { setLoadingMore(false); setMoreFailed(false) }, [res])
   const [sugs, setSugs] = useState<Variant[]>([])
   const [sugOpen, setSugOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -146,15 +148,15 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
         : { q: wq, mode: 'words' as const, scope, exact, whole, near, ex, ...extra }
   useEffect(() => {
     if (tab !== 'words') return
-    if (!wq.trim()) { setRes(null); setErr(''); return }
-    const ac = new AbortController()
+    if (!wq.trim()) { setRes(null); setErr(null); return }
+    const ac = new AbortController(), p = params({ limit: 30 })
     const t = setTimeout(() => {
-      searchText(params({ limit: 30 }), ac.signal)
-        .then(r => { setRes(r); setErr('') })
-        .catch(e => { if (e.name !== 'AbortError') { setErr(e.message); setRes(null) } })
+      searchText(p, ac.signal)
+        .then(r => { asked.current = p; setRes(r); setErr(null) })
+        .catch(e => { if (e.name !== 'AbortError') { setErr(e); setRes(null) } })
     }, 160)
     return () => { clearTimeout(t); ac.abort() }
-  }, [wq, scope, exact, near, tab, mode, whole, ex])
+  }, [wq, scope, exact, near, tab, mode, whole, ex, attempt])
 
   // suggestions for the word being typed
   const lastTok = wq.split(/\s+/).pop() ?? ''
@@ -175,16 +177,31 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   }
 
   const more = () => {
-    if (!res) return
-    setLoadingMore(true)
-    searchText(params({ offset: res.hits?.length ?? 0, limit: 30 }))
-      .then(r => setRes({ ...res, hits: [...(res.hits ?? []), ...(r.hits ?? [])] }))
-      .finally(() => setLoadingMore(false))
+    if (!res || !asked.current) return
+    setLoadingMore(true); setMoreFailed(false)
+    searchText({ ...asked.current, offset: res.hits?.length ?? 0 })
+      .then(r => setRes(now => (now === res ? { ...res, hits: [...(res.hits ?? []), ...(r.hits ?? [])] } : now))) // a new search may have come meanwhile
+      .catch(() => { setLoadingMore(false); setMoreFailed(true) })
   }
 
   // ---------- count ----------
   const [cq, setCq] = useState(init.tab === 'count' ? init.q : '')
-  const [script, setScript] = useState<'u' | 'i'>('u')
+  // the address follows what is searched, once the typing rests
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (!location.hash.startsWith('#/search')) return // never pull the user back after navigating away
+      const q = tab === 'words' ? wq : tab === 'count' ? cq : ''
+      const p = new URLSearchParams()
+      p.set('tab', tab)
+      if (q) p.set('q', q)
+      if (scope) p.set('scope', scope)
+      if (tab === 'words' && mode !== 'text') p.set('mode', mode)
+      replaceUrl(`#/search?${p.toString()}`)
+    }, 250)
+    return () => clearTimeout(t)
+  }, [tab, wq, cq, scope, mode])
+  // unset: as the mushaf writes it, and a word it doesn't write so («إبراهيم», «الصلاة») in today's spelling
+  const [scriptPick, setScript] = useState<'u' | 'i' | null>(null)
   // unset: a single letter is counted as written, a word with its letter shapes unified, or «الله» would miss every «ٱلله»
   const [foldPick, setFold] = useState<boolean | null>(null)
   const fold = foldPick ?? [...cq.trim()].length > 1
@@ -195,37 +212,49 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
   const runGuide = (x: GuideAction) => {
     setScope(x.scope ?? '')
     if (x.tab === 'words') { setMode(x.mode); setWhole(!!x.whole); setExact(!!x.exact); setNear(x.near ?? 0); setWq(x.q) }
-    if (x.tab === 'count') { setScript(x.script ?? 'u'); setFold(x.fold ?? null); setCsort(x.sort ?? ''); setCq(x.q) }
+    if (x.tab === 'count') { setScript(x.script ?? null); setFold(x.fold ?? null); setCsort(x.sort ?? ''); setCq(x.q) }
     setTab(x.tab)
     scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }) // the page scrolls in its own container, not the window
   }
   const [cres, setCres] = useState<CountResult | null>(null)
-  const [cerr, setCerr] = useState('')
+  const casked = useRef<Parameters<typeof countText>[0] | null>(null)
+  const script = scriptPick ?? (cres && casked.current?.script === 'i' ? 'i' : 'u')
+  const [cerr, setCerr] = useState<Error | null>(null)
+  const [cmoreFailed, setCmoreFailed] = useState(false)
+  useEffect(() => setCmoreFailed(false), [cres])
   useEffect(() => {
     if (tab !== 'count') return
-    if (!cq.trim()) { setCres(null); setCerr(''); return }
+    if (!cq.trim()) { setCres(null); setCerr(null); return }
     const ac = new AbortController()
-    const t = setTimeout(() => {
-      countText({ q: cq, script, fold, scope, sort: csort, limit: 30 }, ac.signal)
-        .then(r => { setCres(r); setCerr('') })
-        .catch(e => { if (e.name !== 'AbortError') { setCerr(e.message); setCres(null) } })
-    }, 160)
+    const count = async () => {
+      let p = { q: cq, script: scriptPick ?? 'u', fold, scope, sort: csort, limit: 30 }, r = await countText(p, ac.signal)
+      if (!scriptPick && !r.total && [...cq.trim()].length > 1) {
+        const modern = { ...p, script: 'i' as const }, m = await countText(modern, ac.signal)
+        if (m.total) [p, r] = [modern, m]
+      }
+      casked.current = p; setCres(r); setCerr(null)
+    }
+    const t = setTimeout(() => { count().catch(e => { if (e.name !== 'AbortError') { setCerr(e); setCres(null) } }) }, 160)
     return () => { clearTimeout(t); ac.abort() }
-  }, [cq, script, fold, scope, csort, tab])
+  }, [cq, scriptPick, fold, scope, csort, tab, attempt])
   const cmore = () => {
-    if (!cres) return
-    countText({ q: cq, script, fold, scope, sort: csort, offset: cres.hits?.length ?? 0, limit: 30 })
-      .then(r => setCres({ ...cres, hits: [...(cres.hits ?? []), ...(r.hits ?? [])] }))
+    if (!cres || !casked.current) return
+    setCmoreFailed(false)
+    countText({ ...casked.current, offset: cres.hits?.length ?? 0 })
+      .then(r => setCres(now => (now === cres ? { ...cres, hits: [...(cres.hits ?? []), ...(r.hits ?? [])] } : now)))
+      .catch(() => setCmoreFailed(true))
   }
 
   // ---------- stats ----------
   const [stats, setStats] = useState<Stats | null>(null)
+  const [statsFailed, setStatsFailed] = useState(false)
   useEffect(() => {
     if (tab !== 'stats') return
     const ac = new AbortController()
-    fetchStats(scope, ac.signal).then(setStats).catch(() => {})
+    setStatsFailed(false)
+    fetchStats(scope, ac.signal).then(setStats).catch(e => { if (e.name !== 'AbortError') { setStats(null); setStatsFailed(true) } })
     return () => ac.abort()
-  }, [tab, scope])
+  }, [tab, scope, attempt])
 
   const scopeLabel = useMemo(() => {
     if (!scope) return 'القرآن كله'
@@ -318,7 +347,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
               </div>
             )}
 
-            {err && <p className="mt-6 text-center text-sm text-muted">{err === 'empty query' ? '' : err}</p>}
+            {err && (err instanceof BadQuery ? <p className="mt-6 text-center text-sm text-muted">{err.message}</p> : <Failed text={err.message} retry={retry} />)}
 
             {res && (
               <div className="fade-in mt-6 space-y-5">
@@ -430,7 +459,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 </div>
                 {res.hits && res.hits.length < res.verses && (
                   <button onClick={more} disabled={loadingMore} className="mx-auto block rounded-full border border-line px-6 py-2 text-sm text-muted transition hover:border-accent hover:text-ink">
-                    {loadingMore ? '…' : `عرض المزيد (بقي ${versesWord(res.verses - res.hits.length)})`}
+                    {loadingMore ? '…' : moreFailed ? 'تعذّر التحميل، أعد المحاولة' : `عرض المزيد (بقي ${versesWord(res.verses - res.hits.length)})`}
                   </button>
                 )}
               </div>
@@ -462,7 +491,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
             <p className="mt-3 text-xs leading-relaxed text-muted">
               يُحسب كل ظهور للنص حتى داخل الكلمات. ضع مسافة قبل النص لتعني «بداية كلمة» أو بعده لتعني «نهاية كلمة» (مثال: « وال»). عدّ الحروف يعتمد على الرسم المختار، فـ«ٱ» في رسم المصحف حرف مستقل إلا مع توحيد الأشكال، وهو مفعّل تلقائيًا للكلمات.
             </p>
-            {cerr && <p className="mt-6 text-center text-sm text-muted">{cerr === 'empty query' ? '' : cerr}</p>}
+            {cerr && (cerr instanceof BadQuery ? <p className="mt-6 text-center text-sm text-muted">{cerr.message}</p> : <Failed text={cerr.message} retry={retry} />)}
             {cres && (
               <div className="fade-in mt-6 space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -482,7 +511,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
                 </div>
                 {cres.hits && cres.hits.length < cres.verses && (
                   <button onClick={cmore} className="mx-auto block rounded-full border border-line px-6 py-2 text-sm text-muted transition hover:border-accent hover:text-ink">
-                    عرض المزيد (بقي {versesWord(cres.verses - cres.hits.length)})
+                    {cmoreFailed ? 'تعذّر التحميل، أعد المحاولة' : `عرض المزيد (بقي ${versesWord(cres.verses - cres.hits.length)})`}
                   </button>
                 )}
               </div>
@@ -497,6 +526,7 @@ export default function Search({ surahs, juz, hizb, theme, onToggleTheme, onOpen
               <ScopePicker value={scope} onChange={setScope} surahs={surahs} juz={juz} hizb={hizb} />
               {stats && <span className="text-xs text-muted">حُسبت في {formatTook(stats.tookUs)}</span>}
             </div>
+            {statsFailed && <Failed text="تعذّر تحميل الإحصائيات." retry={retry} />}
             {stats && (
               <div className="fade-in mt-5 space-y-5">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

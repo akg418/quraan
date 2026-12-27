@@ -185,7 +185,10 @@ func (ix *Index) Similar(sc Scope, top int) *SimResult {
 			}
 		}
 		sort.Slice(all, func(i, j int) bool {
-			return all[i].l.Score > all[j].l.Score || all[i].l.Score == all[j].l.Score && all[i].a < all[j].a
+			if all[i].l.Score != all[j].l.Score {
+				return all[i].l.Score > all[j].l.Score
+			}
+			return all[i].a < all[j].a || all[i].a == all[j].a && all[i].l.V < all[j].l.V
 		})
 		for _, p := range all[:min(top, len(all))] {
 			r.Groups = append(r.Groups, SimGroup{Verse: ix.sv(p.a, p.l.Diff), Others: []SimOther{{SimVerse: ix.sv(p.l.V, p.l.ODiff), Score: p.l.Score, VDiff: p.l.Diff}}})

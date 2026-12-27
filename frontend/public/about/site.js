@@ -33,7 +33,8 @@
   }
   addEventListener('load', function () { setTimeout(function () { rest(next) }, 600) })
 
-  // Theme toggle. It writes the reader's own setting, so the mushaf opens in the same mode.
+  // Theme toggle. It writes the reader's own setting, so the mushaf opens in the same mode: like the reader's own button
+  // (toggleBase in settings.ts), it goes to the last look chosen on the other side, and keeps the one it leaves.
   var toggle = document.querySelector('.theme')
   if (toggle) {
     var sync = function () { toggle.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')) }
@@ -44,7 +45,11 @@
       sync()
       try {
         var st = JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}
-        st.theme = dark ? 'dark' : 'light'
+        var kept = st.kept || {}, to = dark ? 'dark' : 'light'
+        if (st.theme) kept[lights.test(st.theme) ? 'light' : 'dark'] = { theme: st.theme, page: st.page || null, ink: st.ink || null }
+        var look = kept[to] || { theme: to, page: null, ink: null }
+        kept[to] = look; st.kept = kept
+        st.theme = look.theme; st.page = look.page; st.ink = look.ink
         st.autoTheme = false
         localStorage.setItem('reader.settings', JSON.stringify(st))
       } catch (e) { /* storage blocked: the switch still works for this page */ }
