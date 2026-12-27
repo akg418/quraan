@@ -79,10 +79,10 @@ export function goodbye(me: Me, room: string | null) {
 
 export const slipsOf = (ws: Expected[]): Slip[] => ws.slice(0, 30).map(({ s, a, p }) => ({ s, a, p }))
 
-// Best first: points, then right answers, then fewer slips, then less time. Equal in all: the same place
+// Best first. Equal points: the same place; right answers, slips and time only say who is listed first
 export function ranking(players: Player[]): { i: number; place: number }[] {
   const by = (a: Player, b: Player) => b.pts - a.pts || b.right - a.right || a.slips - b.slips || a.ms - b.ms
   const order = players.map((_, i) => i).sort((a, b) => by(players[a], players[b]))
   let place = 0
-  return order.map((i, k) => { if (!k || by(players[order[k - 1]], players[i])) place = k + 1; return { i, place } })
+  return order.map((i, k) => { if (!k || players[order[k - 1]].pts !== players[i].pts) place = k + 1; return { i, place } })
 }

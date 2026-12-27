@@ -14,34 +14,33 @@ const count = (n: number, text: string) => `${ar(n)} ${text}`
 export default function ContestReport({ room, onAgain, onLeave }: { room: Room; onAgain: () => void; onLeave: () => void }) {
   useEffect(() => hush(), [])
   const order = ranking(room.players), top = order.filter(x => x.place === 1).map(x => room.players[x.i])
-  const names = top.map(p => p.name).join(' و')
-  const [open, setOpen] = useState<number | null>(room.me)
+  const [open, setOpen] = useState([room.me]) // any number at once
   const answers = room.answers ?? []
   return (
     <>
       <section className={`${card} px-5 py-7 text-center`}>
         {top[0].pts > 0 ? <>
           <p className="text-sm text-muted">{top.length > 1 ? 'تعادل في المركز الأول' : 'الفائز'}</p>
-          <p className="mt-1 text-2xl font-semibold text-accent"><bdi>{names}</bdi></p>
+          <p className="mt-1 text-2xl font-semibold text-accent">{top.map((p, k) => <span key={p.name}>{k > 0 && ' و '}<bdi>{p.name}</bdi></span>)}</p>
           <p className="mt-1 text-sm text-muted">{ar(top[0].pts)} نقطة</p>
         </> : <p className="text-muted">انتهت المسابقة دون إجابة صحيحة.</p>}
       </section>
-      <section className={card}>
+      <section className={`${card} overflow-hidden`}>
         <ul className="divide-y divide-line/70">
           {order.map(({ i, place }) => {
             const p = room.players[i], mine = answers.filter(a => a.by === i)
             return (
               <li key={i}>
-                <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className="flex w-full items-center gap-3 px-5 py-3.5 text-right transition hover:bg-accent-soft/50">
+                <button onClick={() => setOpen(o => (o.includes(i) ? o.filter(x => x !== i) : [...o, i]))} aria-expanded={open.includes(i)} className="flex w-full items-center gap-3 px-5 py-3.5 text-right transition hover:bg-accent-soft/50">
                   <span className="w-5 shrink-0 text-muted tabular-nums">{ar(place)}</span>
                   <span className="min-w-0 flex-1">
                     <bdi className={`font-medium ${i === room.me ? 'text-accent' : ''}`}>{p.name}</bdi>{p.gone && <span className="text-xs text-muted"> · خرج</span>}
                     <span className="mt-0.5 block text-xs text-muted">{[count(p.right, 'صحيحة'), p.skip && count(p.skip, 'لم يعرفها'), p.time && count(p.time, 'انتهى وقتها'), slipsWord(p.slips)].filter(Boolean).join(' · ')}</span>
                   </span>
                   <b className="text-lg font-medium tabular-nums">{ar(p.pts)}</b>
-                  <svg viewBox="0 0 24 24" className={`size-4 text-muted transition ${open === i ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
+                  <svg viewBox="0 0 24 24" className={`size-4 text-muted transition ${open.includes(i) ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
                 </button>
-                {open === i && <ul className="fade-in space-y-2.5 px-5 pb-4 pr-13 text-sm">{mine.length ? mine.map(a => <Line key={a.n} a={a} g={room.asks?.[a.n]?.g ?? 0} />) : <li className="text-muted">لم يجب عن شيء.</li>}</ul>}
+                {open.includes(i) && <ul className="fade-in space-y-2.5 px-5 pb-4 pr-13 text-sm">{mine.length ? mine.map(a => <Line key={a.n} a={a} g={room.asks?.[a.n]?.g ?? 0} />) : <li className="text-muted">لم يجب عن شيء.</li>}</ul>}
               </li>
             )
           })}
