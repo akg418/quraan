@@ -1,4 +1,4 @@
-// The site pages' only script: scroll reveals, the theme toggle and the samples on the home page.
+// The site pages' only script: scroll reveals, the theme toggle, the samples on the home page and the report form.
 (function () {
   var root = document.documentElement
   root.classList.add('js')
@@ -86,6 +86,33 @@
       word.classList.add('swap')
     })
   })
+
+  // The report form. What was written stays in it until it has been sent.
+  var report = document.querySelector('.report')
+  if (report) {
+    var said = report.querySelector('.r-say'), send = report.querySelector('.btn'), fields = [report.elements.title, report.elements.text]
+    var say = function (text, bad) { said.textContent = text; said.classList.toggle('bad', !!bad) }
+    fields.forEach(function (f) { f.addEventListener('input', function () { f.removeAttribute('aria-invalid'); say('') }) })
+    report.addEventListener('submit', function (e) {
+      e.preventDefault()
+      if (send.disabled) return
+      var empty = fields.filter(function (f) { return !f.value.trim() })
+      fields.forEach(function (f) { if (empty.indexOf(f) < 0) f.removeAttribute('aria-invalid'); else f.setAttribute('aria-invalid', 'true') })
+      if (empty.length) { say('اكتب عنوان الخطأ وتفاصيله.', true); empty[0].focus(); return }
+      send.disabled = true
+      say('جارٍ الإرسال…')
+      fetch('/api/report', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: fields[0].value, text: fields[1].value, site: report.elements.site.value }),
+      }).then(function (r) {
+        if (!r.ok) throw r.status
+        report.reset()
+        say('وصل بلاغك، جزاك الله خيرًا.')
+      }).catch(function (why) {
+        say(why === 429 ? 'أرسلت بلاغات كثيرة اليوم. حاول غدًا.' : 'تعذّر الإرسال، وما كتبته باقٍ هنا. حاول مرة أخرى.', true)
+      }).then(function () { send.disabled = false })
+    })
+  }
 
   // Word meanings sample: pressing a coloured word shows its meaning.
   var mean = document.querySelector('.sample .mean')
