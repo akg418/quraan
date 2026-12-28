@@ -1,8 +1,8 @@
 import { useEffect } from 'react'
 
 // The opening is a loading screen: it is in the page from the first moment (index.html, drawn there by vite.config.ts) and
-// goes when the mushaf under it is ready and the name is written to its end, at its own pace. Once per session; a tap ends
-// it, which a line at the top says once there is a mushaf to go to, and reduced motion does without it.
+// goes when the mushaf under it is ready and the name is written to its end, at its own pace. Once per session; once there is a
+// mushaf to go to, a tap ends it and a line at the top says so, not before. Reduced motion does without it.
 const HOLD = 500 // ms the name stays once written
 const WAITED = 150 // and when it was written before the mushaf was ready
 const FADE = 350
@@ -26,7 +26,6 @@ function ready() {
   return pages.length > 0 && !pages.some(p => [...p.querySelectorAll('.q-wait, .q-held, .animate-pulse')].some(inView))
 }
 
-const SHORT = 500 // ms: with less than this left, the line would only flash
 function hint(el: HTMLElement) {
   const line = document.createElement('span')
   line.className = 'fade-in absolute right-4 top-[max(1rem,var(--sys-top,0px),env(safe-area-inset-top))] rounded-full border border-(--opening-ink)/16 bg-(--opening-ink)/6 px-3.5 py-1.5 text-xs text-(--opening-ink)'
@@ -54,10 +53,10 @@ function finish(el: HTMLElement) {
     if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: how much is left can't be known
     const strokes = el.getAnimations({ subtree: true })
     const left = Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0)))
-    if (left > SHORT) hint(el)
+    el.addEventListener('pointerdown', leave)
+    if (left) hint(el) // written already, it goes at once and the line would only flash
     setTimeout(leave, left ? left + HOLD : WAITED)
   }
-  el.addEventListener('pointerdown', leave)
   look()
 }
 
