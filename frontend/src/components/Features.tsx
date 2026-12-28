@@ -257,7 +257,7 @@ const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnl
 export default function Features() {
   const on = useFeatures()
   const all = allOn(on)
-  const ids = SWITCHED // as the menu counts them
+  const ids = SWITCHED
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { markPage, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { IN_APP, REPORT_URL } from '../app'
-import { FEATURE_IDS, SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { FEATURE_IDS, SWITCHED, setAll, setFeature, useFeatures, type FeatureId } from '../features'
 import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
@@ -70,7 +70,6 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'contest', label: 'مسابقة التسميع مع غيرك', d: D.contest },
   { id: 'similar', label: 'الآيات المتشابهة', d: D.similar },
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها', d: D.qiraat },
-  { id: 'gharib', label: 'معنى الكلمة', d: D.meaning },
   { id: 'wordAudio', label: 'نطق الكلمة عند لمسها', d: D.speaker },
   { id: 'breath', label: 'وقفة بعد كل آية للترديد', d: D.headphones },
   { id: 'sleep', label: 'مؤقت النوم للتلاوة', d: D.moon },
@@ -227,7 +226,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const customColors = !!(settings.page || settings.ink)
   const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)
   const enabledCount = visibleFeatures.filter(f => feat[f.id]).length
-  const allEnabled = allOn(feat)
+  const allEnabled = enabledCount === visibleFeatures.length // of the lines shown here: «معنى الكلمة» has one of its own above
   const applyPreset = (ids: FeatureId[]) => {
     const keep = new Set(ids)
     for (const id of FEATURE_IDS) if (!KEPT.includes(id)) setFeature(id, keep.has(id))
@@ -276,7 +275,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
             </button>
           </div>
           <div className="nav-leaf justify-between gap-1.5">
-            {THEMES.map(t => {
+            {/* the light ones together, then the dark ones */}
+            {[...THEMES].sort((a, b) => Number(a.base === 'dark') - Number(b.base === 'dark')).map(t => {
               const active = settings.theme === t.id && !customColors
               return (
                 <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
@@ -295,7 +295,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
           </div>
         </>
       )}
-      {leaf({ label: 'معنى الكلمة', d: D.meaning, fn: () => setFeature('gharib', !feat.gharib), on: feat.gharib, toggle: true })}
     </> },
     features: { id: 'features', label: 'التحكم في المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
       note: `${toArabicDigits(enabledCount)} من ${toArabicDigits(visibleFeatures.length)}`,
@@ -471,6 +470,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
                 {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
                 {menu.onOpenMicroSession && single('دقيقة مع القرآن', D.clock, run(menu.onOpenMicroSession))}
+                <button onClick={() => setFeature('gharib', !feat.gharib)} role="switch" aria-checked={feat.gharib} className={row}>
+                  {icon(D.meaning)}<span className="flex-1">معنى الكلمة</span><Switch slim on={feat.gharib} />
+                </button>
                 <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
                   {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
                 </button>
