@@ -2,53 +2,202 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http/httptest"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
 
-// a page answers with the simplified tawjih of its verses, and every reference to a text is to one that is there
-func TestPageQiraat(t *testing.T) {
+// the words of a verse's readings: [first word, how many, the word, its faces]
+type readingRow struct {
+	pos, n int
+	word   string
+	faces  []json.RawMessage
+}
+
+func (r *readingRow) UnmarshalJSON(b []byte) error {
+	return json.Unmarshal(b, &[]any{&r.pos, &r.n, &r.word, &r.faces})
+}
+
+func rowsOf(t *testing.T, k string) []readingRow {
+	t.Helper()
+	var rows []readingRow
+	if err := json.Unmarshal(qiraatData.V[k].W, &rows); err != nil {
+		t.Fatalf("%s: %v", k, err)
+	}
+	return rows
+}
+
+func loadQiraat(t *testing.T) {
+	t.Helper()
 	r := httptest.NewRecorder()
 	Handler().ServeHTTP(r, httptest.NewRequest("GET", "/api/qiraat/1", nil))
-	var d struct {
-		Easy   map[string]string `json:"easy"`
-		Tawjih map[string]string `json:"tawjih"`
-		V      map[string]struct {
-			E  []int   `json:"e"`
-			EM [][]int `json:"em"`
-		} `json:"v"`
+	if r.Code != 200 {
+		t.Fatalf("page 1: %d", r.Code)
 	}
-	if err := json.Unmarshal(r.Body.Bytes(), &d); err != nil || r.Code != 200 {
-		t.Fatal(r.Code, err)
+}
+
+// Every note is on a word, every word it is on is in its verse, and every reference ends at a word that has that note,
+// written the same, with the same faces and the same readers.
+func TestTawjihTies(t *testing.T) {
+	loadQiraat(t)
+	words := map[string]int{}
+	for _, v := range verses() {
+		words[fmt.Sprintf("%d:%d", v.S, v.A)] = len(v.U)
 	}
-	if len(d.Tawjih) == 0 || len(d.V["1:4"].E) == 0 || len(d.Easy) == 0 {
-		t.Fatalf("1:4 has no tawjih: %+v", d.V["1:4"])
-	}
+	used := make([]bool, len(qiraatData.Easy))
+	table, refs := 0, 0
 	for k, v := range qiraatData.V {
-		var words []json.RawMessage
-		if err := json.Unmarshal(v.W, &words); err != nil {
-			t.Fatal(k, err)
-		}
+		rows := rowsOf(t, k)
 		if len(v.E) != len(v.EM) {
-			t.Errorf("%s: %d texts, %d lists of words", k, len(v.E), len(v.EM))
+			t.Fatalf("%s: %d notes, %d lists of words", k, len(v.E), len(v.EM))
 		}
-		for _, i := range v.E {
-			if i < 0 || i >= len(qiraatData.Easy) {
-				t.Errorf("%s: no text %d", k, i)
+		noted := map[int]bool{}
+		for i, n := range v.E {
+			if n < 0 || n >= len(used) || len(v.EM[i]) == 0 {
+				t.Fatalf("%s: note %d is out of the list or on no word", k, n)
+			}
+			used[n] = true
+			for _, w := range v.EM[i] {
+				if w < 0 || w >= len(rows) {
+					t.Fatalf("%s: note %d is on word %d of %d", k, n, w, len(rows))
+				}
+				noted[w] = true
 			}
 		}
-		for _, m := range v.EM {
-			for _, w := range m {
-				if w < 0 || w >= len(words) {
-					t.Errorf("%s: no word %d", k, w)
+		for i, r := range rows {
+			if len(r.faces) > 0 {
+				table++
+			} else if !noted[i] || r.pos < 1 || r.pos+r.n-1 > words[k] {
+				t.Errorf("%s «%s»: no readings and no note, or not in the verse", k, r.word)
+			}
+		}
+		for i, to := range v.R {
+			refs++
+			w, _ := strconv.Atoi(i)
+			var s, a, p int
+			if _, err := fmt.Sscanf(to.At, "%d:%d:%d", &s, &a, &p); err != nil || noted[w] || len(to.Notes) == 0 {
+				t.Fatalf("%s word %s: bad reference %v", k, i, to)
+			}
+			there := fmt.Sprintf("%d:%d", s, a)
+			at := slices.IndexFunc(rowsOf(t, there), func(r readingRow) bool {
+				return r.pos == p && plain(r.word) == plain(rows[w].word) && sameFaces(r.faces, rows[w].faces)
+			})
+			if at < 0 {
+				t.Errorf("%s «%s»: not the same word at %s", k, rows[w].word, to.At)
+				continue
+			}
+			for _, n := range to.Notes {
+				if e := slices.Index(qiraatData.V[there].E, n); e < 0 || !slices.Contains(qiraatData.V[there].EM[e], at) {
+					t.Errorf("%s «%s»: note %d is not on the word at %s", k, rows[w].word, n, to.At)
 				}
 			}
 		}
 	}
-	for i, h := range qiraatData.Easy {
-		if strings.Count(h, "<p>") != strings.Count(h, "</p>") || strings.Count(h, "<span") != strings.Count(h, "</span>") {
-			t.Errorf("text %d: tags are not closed", i)
+	if i := slices.Index(used, false); i >= 0 {
+		t.Errorf("note %d is on no verse: %.80s", i, qiraatData.Easy[i])
+	}
+	if len(used) != 1743 || table != 5739 || refs != 91 {
+		t.Errorf("%d notes, %d rows, %d references; want 1743, 5739, 91", len(used), table, refs)
+	}
+}
+
+var pauses = regexp.MustCompile(`[\x{06D6}-\x{06ED}\x{0640}]`)
+
+func plain(s string) string {
+	return strings.Trim(strings.Join(strings.Fields(pauses.ReplaceAllString(s, "")), " "), " .")
+}
+
+func sameFaces(a, b []json.RawMessage) bool {
+	set := func(faces []json.RawMessage) []string {
+		var out []string
+		for _, f := range faces {
+			var text string
+			var by []int
+			if json.Unmarshal(f, &[]any{&text, &by}) != nil {
+				return nil
+			}
+			slices.Sort(by)
+			out = append(out, fmt.Sprint(plain(text), by))
 		}
+		slices.Sort(out)
+		return out
+	}
+	return slices.Equal(set(a), set(b))
+}
+
+// The texts are whole: tags closed, brackets closed, two vowels on no letter, nothing the page cannot show.
+func TestTawjihTexts(t *testing.T) {
+	loadQiraat(t)
+	tags := regexp.MustCompile(`<[^>]*>`)
+	twice := regexp.MustCompile(`[\x{064B}-\x{0650}\x{0652}]{2}`)
+	alone := regexp.MustCompile(`(^|[^\x{0621}-\x{065F}\x{0670}\x{0671}\x{06D6}-\x{06ED}])[\x{064B}-\x{0652}]`)
+	odd := regexp.MustCompile(`[\x{E000}-\x{F8FF}\x{FFFD}\x{200B}-\x{200F}\x{202A}-\x{202E}]`)
+	for i, h := range qiraatData.Easy {
+		text := tags.ReplaceAllString(h, "")
+		if strings.TrimSpace(text) == "" || odd.MatchString(text) {
+			t.Errorf("note %d is empty or has a character no font shows: %.80s", i, text)
+		}
+		if twice.MatchString(text) {
+			t.Errorf("note %d has two vowels on one letter: %s", i, twice.FindString(text))
+		}
+		if alone.MatchString(text) {
+			t.Errorf("note %d has a vowel on no letter: %s", i, alone.FindString(text))
+		}
+		for _, tag := range []string{"p", "span"} {
+			if strings.Count(h, "<"+tag) != strings.Count(h, "</"+tag+">") {
+				t.Errorf("note %d: <%s> is left open", i, tag)
+			}
+		}
+		if strings.Count(text, "(") != strings.Count(text, ")") || strings.Count(text, "﴿") != strings.Count(text, "﴾") {
+			t.Errorf("note %d: a bracket is left open: %.80s", i, text)
+		}
+	}
+}
+
+// A page brings the text of every note it names, those of its references with them, in both layouts.
+func TestPageQiraat(t *testing.T) {
+	h := Handler()
+	for _, m := range []string{"", "?m=v2"} {
+		for n := 1; n <= 604; n++ {
+			r := httptest.NewRecorder()
+			h.ServeHTTP(r, httptest.NewRequest("GET", fmt.Sprintf("/api/qiraat/%d%s", n, m), nil))
+			var page struct {
+				Easy map[string]string `json:"easy"`
+				V    map[string]struct {
+					E []int               `json:"e"`
+					R map[string]tawjihAt `json:"r"`
+				} `json:"v"`
+			}
+			if err := json.Unmarshal(r.Body.Bytes(), &page); r.Code != 200 || err != nil {
+				t.Fatalf("page %d%s: %d %v", n, m, r.Code, err)
+			}
+			for k, v := range page.V {
+				need := v.E
+				for _, to := range v.R {
+					need = append(need, to.Notes...)
+				}
+				for _, i := range need {
+					if page.Easy[strconv.Itoa(i)] == "" {
+						t.Errorf("page %d%s, %s: note %d has no text", n, m, k, i)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestReaders(t *testing.T) {
+	r := httptest.NewRecorder()
+	Handler().ServeHTTP(r, httptest.NewRequest("GET", "/api/qiraat/readers", nil))
+	var page struct {
+		Title    string
+		Sections []struct{ Title, HTML string }
+	}
+	if err := json.Unmarshal(r.Body.Bytes(), &page); r.Code != 200 || err != nil || page.Title == "" || len(page.Sections) != 12 {
+		t.Fatalf("%d %v %q, %d sections", r.Code, err, page.Title, len(page.Sections))
 	}
 }
