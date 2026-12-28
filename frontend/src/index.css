@@ -761,6 +761,10 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 .zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .zoom-note, .zoom-note.is-on { transform: translateX(-50%); transition: none; } }
 
+/* a page whose file is on its way (lazyPage.tsx): not shown at all when it comes at once */
+.page-spin { animation: spin 1s linear infinite, fade-late .25s .2s both; }
+@keyframes fade-late { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 .page-heads, .page-foot { transition: opacity .24s ease-out; }
 main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
