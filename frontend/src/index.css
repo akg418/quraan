@@ -229,7 +229,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 82%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw var(--accent), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 60%, var(--page)); }
 .mushaf-page[data-style="bosphorus"] .page-lines::before { border-radius: .6cqw; box-shadow: inset 0 0 0 .3cqw var(--navy), inset 0 0 0 .6cqw var(--page), inset 0 0 0 2cqw color-mix(in srgb, var(--accent) 62%, var(--page)), inset 0 0 0 2.25cqw var(--page), inset 0 0 0 2.5cqw var(--navy); }
 /* the wide green frame, with its flowers: the lines come in from it, the surah and juz stand over it in the ink of the
-   text, and under it the page's number alone. Verse numbers are wine on pale green */
+   text, and under it the page's number and its quarter. Verse numbers are wine on pale green */
 .mushaf-page[data-style="rawda"] .page-in { padding-inline: 5.8%; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines { margin-block: 5cqw 4.8cqw; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -7.2cqw -6cqw; border: 4.9cqw solid transparent; border-image: url("/frames/rawda.svg") 40 round; }
@@ -237,13 +237,17 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .mushaf-page[data-style="rawda"][data-style] .page-heads { flex-direction: row-reverse; font-size: 3.1cqw !important; line-height: 1.35 !important; color: var(--ink); transform: translateY(-.6cqw); }
 .mushaf-page[data-style="rawda"][data-style] .page-foot { transform: translateY(1.2cqw); }
 .mushaf-page[data-style="rawda"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; font-size: 1.25em; }
-.mushaf-page[data-style="rawda"] .foot-pill :is(svg, span:first-child ~ span) { display: none; }
+.mushaf-page[data-style="rawda"] .foot-pill svg { display: none; }
 .mushaf-page[data-style="rawda"] .foot-pill > span:first-child > span { display: inline; }
+/* a phone has no width to spare: a thinner frame, and wider lines in it */
+@media (max-width: 639px) {
+  .mushaf-page[data-style="rawda"] .page-in { padding-inline: 4.2%; }
+  .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -5.8cqw -6cqw; border-width: 4.1cqw; }
+}
 .mushaf-page[data-style="rawda"] .q-gmark { color: #7c2946; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #d3e3c8 94%, transparent); }
 [data-base="dark"] .mushaf-page[data-style="rawda"] .q-gmark { color: #e8b3c6; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #2b4a33 94%, transparent); }
 .mushaf-page[data-print="v1"] .q-gmark { --halo: .45em .45em at center; }
-/* these two set the whole verse in one ink: a word's meaning still opens when it is pressed */
-.mushaf-page:is([data-style="rawda"], [data-style="clean"]) .q-word.q-gharib { --rare: var(--ink); }
+[data-base="light"] .mushaf-page[data-style="clean"] .q-word.q-gharib:not(.q-hc) { --rare: color-mix(in srgb, var(--accent) 78%, var(--ink)); } /* its green alone is too pale to read */
 .mushaf-page[data-style="clean"] .q-gmark { color: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 .mushaf-page[data-style="clean"] .q-mark svg { --accent: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 /* the plain one: paper, text and nothing else */
