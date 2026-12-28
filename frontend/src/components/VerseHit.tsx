@@ -1,5 +1,5 @@
 import type { Seg, Surah } from '../api'
-import { pageOf, timesWord, toArabicDigits } from '../api'
+import { pageOf, timesWord, toArabicDigits, tied } from '../api'
 
 const card = 'rounded-2xl border border-line bg-bg-2/70'
 
@@ -39,7 +39,7 @@ export default function Verse({ words, hl, segs, s, a, p, n, surahs, onOpen, bad
       <p className="font-quran text-xl leading-[2.4] text-ink sm:text-2xl">
         {words.map((w, i) => (
           <span key={i}>
-            {byWord.size ? <Word w={w} segs={byWord.get(i)} /> : <span className={set.has(i) ? 'text-accent' : ''}>{w}</span>}{' '}
+            {byWord.size ? <Word w={tied(w)} segs={byWord.get(i)} /> : <span className={set.has(i) ? 'text-accent' : ''}>{tied(w)}</span>}{' '}
           </span>
         ))}
         <span className="text-accent/80">﴿{toArabicDigits(a)}﴾</span>

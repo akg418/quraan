@@ -1065,7 +1065,6 @@ export default function App() {
             hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
             tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
             playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
-            marked, onToggleMark: toggleMark,
             onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
             onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
             onOpenMicroSession: () => setMicroOpen(true),

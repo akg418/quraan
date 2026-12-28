@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Division, Surah } from '../api'
-import { markPage, openLayout, pageOf, surahAtPage, toArabicDigits, versesWord } from '../api'
+import { markPage, openLayout, pageOf, surahAtPage, toArabicDigits, versesWord, tied } from '../api'
 import { useFeatures } from '../features'
 import type { Card } from '../hifz'
 import { clearMark, daysWord, forgetPage, lateWord, marksWord, today, useHifz } from '../hifz'
@@ -190,7 +190,7 @@ export default function Hifz({ surahs, juz, onOpenPage, onOpenVerse }: {
                     </button>
                   </div>
                   <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
-                    {quiz.verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(quiz.verse.a)}﴾</span>
+                    {tied(quiz.verse.words.join(' '))} <span className="text-accent/80">﴿{toArabicDigits(quiz.verse.a)}﴾</span>
                   </p>
                 </div>
 
@@ -203,7 +203,7 @@ export default function Hifz({ surahs, juz, onOpenPage, onOpenVerse }: {
                       </button>
                     </div>
                     <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
-                      {quiz.next.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(quiz.next.a)}﴾</span>
+                      {tied(quiz.next.words.join(' '))} <span className="text-accent/80">﴿{toArabicDigits(quiz.next.a)}﴾</span>
                     </p>
                   </div>
                 ) : (

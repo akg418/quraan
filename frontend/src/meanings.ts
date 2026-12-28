@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { versesOf } from './api'
 import { getSettings } from './settings'
+import type { TafsirText } from './tafsirBooks'
+import { ONLINE, fetchOnline, once } from './tafsirBooks'
 
 // Word meanings (غريب القرآن, from quranpedia.net) fetched per mushaf page, and the tafsir panel's state.
 
@@ -108,8 +110,12 @@ export const TAFASIR = [
   { id: 90, name: 'القرطبي' },
   { id: 94, name: 'البغوي' },
   { id: 93, name: 'الوسيط (طنطاوي)' },
+  { id: 2003, name: 'المختصر' },
+  { id: 272, name: 'الجلالين' },
+  { id: 201, name: 'أيسر التفاسير' },
+  { id: 184, name: 'التحرير والتنوير' },
 ]
-export type PanelTab = 'tafsir' | 'asbab' | 'gharib'
+export type PanelTab = 'tafsir' | 'irab' | 'asbab' | 'gharib'
 type Tafsir = { open: boolean; s: number; a: number; source: number; width: number; tab: PanelTab; gharib: number; over: boolean } // width: the panel, dragged by its edge. over: opened from the listening screen, above it
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d } catch { return d } }
 let st: Tafsir = { open: false, s: 1, a: 1, source: load('tafsir.source', 16), width: load('tafsir.width', 460), tab: 'tafsir', gharib: load<number>('gharib.book', 0) === DROPPED ? 0 : load<number>('gharib.book', 0), over: false }
@@ -141,13 +147,17 @@ export const setTafsirWidth = (width: number, save = false) => { if (save) { try
 export const setTafsirSource = (source: number) => { try { localStorage.setItem('tafsir.source', String(source)) } catch { /* blocked */ } set({ source }) }
 export const setTafsirVerse = (s: number, a: number) => set({ s, a })
 
-const tafsirCache = new Map<string, Promise<{ html: string; verses: string[] }>>()
+const tafsirCache = new Map<string, Promise<TafsirText>>()
 export function fetchTafsir(source: number, s: number, a: number) {
   const k = `${source}/${s}:${a}`
   let p = tafsirCache.get(k)
   if (!p) {
-    p = fetch(`https://api.quran.com/api/v4/tafsirs/${source}/by_ayah/${s}:${a}`).then(r => { if (!r.ok) throw new Error(); return r.json() })
-      .then(d => ({ html: sanitize(d.tafsir?.text ?? ''), verses: Object.keys(d.tafsir?.verses ?? {}) }))
+    p = ONLINE.has(source) ? fetchOnline(source, s, a) : once(source, s, a, async () => {
+      const r = await fetch(`https://api.quran.com/api/v4/tafsirs/${source}/by_ayah/${s}:${a}`)
+      if (!r.ok) throw new Error()
+      const { tafsir } = await r.json()
+      return { text: tafsir?.text ?? '', verses: Object.keys(tafsir?.verses ?? {}) }
+    }).then(d => ({ html: sanitize(d.text), verses: d.verses }))
     p.catch(() => tafsirCache.delete(k))
     tafsirCache.set(k, p)
   }

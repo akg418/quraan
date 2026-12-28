@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { pageOf, toArabicDigits } from '../api'
+import { pageOf, toArabicDigits, tied } from '../api'
 import type { MeaningRow } from '../meanings'
 import { TAFASIR, bookCount, bookName, closeTafsir, fetchAsbab, fetchTafsir, loadPageMeanings, setGharibBook, setPanelTab, setTafsirSource, setTafsirVerse, setTafsirWidth, useTafsir, verseMeanings } from '../meanings'
 import type { PanelTab } from '../meanings'
+import { IRAB } from '../tafsirBooks'
 import { CloseButton } from './Icons'
 import Failed from './Failed'
 import { leaves } from '../leaves'
@@ -12,7 +13,7 @@ import { setPinnedVerse } from '../verseFocus'
 
 type V = { s: number; a: number; p: number; words: string[] }
 
-// Side panel: the verse, its tafsir (choice of 7 classical/modern works via quran.com) and the
+// Side panel: the verse, its tafsir (choice of 11 classical/modern works), its i'rab and the
 // meanings of its uncommon words from three غريب books.
 // dock: on a wide screen it stands beside the mushaf, this wide (up to dockMax), with the page free to read and press: a
 // press on a verse's number brings its tafsir. 0: it opens over the page.
@@ -28,6 +29,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
   const retry = () => setAttempt(n => n + 1)
   const [asbab, setAsbab] = useState<{ book: string; html: string }[] | null>(null)
   const [asbabErr, setAsbabErr] = useState(false)
+  const source = t.tab === 'irab' ? IRAB : t.source
   useEffect(() => {
     if (t.tab !== 'asbab') return
     let live = true
@@ -48,17 +50,17 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
     return () => ctl.abort()
   }, [t.s, t.a, attempt])
   useEffect(() => {
-    if (t.tab !== 'tafsir') return
+    if (t.tab !== 'tafsir' && t.tab !== 'irab') return
     let live = true
     setTafsir(null); setErr('')
-    fetchTafsir(t.source, t.s, t.a).then(x => {
+    fetchTafsir(source, t.s, t.a).then(x => {
       if (!live) return
       setTafsir(x)
       // the verses either side, for the next and previous buttons
-      for (const a of [t.a + 1, t.a - 1]) if (a >= 1 && a <= (surahs[t.s - 1]?.versesCount ?? 0)) fetchTafsir(t.source, t.s, a).catch(() => {})
-    }).catch(() => live && setErr('تعذّر تحميل التفسير. تأكّد من اتصالك بالإنترنت.'))
+      for (const a of [t.a + 1, t.a - 1]) if (a >= 1 && a <= (surahs[t.s - 1]?.versesCount ?? 0)) fetchTafsir(source, t.s, a).catch(() => {})
+    }).catch(() => live && setErr(`تعذّر تحميل ${t.tab === 'irab' ? 'الإعراب' : 'التفسير'}. تأكّد من اتصالك بالإنترنت.`))
     return () => { live = false }
-  }, [t.source, t.s, t.a, t.tab, surahs, attempt])
+  }, [source, t.s, t.a, t.tab, surahs, attempt])
   useEffect(() => {
     if (dock) return // the reader's own Esc closes it (App)
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') closeTafsir() }
@@ -140,12 +142,12 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
         <div className="scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8">
           {verse && (
             <button disabled={t.over} onClick={() => onGo(verse.s, verse.a, pageOf(verse))} className="mt-4 block w-full rounded-2xl border border-line bg-bg/50 p-4 text-right font-quran text-xl leading-[2.4] transition enabled:hover:border-accent/50" title={t.over ? undefined : 'افتحها في المصحف'}>
-              {verse.words.join(' ')} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
+              {tied(verse.words.join(' '))} <span className="text-accent/80">﴿{toArabicDigits(verse.a)}﴾</span>
             </button>
           )}
 
           <div className="mt-3 flex rounded-xl border border-line bg-bg p-0.5">
-            {([['tafsir', 'التفسير'], ['asbab', 'أسباب النزول'], ['gharib', 'غريب القرآن']] as [PanelTab, string][]).map(([k, label]) => (
+            {([['tafsir', 'التفسير'], ['irab', 'الإعراب'], ['asbab', 'أسباب النزول'], ['gharib', 'غريب القرآن']] as [PanelTab, string][]).map(([k, label]) => (
               <button key={k} onClick={() => setPanelTab(k)} className={`flex-1 rounded-lg py-1.5 text-sm transition ${t.tab === k ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink'}`}>{label}</button>
             ))}
           </div>
@@ -190,13 +192,13 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
             )
           })()}
 
-          {t.tab === 'tafsir' && <>
-          <div className="sticky top-0 z-10 -mx-4 mt-3 flex flex-wrap gap-1 border-b border-line/60 bg-bg-2/97 px-4 py-2 backdrop-blur">
+          {(t.tab === 'tafsir' || t.tab === 'irab') && <>
+          {t.tab === 'tafsir' && <div className="sticky top-0 z-10 -mx-4 mt-3 flex flex-wrap gap-1 border-b border-line/60 bg-bg-2/97 px-4 py-2 backdrop-blur">
             {TAFASIR.map(x => (
               <button key={x.id} onClick={() => setTafsirSource(x.id)}
                 className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${t.source === x.id ? 'border-accent/60 bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>{x.name}</button>
             ))}
-          </div>
+          </div>}
 
           <section className="mt-2">
             {span && <p className="mb-2 text-[11px] text-muted">{span}</p>}
@@ -206,7 +208,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
               : <p className="text-sm text-muted">تفسير هذه الآية مدمج مع الآيات السابقة لها في هذا الكتاب. جرّب الآية السابقة أو تفسيرًا آخر.</p>}
           </section>
 
-          {groups.size > 0 && (
+          {t.tab === 'tafsir' && groups.size > 0 && (
             <section className="mt-6">
               <h3 className="mb-2 text-sm font-medium">معاني الكلمات</h3>
               <div className="divide-y divide-line rounded-2xl border border-line">

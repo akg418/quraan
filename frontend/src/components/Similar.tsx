@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Surah } from '../api'
-import { normalizeArabic, pageOf, parseRef, toArabicDigits, versesWord, type Hit } from '../api'
+import { normalizeArabic, pageOf, parseRef, toArabicDigits, versesWord, type Hit, tied } from '../api'
 import Select, { type Option } from './Select'
 import { NumBox } from './NumBox'
 import Credit from './Credit'
@@ -65,7 +65,7 @@ function VersePicker({ surahs, value, options, onPick }: { surahs: Surah[]; valu
             : hits?.length ? hits.map(x => (
               <button key={`${x.s}:${x.a}`} className={item} onClick={() => pick({ s: x.s, a: x.a })}>
                 {label(x)}
-                <span className="line-clamp-2 block font-quran text-lg leading-[2.2]">{x.words.map((w, i) => <span key={i} className={x.segs?.some(g => g.w === i) ? 'text-accent' : ''}>{w} </span>)}</span>
+                <span className="line-clamp-2 block font-quran text-lg leading-[2.2]">{x.words.map((w, i) => <span key={i} className={x.segs?.some(g => g.w === i) ? 'text-accent' : ''}>{tied(w)} </span>)}</span>
               </button>
             )) : <p className="p-3 text-center text-sm text-muted">لا توجد آية بهذا النص.</p>}
         </div>
@@ -92,7 +92,7 @@ function Text({ v, tone }: { v: SimVerse; tone: 'main' | 'other' }) {
   return (
     <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
       {v.words.map((w, i) => (
-        <span key={i}><span className={diff.has(i) ? (tone === 'main' ? 'sim-diff' : 'sim-diff-o') : ''}>{w}</span>{' '}</span>
+        <span key={i}><span className={diff.has(i) ? (tone === 'main' ? 'sim-diff' : 'sim-diff-o') : ''}>{tied(w)}</span>{' '}</span>
       ))}
       <span className="text-accent/80">﴿{toArabicDigits(v.a)}﴾</span>
     </p>
