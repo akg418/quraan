@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from '
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
 import { drawNow, drawSoon } from '../prepare'
+import { useSettings } from '../settings'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
 import { useAfter } from '../pinch'
@@ -51,8 +52,9 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const root = useRef<HTMLDivElement>(null)
   const pagesBox = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number; lastX: number; lastT: number; v: number } | null>(null)
+  const coloured = useSettings().mushaf === 'v4'
   const strip = useRef<HTMLDivElement>(null) // all the pages, side by side
-  const slide = useRef<Animation | null>(null) // a turn by script, under way
+  const slide = useRef<{ at: () => number; stop: () => void } | null>(null) // a turn by script, under way: where the pages are seen
   const quiet = useRef(0)
   const touching = useRef(false) // a finger is down, or has just lifted
   const lifted = useRef(0)
@@ -86,14 +88,34 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     clearTimeout(quiet.current)
     const el = pagesBox.current, a = slide.current
     slide.current = null
-    if (!el) { a?.cancel(); return }
+    if (!el) { a?.stop(); return }
     if (a) { // stopped on the way: the pages stay where they are seen
-      const seenAt = el.scrollLeft - new DOMMatrix(getComputedStyle(strip.current!).transform).m41
-      a.cancel()
+      const seenAt = a.at()
+      a.stop()
       el.style.scrollSnapType = 'none'
       el.scrollLeft = seenAt
     }
     el.style.scrollSnapType = ''
+  }
+  const done = () => {
+    slide.current = null
+    pagesBox.current!.style.scrollSnapType = ''
+    if (!tripRef.current) open(nearest()) // let go of by the mouse
+    rest()
+  }
+  // the tajweed print's coloured letters are slow to paint: a whole new page of them at once held the slide back, and
+  // step by step only what comes in is painted
+  const step = (x: number, v: number) => {
+    const el = pagesBox.current!, way = x - el.scrollLeft, tau = Math.min(95, Math.max(55, v > 0 ? Math.abs(way) / v : 70)), t0 = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      const left = way * Math.exp(-Math.max(0, now - t0) / tau)
+      if (Math.abs(left) < 0.5) { el.scrollLeft = x; done(); return }
+      el.scrollLeft = x - left
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    slide.current = { at: () => el.scrollLeft, stop: () => cancelAnimationFrame(raf) }
   }
   // by script: starts at the speed the page was let go with (px a ms) and slows down all the way. The pages are put in
   // their new place at once and slid there from the old one by the browser itself (off the main thread): moved step by step
@@ -103,20 +125,15 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     const el = pagesBox.current!
     const from = el.scrollLeft
     el.style.scrollSnapType = 'none' // or it would snap back to the page it leaves
+    if (coloured) { step(x, v); return }
     el.scrollLeft = x
     const way = el.scrollLeft - from, far = Math.abs(way)
-    const done = () => {
-      slide.current = null
-      el.style.scrollSnapType = ''
-      if (!tripRef.current) open(nearest()) // let go of by the mouse
-      rest()
-    }
     if (far < 1) { done(); return }
     const tau = Math.min(95, Math.max(55, v > 0 ? far / v : 70)), steps = 32
     const last = Math.log(far * 2) // in taus: half a pixel is left
     const a = strip.current!.animate(Array.from({ length: steps + 1 }, (_, i) => ({ transform: `translateX(${i === steps ? 0 : way * Math.exp(-last * i / steps)}px)` })), last * tau)
-    slide.current = a
-    a.onfinish = () => { if (slide.current === a) done() }
+    const s = slide.current = { at: () => el.scrollLeft - new DOMMatrix(getComputedStyle(strip.current!).transform).m41, stop: () => a.cancel() }
+    a.onfinish = () => { if (slide.current === s) done() }
   }
 
   // the pages stopped moving
@@ -300,7 +317,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
         className={`book-pages no-native-scroll absolute inset-0 overflow-y-hidden ${touch ? 'overflow-x-auto' : 'overflow-x-hidden rounded-[18px]'} ${spread ? 'spread' : ''}`}
         onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
         style={{ touchAction: swipes }}>
-        <div ref={strip} className={`relative ${touch ? '' : 'will-change-transform'}`} style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
+        <div ref={strip} className={`relative ${touch || coloured ? '' : 'will-change-transform'}`} style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
           {places.map(u => <i key={u} className="page-stop" style={{ left: xOf(u) }} />)}
           {/* keyed by page unit: a page stays the same element from before its turn until after it */}
           {units.map(u => (

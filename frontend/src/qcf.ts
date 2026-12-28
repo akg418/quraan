@@ -56,7 +56,7 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
   let p = loaded.get(fam)
   if (!p) {
     p = faceOf(m, page).load().then(() => { ready.add(fam) })
-    if (m === 'v4') paletteRules()
+    if (m === 'v4') paletteRules(page)
     p.catch(() => loaded.delete(fam))
     loaded.set(fam, p)
   }
@@ -70,12 +70,15 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
 export const NIGHT = { lazim: '#ff5a4a', ghunna: '#3cc270', tafkhim: '#6ea8ee' }
 export const DAY_GREY = '#6c6c6c'
 export const tajweedPalette = (m: MushafId, fam: string, theme: ThemeId) => (m === 'v4' ? `--${fam}-${themeOf(theme).base === 'dark' ? theme : 'day'}` : undefined)
-// All the pages' at once, while the first font is on its way: every change to these rules makes the browser lay out all
-// that is on the screen again, and a page's written as its font came was a freeze at every page turned
-let written = false
-function paletteRules() {
-  if (written) return
-  written = true
+// Some pages' at once, while the first font of them is on its way: every change to these rules makes the browser lay out
+// all that is on the screen again, and a page's written as its font came was a freeze at every page turned. Never all 604
+// together: the browser goes over the rules it has again and again, and the lines were seconds late
+const TOGETHER = 24
+const written = new Set<number>()
+function paletteRules(near: number) {
+  const part = Math.floor((near - 1) / TOGETHER)
+  if (written.has(part)) return
+  written.add(part)
   const clear = Array.from({ length: 24 }, (_, i) => `${i} transparent`).join(',')
   const looks = [
     ...THEMES.filter(t => t.base === 'dark').map(t => [t.id, `base-palette:1;override-colors:0 ${t.ink},13 ${t.ink},14 ${t.ink},3 ${NIGHT.lazim},6 ${NIGHT.ghunna},7 ${NIGHT.tafkhim}`]),
@@ -83,7 +86,7 @@ function paletteRules() {
     ['h', `override-colors:${clear}`],
   ]
   let css = ''
-  for (let page = 1; page <= TOTAL_PAGES; page++) {
+  for (let page = part * TOGETHER + 1; page <= Math.min(TOTAL_PAGES, (part + 1) * TOGETHER); page++) {
     const fam = fontFamily('v4', page)
     for (const [name, look] of looks) css += `@font-palette-values --${fam}-${name}{font-family:'${fam}';${look}}`
   }
