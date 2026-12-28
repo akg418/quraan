@@ -138,8 +138,13 @@ func TestTawjihTexts(t *testing.T) {
 	odd := regexp.MustCompile(`[\x{E000}-\x{F8FF}\x{FFFD}\x{200B}-\x{200F}\x{202A}-\x{202E}]`)
 	// al-Kisai by his first name, written as the preposition
 	ali := regexp.MustCompile(`(حمزة|عمرو|نافع|كثير|حفص|شعبة|عامر) وعلى( |$)`)
+	// names that no reader has: slips of print for ابن عامر, أبو عمرو, أبو جعفر and خلف
+	nobody := regexp.MustCompile(`ابن عاصم|أبو عامر|أبو عمر |(كثير|شعبة|عمرو) و?(عمرو|جعفر) |وحلف `)
 	headed := 0
 	for i, h := range qiraatData.Easy {
+		if m := nobody.FindString(h); m != "" {
+			t.Errorf("note %d names a reader there is not: %q", i, m)
+		}
 		if strings.HasPrefix(h, `<p class="tafsir-w">الكلمة في المصحف: `) {
 			headed++
 			if strings.Count(h, "<p") < 2 {
