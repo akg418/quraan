@@ -127,7 +127,7 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     let live = true
     fetchPage(1, 'v1').then(p => live && setP1(x => ({ ...x, v1: p }))).catch(() => {})
     fetchPage(1, 'v2').then(p => live && setP1(x => ({ ...x, v2: p }))).catch(() => {})
-    for (const m of ['v1', 'v2', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(m))).catch(() => {})
+    for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(m))).catch(() => {})
     return () => { live = false }
   }, [])
   const sample = (m: MushafId) => {

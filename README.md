@@ -16,7 +16,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 ## Features
 
 **Reading**
-- Four scripts: the 1405H and 1422H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
+- Five scripts: the 1405H, 1422H and 1441H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
 - Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
 - Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
@@ -182,7 +182,7 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 - **Text, page layouts, tafsirs and word audio:** quran.com (Quran.Foundation). The tafsirs are al-Muyassar, as-Sa'di,
   Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi. Al-Mukhtasar is from QuranEnc, al-Jalalayn from AlQuran Cloud, and Aysar
   at-Tafasir, at-Tahrir wat-Tanwir and the i'rab from [tafsir_api](https://github.com/spa5k/tafsir_api).
-- **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation.
+- **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation. The 1441H print's web font was prepared by [Ahmad ElGharib](https://t.me/quranfont) and is used here with his permission, from [quran-qcf4](https://github.com/MohamadHajjRabee/quran-qcf4).
 - **Recitations:** [everyayah.com](https://everyayah.com).
 - **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The
   qira'at explanations are from *Hujjat al-Qira'at* by Ibn Zanjala and *Sharh Tayyibat an-Nashr* by an-Nuwayri.

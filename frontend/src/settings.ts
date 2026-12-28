@@ -6,11 +6,12 @@ import { restAway } from './prepare'
 
 // Reader appearance: which printed mushaf to show, the colour theme, and optional custom page/text colours.
 
-export type MushafId = 'default' | 'v1' | 'v2' | 'v4'
+export type MushafId = 'default' | 'v1' | 'v2' | 'v4' | 'm1441'
 export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
   { id: 'default', name: 'الخط الأميري', note: 'خط واضح بترتيب سطور مصحف المدينة' },
   { id: 'v1', name: 'مصحف المدينة ١٤٠٥هـ', note: 'خط مجمع الملك فهد – الطبعة القديمة' },
   { id: 'v2', name: 'مصحف المدينة ١٤٢٢هـ', note: 'خط مجمع الملك فهد – الطبعة الحديثة' },
+  { id: 'm1441', name: 'مصحف المدينة ١٤٤١هـ', note: 'خط مجمع الملك فهد – أحدث طبعة' },
   { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'طبعة ١٤٢٢هـ بألوان أحكام التجويد' },
 ]
 

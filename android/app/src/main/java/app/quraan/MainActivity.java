@@ -273,6 +273,8 @@ public class MainActivity extends Activity {
             // a contest is with others: never the API on the phone, even when this page came from the APK
             if (path.startsWith("/api/contest/")) return online() ? null : respond(503, "application/json", bytes("{\"error\":\"المسابقة تحتاج إلى الإنترنت\"}"), "no-store");
             if (path.startsWith("/api/")) return local || !online() ? localApi(r) : null;
+            // the 1441 print's page fonts are the site's own, but not in the APK (scripts/build-apk.sh): kept as they are read
+            if (path.startsWith("/fonts/m1441/")) return kept(u, "font/woff2");
             return local ? asset(path) : null;
         }
         if (!"GET".equals(r.getMethod())) return null;

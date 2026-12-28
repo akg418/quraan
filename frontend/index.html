@@ -70,15 +70,15 @@
         var n = at ? +at[1] : /^(#\/?)?$/.test(location.hash) ? (last && last.page) || 1 : 0;
         var saved = JSON.parse(localStorage.getItem('reader.settings') || 'null');
         var m = (localStorage.getItem('reader.mushaf-v2') && saved && saved.mushaf) || 'v2';
-        if (n >= 1 && n <= 604 && /^(default|v1|v2|v4)$/.test(m)) {
+        if (n >= 1 && n <= 604 && /^(default|v1|v2|v4|m1441)$/.test(m)) {
           var ahead = function (as, href) {
             var l = document.createElement('link');
             l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous';
             if (as === 'font') l.type = 'font/woff2';
             document.head.appendChild(l);
           };
-          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
-          if (m !== 'default') ahead('font', 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
+          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'm1441' ? '&m=v4' : m === 'v2' || m === 'v4' ? '&m=' + m : ''));
+          if (m !== 'default') ahead('font', m === 'm1441' ? '/fonts/m1441/p' + n + '.woff2?v=1' : 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
         }
       } catch (e) {}
     </script>

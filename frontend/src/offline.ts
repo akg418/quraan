@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES, fetchSurahs } from './api'
+import { APP_BUILD } from './app'
 import { WORD_FIX, fixFile } from './audio'
 import { TAFASIR } from './meanings'
 import { SURAH_FONT_URL, url as fontUrl } from './qcf'
@@ -10,6 +11,7 @@ import { ONLINE, downloadSurah, keptSurahs } from './tafsirBooks'
 // The Android app's "download everything" (MainActivity.Offline): every page font of the printed mushafs and
 // every tafsir of quran.com except al-Muyassar (bundled in the app), kept on the phone for reading without internet.
 // The other tafsirs and the i'rab are fetched and kept from here (books), surah by surah.
+// The 1441 print's fonts come from the site itself: the app keeps those from build 36 on.
 type Bridge = { check(job: string): string; start(job: string): void; stop(): void; status(): string }
 const bridge = (window as unknown as { QuraanOffline?: Bridge }).QuraanOffline
 export const CAN_DOWNLOAD = !!bridge
@@ -18,7 +20,7 @@ export type OfflineStatus = { running: boolean; done: number; total: number; byt
 
 let job: Promise<string> | null = null
 const getJob = () => job ??= fetchSurahs().then(surahs => JSON.stringify({
-  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default').flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
+  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default' && (m.id !== 'm1441' || (APP_BUILD ?? 0) > 35)).flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
   tafsirs: TAFASIR.filter(t => t.id !== 16 && !ONLINE.has(t.id)).map(t => String(t.id)),
   ayahs: surahs.map(s => s.versesCount),
 }))

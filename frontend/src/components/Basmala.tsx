@@ -4,7 +4,7 @@
 // Each letter group is a glyph of its own, all drawn from one point (U+E000 on), so none is too large for that smoothing.
 const GLYPHS = String.fromCharCode(...Array.from({ length: 31 }, (_, i) => 0xe000 + i))
 // its size in the print's own letters, so it keeps its share of the line
-const SIZE: Record<string, number> = { v1: 0.92, v2: 1.02, v4: 1 }
+const SIZE: Record<string, number> = { v1: 0.92, v2: 1.02, v4: 1, m1441: 1 }
 
 export const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ'
 
