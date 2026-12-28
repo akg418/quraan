@@ -77,7 +77,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
 }
 
 type Item = { label: string; title?: string; d: string; fn: () => void; dot?: boolean }
-const HIGH = 68, LINE = 44 // px: the choices, and each of the verse's marks under them
+const HIGH = 54, LINE = 44 // px: the choices, and each of the verse's marks under them
 const GAP = 6 // px between the verse's shade and the arrow
 
 // where the card stands: under the verse, its arrow at the middle of the verse's last line there; over it where the
@@ -130,8 +130,8 @@ function Choices({ items }: { items: Item[] }) {
       <span className="card-light" data-on={at < 0 ? undefined : light.slid ? 'slid' : 'up'} style={{ width: `calc((100% - 1.75rem) / ${items.length})`, translate: `${-100 * light.i}%` }} aria-hidden="true" />
       {items.map((item, i) => (
         <button key={item.label} role="menuitem" title={item.title} onClick={item.fn}
-          className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[13px] leading-normal font-medium transition-transform duration-200 ${at === i ? 'scale-105' : ''}`}>
-          <span className="relative"><SvgIcon d={item.d} className="card-icon size-[21px]" strokeWidth={1.8} />{item.dot && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent" />}</span>
+          className={`relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11.5px] leading-normal font-medium transition-transform duration-200 ${at === i ? 'scale-105' : ''}`}>
+          <span className="relative"><SvgIcon d={item.d} className="card-icon size-[18px]" strokeWidth={1.8} />{item.dot && <span className="absolute -top-0.5 -right-1.5 size-2 rounded-full bg-accent" />}</span>
           <span className="whitespace-nowrap">{item.label}{item.dot && <span className="sr-only"> (ملاحظة محفوظة على هذه الآية)</span>}</span>
         </button>
       ))}
@@ -204,7 +204,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
     { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
     ...(more.length ? [{ label: 'المزيد', d: 'M4 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0M18 12a1 1 0 102 0 1 1 0 10-2 0', fn: () => setView('more'), dot: hasNote && f.notes }] : []),
   ]
-  const wide = view === 'marks' ? 0 : items.length * (view === 'more' ? 78 : 62) // المزيد has the longer names
+  const wide = view === 'marks' ? 0 : items.length * (view === 'more' ? 67 : 51) // المزيد has the longer names
   // the marks already on this verse stand under the choices, three in sight and the rest by scrolling
   const onIt = m && f.marks && view === 'menu' ? marks.fawasil.filter(x => x.s === m.s && x.a === m.a) : []
   const tint = m && f.marks && view === 'menu' ? marks.hl[vkey(m.s, m.a)] : undefined
