@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { useBack } from '../back'
+import { afterPaint } from '../afterPaint'
 import { leaves } from '../leaves'
 import { CheckIcon, SearchIcon, SvgIcon } from './Icons'
 import { matches } from './Select'
@@ -66,7 +67,7 @@ export function Sheet({ name, onClose, children }: { name: string; onClose: () =
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close() }
     addEventListener('keydown', k)
     const before = document.activeElement as HTMLElement | null
-    box.current?.focus({ preventScroll: true })
+    afterPaint(() => box.current?.focus({ preventScroll: true })) // at once, it had the sheet laid out within the press
     return () => { removeEventListener('keydown', k); if (before?.isConnected) before.focus({ preventScroll: true }) }
   }, [close])
   const pull = (y: number) => { const el = box.current; if (el) { el.style.transition = 'none'; el.style.translate = `0 ${Math.max(0, y - from.current!)}px` } }

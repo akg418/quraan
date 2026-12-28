@@ -56,21 +56,21 @@ export default function PlayerBar({ surahs, juz, side, phone, tafsir, bottom, fo
   const [cmd, setCmd] = useState('')
   const [cmdErr, setCmdErr] = useState('')
 
+  const [seen] = useState(() => (p.cur ? null : firstOnScreen())) // looked for before the sheet is in the page: after it, the look had everything laid out within the press
   useEffect(() => { // opening with nothing set: start from the verse on screen to its surah's end
     if (p.cur) return
     let t = 0
     let from = p.from
-    const start = () => {
+    const start = (f = firstOnScreen()) => {
       if (getPlayer().cur || getPlayer().from !== from) return // already playing, or a start was picked
-      const f = firstOnScreen()
       if (f) { setRange(f, { s: f.s, a: surahs[f.s - 1]?.versesCount ?? f.a }); warm(f) }
       else { // the page is still loading: its surah for now, then the verse
         const s = surahAtPage(surahs, Number(location.hash.match(/^#\/\w+\/\d+\/(\d+)/)?.[1]))
         if (s && from.s !== s.id) { from = { s: s.id, a: 1 }; setRange(from, { s: s.id, a: s.versesCount }) }
-        t = window.setTimeout(start, 200)
+        t = window.setTimeout(() => start(), 200)
       }
     }
-    start()
+    start(seen ?? undefined)
     return () => clearTimeout(t)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

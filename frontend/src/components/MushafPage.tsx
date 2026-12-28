@@ -18,7 +18,7 @@ import Basmala, { BISMILLAH } from './Basmala'
 import { useMarks, vkey } from '../marks'
 import { usePick } from '../pick'
 import type { Fasil } from '../marks'
-import { useFeatures } from '../features'
+import { useFeature } from '../features'
 import { useVerseFocus } from '../verseFocus'
 import { usePageMeanings } from '../meanings'
 import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
@@ -281,7 +281,8 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
   const surah = page && surahs.find(s => s.id === pageSurahId(page))
   const out = (v: VerseRef) => !!scope && !inRange(v, scope)
   const isHl = (v: VerseRef) => !!hl && hl.s === v.s && hl.a === v.a
-  const feat = useFeatures() // switched-off notes / marks stay saved but aren't drawn
+  // switched-off notes / marks stay saved but aren't drawn
+  const feat = { marks: useFeature('marks'), notes: useFeature('notes'), qiraat: useFeature('qiraat'), gharib: useFeature('gharib'), sajda: useFeature('sajda') }
   const qiraat = usePageQiraat(page?.number, feat.qiraat)
   const gharib = usePageMeanings(page?.number, feat.gharib)
   const notes = useNotes()
