@@ -24,6 +24,9 @@ import { usePageMeanings } from '../meanings'
 import { usePageQiraat, verseHasUnmatchedQiraat, wordHasQiraat } from '../qiraat'
 
 const BASE_FONT = 5.15 // cqw
+// How much of a line's height the letters of a print take at most. On a computer the page is as tall as the screen and its
+// lines are close: 6% less there, or a tail touches the vowel under it (the same screens as --heavy-ink in index.css)
+const slotFill = () => (matchMedia('(min-width: 640px) and (hover: hover) and (pointer: fine)').matches ? 0.564 : 0.6)
 
 type Props = {
   page?: PageData
@@ -193,7 +196,7 @@ function printSize(page: PageData, print: MushafId, glyph: boolean, width: numbe
   if (!glyph) return short ? base : Math.min(base, slot * 0.56)
   const w = fitOf(print).w[page.number - 1] / 1000
   const between = short ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
-  return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * 0.6)
+  return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * slotFill())
 }
 
 function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
@@ -238,7 +241,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
       const cqw = width / 100
       // the two opening pages set their lines in the middle, 0.2em between the words (.q-line.centered)
       const between = isShort ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
-      const px = Math.min(line.clientWidth / ((known.w[page.number - 1] / 1000) * 1.02 + between), isShort ? base * cqw : (box.clientHeight / 15) * 0.60)
+      const px = Math.min(line.clientWidth / ((known.w[page.number - 1] / 1000) * 1.02 + between), isShort ? base * cqw : (box.clientHeight / 15) * slotFill())
       const fit = { size: px / cqw, loose: short }
       fitted.set(key, fit)
       box.style.fontSize = `${fit.size}cqw`
@@ -262,7 +265,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         const basePx = parseFloat(getComputedStyle(box).fontSize)
         let px = basePx / (ratio * 1.02)
         if (isShort) px = Math.min(px, basePx)
-        else px = Math.min(px, (box.clientHeight / 15) * 0.60)
+        else px = Math.min(px, (box.clientHeight / 15) * slotFill())
         size = (base * px) / basePx
       } else {
         if (ratio > 1.001) size = base / (ratio * 1.01)
