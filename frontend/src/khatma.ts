@@ -47,4 +47,8 @@ export function markPortion() {
   if (!plan || plan.done >= TOTAL_PAGES) return
   set({ ...plan, done: portion(plan).to, last: { day: today(), from: plan.done } })
 }
+// the menu's line opens the home page at the plan's card, not where the index was left
+let wanted = false
+export const wantKhatma = () => { wanted = true }
+export const khatmaWanted = () => { const w = wanted; wanted = false; return w }
 export const unmarkPortion = () => { if (plan?.last) set({ ...plan, done: plan.last.from, last: undefined }) }

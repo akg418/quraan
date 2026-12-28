@@ -11,6 +11,7 @@ import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orien
 import { THEMES, isDefaultLook, resetLook, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
+import { wantKhatma } from '../khatma'
 import { glow } from '../glow'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
@@ -263,7 +264,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
       { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
-      ...has(feat.khatma, { label: 'خطة الختمة', d: D.khatma, fn: goHash('#/home') }),
       ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
       ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
     ] },
@@ -476,6 +476,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
+                {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
                 <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
                   {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
                 </button>

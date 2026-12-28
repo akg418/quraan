@@ -7,6 +7,7 @@ import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import KhatmaCard from './KhatmaCard'
+import { khatmaWanted } from '../khatma'
 import { useFeatures } from '../features'
 import { Tabs } from './Sheet'
 import { siteBox } from './Site'
@@ -109,6 +110,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
   useLayoutEffect(() => {
     const el = siteBox(box.current)
     if (!el) return
+    if (khatmaWanted()) left.top = 0
     el.scrollTop = left.top
     const on = () => { left.top = el.scrollTop }
     el.addEventListener('scroll', on, { passive: true })
