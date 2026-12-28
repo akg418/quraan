@@ -122,7 +122,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
     const el = siteBox(box.current)
     if (!el) return
     if (khatmaWanted()) left.top = 0
-    el.scrollTop = left.top
+    if (left.top) el.scrollTop = left.top // at its top already (Site.tsx); asking for it all the same has the page laid out within the press
     const on = () => { left.top = el.scrollTop }
     el.addEventListener('scroll', on, { passive: true })
     return () => el.removeEventListener('scroll', on)

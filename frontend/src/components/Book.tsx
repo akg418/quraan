@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from '
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
 import { drawNow, drawSoon } from '../prepare'
-import { useSettings } from '../settings'
+import { useSetting } from '../settings'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
 import { useAfter } from '../pinch'
@@ -52,7 +52,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const root = useRef<HTMLDivElement>(null)
   const pagesBox = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number; lastX: number; lastT: number; v: number } | null>(null)
-  const coloured = useSettings().mushaf === 'v4'
+  const coloured = useSetting(s => s.mushaf) === 'v4'
   const strip = useRef<HTMLDivElement>(null) // all the pages, side by side
   const slide = useRef<{ at: () => number; stop: () => void } | null>(null) // a turn by script, under way: where the pages are seen
   const quiet = useRef(0)

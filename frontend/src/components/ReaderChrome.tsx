@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { themeOf, useSettings } from '../settings'
 import { setSystemBars } from '../systemBars'
 
@@ -8,7 +8,7 @@ const PHONE = '(max-width: 767px)'
 
 export default function ReaderChrome() {
   const s = useSettings()
-  useEffect(() => {
+  useLayoutEffect(() => { // with the rest of the colours: a frame later, this one on <html> had every element worked out again
     const t = themeOf(s.theme)
     const page = s.page && /^#[0-9a-f]{6}$/i.test(s.page) ? s.page : t.page
     const root = document.documentElement

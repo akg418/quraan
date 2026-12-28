@@ -30,7 +30,8 @@ export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'ligh
   const row = useRef<HTMLDivElement>(null), opened = useRef(false)
   useEffect(() => {
     const el = row.current, on = el?.querySelector<HTMLElement>('[aria-current]')
-    if (el && on) el.scrollBy({ left: on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2,
+    // the first tab is in sight as the row opens, and measuring it would have the page laid out within the press
+    if (el && on && (opened.current || on.previousElementSibling)) el.scrollBy({ left: on.getBoundingClientRect().left + on.offsetWidth / 2 - el.getBoundingClientRect().left - el.clientWidth / 2,
       behavior: opened.current && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' })
     opened.current = true
   }, [active])

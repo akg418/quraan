@@ -159,8 +159,9 @@ body {
 }
 html.opening, html.opening body { background: var(--opening); } /* until the intro is drawn (index.html) */
 
-/* theme switch: the whole screen changes at once (settings.ts recolor) */
-.recoloring, .recoloring *, .recoloring *::before, .recoloring *::after { transition: none !important; }
+/* theme switch: the whole screen changes at once (settings.ts recolor). Not ::before and ::after: none of them fades its colours,
+   and naming them had the browser work out two more for every word */
+[data-still-self], [data-still], [data-still] * { transition: none !important; }
 
 /* ---------- Mushaf page ---------- */
 .mushaf-page {

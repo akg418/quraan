@@ -39,7 +39,7 @@ import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import ZoomNote from './components/ZoomNote'
 import { canPinch, usePinch } from './pinch'
-import { baseOf, toggleBase, useSettings } from './settings'
+import { baseOf, toggleBase, useSetting } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
@@ -56,6 +56,7 @@ import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 import { replaceUrl } from './back'
+import { useRehearsal } from './useRehearsal'
 import { pressedByKey } from './keys'
 import { whenStored } from './stored'
 
@@ -215,8 +216,7 @@ export default function App() {
   }, [hl, hlMarks])
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = resolveRoute(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
-  const settings = useSettings()
-  const theme = baseOf(settings)
+  const theme = useSetting(baseOf)
   const feat = useFeatures()
   const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
@@ -563,7 +563,7 @@ export default function App() {
     // is under the bar changes (Site.tsx). Not a view transition: taking its pictures of the two screens held the
     // phone for longer than drawing them.
     const on = () => {
-      const was = !!document.querySelector('[data-site]')
+      const was = !!document.querySelector('[data-site]:not([data-unseen] *)')
       if (was === !resolveRoute()) return change()
       flushSync(change)
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('root')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
@@ -846,6 +846,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
+  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 2)
   useWakeLock(contestPage || !!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
@@ -884,9 +885,9 @@ export default function App() {
     return inSite('search', <Search surahs={surahs} juz={juz} hizb={hizb}
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
-  if (!route)
-    return inSite('home', <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
+  const home = () => inSite('home', <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
       onOpenVerse={(s, a, p) => { setMarkFrom(0); location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />)
+  if (!route) return home()
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
@@ -927,6 +928,32 @@ export default function App() {
   const iconBtn = 'ink grid shrink-0 place-items-center rounded-full'
   const slimBtn = `${iconBtn} slim-hit size-11`
   const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-10 min-w-12 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
+
+  const menu = (tab: NavTab, leaving: boolean) => (
+    <Navigator tab={tab} leaving={leaving} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
+      menu={{
+        mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
+        hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
+        tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
+        playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+        onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+        onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
+        onOpenMicroSession: () => setMicroOpen(true),
+        onArrive: () => arrive.current(),
+        onOpenBackup: () => setBackupOpen(true),
+        onVoice: startVoice,
+        onWirdDone: showWirdToast,
+      }}
+      surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
+      current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
+      onClose={closeNav}
+      onSurah={id => { setNavOpen(false); open('surah', id) }}
+      onJuz={n => { setNavOpen(false); open('juz', n) }}
+      onHizb={n => { setNavOpen(false); open('hizb', n) }}
+      onOpenBookmark={b => { setNavOpen(false); openMark(b) }}
+      onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
+      onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+  )
 
   return (
     <div className="flex h-full flex-col" style={{ paddingLeft: dockL, paddingRight: dockR }}>
@@ -1058,30 +1085,9 @@ export default function App() {
       {zoomOpen && (
         <DisplaySettings zoom={zoom} setZoom={setZoom} top={HEAD + 4} onClose={closeDisplay} />
       )}
-      {navDrawn && (
-        <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
-          menu={{
-            mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
-            hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
-            tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
-            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
-            onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
-            onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
-            onOpenMicroSession: () => setMicroOpen(true),
-            onArrive: () => arrive.current(),
-            onOpenBackup: () => setBackupOpen(true),
-            onVoice: startVoice,
-            onWirdDone: showWirdToast,
-          }}
-          surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
-          current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
-          onClose={closeNav}
-          onSurah={id => { setNavOpen(false); open('surah', id) }}
-          onJuz={n => { setNavOpen(false); open('juz', n) }}
-          onHizb={n => { setNavOpen(false); open('hizb', n) }}
-          onOpenBookmark={b => { setNavOpen(false); openMark(b) }}
-          onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
-          onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+      {navDrawn && menu(navDrawn, !navOpen)}
+      {unseen >= 0 && !navDrawn && (
+        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? menu('menu', true) : home()}</div>
       )}
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}
