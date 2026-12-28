@@ -226,26 +226,25 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 [data-base="dark"] .mushaf-page[data-style="bosphorus"] { --accent: #d6b25c; --accent-soft: rgba(214, 178, 92, .14); --navy: #7f9fd0; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines { position: relative; isolation: isolate; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines::before {
-  content: ""; position: absolute; z-index: -1; inset: -2.7cqw -5.6cqw -2.1cqw; pointer-events: none; }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-1.5cqw); } /* clear of the frame */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(.9cqw); }
+  content: ""; position: absolute; z-index: -1; inset: -3.3cqw -5.6cqw -4.4cqw; pointer-events: none; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-2.1cqw); } /* clear of the frame, which is itself clear of the marks over the first line and under the last */
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(3.1cqw); }
 /* the Amiri type reaches further above and below its lines than the prints */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -2.8cqw; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -4.4cqw; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-heads { transform: translateY(-2.5cqw); }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(1.5cqw); }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(3.3cqw); }
 .mushaf-page[data-style="atlas"] .page-lines::before { border: 2.5cqw solid transparent; border-image: url("/frames/atlas.svg") 30 round; }
 .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 82%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw var(--accent), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 60%, var(--page)); }
 .mushaf-page[data-style="bosphorus"] .page-lines::before { border-radius: .6cqw; box-shadow: inset 0 0 0 .3cqw var(--navy), inset 0 0 0 .6cqw var(--page), inset 0 0 0 2cqw color-mix(in srgb, var(--accent) 62%, var(--page)), inset 0 0 0 2.25cqw var(--page), inset 0 0 0 2.5cqw var(--navy); }
 /* the wide green frame, with its flowers: the lines come in from it, the surah and juz stand over it in the ink of the
-   text, and under it the page's number and its quarter. Verse numbers are wine on pale green */
+   text, and under it the page's side, number and quarter. Verse numbers are wine on pale green */
 .mushaf-page[data-style="rawda"] .page-in { padding-inline: 5.8%; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines { margin-block: 5cqw 4.8cqw; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -7.2cqw -6cqw; border: 4.9cqw solid transparent; border-image: url("/frames/rawda.svg") 40 round; }
 [data-base="dark"] .mushaf-page[data-style="rawda"] .page-lines::before { opacity: .72; }
 .mushaf-page[data-style="rawda"][data-style] .page-heads { flex-direction: row-reverse; font-size: 3.1cqw !important; line-height: 1.35 !important; color: var(--ink); transform: translateY(-.6cqw); }
 .mushaf-page[data-style="rawda"][data-style] .page-foot { transform: translateY(1.2cqw); }
-.mushaf-page[data-style="rawda"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; font-size: 1.25em; }
-.mushaf-page[data-style="rawda"] .foot-pill svg { display: none; }
+.mushaf-page[data-style="rawda"] .foot-pill { font-size: 1.25em; }
 .mushaf-page[data-style="rawda"] .foot-pill > span:first-child > span { display: inline; }
 /* a phone has no width to spare: a thinner frame, and wider lines in it */
 @media (max-width: 639px) {
@@ -262,8 +261,6 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .mushaf-page[data-style="clean"], [data-page-style="clean"] .book::before { background: var(--page); }
 .mushaf-page[data-style="clean"]::after { display: none; }
 .mushaf-page[data-style="clean"] .surah-art { display: none; }
-.mushaf-page[data-style="clean"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; }
-.mushaf-page[data-style="clean"] .foot-pill svg { display: none; }
 
 /* ---------- Page slide ---------- */
 /* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */

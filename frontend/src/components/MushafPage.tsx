@@ -440,8 +440,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
             return (
               <div
-                className="foot-pill inline-flex items-center gap-[0.75em] rounded-full border border-accent/35 bg-accent-soft/60 px-[0.95em] py-[0.22em] font-quran"
-                style={{ boxShadow: 'inset 0 0 0 0.16em var(--page), inset 0 0 0 0.22em color-mix(in srgb, var(--accent) 22%, transparent)' }}
+                className="foot-pill inline-flex items-center gap-[0.75em] border border-transparent px-[0.95em] py-[0.22em] font-quran"
                 title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · ${hizbLabel(page.hizb, page.rub)}`}
                 aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، ${hizbLabel(page.hizb, page.rub)}`}
               >
