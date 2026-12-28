@@ -46,7 +46,7 @@ export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? T
 export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
 const V2_KEY = 'reader.mushaf-v2'
-const DEFAULTS: Settings = { mushaf: 'v2', style: 'own', theme: 'light', page: null, ink: null, autoTheme: false }
+const DEFAULTS: Settings = { mushaf: 'm1441', style: 'own', theme: 'light', page: null, ink: null, autoTheme: false }
 const systemBase = () => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' as const : 'light' as const)
 const lookFor = (s: Settings, base: 'dark' | 'light'): Look => s.kept?.[base] ?? { theme: base, page: null, ink: null }
 
@@ -58,9 +58,9 @@ function read(): Settings {
       const saved: Settings = { ...DEFAULTS, ...rest }
       if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf
       if (!STYLES.some(x => x.id === saved.style)) saved.style = DEFAULTS.style
-      // v2 became the default after many had already saved the old one: move everyone to it once
+      // who saved a mushaf before there was a choice of prints (v2, then the default) gets the default once; a print saved since stays
       if (!localStorage.getItem(V2_KEY)) {
-        saved.mushaf = 'v2'
+        saved.mushaf = DEFAULTS.mushaf
         localStorage.setItem(V2_KEY, '1')
         localStorage.setItem(KEY, JSON.stringify(saved))
       }
