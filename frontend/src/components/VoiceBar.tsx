@@ -23,7 +23,7 @@ export const Beta = ({ className = '' }: { className?: string }) => <span classN
 export function VoiceButton({ className, slim }: { className: string; slim?: boolean }) {
   return (
     <button onClick={startVoice} aria-label="التسميع بالصوت (بيتا)" title="التسميع بالصوت (بيتا): اقرأ من أي موضع" className={`relative ${className}`}>
-      <SvgIcon d={MIC} className="size-5" />
+      <SvgIcon d={MIC} className={slim ? 'size-[22px]' : 'size-5'} />
       <span className={`absolute rounded-full px-1 text-[9px] font-medium ${slim ? '-top-0.5 -left-1.5' : 'top-0.5 -left-1'} leading-3.5 text-accent`} aria-hidden>بيتا</span>
     </button>
   )

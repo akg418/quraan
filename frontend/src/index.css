@@ -762,7 +762,7 @@ main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
 .slim-hit { position: relative; }
 button.slim-hit::before, .slim-hit > button::before { content: ''; position: absolute; inset: -5px 0; }
-button.slim-hit::before { inset-inline: -4px; }
+button.slim-hit::before { inset-inline: -3px; } /* half the room between two of them: none reaches over the next */
 .slim-hit > button { position: relative; }
 
 /* the verse opened in the verse menu: softly shaded so it's clear which verse the menu belongs to.
