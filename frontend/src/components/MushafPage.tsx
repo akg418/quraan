@@ -9,7 +9,7 @@ import { hasWordSync, usePlayerOn } from '../player'
 import { useWrongWord } from '../voice/voice'
 import { useSettings } from '../settings'
 import type { MushafId } from '../settings'
-import { SURAH_FONT, fontFamily, nightPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
@@ -334,7 +334,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const style: React.CSSProperties & Record<string, string | undefined> = {}
     if (font) {
       style.fontFamily = font
-      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : nightPalette(mushaf, font, settings.theme)
+      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : tajweedPalette(mushaf, font, settings.theme)
     }
     if (hc) style['--hc'] = hc
     const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
@@ -355,7 +355,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
       {rc.includes('q-now') && <span className="q-glow" aria-hidden><span>{text}</span></span>}
     </span>
   }
-  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} palette={font && nightPalette(mushaf, font, settings.theme)} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} palette={font && tajweedPalette(mushaf, font, settings.theme)} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${edge} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''

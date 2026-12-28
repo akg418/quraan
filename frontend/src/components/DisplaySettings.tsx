@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { PageData } from '../api'
 import { fetchPage, toArabicDigits } from '../api'
-import { NIGHT, fontFamily, loadPageFont, nightPalette } from '../qcf'
+import { DAY_GREY, NIGHT, fontFamily, loadPageFont, tajweedPalette } from '../qcf'
 import type { MushafId, StyleId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
@@ -136,7 +136,7 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     const line = pg?.lines.find(l => l.type === 'text')
     if (!line || line.type !== 'text' || !fonts.has(m)) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
     const fam = fontFamily(m, 1)
-    return <span style={{ fontFamily: fam, fontSize: m === 'v1' ? '1.3em' : undefined, fontPalette: nightPalette(m, fam, theme) }}>{line.words.map(w => w.g).join(' ')}</span>
+    return <span style={{ fontFamily: fam, fontSize: m === 'v1' ? '1.3em' : undefined, fontPalette: tajweedPalette(m, fam, theme) }}>{line.words.map(w => w.g).join(' ')}</span>
   }
   return (
     <div className="space-y-2">
@@ -167,7 +167,7 @@ const TAJWEED: [light: string, dark: string, name: string, note?: string][] = [
   ['#ff7b00', '#ff8e3b', 'مد عارض للسكون أو لين', '٢ أو ٤ أو ٦ حركات'],
   ['#ce9e00', '#ffc1e0', 'مد بحرف صغير', 'حركتان'],
   ['#09b000', NIGHT.ghunna, 'غنة', 'ومنها الإخفاء والإقلاب'],
-  ['#a5a5a5', '#999999', 'حرف لا يُنطق', 'أو مدغم فيما بعده'],
+  [DAY_GREY, '#999999', 'حرف لا يُنطق', 'أو مدغم فيما بعده'],
   ['#2fadff', '#00deff', 'قلقلة'],
   ['#3f48e6', NIGHT.tafkhim, 'تفخيم'],
 ]
