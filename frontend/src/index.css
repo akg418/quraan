@@ -9,6 +9,7 @@
   --page-ink: #e6dfcf;
   --muted: #8b9099;
   --accent: #c8a565;
+  --accent-text: var(--accent); /* the accent for small writing and under a button's: on the light themes a darker one, as theirs is too pale to read (4.5:1) */
   --accent-soft: rgba(200, 165, 101, 0.14);
   --line: #252a32;
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
@@ -21,8 +22,9 @@
   --page: #fbf7ee;
   --ink: #2a2418;
   --page-ink: #14100a;
-  --muted: #7d7464;
+  --muted: #686051;
   --accent: #9b7a3a;
+  --accent-text: #6a552b;
   --accent-soft: rgba(155, 122, 58, 0.12);
   --line: #ddd3bf;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -61,8 +63,9 @@
   --page: #fdf3df;
   --ink: #1d1710;
   --page-ink: #0f0b07;
-  --muted: #7a6c55;
+  --muted: #665946;
   --accent: #a0742c;
+  --accent-text: #6a4e21;
   --accent-soft: rgba(160, 116, 44, 0.13);
   --line: #d8c7a6;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -74,8 +77,9 @@
   --page: #ffffff;
   --ink: #111111;
   --page-ink: #000000;
-  --muted: #6f6f6f;
+  --muted: #666666;
   --accent: #2f6f4f;
+  --accent-text: #2c6649;
   --accent-soft: rgba(47, 111, 79, 0.11);
   --line: #d9d9d9;
   --shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
@@ -87,8 +91,9 @@
   --page: #eef6ee;
   --ink: #13301f;
   --page-ink: #071a10;
-  --muted: #5f7766;
+  --muted: #4d6655;
   --accent: #2f7d4f;
+  --accent-text: #25623e;
   --accent-soft: rgba(47, 125, 79, 0.12);
   --line: #bcd3c0;
   --shadow: 0 0 0 1px rgba(20, 60, 30, 0.06);
@@ -102,6 +107,7 @@
   --page-ink: #04090e;
   --muted: #586d7e;
   --accent: #1a6da8;
+  --accent-text: #19659b;
   --accent-soft: rgba(26, 109, 168, 0.12);
   --line: #c8dce9;
   --shadow: 0 0 0 1px rgba(26, 109, 168, 0.08);
@@ -122,6 +128,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --text-color-accent: var(--accent-text); /* text-accent alone: lines, grounds and ornaments keep the accent itself */
   --color-accent-soft: var(--accent-soft);
   --color-line: var(--line);
   --font-quran: "Amiri Quran", "Amiri", serif;
@@ -151,6 +158,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 /* ---------- Mushaf page ---------- */
 .mushaf-page {
   container-type: inline-size;
+  --accent-text: var(--accent); /* the page and its styles keep their own */
   --ink: var(--page-ink); /* the text of the page is darker than the rest of the app's */
   background: var(--page);
   box-shadow: var(--shadow);
@@ -640,8 +648,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .readers { overflow-x: auto; margin-bottom: 1em; }
 .readers table { border-collapse: collapse; min-width: 40rem; font-size: .8rem; line-height: 1.9; }
 .readers :is(th, td) { border: 1px solid var(--line); padding: .35rem .5rem; text-align: center; vertical-align: middle; }
-.readers th { color: var(--accent); font-weight: 600; }
-.tafsir-text .tafsir-q { color: var(--accent); font-family: var(--font-quran, inherit); }
+.readers th { color: var(--accent-text); font-weight: 600; }
+.tafsir-text .tafsir-q { color: var(--accent-text); font-family: var(--font-quran, inherit); }
 .tafsir-text .poem {
   margin: 0.65em 0;
   padding: 0.55em 0.85em;
@@ -758,7 +766,7 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
   box-shadow: inset 0 0 0 2.5px var(--page), inset 0 0 0 3.5px color-mix(in srgb, var(--accent) 24%, transparent), 0 6px 20px rgb(0 0 0 / .16);
   opacity: 0; visibility: hidden; transition: opacity .3s ease-out, transform .3s ease-out, visibility 0s .3s; }
 .zoom-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .14s ease-out, transform .14s ease-out; }
-.zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+.zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .zoom-note, .zoom-note.is-on { transform: translateX(-50%); transition: none; } }
 
 /* a page whose file is on its way (lazyPage.tsx): not shown at all when it comes at once */
@@ -767,6 +775,7 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 @keyframes spin { to { transform: rotate(360deg); } }
 .page-heads, .page-foot { transition: opacity .24s ease-out; }
 main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
+.bg-accent.text-bg { background-color: var(--accent-text); }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
 .slim-hit { position: relative; }
 button.slim-hit::before, .slim-hit > button::before { content: ''; position: absolute; inset: -5px 0; }
