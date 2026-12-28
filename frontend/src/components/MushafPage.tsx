@@ -1,7 +1,7 @@
 import { Fragment, memo, useLayoutEffect, useRef } from 'react'
 import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
-import { inRange, layoutOf, toArabicDigits } from '../api'
+import { inRange, toArabicDigits } from '../api'
 import { noteKey, useNotes } from '../notes'
 import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
@@ -168,10 +168,12 @@ function pageSpan(page?: PageData) {
 // A word's glyphs in the page font, with those that are not the word (a pause sign, the star of a quarter, the sign of a
 // sajda or the line over it) in a span of their own: they keep the ink's colour when the word is coloured.
 function glyphs(g: string, t: string): React.ReactNode {
-  const all = [...g], from = t.startsWith('۞') ? 1 : 0, to = from + t.split(' ').filter(x => /[\u0621-\u064A\u0671]/.test(x)).length
+  const all = [...g], from = t.startsWith('۞') ? 1 : 0
+  let to = from // a space may stand between two glyphs, and is not one of them
+  for (let left = t.split(' ').filter(x => /[\u0621-\u064A\u0671]/.test(x)).length; left > 0 && to < all.length; to++) if (all[to] !== ' ') left--
   if (!from && to >= all.length) return g
-  const sign = (x: string[]) => x.length > 0 && <span className="q-sign">{x.join('')}</span>
-  return <>{sign(all.slice(0, from))}{all.slice(from, to).join('')}{sign(all.slice(to))}</>
+  const sign = (x: string[], star = '') => x.length > 0 && <span className={`q-sign ${star}`}>{x.join('')}</span>
+  return <>{sign(all.slice(0, from), 'q-star')}{all.slice(from, to).join('')}{sign(all.slice(to))}</>
 }
 // The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
 const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }
@@ -180,13 +182,16 @@ const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.
 // line's edge → the width it lacks
 const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
 
+// How wide each page of a print is, and its lines set in the middle (scripts/build-page-fit.py); Amiri has the 1405 one's lines
+const fitOf = (m: MushafId): { w: number[]; short: Record<string, number[]> } => pageFit[m === 'default' ? 'v1' : m]
+
 // The size the print's lines are fitted to at 100 % (the fit in MushafPage), in cqw, for a page whose text is enlarged and
 // has no lines to measure: the zoom is counted from the size the reader sees at 100 %. The numbers are the page's paddings.
 function printSize(page: PageData, print: MushafId, glyph: boolean, width: number, height: number, air: number) {
   const short = page.number <= 2, base = BASE_FONT * (short ? 1.12 : 1)
   const slot = (((height * 0.948 - 2 * air) / width) * 100 - 16) / 15
   if (!glyph) return short ? base : Math.min(base, slot * 0.56)
-  const w = (pageFit[layoutOf(print)] as { w: number[] }).w[page.number - 1] / 1000
+  const w = fitOf(print).w[page.number - 1] / 1000
   const between = short ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
   return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * 0.6)
 }
@@ -222,12 +227,12 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const hit = fitted.get(key)
     // the few lines the print sets in the middle, with normal word gaps, instead of stretching them to the edges
     // (scripts/print-lines.json); Amiri has the lines of the 1405 print, or of the one it stands in for
-    const short = (pageFit[layoutOf(print)] as { short: Record<string, number[]> }).short[page.number] ?? []
+    const short = fitOf(print).short[page.number] ?? []
     const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
     // printed mushafs: the width of the page's fullest line is known (scripts/build-page-fit.py), so the size is
     // worked out without drawing the words at a first size just to measure them
-    const known = glyph ? (pageFit[layoutOf(print)] as { w: number[] }) : undefined
+    const known = glyph ? fitOf(print) : undefined
     const line = box.querySelector<HTMLElement>('.q-line')
     if (known && line) {
       const cqw = width / 100

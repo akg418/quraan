@@ -14,6 +14,7 @@ const ready = new Set<string>()
 export const fontFamily = (m: MushafId, page: number) => `qcf-${m}-p${page}`
 
 export function url(m: MushafId, page: number) {
+  if (m === 'm1441') return `${location.origin}/fonts/m1441/p${page}.woff2?v=1` // ours: scripts/build-mushaf-1441.py
   if (m === 'v4') return `${CDN}/v4/colrv1/woff2/p${page}.woff2`
   return `${CDN}/${m}/woff2/p${page}.woff2`
 }
