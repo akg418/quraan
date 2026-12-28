@@ -285,8 +285,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
             </button>
           </div>
           <div className="nav-leaf justify-between gap-1.5">
-            {/* the plain dark one is what the night switch above gives, once more after «استعادة الافتراضي» below */}
-            {THEMES.filter(t => t.id !== 'dark').map(t => {
+            {THEMES.map(t => {
               const active = settings.theme === t.id && !customColors
               return (
                 <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
