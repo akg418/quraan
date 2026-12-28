@@ -25,7 +25,7 @@ function prefetch(nums: number[], layout: Layout, mushaf: MushafId) {
   idle(() => {
     for (const n of around) {
       fetchPage(n, layout).catch(() => {})
-      loadPageFont(mushaf, n).catch(() => {}) // printed mushafs: one font per page
+      loadPageFont(mushaf, n, true).catch(() => {}) // printed mushafs: one font per page
     }
   })
 }

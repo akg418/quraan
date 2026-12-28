@@ -127,14 +127,18 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     let live = true
     fetchPage(1, 'v1').then(p => live && setP1(x => ({ ...x, v1: p }))).catch(() => {})
     fetchPage(1, 'v2').then(p => live && setP1(x => ({ ...x, v2: p }))).catch(() => {})
-    for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(m))).catch(() => {})
     return () => { live = false }
   }, [])
+  useEffect(() => { // again with another theme: the tajweed font may have a family for each
+    let live = true
+    for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(fontFamily(m, 1)))).catch(() => {})
+    return () => { live = false }
+  }, [theme])
   const sample = (m: MushafId) => {
     if (m === 'default') return <span className="font-quran">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</span>
     const pg = m === 'v1' ? p1.v1 : p1.v2
     const line = pg?.lines.find(l => l.type === 'text')
-    if (!line || line.type !== 'text' || !fonts.has(m)) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
+    if (!line || line.type !== 'text' || !fonts.has(fontFamily(m, 1))) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
     const fam = fontFamily(m, 1)
     return <span style={{ fontFamily: fam, fontSize: m === 'v1' ? '1.3em' : undefined, fontPalette: tajweedPalette(m, fam, theme) }}>{line.words.map(w => w.g).join(' ')}</span>
   }

@@ -666,7 +666,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
    The copy fills the word's box, which is exactly the font's height, and sets its line just as tall (100cqh):
    no leading is left above the letters, so the copy's baseline lands on the word's own, in every font. */
 .q-glow { position: absolute; inset: 0; container-type: size; pointer-events: none; user-select: none;
-  color: transparent; font-palette: var(--hp, normal); opacity: 0; transition: opacity .06s linear; will-change: opacity; }
+  color: transparent; font-family: var(--hf, inherit); font-palette: var(--hp, normal); opacity: 0; transition: opacity .06s linear; will-change: opacity; }
 .q-glow > span { display: block; white-space: nowrap; text-align: center; line-height: 100cqh;
   text-shadow: 0 0 0.4em color-mix(in srgb, var(--accent) 42%, transparent); }
 /* it comes in quickly and goes at once, so the last word is out before the next one is bright */
