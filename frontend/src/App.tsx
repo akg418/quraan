@@ -17,7 +17,7 @@ const Hifz = lazyPage(() => import('./components/Hifz'))
 const Recite = lazyPage(() => import('./components/Recite'))
 const Contest = lazyPage(() => import('./components/Contest'))
 const Downloads = lazyPage(() => import('./components/Downloads'))
-const Usul = lazyPage(() => import('./components/Usul'))
+const Readers = lazyPage(() => import('./components/Readers'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazyPage(() => import('./components/Admin'), false)
 import { getFeatures, useFeatures, verseMenuOn } from './features'
@@ -861,9 +861,9 @@ export default function App() {
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return inSite('downloads', <Downloads surahs={surahs} juz={juz} hizb={hizb} />)
-  if (usulPage && !feat.qiraat) return off('qiraat', 'أصول القراءات')
+  if (usulPage && !feat.qiraat) return off('qiraat', 'القراء العشرة')
   if (usulPage)
-    return inSite('qiraat', <Usul onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />)
+    return inSite('qiraat', <Readers onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />)
   if (features)
     return inSite('features', <Features />)
   if (hifzPage)
@@ -1115,7 +1115,7 @@ export default function App() {
         onChoose={m => { addMark(markAsk, m === 'many'); setMarkAsk(null) }} />}
       {fromAsk && <PageMarkFromAsk page={fromAsk.page} from={getMarkFrom()} onCancel={cancelMark}
         onChoose={how => { markFromHere(fromAsk, how); setFromAsk(null) }} />}
-      <QiraatModal surahs={surahs} />
+      <QiraatModal surahs={surahs} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       {surahs[surahInfo - 1] && <SurahInfoModal surah={surahs[surahInfo - 1]} onClose={closeSurahInfo} />}
       {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}

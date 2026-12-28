@@ -2,56 +2,33 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { versesOf } from './api'
 import { getSettings } from './settings'
 
-// Qira'at (القراءات المتواترة) + Tawjih (توجيه مبسّط، حجة القراءات لابن زنجلة، شرح طيبة النشر للنويري), fetched per page only when the opt-in feature is on.
+// Qira'at (القراءات المتواترة) + their tawjih, fetched per page only when the opt-in feature is on.
 
 // audio: the whole verse from the recorded mushaf of audioRawi, a rawi who reads only this face of the word
 export type QiraaFace = [text: string, rawiIds: number[], audio?: string, audioRawi?: number]
 export type QiraaWord = [pos: number, len: number, wordText: string, faces: QiraaFace[]]
-// t / n / e: tawjih texts (ابن زنجلة / النويري / the simplified one) attached to the verse; tm / nm / em: for each of them, the indexes of the
-// verse's words it actually discusses (empty: it names none of them)
-export type VerseQiraat = { w: QiraaWord[]; t?: number[]; n?: number[]; tm?: number[][]; nm?: number[][]; e?: number[]; em?: number[][] }
+// w: a word with no faces is one the tawjih has a note on and the table of readings has nothing on
+// e: the notes of the verse; em: for each of them, the indexes of the words of w it is about
+// r: the index of a word with no note → the place of the very same word that has one ("s:a:p"), and its notes there
+export type VerseQiraat = { w: QiraaWord[]; e?: number[]; em?: number[][]; r?: Record<string, [at: string, notes: number[]]> }
 
-export type QiraatSource = { id: number; name: string; author: string; edition: string }
-export type UsulTocItem = { id: string; title: string; summary?: string; sectionCount?: number }
-export type UsulChapter = {
-  source?: QiraatSource
-  id: string
-  title: string
-  sections: { title: string; html: string }[]
-}
+// the page of the ten readers (#/usul)
+export type ReadersPage = { title: string; sections: { title: string; html: string }[] }
 
 export type PageQiraat = {
-  tawjihBook: string
-  nuwayriBook?: string
-  sources?: QiraatSource[]
   audioBase: string
   rawis: [rawiName: string, qiraaShort: string][]
-  tawjih: Record<string, string>
-  nuwayri?: Record<string, string>
-  easyBook?: string
   easy?: Record<string, string>
   v: Record<string, VerseQiraat>
 }
 
-let usulListCache: Promise<{ quranpedia_dump_version?: string; source?: QiraatSource; chapters: UsulTocItem[] }> | null = null
-const usulChapterCache = new Map<string, Promise<UsulChapter>>()
-
-export function loadUsulList() {
-  if (!usulListCache) {
-    usulListCache = fetch('/api/qiraat/usul').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
-    usulListCache.catch(() => { usulListCache = null })
+let readers: Promise<ReadersPage> | null = null
+export function loadReaders(): Promise<ReadersPage> {
+  if (!readers) {
+    readers = fetch('/api/qiraat/readers').then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
+    readers.catch(() => { readers = null })
   }
-  return usulListCache
-}
-
-export function loadUsulChapter(id: string) {
-  let p = usulChapterCache.get(id)
-  if (!p) {
-    p = fetch(`/api/qiraat/usul/${encodeURIComponent(id)}`).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
-    p.catch(() => usulChapterCache.delete(id))
-    usulChapterCache.set(id, p)
-  }
-  return p
+  return readers
 }
 
 // keyed by layout too: the v1 and v2 prints break pages at different verses (36 pages differ)
@@ -104,7 +81,7 @@ export function verseHasUnmatchedQiraat(data: PageQiraat | null, s: number, a: n
 export function verseHasAnyQiraat(data: PageQiraat | null, s: number, a: number): boolean {
   if (!data) return false
   const entry = data.v[`${s}:${a}`]
-  return !!entry && (entry.w.length > 0 || !!entry.t?.length || !!entry.n?.length || !!entry.e?.length)
+  return !!entry && (entry.w.length > 0 || !!entry.e?.length)
 }
 
 export function cachedPageQiraat(page: number): PageQiraat | null {

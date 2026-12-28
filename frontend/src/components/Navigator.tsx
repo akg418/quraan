@@ -285,7 +285,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       ...has(feat.tafsir, { label: 'التفاسير وأسباب النزول', d: D.tafsir, fn: run(menu.onOpenTafsir), on: menu.tafsirOpen }),
       ...has(menu.onOpenSurahInfo && current.surah, { label: 'تعريف السورة ومقاصدها', d: D.about, fn: run(menu.onOpenSurahInfo!) }),
       ...has(feat.search, { label: 'البحث المتقدم', d: D.search, fn: goHash('#/search') }),
-      ...has(feat.qiraat, { label: 'أصول القراءات', d: D.qiraat, fn: goHash('#/usul') }),
       ...has(CAN_DOWNLOAD && feat.downloads, { label: 'التنزيلات دون اتصال', d: D.downloads, fn: goHash('#/downloads') }),
     ] },
     view: { id: 'view', label: 'العرض والتخصيص', d: D.palette, items: [
