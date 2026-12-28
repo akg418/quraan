@@ -83,10 +83,13 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', d: D.downloads, appOnly: true },
 ]
 
+// Each turns on what is named here and turns off the rest, but for KEPT: tools of no one way of reading, left as they are.
+// A new feature is added to those it suits, or a press on any of them turns it off.
+const KEPT: FeatureId[] = ['backup', 'downloads']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
-  { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find', 'gharib'] },
-  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'gharib', 'display'] },
+  { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'similar', 'gharib', 'display'] },
 ]
 
 type Tab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'
@@ -231,7 +234,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const allEnabled = allOn(feat)
   const applyPreset = (ids: FeatureId[]) => {
     const keep = new Set(ids)
-    for (const id of FEATURE_IDS) setFeature(id, keep.has(id))
+    for (const id of FEATURE_IDS) if (!KEPT.includes(id)) setFeature(id, keep.has(id))
   }
 
   // The menu: a line for the features' guide, the rest in groups that open under their name
@@ -309,7 +312,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       top: (
         <div className="nav-leaf gap-1.5">
           {PRESETS.map(p => {
-            const active = SWITCHED.every(id => feat[id] === p.ids.includes(id))
+            const active = SWITCHED.every(id => KEPT.includes(id) || feat[id] === p.ids.includes(id))
             return (
               <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
                 className={`flex-1 rounded-full border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink [[data-base=light]_&]:border-frame'}`}>
