@@ -17,13 +17,13 @@ export type ThemeId = 'dark' | 'black' | 'navy' | 'light' | 'cream' | 'white' | 
 // base: whether the rest of the UI is dark or light; page/ink fill the colour pickers, bg the system bars (same values as index.css)
 export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: string; ink: string; bg: string }[] = [
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
-  { id: 'black', name: 'أسود', base: 'dark', page: '#000000', ink: '#d9d6cf', bg: '#000000' },
+  { id: 'black', name: 'أسود', base: 'dark', page: '#000000', ink: '#e2ddd2', bg: '#000000' },
   { id: 'navy', name: 'ليلي', base: 'dark', page: '#101b2c', ink: '#dde6f2', bg: '#08101c' },
   { id: 'light', name: 'فاتح', base: 'light', page: '#fbf7ee', ink: '#14100a', bg: '#ece6d8' },
   { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#0f0b07', bg: '#e9dcc2' },
-  { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#1a1a1a', bg: '#eeeeee' },
+  { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#101010', bg: '#eeeeee' },
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#071a10', bg: '#d7e7d9' },
-  { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#04090e', bg: '#e7f1f8' },
+  { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#000000', bg: '#e7f1f8' },
 ]
 
 // How the page is dressed: its frame and the colour of its ornaments (index.css, «Page styles»). The names are ours.

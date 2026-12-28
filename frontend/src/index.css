@@ -7,6 +7,7 @@
   --page: #15181e;
   --ink: #e6dfcf;
   --page-ink: #e6dfcf;
+  --word: var(--accent); /* on the page: a word with a meaning. The verse numbers too, unless --mark is given */
   --muted: #8b9099;
   --accent: #c8a565;
   --accent-text: var(--accent); /* the accent for small writing and under a button's: on the light themes a darker one, as theirs is too pale to read (4.5:1) */
@@ -22,6 +23,7 @@
   --page: #fbf7ee;
   --ink: #2a2418;
   --page-ink: #14100a;
+  --word: #8a6414; /* on the light papers the accent alone is too pale to read; mixed with the ink it goes dull */
   --muted: #686051;
   --accent: #9b7a3a;
   --accent-text: #6a552b;
@@ -36,7 +38,7 @@
   --bg-2: #0c0c0c;
   --page: #000000;
   --ink: #f4f4f4;
-  --page-ink: #d9d6cf; /* softer than the white of the menus: on pure black it glares */
+  --page-ink: #e2ddd2; /* softer than the white of the menus: on pure black it glares */
   --muted: #8d8d8d;
   --accent: #c8a565;
   --accent-soft: rgba(200, 165, 101, 0.13);
@@ -63,6 +65,7 @@
   --page: #fdf3df;
   --ink: #1d1710;
   --page-ink: #0f0b07;
+  --word: #8e5a0a;
   --muted: #665946;
   --accent: #a0742c;
   --accent-text: #6a4e21;
@@ -76,7 +79,8 @@
   --bg-2: #e6e6e6;
   --page: #ffffff;
   --ink: #111111;
-  --page-ink: #1a1a1a;
+  --page-ink: #101010;
+  --word: #187a4e;
   --muted: #666666;
   --accent: #2f6f4f;
   --accent-text: #2c6649;
@@ -91,6 +95,7 @@
   --page: #eef6ee;
   --ink: #13301f;
   --page-ink: #071a10;
+  --word: #1b7843;
   --muted: #4d6655;
   --accent: #2f7d4f;
   --accent-text: #25623e;
@@ -104,7 +109,9 @@
   --bg-2: #eff6fb;
   --page: #fafdff;
   --ink: #111c26;
-  --page-ink: #04090e;
+  --page-ink: #000000; /* black, the sky blue and the darker one as the Madinah mushaf's app has them (the user's wish) */
+  --word: #4287b0;
+  --mark: #34698f;
   --muted: #586d7e;
   --accent: #1a6da8;
   --accent-text: #19659b;
@@ -162,7 +169,13 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
   --ink: var(--page-ink); /* the text of the page is darker than the rest of the app's */
   background: var(--page);
   box-shadow: var(--shadow);
+  /* the letters of the prints are thinner on a screen than on paper: each is drawn once more, a hair aside. This
+     much gives them the weight they have in the Madinah mushaf's app, on every theme. Never up or down: the browser
+     puts a line on whole pixels, and half a pixel made some lines heavier than those beside them */
+  --heavy: .015em 0 0 currentColor;
 }
+.mushaf-page[data-print="v4"] { --heavy: 0 0 transparent; } /* the copy has one colour: it would edge the tajweed colours in black */
+.q-line, .reflow-p { text-shadow: var(--heavy); } /* on the line, whose letters' size it is measured in */
 .q-line {
   font-family: var(--font-quran);
   display: flex;
@@ -190,17 +203,16 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
   text-underline-offset: 0.52em;
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
-.q-word.q-gharib { --rare: var(--accent); color: var(--rare); }
-[data-base="light"] .q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 76%, var(--ink)); } /* the accent alone is too pale to read on light paper */
+.q-word.q-gharib { --rare: var(--word); color: var(--rare); }
 .q-word.q-gharib.q-hc { --rare: color-mix(in srgb, var(--accent) 40%, var(--ink)); } /* still read over a yellow or an orange */
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
-.q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
+.q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: var(--heavy); }
 .q-glow .q-sign { text-shadow: none; }
 .q-word.q-gharib.q-lined { color: transparent; padding: 0.3em 0.25em 0.5em; margin: -0.3em -0.25em -0.5em; /* room for the ink outside the word's box */ -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(to top, var(--rare) calc(var(--cut) + 0.5em), var(--ink) 0); }
 /* the tajweed letters keep their colours: a faint shade behind the word instead */
 .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
-.q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
+.q-hl { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 /* scrolled, one page runs into the next, with a thin line of the theme's colour half way between them: the whole strip is
    the card, not each page */
@@ -219,6 +231,10 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .mushaf-page[data-style="nile"] { --accent: #9c3a2b; --accent-soft: rgba(156, 58, 43, .1); }
 .mushaf-page[data-style="atlas"] { --accent: #2c7441; --accent-soft: rgba(44, 116, 65, .12); }
 .mushaf-page[data-style="bosphorus"] { --accent: #97701c; --accent-soft: rgba(151, 112, 28, .13); --navy: #27497d; }
+/* a word with a meaning and the verse numbers take the style's colour, a little darker where it is too pale to read */
+.mushaf-page:not([data-style="own"]) { --word: var(--accent); --mark: var(--word); }
+[data-base="light"] .mushaf-page[data-style="clean"] { --word: #127f51; }
+[data-base="light"] .mushaf-page[data-style="bosphorus"] { --word: #8c6512; }
 [data-base="dark"] .mushaf-page[data-style="rawda"] { --accent: #86c28f; --accent-soft: rgba(134, 194, 143, .14); }
 [data-base="dark"] .mushaf-page[data-style="clean"] { --accent: #4fd39a; --accent-soft: rgba(79, 211, 154, .14); }
 [data-base="dark"] .mushaf-page[data-style="nile"] { --accent: #dc9079; --accent-soft: rgba(220, 144, 121, .13); }
@@ -379,7 +395,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 :root.has-mouse .q-word:hover:not(.q-spoken) { color: var(--accent); }
 .q-word.q-loading { color: color-mix(in srgb, var(--accent) 60%, var(--ink)); }
 /* no background box: the Quran font draws glyphs below the span's box, so a box never fits; the glow follows the letters */
-.q-word.q-playing { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 35%, transparent); }
+.q-word.q-playing { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 35%, transparent); }
 .q-word.q-error { color: #e0626f; }
 /* Hit area: a word's box is 1em tall but lines sit ~1.65em apart and the vowels/tall letters overflow it,
    so an invisible pseudo-element stretches each word over its whole line (and the gap to its neighbours).
@@ -469,7 +485,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 
 /* find-in-mushaf matches: all of them tinted, the selected one glowing */
 .q-word.q-find { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 0.35em; }
-.q-word.q-find-cur { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 40%, transparent); }
+.q-word.q-find-cur { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* mutashabihat: differing words in the verse (gold) and in its look-alike (rose) */
 .sim-diff { color: var(--accent); text-decoration: underline 0.07em color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 0.4em; }
@@ -624,7 +640,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 
 /* verse being recited by the player: gold text on a soft band (.q-now, below) */
 .q-word.q-recite { color: var(--accent); }
-[data-base="dark"] .q-word.q-recite { text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
+[data-base="dark"] .q-word.q-recite { text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
 .q-word.q-recite-word { color: var(--accent); }
 /* the recited word's glow comes from a copy of the word laid over it (.q-glow, in MushafPage): the copy's letters
    are see-through so only their glow shows, and only its opacity fades. Fading text-shadow on the word itself made
@@ -680,7 +696,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
    asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
 .mushaf-print .q-line { gap: 0; }
 /* no stroke round the letters (-webkit-text-stroke), however thin: the browser then draws every word as a shape instead of
-   from its store of letters, and turning pages took about twice the work, on phones three times */
+   from its store of letters, and turning pages took about twice the work, on phones three times.
+   --heavy is a second copy from that store: a page is drawn in 22 ms with it, 14 without and 198 with a stroke (2026-12-28,
+   a phone's screen on a computer) */
 /* a phone's page: narrower margins, so larger letters. The framed styles need theirs for the frame */
 @media (max-width: 639px) { .mushaf-page:is([data-style="own"], [data-style="clean"]) .page-in { padding-inline: 1.9%; } }
 .mushaf-print .q-line.centered { gap: 0.2em; }
@@ -691,8 +709,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* and so does every line of a page just put in, until prepare() has taken it over: measuring one page (or a surah's
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
-.q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
-[data-base="light"] .q-gmark { color: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
+.q-gmark { color: var(--mark, var(--word)); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 /* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another.
    No point in the font may pass 16383: past it the browser's sums overflow, and a
