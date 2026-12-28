@@ -27,7 +27,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - A listening screen with only the verse being recited, and its tafsir under it if you like.
 
 **Understanding**
-- Seven Arabic tafsirs, reasons for revelation, rare word meanings, and an introduction to every surah.
+- Eleven Arabic tafsirs, the i'rab of every verse, reasons for revelation, rare word meanings, and an introduction to every surah.
 - The ten qira'at: words read differently are underlined, with who read what, audio, and the scholars' explanations.
 - Rare words are coloured on the page; press one for its meaning.
 - Search by word, root, phrase or proximity, with letter and word counts.
@@ -167,7 +167,7 @@ Upstash Redis to keep its numbers. The report page (`/about/report/`) sends what
 
 **Android.** The app loads the live site when it is online, so most updates need no new version. Offline, it serves the
 bundled site at the same address and runs the Go API on the phone, so marks and notes are the same in both. Al-Muyassar
-tafsir is bundled; recitations, fonts and other tafsirs can be downloaded.
+tafsir is bundled; recitations, fonts, the other tafsirs and the i'rab can be downloaded.
 
 ```sh
 make apk
@@ -180,7 +180,8 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 ## Sources
 
 - **Text, page layouts, tafsirs and word audio:** quran.com (Quran.Foundation). The tafsirs are al-Muyassar, as-Sa'di,
-  Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi.
+  Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi. Al-Mukhtasar is from QuranEnc, al-Jalalayn from AlQuran Cloud, and Aysar
+  at-Tafasir, at-Tahrir wat-Tanwir and the i'rab from [tafsir_api](https://github.com/spa5k/tafsir_api).
 - **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation.
 - **Recitations:** [everyayah.com](https://everyayah.com).
 - **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The

@@ -320,7 +320,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const own = marks.hl[vkey(w.s, w.a)]
     return own && (!last || (own.at ?? 0) > (last.at ?? 0)) ? own.color : last?.color
   }
-  const hcOf = (w: Word) => (pick.sel.has(vkey(w.s, w.a)) ? undefined : markColor(w)) // a picked one is shaded as the others picked, whatever its colour
+  const hcOf = (w: Word) => (pick.sel.has(vkey(w.s, w.a)) ? pick.color : markColor(w)) // a picked one is shaded as the others picked, whatever its colour
   // where a stroke of colour begins and ends on its line: verses of one colour side by side are one stroke
   const stroke = (w?: Word) => w && (hcOf(w) ?? (focusOf(w).startsWith('q-sel') ? 'sel' : undefined))
   const ends = (words: Word[], j: number) => {

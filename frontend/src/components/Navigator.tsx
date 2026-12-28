@@ -19,7 +19,6 @@ import { AllMarks } from './Marks'
 import CustomColors from './CustomColors'
 import Switch from './Switch'
 import { MIC } from './VoiceBar'
-import { RIBBON } from './PageMark'
 import Logo from './Logo'
 import { useBack } from '../back'
 
@@ -34,7 +33,6 @@ const D = {
   find: 'M11 21H5V3h8l4 4v3M13 3v4h4M16 19a3 3 0 100-6 3 3 0 000 6zM20.5 21l-2.4-2.6',
   qiraat: 'M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5',
   downloads: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
-  mushaf: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zm0 0v14',
   index: 'M4 6h11M4 12h11M4 18h11M19.5 6h.01M19.5 12h.01M19.5 18h.01',
   clock: 'M12 6v6l4 2M12 22a10 10 0 100-20 10 10 0 000 20z',
   voice: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',
@@ -107,8 +105,6 @@ export type DrawerMenu = {
   onOpenTafsir: () => void
   playerOpen: boolean
   onTogglePlayer: () => void
-  marked: boolean // the page on screen is bookmarked
-  onToggleMark: () => void
   onOpenDisplay: () => void
   onHome: () => void
   onOpenSurahInfo?: () => void
@@ -238,16 +234,16 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   }
 
   // The menu: a line for the features' guide, the rest in groups that open under their name
-  type Entry = { label: string; d: string; fn: () => void; on?: boolean; toggle?: boolean; fill?: boolean }
+  type Entry = { label: string; d: string; fn: () => void; on?: boolean; toggle?: boolean }
   type Group = { id: string; label: string; d: string; items: Entry[]; note?: string; top?: ReactNode; more?: ReactNode }
   const has = (yes: unknown, e: Entry): Entry[] => (yes ? [e] : [])
   const leaf = (e: Entry) => (
     <button key={e.label} onClick={e.fn} role={e.toggle ? 'switch' : undefined} aria-checked={e.toggle ? !!e.on : undefined} className={`nav-leaf nav-row ${e.on && !e.toggle ? 'text-accent' : ''}`}>
-      <Icon d={e.d} className={`${LEAF_ICON} ${e.on && !e.toggle ? 'text-accent' : 'text-muted'} ${e.fill && e.on ? 'fill-current' : ''}`} /><span className="flex-1">{e.label}</span>
+      <Icon d={e.d} className={`${LEAF_ICON} ${e.on && !e.toggle ? 'text-accent' : 'text-muted'}`} /><span className="flex-1">{e.label}</span>
       {e.toggle && <Switch slim on={!!e.on} />}
     </button>
   )
-  const groups: Record<'library' | 'tools' | 'hifz' | 'view' | 'features', Group> | null = menu ? {
+  const groups: Record<'library' | 'hifz' | 'view' | 'features', Group> | null = menu ? {
     hifz: { id: 'hifz', label: 'الحفظ والتسميع', d: MIC, items: [
       ...has(menu.onVoice, { label: 'التسميع بالصوت (بيتا)', d: D.voice, fn: run(menu.onVoice!) }),
       ...has(feat.recite, { label: 'إكمال الآيات', d: D.recite, fn: goHash('#/recite') }),
@@ -264,14 +260,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       ...has(feat.qiraat, { label: 'أصول القراءات', d: D.qiraat, fn: goHash('#/usul') }),
       ...has(CAN_DOWNLOAD && feat.downloads, { label: 'التنزيلات دون اتصال', d: D.downloads, fn: goHash('#/downloads') }),
     ] },
-    tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
-      { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
-      ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
-      ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
-      ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
-    ] },
     view: { id: 'view', label: 'العرض والتخصيص', d: D.palette, items: [
       ...has(keepAwakeSupported, { label: 'إبقاء الشاشة مضاءة', d: D.bulb, fn: () => setKeepAwake(!keepAwake), on: keepAwake, toggle: true }),
+      ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
     ], more: <>
       <Pick label="اتجاه المصحف" d={D.direction} value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
       {rotationSupported && <Pick label="دوران الشاشة" d={D.rotate} value={rotation} options={ROTATIONS} onPick={setRotation} />}
@@ -356,9 +347,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
   return (
     <div className={`fixed inset-0 z-[55] ${leaving ? 'nav-leaving pointer-events-none' : ''}`} inert={leaving || undefined} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="nav-dim fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="nav-dim fade-in absolute inset-0 bg-black/40" onClick={onClose} />
       <aside role={leaving ? undefined : 'dialog'} aria-label={tab === 'menu' ? 'القائمة' : inIndex ? 'الفهرس' : 'انتقال سريع'}
-        className="nav-panel absolute top-[calc(0.5rem+var(--sys-top,0px))] right-2 bottom-[calc(0.5rem+var(--sys-bottom,0px))] flex w-[min(380px,calc(100vw-2.5rem))] max-[359px]:w-[calc(100vw-1.625rem)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150">
+        className="nav-panel absolute top-[calc(0.5rem+var(--sys-top,0px))] right-2 bottom-[calc(0.5rem+var(--sys-bottom,0px))] flex w-[min(380px,calc(100vw-2.5rem))] max-[359px]:w-[calc(100vw-1.625rem)] flex-col overflow-hidden rounded-3xl border border-line/50 shadow-2xl">
 
         {/* Top header: brand on the right (opens the index), close on the left */}
         <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
@@ -479,10 +470,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
                 {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
+                {menu.onOpenMicroSession && single('دقيقة مع القرآن', D.clock, run(menu.onOpenMicroSession))}
                 <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
                   {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
                 </button>
-                {groups && group(groups.tools)}
                 {groups && group(groups.library)}
                 {groups && group(groups.hifz)}
                 {groups && group(groups.view)}

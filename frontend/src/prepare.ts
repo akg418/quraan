@@ -60,17 +60,22 @@ const near = typeof IntersectionObserver === 'undefined' ? null : new Intersecti
   } else lines.forEach(draw)
 }, { scrollMargin: '60px 0px' } as IntersectionObserverInit)
 
-const BIT = 12 // ms of drawing at a time on a computer, so the next page is ready before a quick reader turns to it; one line on a phone
+const BIT = 12 // ms of drawing at a time on a computer, so the next page is ready before a quick reader turns to it; one line on a phone.
+// A line is begun only if one as long as those before it would still end in time: two long ones together missed a frame
 function step() {
   if (opening && (opening.length || held.length)) { requestAnimationFrame(step); return } // after the page on the screen
-  const end = performance.now() + (touch ? 0 : BIT)
+  const start = performance.now(), bit = touch ? 0 : BIT
+  let at = start, longest = 0
   do {
     let line = queue.shift()
     while (line && !(line.isConnected && line.classList.contains('q-wait'))) { near?.unobserve(line); line = queue.shift() }
     if (!line) { running = false; return }
     draw(line)
     void line.offsetWidth // lay it out now, alone
-  } while (performance.now() < end)
+    const now = performance.now()
+    longest = Math.max(longest, now - at)
+    at = now
+  } while (at - start + longest < bit)
   requestAnimationFrame(() => (touch ? step() : idle(step))) // at most one go a frame: idle turns asked for in a row all run together
 }
 

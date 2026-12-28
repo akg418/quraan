@@ -42,6 +42,7 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
     const c = box.current
     if (!on || !c) return
     holdAwake(true)
+    c.dataset.auto = '1'
     let y = c.scrollTop, before = 0, f = 0, touch = false
     const down = () => { touch = true }, up = () => { touch = false }
     const go = (now: number) => {
@@ -55,7 +56,7 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
     c.addEventListener('touchstart', down, { passive: true })
     c.addEventListener('touchend', up)
     c.addEventListener('touchcancel', up)
-    return () => { cancelAnimationFrame(f); holdAwake(false); c.removeEventListener('touchstart', down); c.removeEventListener('touchend', up); c.removeEventListener('touchcancel', up) }
+    return () => { cancelAnimationFrame(f); holdAwake(false); delete c.dataset.auto; c.removeEventListener('touchstart', down); c.removeEventListener('touchend', up); c.removeEventListener('touchcancel', up) }
   }, [on, speed, box])
   const btn = 'grid size-10 place-items-center rounded-full transition hover:bg-accent-soft disabled:opacity-30'
   const icon = (d: string, fill = 'none') => <svg viewBox="0 0 24 24" className="size-5" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -147,9 +148,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
       measure()
       if (!pending.current) trackPos()
     })
-    if (!activeRef.current) { activeRef.current = true; setActive(true) }
+    if (!activeRef.current && !ref.current?.dataset.auto) { activeRef.current = true; setActive(true) } // moving by itself, the page is being read: no strip over it
     window.clearTimeout(idle.current)
-    idle.current = window.setTimeout(() => { activeRef.current = false; setActive(false) }, 1100)
+    idle.current = window.setTimeout(() => { activeRef.current = false; setActive(false) }, 1500)
   }
   const activeRef = useRef(false)
   useLayoutEffect(paintThumb) // after any render, put the thumb back where the ref says

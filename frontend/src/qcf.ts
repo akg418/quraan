@@ -55,10 +55,8 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
   const fam = fontFamily(m, page)
   let p = loaded.get(fam)
   if (!p) {
-    p = faceOf(m, page).load().then(() => {
-      if (m === 'v4') paletteRules(fam)
-      ready.add(fam)
-    })
+    p = faceOf(m, page).load().then(() => { ready.add(fam) })
+    if (m === 'v4') paletteRules()
     p.catch(() => loaded.delete(fam))
     loaded.set(fam, p)
   }
@@ -72,13 +70,26 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
 export const NIGHT = { lazim: '#ff5a4a', ghunna: '#3cc270', tafkhim: '#6ea8ee' }
 export const DAY_GREY = '#6c6c6c'
 export const tajweedPalette = (m: MushafId, fam: string, theme: ThemeId) => (m === 'v4' ? `--${fam}-${themeOf(theme).base === 'dark' ? theme : 'day'}` : undefined)
-let sheet: HTMLStyleElement | null = null
-function paletteRules(fam: string) {
-  if (!sheet) { sheet = document.createElement('style'); document.head.appendChild(sheet) }
+// All the pages' at once, while the first font is on its way: every change to these rules makes the browser lay out all
+// that is on the screen again, and a page's written as its font came was a freeze at every page turned
+let written = false
+function paletteRules() {
+  if (written) return
+  written = true
   const clear = Array.from({ length: 24 }, (_, i) => `${i} transparent`).join(',')
-  const night = THEMES.filter(t => t.base === 'dark').map(t => `@font-palette-values --${fam}-${t.id}{font-family:'${fam}';base-palette:1;override-colors:0 ${t.ink},13 ${t.ink},14 ${t.ink},3 ${NIGHT.lazim},6 ${NIGHT.ghunna},7 ${NIGHT.tafkhim}}`).join('')
-  const day = `@font-palette-values --${fam}-day{font-family:'${fam}';base-palette:0;override-colors:1 ${DAY_GREY},2 ${DAY_GREY},15 ${DAY_GREY}}`
-  sheet.textContent += `${night}${day}@font-palette-values --${fam}-h{font-family:'${fam}';override-colors:${clear}}`
+  const looks = [
+    ...THEMES.filter(t => t.base === 'dark').map(t => [t.id, `base-palette:1;override-colors:0 ${t.ink},13 ${t.ink},14 ${t.ink},3 ${NIGHT.lazim},6 ${NIGHT.ghunna},7 ${NIGHT.tafkhim}`]),
+    ['day', `base-palette:0;override-colors:1 ${DAY_GREY},2 ${DAY_GREY},15 ${DAY_GREY}`],
+    ['h', `override-colors:${clear}`],
+  ]
+  let css = ''
+  for (let page = 1; page <= TOTAL_PAGES; page++) {
+    const fam = fontFamily('v4', page)
+    for (const [name, look] of looks) css += `@font-palette-values --${fam}-${name}{font-family:'${fam}';${look}}`
+  }
+  const sheet = document.createElement('style')
+  sheet.textContent = css
+  document.head.appendChild(sheet)
 }
 
 // Fonts that would not come (offline and not kept on the phone yet): their pages are set in Amiri, which comes with the

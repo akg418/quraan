@@ -100,6 +100,9 @@ export const fetchSurahs = (): Promise<Surah[]> => Promise.resolve(SURAHS)
 export const fetchJuz = (): Promise<Division[]> => Promise.resolve(JUZ)
 export const fetchHizb = (): Promise<Division[]> => Promise.resolve(HIZB)
 
+// A pause mark stands after a space of its own word («نَوْمٌ ۚ»): it is never left to begin the next line alone
+export const tied = (text: string) => text.replace(/ (?=[\u06D6-\u06DC\u06E9])/g, '\u00a0').replace(/\u06DE /g, '\u06DE\u00a0')
+
 export const toArabicDigits = (n: number | string) =>
   String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[+d])
 
