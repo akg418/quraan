@@ -19,6 +19,8 @@ export function fillRawis(v, rawis) {
     if (!face) throw new Error(`${f.at}: no such reading: ${f.in}`)
     const ids = f.rawis.map(id)
     face[1] = face[1].filter(i => !ids.includes(i))
+    if (f.audio) face.splice(2, 2, f.audio[0], id(f.audio[1])) // the sound was one of theirs
+    else if (ids.includes(face[3])) throw new Error(`${f.at}: the sound of this reading is by one who does not read it`)
   }
   for (const f of [...fill, ...books]) {
     const faces = v[f.at]?.w.find(w => w[0] === f.pos)?.[3]
