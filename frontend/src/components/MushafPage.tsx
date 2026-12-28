@@ -9,7 +9,7 @@ import { hasWordSync, usePlayerOn } from '../player'
 import { useWrongWord } from '../voice/voice'
 import { useSetting } from '../settings'
 import type { MushafId } from '../settings'
-import { SURAH_FONT, fontFamily, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, glowLook, isInked, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
@@ -343,15 +343,16 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const style: React.CSSProperties & Record<string, string | undefined> = {}
     if (font) {
       style.fontFamily = font
-      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : tajweedPalette(mushaf, font, theme)
+      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') && !isInked(font) ? `--${font}-h` : tajweedPalette(mushaf, font, theme)
     }
     if (hc) style['--hc'] = hc
     const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
     const hasG = !hifz.test && !!gharib?.has(`${w.s}:${w.a}:${w.p}`)
     const rc = recite(w)
     // the tajweed font draws its letters in its own colours: the glow's copy takes the see-through palette
-    if (font && mushaf === 'v4' && rc.includes('q-now')) style['--hp'] = `--${font}-h`
-    const text = font && w.g ? glyphs(w.g, w.t) : w.t
+    if (font && page && mushaf === 'v4' && rc.includes('q-now')) Object.assign(style, glowLook(font, page.number))
+    const drawn = font && w.g ? glyphs(w.g, w.t) : w.t
+    const text = isInked(font) && cls.includes('q-hidden') ? <span className="opacity-0">{drawn}</span> : drawn // its colours are the font's own: no CSS colour hides them
     // in this print the line over a verse of sajda is drawn in the word's own glyph
     const lined = hasG && mushaf === 'v1' && !w.c ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
     if (lined) style['--cut'] = lined

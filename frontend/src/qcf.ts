@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES } from './api'
 import { retryDelay } from './retry'
-import { THEMES, themeOf } from './settings'
+import { THEMES, getSettings, themeOf } from './settings'
 import type { MushafId, ThemeId } from './settings'
 
 // The printed Madinah mushafs are drawn with the King Fahd Complex page fonts (one font per page, each
@@ -11,7 +11,22 @@ const CDN = 'https://verses.quran.foundation/fonts/quran/hafs'
 const loaded = new Map<string, Promise<void>>()
 const ready = new Set<string>()
 
-export const fontFamily = (m: MushafId, page: number) => `qcf-${m}-p${page}`
+// Chrome on Windows closes the tab after some 130 tajweed pages: every font shown in another palette than its first
+// (CSS `font-palette`, whatever the colours, and with far pages' fonts given back too) brings the fall nearer. So there each
+// font is given its colours inside (inkFont.ts), one family for each look (`qcf-v4-p5-dark`), and no palette is asked for.
+// Other browsers have the font as it is and the palettes in CSS.
+const INKED = typeof navigator !== 'undefined' && /Windows NT.*Chrome\//.test(navigator.userAgent)
+const plain = new Set<number>() // pages whose font could not be given its colours: the CSS way
+export const isInked = (family?: string) => !!family && /^qcf-v4-p\d+-/.test(family)
+
+const familyOf = (m: MushafId, page: number, look = lookOf(getSettings().theme)) =>
+  `qcf-${m}-p${page}${m === 'v4' && INKED && !plain.has(page) ? `-${look}` : ''}`
+// what to draw the page with: just after a change of theme, the font of the one before until its own is ready
+export function fontFamily(m: MushafId, page: number) {
+  const own = familyOf(m, page)
+  if (ready.has(own) || !isInked(own)) return own
+  return LOOKS.filter(l => l.name !== 'h').map(l => familyOf(m, page, l.name)).find(f => ready.has(f)) ?? own
+}
 
 export function url(m: MushafId, page: number) {
   if (m === 'm1441') return `${location.origin}/fonts/m1441/p${page}.woff2?v=1` // ours: scripts/build-mushaf-1441.py
@@ -20,7 +35,7 @@ export function url(m: MushafId, page: number) {
 }
 
 const makeFace = (m: MushafId, page: number) =>
-  new FontFace(fontFamily(m, page), `url(${url(m, page)}) format('woff2')`, { display: 'block' })
+  new FontFace(`qcf-${m}-p${page}`, `url(${url(m, page)}) format('woff2')`, { display: 'block' })
 
 // Each font made known to the browser makes it lay out every word on screen again, and one at a time that was a freeze at
 // every page turned. So a mushaf's fonts are all made known together; but making 604 of them takes a while too, so the
@@ -51,13 +66,43 @@ function faceOf(m: MushafId, page: number) {
   return all[page - 1]
 }
 
-export function loadPageFont(m: MushafId, page: number): Promise<void> {
+// A font that comes this way can't be made known with the others beforehand, and each time one is, all the words on the
+// screen are laid out again (a tenth of a second and more). So those fetched ahead wait until the page has been still for
+// a while, and are then made known together; one that is needed now lets them all go.
+const STILL = 700 // ms
+let waiting: (() => void)[] = [], still = 0
+const goOn = () => { clearTimeout(still); const all = waiting; waiting = []; all.forEach(f => f()) }
+const calm = () => new Promise<void>(f => { waiting.push(f); clearTimeout(still); still = window.setTimeout(goOn, STILL) })
+let coming: Promise<void> | null = null
+let made: FontFace[] = []
+const makeKnown = (face: FontFace) => {
+  made.push(face)
+  return coming ??= new Promise<void>(done => setTimeout(() => { for (const f of made) document.fonts.add(f); made = []; coming = null; done() }, 30))
+}
+async function loadInked(fam: string, page: number, look: string, ahead: boolean) {
+  const [file, { inkFont }] = await Promise.all([
+    fetch(url('v4', page)).then(r => { if (!r.ok) throw new Error(`font: ${r.status}`); return r.arrayBuffer() }),
+    import('./inkFont'),
+  ])
+  if (ahead) await calm()
+  const { from, colours } = LOOKS.find(l => l.name === look)!
+  let font: ArrayBuffer
+  try { font = inkFont(file, from, colours) } catch { plain.add(page); return loadPageFont('v4', page) }
+  const face = new FontFace(fam, font, { display: 'block' })
+  await face.load()
+  await makeKnown(face)
+}
+
+// ahead: for a page not on the screen yet
+export function loadPageFont(m: MushafId, page: number, ahead = false, look?: string): Promise<void> {
   if (m === 'default') return Promise.resolve()
-  const fam = fontFamily(m, page)
+  const fam = familyOf(m, page, look)
   let p = loaded.get(fam)
+  if (p && !ahead && !ready.has(fam) && isInked(fam)) goOn()
   if (!p) {
-    p = faceOf(m, page).load().then(() => { ready.add(fam) })
-    if (m === 'v4') paletteRules(page)
+    const inked = isInked(fam)
+    p = (inked ? loadInked(fam, page, look ?? lookOf(getSettings().theme), ahead) : faceOf(m, page).load()).then(() => { ready.add(fam) })
+    if (m === 'v4' && !inked) paletteRules(page)
     p.catch(() => loaded.delete(fam))
     loaded.set(fam, p)
   }
@@ -70,7 +115,22 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
 // memorization test (CSS colour can't hide colour-font layers)
 export const NIGHT = { lazim: '#ff5a4a', ghunna: '#3cc270', tafkhim: '#6ea8ee' }
 export const DAY_GREY = '#6c6c6c'
-export const tajweedPalette = (m: MushafId, fam: string, theme: ThemeId) => (m === 'v4' ? `--${fam}-${themeOf(theme).base === 'dark' ? theme : 'day'}` : undefined)
+const same = (at: number[], colour: string) => Object.fromEntries(at.map(i => [i, colour]))
+const LOOKS: { name: string; from: number; colours: Record<number, string> }[] = [
+  ...THEMES.filter(t => t.base === 'dark').map(t => ({ name: t.id, from: 1, colours: { ...same([0, 13, 14], t.ink), 3: NIGHT.lazim, 6: NIGHT.ghunna, 7: NIGHT.tafkhim } })),
+  { name: 'day', from: 0, colours: same([1, 2, 15], DAY_GREY) },
+  { name: 'h', from: 0, colours: same(Array.from({ length: 16 }, (_, i) => i), 'transparent') },
+]
+const lookOf = (theme: ThemeId) => (themeOf(theme).base === 'dark' ? theme : 'day')
+export const tajweedPalette = (m: MushafId, fam: string, theme: ThemeId) => (m === 'v4' && !isInked(fam) ? `--${fam}-${lookOf(theme)}` : undefined)
+// for the glow of the word being recited: its letters see-through
+export function glowLook(fam: string, page: number): Record<string, string> {
+  if (!isInked(fam)) return { '--hp': `--${fam}-h` }
+  const clear = familyOf('v4', page, 'h')
+  if (ready.has(clear)) return { '--hf': clear }
+  loadPageFont('v4', page, false, 'h').catch(() => {}) // the next word has it
+  return {}
+}
 // Some pages' at once, while the first font of them is on its way: every change to these rules makes the browser lay out
 // all that is on the screen again, and a page's written as its font came was a freeze at every page turned. Never all 604
 // together: the browser goes over the rules it has again and again, and the lines were seconds late
@@ -80,15 +140,10 @@ function paletteRules(near: number) {
   const part = Math.floor((near - 1) / TOGETHER)
   if (written.has(part)) return
   written.add(part)
-  const clear = Array.from({ length: 24 }, (_, i) => `${i} transparent`).join(',')
-  const looks = [
-    ...THEMES.filter(t => t.base === 'dark').map(t => [t.id, `base-palette:1;override-colors:0 ${t.ink},13 ${t.ink},14 ${t.ink},3 ${NIGHT.lazim},6 ${NIGHT.ghunna},7 ${NIGHT.tafkhim}`]),
-    ['day', `base-palette:0;override-colors:1 ${DAY_GREY},2 ${DAY_GREY},15 ${DAY_GREY}`],
-    ['h', `override-colors:${clear}`],
-  ]
+  const looks = LOOKS.map(l => [l.name, `base-palette:${l.from};override-colors:${Object.entries(l.colours).map(([at, c]) => `${at} ${c}`).join(',')}`])
   let css = ''
   for (let page = part * TOGETHER + 1; page <= Math.min(TOTAL_PAGES, (part + 1) * TOGETHER); page++) {
-    const fam = fontFamily('v4', page)
+    const fam = `qcf-v4-p${page}`
     for (const [name, look] of looks) css += `@font-palette-values --${fam}-${name}{font-family:'${fam}';${look}}`
   }
   const sheet = document.createElement('style')
@@ -103,7 +158,7 @@ if (typeof window !== 'undefined') window.addEventListener('online', () => absen
 const PATIENCE = 8000 // ms: connected, but nothing arrives
 
 export function usePageFont(m: MushafId, page?: number): 'ready' | 'waiting' | 'absent' {
-  const fam = page ? fontFamily(m, page) : ''
+  const fam = page ? familyOf(m, page) : ''
   const [, tick] = useState(0)
   const [gaveUp, giveUp] = useState('')
   useEffect(() => {
@@ -122,7 +177,7 @@ export function usePageFont(m: MushafId, page?: number): 'ready' | 'waiting' | '
     window.addEventListener('online', online)
     return () => { live = false; clearTimeout(timer); clearTimeout(patience); window.removeEventListener('online', online) }
   }, [m, page, fam])
-  if (m === 'default' || (page && ready.has(fam))) return 'ready'
+  if (m === 'default' || (page && ready.has(fontFamily(m, page)))) return 'ready'
   return page && (gaveUp === fam || absent.has(fam)) ? 'absent' : 'waiting'
 }
 

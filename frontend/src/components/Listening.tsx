@@ -6,7 +6,7 @@ import { useBack } from '../back'
 import { closeTafsir, fetchTafsir, openTafsir, useTafsir } from '../meanings'
 import type { VRef } from '../player'
 import { getPlayer, pauseRecitation, setRepeat, skip, toggle, usePlayer, verseProgress } from '../player'
-import { SURAH_FONT, fontFamily, loadPageFont, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, glowLook, loadPageFont, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import { retryDelay } from '../retry'
 import { useSettings } from '../settings'
 import { SvgIcon } from './Icons'
@@ -138,7 +138,7 @@ function Verse({ text, under }: { text: Text; under?: ReactNode }) {
             const word = font ? w.g : w.t
             // the tajweed font keeps its own colours, so its word is told by a soft band
             const style: React.CSSProperties & Record<string, string | undefined> = { fontFamily: font }
-            if (font && mushaf === 'v4') { style.fontPalette = tajweedPalette(mushaf, font, settings.theme); style['--hp'] = `--${font}-h` }
+            if (font && mushaf === 'v4') { style.fontPalette = tajweedPalette(mushaf, font, settings.theme); if (now) Object.assign(style, glowLook(font, text.page)) }
             return <span key={i}><span className={`q-word relative ${now ? `q-recite-word ${mushaf === 'v4' ? 'q-now' : ''}` : ''}`} style={style}>{word}<span className="q-glow" aria-hidden><span>{word}</span></span></span> </span>
           })}
         </p>

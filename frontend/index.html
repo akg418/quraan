@@ -69,7 +69,8 @@
         var at = location.hash.match(/^#\/(?:surah|juz|hizb)\/\d+\/(\d+)/), last = JSON.parse(localStorage.getItem('last') || 'null');
         var n = at ? +at[1] : /^(#\/?)?$/.test(location.hash) ? (last && last.page) || 1 : 0;
         var saved = JSON.parse(localStorage.getItem('reader.settings') || 'null');
-        var m = (localStorage.getItem('reader.mushaf-v2') && saved && saved.mushaf) || 'm1441'; // the default of settings.ts
+        var moved = localStorage.getItem('reader.mushaf-v2'), m = (moved && saved && saved.mushaf) || 'm1441'; // the default of settings.ts
+        if (m === 'v2' && moved !== '2') m = 'm1441'; // about to be moved to it (settings.ts)
         if (n >= 1 && n <= 604 && /^(default|v1|v2|v4|m1441)$/.test(m)) {
           var ahead = function (as, href) {
             var l = document.createElement('link');
