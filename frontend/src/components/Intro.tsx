@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 
 // The opening is a loading screen: it is in the page from the first moment (index.html, drawn there by vite.config.ts) and
-// goes when the mushaf under it is ready. Once per session; a tap ends it, and reduced motion does without it.
-const REST = 0.33 // seconds in which the rest of the name is written, once the mushaf is ready
-const HOLD = 150 // ms the finished name stays
+// goes when the mushaf under it is ready and the name is written to its end, at its own pace. Once per session; a tap ends
+// it, which a line at the top says once there is a mushaf to go to, and reduced motion does without it.
+const HOLD = 500 // ms the name stays once written
+const WAITED = 150 // and when it was written before the mushaf was ready
 const FADE = 350
 const PATIENCE = 10_000 // ms: whatever is under it by then is shown
 const KEY = 'intro-seen'
@@ -25,6 +26,14 @@ function ready() {
   return pages.length > 0 && !pages.some(p => [...p.querySelectorAll('.q-wait, .q-held, .animate-pulse')].some(inView))
 }
 
+const SHORT = 500 // ms: with less than this left, the line would only flash
+function hint(el: HTMLElement) {
+  const line = document.createElement('span')
+  line.className = 'fade-in absolute right-4 top-[max(1rem,var(--sys-top,0px),env(safe-area-inset-top))] rounded-full border border-(--opening-ink)/16 bg-(--opening-ink)/6 px-3.5 py-1.5 text-xs text-(--opening-ink)'
+  line.textContent = 'اضغط في أي مكان للتخطي'
+  el.append(line)
+}
+
 let begun = false
 function finish(el: HTMLElement) {
   try { sessionStorage.setItem(KEY, '1') } catch { /* storage blocked: it shows again next time */ }
@@ -42,11 +51,11 @@ function finish(el: HTMLElement) {
   const look = () => {
     if (leaving) return
     if (!ready() && performance.now() < end) { setTimeout(look, 60); return }
-    if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: it can't be hurried
+    if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: how much is left can't be known
     const strokes = el.getAnimations({ subtree: true })
-    const left = Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0))) / 1000
-    if (left > REST) for (const a of strokes) a.updatePlaybackRate(left / REST)
-    setTimeout(leave, Math.min(left, REST) * 1000 + HOLD)
+    const left = Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0)))
+    if (left > SHORT) hint(el)
+    setTimeout(leave, left ? left + HOLD : WAITED)
   }
   el.addEventListener('pointerdown', leave)
   look()

@@ -3,16 +3,18 @@ import type { ReactNode } from 'react'
 import type { Division, ScopeKind, Surah } from '../api'
 import { markPage, normalizeArabic, surahAtPage, toArabicDigits } from '../api'
 import { IN_APP, REPORT_URL } from '../app'
-import { FEATURE_IDS, SWITCHED, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { FEATURE_IDS, SWITCHED, setAll, setFeature, useSwitches, type FeatureId } from '../features'
 import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
-import { THEMES, isDefaultLook, resetLook, setSettings, useSettings } from '../settings'
+import { THEMES, isDefaultLook, resetLook, setSettings, useSettings, type ThemeId } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
 import { wantKhatma } from '../khatma'
 import { glow } from '../glow'
+import { afterPaint } from '../afterPaint'
+import { useFilling } from '../useFilling'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
 import { AllMarks } from './Marks'
@@ -134,6 +136,25 @@ function Pick<T extends string>({ label, d, value, options, onPick }: { label: s
   )
 }
 
+// surahs as cards, the same style as the juz and hizb cards: number and where revealed, name, verses and page. It opens at the current one
+function SurahCards({ list, current, onSurah }: { list: Surah[]; current?: number; onSurah: (id: number) => void }) {
+  const box = useRef<HTMLDivElement>(null)
+  const filling = useFilling(box)
+  const from = Math.max(0, Math.min(list.length - 40, list.findIndex(s => s.id === current) - 20))
+  return (
+    <div ref={box} className="grid grid-cols-2 gap-2">
+      {list.map((s, i) => (
+        <button key={s.id} data-late={(filling && (i < from || i >= from + 40)) || undefined} data-current={s.id === current || undefined} onClick={() => onSurah(s.id)}
+          className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${s.id === current ? 'border-accent bg-accent-soft text-accent' : 'border-frame'}`}>
+          <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(s.id)}</span> · {s.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
+          <span className="block truncate text-lg leading-normal">سورة {s.name}</span>
+          <span className="block text-[10px] text-muted">آياتها {toArabicDigits(s.versesCount)} · ص {toArabicDigits(s.startPage)}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
 // Side drawer opened from inside the reader: sectioned tools/settings menu, plus surah / juz / hizb / marks / notes.
 export const NAV_OUT = 220 // ms, the slide out (nav-out in index.css)
 export default function Navigator({ tab: asked = 'surah', leaving = false, tabs, menu, surahs, juz, hizb = [], bookmarks = [], current, onClose, onSurah, onJuz, onHizb, onOpenBookmark, onRemoveBookmark, onVerse }: {
@@ -176,8 +197,14 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const box = tab === 'notes' ? 'notes' : 'surah', q = typed[box], setQ = (v: string) => setTyped(t => ({ ...t, [box]: v }))
   const notes = useNotes()
   const marks = useMarks()
-  const feat = useFeatures()
+  const feat = useSwitches()
   const settings = useSettings()
+  // the night switch moves first: colouring the whole screen anew holds it up
+  const [night, setNight] = useState<boolean | null>(null)
+  const dark = night ?? menu?.theme === 'dark'
+  useEffect(() => setNight(null), [menu?.theme])
+  const [picked, setPicked] = useState<ThemeId | null>(null) // and so does the tick on a theme
+  useEffect(() => setPicked(null), [settings])
   const rotation = useRotation()
   const keepAwake = useKeepAwake()
   const wird = useWird()
@@ -197,8 +224,10 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   useBack(!leaving && tab !== initial, () => setTab(initial))
 
   // bring the current surah / juz / hizb into view when its list opens
+  const shownTab = useRef(tab)
   useEffect(() => {
-    if (q) return
+    if (q || (tab === 'menu' && shownTab.current === tab)) return // just opened: it is at its top, and asking for that has it laid out within the press
+    shownTab.current = tab
     list.current?.scrollTo(0, 0)
     requestAnimationFrame(() => list.current?.querySelector('[data-current]')?.scrollIntoView({ block: 'center' }))
   }, [tab, divKind]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -277,9 +306,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
           <div className="nav-leaf justify-between gap-1.5">
             {/* the light ones together, then the dark ones */}
             {[...THEMES].sort((a, b) => Number(a.base === 'dark') - Number(b.base === 'dark')).map(t => {
-              const active = settings.theme === t.id && !customColors
+              const active = picked ? picked === t.id : settings.theme === t.id && !customColors
               return (
-                <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
+                <button key={t.id} onClick={() => { setPicked(t.id); afterPaint(() => setSettings({ theme: t.id, page: null, ink: null })) }} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
                   <span data-theme={t.id} className="theme-dot font-quran">{active ? <CheckIcon className="size-[55%]" /> : 'ق'}</span>
                 </button>
               )
@@ -473,8 +502,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                 <button onClick={() => setFeature('gharib', !feat.gharib)} role="switch" aria-checked={feat.gharib} className={row}>
                   {icon(D.meaning)}<span className="flex-1">معنى الكلمة</span><Switch slim on={feat.gharib} />
                 </button>
-                <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
-                  {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
+                <button onClick={() => { setNight(!dark); afterPaint(menu.onToggleTheme) }} role="switch" aria-checked={dark} className={row}>
+                  {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={dark} />
                 </button>
                 {groups && group(groups.library)}
                 {groups && group(groups.hifz)}
@@ -488,18 +517,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
             </div>
           )}
 
-          {/* surahs as cards, the same style as the juz and hizb cards below: number and where revealed, name, verses and page */}
           {tab === 'surah' && <div className="p-4 pt-2">
-            <div className="grid grid-cols-2 gap-2">
-              {shownSurahs.map(s => (
-                <button key={s.id} data-current={s.id === current.surah || undefined} onClick={() => onSurah(s.id)}
-                  className={`rounded-xl border px-2 py-2.5 text-center transition hover:border-accent/60 hover:bg-accent-soft ${s.id === current.surah ? 'border-accent bg-accent-soft text-accent' : 'border-frame'}`}>
-                  <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(s.id)}</span> · {s.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
-                  <span className="block truncate text-lg leading-normal">سورة {s.name}</span>
-                  <span className="block text-[10px] text-muted">آياتها {toArabicDigits(s.versesCount)} · ص {toArabicDigits(s.startPage)}</span>
-                </button>
-              ))}
-            </div>
+            <SurahCards list={shownSurahs} current={current.surah} onSurah={onSurah} />
             {shownSurahs.length === 0 && <p className="p-6 text-center text-sm text-muted">لا توجد سورة بهذا الاسم</p>}
           </div>}
 

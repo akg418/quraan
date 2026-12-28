@@ -397,18 +397,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
       {auto && <AutoScroll box={ref} bottom={auto} onStart={letGo} />}
 
-      {/* custom scrollbar: slim rail with a gold capsule; its surah/juz/page label is hidden on phones, upright
+      {/* custom scrollbar: slim rail with a gold capsule, in the margin beside the lines on a phone; its surah/juz/page label is hidden on phones, upright
           (narrow) or sideways (short) */}
       <div ref={railRef}
         style={{ top: padTop + 16, bottom: padBottom + 16 }}
-        className={`rail absolute left-2 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
+        className={`rail absolute left-0 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
         onPointerDown={railDown}
         onPointerMove={railMove}
         onClick={railClick}
         onPointerUp={release}
         onPointerCancel={release}>
-        <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />
-        <div ref={thumbRef} className={`rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
+        <div className="rail-track absolute inset-y-0 left-[7.5px] -translate-x-1/2 sm:left-1/2 rounded-full" />
+        <div ref={thumbRef} className={`rail-thumb absolute left-[7.5px] -translate-x-1/2 sm:left-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
           <div className={`rail-label pointer-events-none absolute max-md:hidden [@media(max-height:519px)]:hidden top-1/2 left-full ml-3 -translate-y-1/2 ${showLabel ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
             <div className="flex items-center gap-3 whitespace-nowrap rounded-xl border border-accent/35 bg-bg-2/95 py-1.5 pr-3 pl-4 shadow-xl backdrop-blur">
               <span className="font-quran text-lg leading-none text-ink" style={{ transform: 'translateY(-0.22em)' }}>{s ? `سورة ${s.name}` : ''}</span>

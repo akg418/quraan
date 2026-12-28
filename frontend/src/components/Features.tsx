@@ -1,7 +1,7 @@
 import Credit from './Credit'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
-import { SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { SWITCHED, allOn, setAll, setFeature, useSwitches, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
 import { WIRD_SHOWN } from '../wird'
 import Switch from './Switch'
@@ -255,7 +255,7 @@ const GROUPS: Group[] = [
 const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnly && IN_APP)
 
 export default function Features() {
-  const on = useFeatures()
+  const on = useSwitches()
   const all = allOn(on)
   const ids = SWITCHED
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)

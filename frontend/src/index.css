@@ -347,6 +347,11 @@ main[data-sizing] :is(.scroll-inner, .page-scroll) { overflow-anchor: none; }
 }
 .rail:hover .rail-track, .rail.active .rail-track { width: 5px; }
 .rail:hover .rail-thumb, .rail.active .rail-thumb { width: 9px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 50%, transparent); }
+/* a phone held upright: the lines reach close to the screen's edge, so it stays thin and never spreads over them */
+@media (max-width: 639.98px) {
+  .rail-track, .rail:hover .rail-track, .rail.active .rail-track { width: 2px; }
+  .rail-thumb, .rail:hover .rail-thumb, .rail.active .rail-thumb { width: 5px; box-shadow: none; }
+}
 .rail-label { transition: opacity .25s ease, transform .25s ease; }
 
 /* truncate without clipping Arabic ascenders/descenders: the clip box gets room above and below
@@ -458,6 +463,13 @@ input[type="range"].page-range { accent-color: var(--accent); }
   transition: -webkit-mask-position .24s ease-in, mask-position .24s ease-in, opacity .24s ease-in; pointer-events: none; }
 .nav-fold.is-open > .nav-tree::before { opacity: 1; -webkit-mask-position: 0 0; mask-position: 0 0; transition: -webkit-mask-position .6s .05s cubic-bezier(.3, .6, .3, 1), mask-position .6s .05s cubic-bezier(.3, .6, .3, 1), opacity .5s .05s ease-out; }
 .nav-leaf { position: relative; display: flex; align-items: center; width: calc(100% - 2.35rem); min-height: 2.75rem; margin-right: 2.35rem; padding-inline: .4rem .85rem; /* close to the branch, just clear of its curve */ border-radius: 99px; text-align: start; font-size: 14px; }
+/* the lines of a closed group aren't laid out until it opens; without the transition they would vanish as it begins to close */
+@supports (transition-behavior: allow-discrete) {
+  .nav-fold > .nav-tree > .nav-leaf { transition: content-visibility .24s allow-discrete; }
+  .nav-fold:not(.is-open) > .nav-tree > .nav-leaf { content-visibility: hidden; }
+}
+/* a card of a long list, not on the screen yet (useFilling.ts): as tall as its three lines */
+[data-late] { content-visibility: hidden; contain-intrinsic-height: 58.5px; }
 /* small to look at; each side takes the touch over the whole height of its line */
 .nav-pick { position: relative; display: grid; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); font-size: 10.5px; line-height: 1; }
 .nav-pick > i { position: absolute; top: 2px; bottom: 2px; right: 2px; border-radius: 99px; background: var(--accent); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
