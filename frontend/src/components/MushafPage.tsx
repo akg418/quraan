@@ -125,6 +125,10 @@ const WEAVE = 'M20 20L52.39 20M64.69 20L80 20M80 20L80 52.39M80 64.69L80 80M80 8
 const WEAVE_IN = 'M25.5 25.5L57.89 25.5M70.19 25.5L74.5 25.5M74.5 25.5L74.5 57.89M74.5 70.19L74.5 74.5M74.5 74.5L42.11 74.5M29.81 74.5L25.5 74.5M25.5 74.5L25.5 42.11M25.5 29.81L25.5 25.5'
 const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN} strokeWidth="1.5" /></>
 
+// Lines of the v2 print whose letters touch, moved apart by a hair (em): page, then line from 0. On 541 the tail of
+// «منافع» ran into the tanween of «قوي» under it; the lines around them have room.
+const APART: Record<number, Record<number, number>> = { 541: { 2: -0.07, 3: 0.07 } }
+
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
 const fitted = new Map<string, { size: number; loose: number[] }>()
@@ -388,6 +392,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
               <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />
             ))}
           {page && (!glyph || fontReady) && page.lines.map((line, i) => {
+            const apart = mushaf === 'v2' ? APART[page.number] : undefined
             const h = isShort ? undefined : `${100 / 15}%`
             if (line.type === 'surah')
               return (
@@ -405,7 +410,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />
             return (
-              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h }}>
+              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h, ...(apart?.[i] && { position: 'relative', top: `${apart[i]}em` }) }}>
                 {line.words.map((w, j) => (w.e ? mark : word)(w, j, ends(line.words, j)))}
               </div>
             )
