@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import type { PageData } from '../api'
 import { fetchPage, toArabicDigits } from '../api'
-import { fontFamily, loadPageFont } from '../qcf'
+import { NIGHT, fontFamily, loadPageFont, nightPalette } from '../qcf'
 import type { MushafId, StyleId } from '../settings'
 import { CAN_DOWNLOAD } from '../offline'
 import OfflineDownload from './OfflineDownload'
@@ -122,7 +122,7 @@ function StylePicker({ value, onPick }: { value: StyleId; onPick: (v: StyleId) =
 function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId) => void }) {
   const [p1, setP1] = useState<{ v1?: PageData; v2?: PageData }>({})
   const [fonts, setFonts] = useState<Set<string>>(new Set())
-  const dark = baseOf(useSettings()) === 'dark'
+  const { theme } = useSettings()
   useEffect(() => {
     let live = true
     fetchPage(1, 'v1').then(p => live && setP1(x => ({ ...x, v1: p }))).catch(() => {})
@@ -136,7 +136,7 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     const line = pg?.lines.find(l => l.type === 'text')
     if (!line || line.type !== 'text' || !fonts.has(m)) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
     const fam = fontFamily(m, 1)
-    return <span style={{ fontFamily: fam, fontSize: m === 'v1' ? '1.3em' : undefined, fontPalette: m === 'v4' && dark ? `--${fam}-d` : undefined }}>{line.words.map(w => w.g).join(' ')}</span>
+    return <span style={{ fontFamily: fam, fontSize: m === 'v1' ? '1.3em' : undefined, fontPalette: nightPalette(m, fam, theme) }}>{line.words.map(w => w.g).join(' ')}</span>
   }
   return (
     <div className="space-y-2">
@@ -153,23 +153,23 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
             <span className="mushaf-page mt-1.5 block truncate rounded-lg px-2 py-1 text-center text-xl leading-[1.9]" style={{ boxShadow: 'none', color: 'var(--ink)' }} dir="rtl">{sample(m.id)}</span>
           </span>
         </button>
-        {m.id === 'v4' && value === 'v4' && <TajweedKey dark={dark} />}
+        {m.id === 'v4' && value === 'v4' && <TajweedKey dark={baseOf({ theme }) === 'dark'} />}
         </Fragment>
       ))}
     </div>
   )
 }
 
-// What the colours of the tajweed font say: its own light and dark palettes, named by what each one falls on in the pages.
+// What the colours of the tajweed font say: its own light and dark palettes (with our changes in qcf.ts), named by what each one falls on in the pages.
 const TAJWEED: [light: string, dark: string, name: string, note?: string][] = [
-  ['#b50000', '#e30000', 'مد لازم', '٦ حركات'],
+  ['#b50000', NIGHT.lazim, 'مد لازم', '٦ حركات'],
   ['#f40000', '#ff5e8e', 'مد متصل أو منفصل', '٤ أو ٥ حركات'],
   ['#ff7b00', '#ff8e3b', 'مد عارض للسكون أو لين', '٢ أو ٤ أو ٦ حركات'],
   ['#ce9e00', '#ffc1e0', 'مد بحرف صغير', 'حركتان'],
-  ['#09b000', '#26b55d', 'غنة', 'ومنها الإخفاء والإقلاب'],
+  ['#09b000', NIGHT.ghunna, 'غنة', 'ومنها الإخفاء والإقلاب'],
   ['#a5a5a5', '#999999', 'حرف لا يُنطق', 'أو مدغم فيما بعده'],
   ['#2fadff', '#00deff', 'قلقلة'],
-  ['#3f48e6', '#3c84d5', 'تفخيم'],
+  ['#3f48e6', NIGHT.tafkhim, 'تفخيم'],
 ]
 function TajweedKey({ dark }: { dark: boolean }) {
   return (

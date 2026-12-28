@@ -45,7 +45,7 @@
           document.documentElement.classList.add('opening');
           if (intro) {
             // the name in the colour of the page's text, or in black or white where the reader's own two are too close to read it
-            var inks = { dark: '#e6dfcf', black: '#f4f4f4', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#000000', green: '#071a10', blue: '#04090e' };
+            var inks = { dark: '#e6dfcf', black: '#d9d6cf', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#1a1a1a', green: '#071a10', blue: '#04090e' };
             var ink = (s && s.ink) || inks[t];
             var lum = function (hex) {
               return [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {

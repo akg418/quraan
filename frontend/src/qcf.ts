@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES } from './api'
 import { retryDelay } from './retry'
-import type { MushafId } from './settings'
+import { THEMES, themeOf } from './settings'
+import type { MushafId, ThemeId } from './settings'
 
 // The printed Madinah mushafs are drawn with the King Fahd Complex page fonts (one font per page, each
 // word a single glyph), served by quran.com's CDN with CORS. Fonts load on demand and stay registered.
@@ -64,13 +65,17 @@ export function loadPageFont(m: MushafId, page: number): Promise<void> {
   return p
 }
 
-// colour tajweed fonts: a dark palette for dark themes, and a see-through one for words hidden in the
+// colour tajweed fonts: the font's own dark palette for dark themes, with the theme's ink in place of its pure white and
+// lighter colours where its own are too dark to read there (TAJWEED in DisplaySettings.tsx says what each one is), and a see-through one for words hidden in the
 // memorization test (CSS colour can't hide colour-font layers)
+export const NIGHT = { lazim: '#ff5a4a', ghunna: '#3cc270', tafkhim: '#6ea8ee' }
+export const nightPalette = (m: MushafId, fam: string, theme: ThemeId) => (m === 'v4' && themeOf(theme).base === 'dark' ? `--${fam}-${theme}` : undefined)
 let sheet: HTMLStyleElement | null = null
 function paletteRules(fam: string) {
   if (!sheet) { sheet = document.createElement('style'); document.head.appendChild(sheet) }
   const clear = Array.from({ length: 24 }, (_, i) => `${i} transparent`).join(',')
-  sheet.textContent += `@font-palette-values --${fam}-d{font-family:'${fam}';base-palette:1}@font-palette-values --${fam}-h{font-family:'${fam}';override-colors:${clear}}`
+  const night = THEMES.filter(t => t.base === 'dark').map(t => `@font-palette-values --${fam}-${t.id}{font-family:'${fam}';base-palette:1;override-colors:0 ${t.ink},13 ${t.ink},14 ${t.ink},3 ${NIGHT.lazim},6 ${NIGHT.ghunna},7 ${NIGHT.tafkhim}}`).join('')
+  sheet.textContent += `${night}@font-palette-values --${fam}-h{font-family:'${fam}';override-colors:${clear}}`
 }
 
 // Fonts that would not come (offline and not kept on the phone yet): their pages are set in Amiri, which comes with the
