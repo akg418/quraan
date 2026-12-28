@@ -45,7 +45,7 @@ export type Settings = { mushaf: MushafId; style: StyleId; theme: ThemeId; page:
 export function themeOf(id: ThemeId) { return THEMES.find(t => t.id === id) ?? THEMES[0] }
 export function baseOf(s: Pick<Settings, 'theme'>) { return themeOf(s.theme).base }
 const KEY = 'reader.settings'
-const V2_KEY = 'reader.mushaf-v2'
+const MOVED_KEY = 'reader.mushaf-v2', MOVED = '2' // the last move to a new default print this browser has had
 const DEFAULTS: Settings = { mushaf: 'm1441', style: 'own', theme: 'light', page: null, ink: null, autoTheme: false }
 const systemBase = () => (typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' as const : 'light' as const)
 const lookFor = (s: Settings, base: 'dark' | 'light'): Look => s.kept?.[base] ?? { theme: base, page: null, ink: null }
@@ -58,16 +58,18 @@ function read(): Settings {
       const saved: Settings = { ...DEFAULTS, ...rest }
       if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf
       if (!STYLES.some(x => x.id === saved.style)) saved.style = DEFAULTS.style
-      // who saved a mushaf before there was a choice of prints (v2, then the default) gets the default once; a print saved since stays
-      if (!localStorage.getItem(V2_KEY)) {
-        saved.mushaf = DEFAULTS.mushaf
-        localStorage.setItem(V2_KEY, '1')
+      // moved to the default once: who saved a mushaf before there was a choice of prints (no mark), and who has the 1422
+      // print, the default until the 1441 one ('1'). Another print they chose stays, and so does any chosen after the move
+      const moved = localStorage.getItem(MOVED_KEY)
+      if (moved !== MOVED) {
+        if (!moved || saved.mushaf === 'v2') saved.mushaf = DEFAULTS.mushaf
+        localStorage.setItem(MOVED_KEY, MOVED)
         localStorage.setItem(KEY, JSON.stringify(saved))
       }
       if (saved.autoTheme && baseOf(saved) !== systemBase()) Object.assign(saved, lookFor(saved, systemBase()))
       return saved
     }
-    localStorage.setItem(V2_KEY, '1')
+    localStorage.setItem(MOVED_KEY, MOVED)
     const old = JSON.parse(localStorage.getItem('theme') ?? 'null') // before themes: just dark / light
     return { ...DEFAULTS, theme: old === 'dark' ? 'dark' : DEFAULTS.theme }
   } catch { return DEFAULTS }
