@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { Fragment, memo, useLayoutEffect, useRef } from 'react'
 import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
 import { inRange, layoutOf, toArabicDigits } from '../api'
@@ -179,6 +179,17 @@ const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.
 // A word of the 1421H print whose font gives it less width than its drawing takes (وَقَالُوا۟, page 146): it ran out past the
 // line's edge → the width it lacks
 const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
+
+// The size the print's lines are fitted to at 100 % (the fit in MushafPage), in cqw, for a page whose text is enlarged and
+// has no lines to measure: the zoom is counted from the size the reader sees at 100 %. The numbers are the page's paddings.
+function printSize(page: PageData, print: MushafId, glyph: boolean, width: number, height: number, air: number) {
+  const short = page.number <= 2, base = BASE_FONT * (short ? 1.12 : 1)
+  const slot = (((height * 0.948 - 2 * air) / width) * 100 - 16) / 15
+  if (!glyph) return short ? base : Math.min(base, slot * 0.56)
+  const w = (pageFit[layoutOf(print)] as { w: number[] }).w[page.number - 1] / 1000
+  const between = short ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
+  return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * 0.6)
+}
 
 function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
@@ -363,21 +374,26 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         </div>
 
         {reflow && page && glyph && !fontReady ? <div className="flex-1"><Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" /></div> : reflow && page ? (
-          <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner -mx-[3%] min-h-0 flex-1 overflow-y-auto px-[3%]'}`}
-            style={{ fontSize: `${BASE_FONT * zoom}cqw` }}>
-            {groupLines(page).map((b, i) =>
+          <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner min-h-0 flex-1 overflow-x-hidden overflow-y-auto' /* a letter past the edge would let it take the swipe that turns the page */} -mx-[3%] px-[1.5%]`}
+            style={{ fontSize: `calc(${fitted.get(fitKey)?.size ?? printSize(page, print, glyph, width, height, air)}cqw * ${zoom})` }}>
+            {/* scaled while two fingers size the text (pinch.ts) */}
+            <div className="flow" data-zoom={zoom}>{groupLines(page).map((b, i) =>
               b.type === 'surah' ? (
-                <div key={i} data-surah-head={b.surah} className="my-[0.35em] flex items-center" style={{ height: '1.5em', fontSize: `${1 / Math.sqrt(zoom)}em` }}>
+                <div key={i} data-surah-head={b.surah} className="my-[0.35em] flex items-center" style={{ height: '1.5em', fontSize: `calc(1em * ${1 / Math.sqrt(zoom)} * var(--head, 1))` }}>
                   <SurahHeader surah={surahs.find(s => s.id === b.surah)} dim={out({ s: b.surah, a: 1 })} />
                 </div>
               ) : b.type === 'bismillah' ? (
                 <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}>{glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}</p>
               ) : (
                 <p key={i} className="reflow-p">
-                  {b.words.map((w, j) => <span key={j}>{(w.e ? mark : word)(w, j, ends(b.words, j))} </span>)}
+                  {b.words.map((w, j) => {
+                    const n = b.words[j + 1]?.e ? b.words[j + 1] : undefined // the verse's number, if it comes next
+                    if (w.e && j) return null // drawn with the word before it: a verse's number is never alone on a line
+                    return <Fragment key={j}><span className={n && 'q-last'}>{(w.e ? mark : word)(w, j, ends(b.words, j))}{n && <> {mark(n, j + 1, ends(b.words, j + 1))}</>}</span>{' '}</Fragment>
+                  })}
                 </p>
               ),
-            )}
+            )}</div>
           </div>
         ) : (
         <div

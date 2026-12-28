@@ -4,6 +4,7 @@ import { TOTAL_PAGES } from '../api'
 import { drawNow, drawSoon } from '../prepare'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
+import { useAfter } from '../pinch'
 
 type Props = {
   page: number
@@ -14,6 +15,7 @@ type Props = {
   surahs: Surah[]
   scope: Scope
   zoom: number
+  farZoom: number // the size of the pages beside the open one: theirs waits while two fingers size it
   hl?: VerseRef | null
   marks?: number[] // bookmarked pages: a ribbon lies in the gutter of a marked spread
   onPageChange: (page: number) => void
@@ -31,7 +33,7 @@ const unitOf = (p: number, spread: boolean) => (spread ? Math.floor((p - 1) / 2)
 const pagesOf = (u: number, spread: boolean) => (spread ? [2 * u + 1, 2 * u + 2] : [u + 1])
 const beside = (t: { to: number; from: number }) => (t.to > t.from ? t.to - 1 : t.to + 1)
 
-export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
+export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, farZoom, hl, marks = [], onPageChange }: Props) {
   const unit = unitOf(page, spread)
   const minUnit = unitOf(scope.start, spread)
   const maxUnit = unitOf(scope.end, spread)
@@ -245,6 +247,8 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   // browser's own scrolling doesn't, and there a quick reader would run past pages that are put off.
   const settled = useDeferredValue(shown)
   const near = touch ? shown : settled
+  // a new size: the open page first, then the two beside it, then the rest. A page takes long to lay out at a new size
+  const besideZoom = useAfter(farZoom), outerZoom = useAfter(besideZoom)
   // a far turn draws the page it leaves in the place just before the one it goes to
   const placeOf = (u: number) => (trip?.far && u === trip.from ? beside(trip) : u)
   // two pages each way (open as a spread: the way the reader is going), so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
@@ -263,7 +267,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     n < scope.start || n > scope.end ? (
       <CoverPage width={pageW} height={pageH} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air} scope={scope} zoom={zoom} hl={hl} />
+      <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air} scope={scope} zoom={oldP.includes(n) ? zoom : n >= oldP[0] - oldP.length && n < oldP[0] + 2 * oldP.length ? besideZoom : outerZoom} hl={hl} />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )

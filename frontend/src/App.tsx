@@ -37,6 +37,8 @@ import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, se
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
+import ZoomNote from './components/ZoomNote'
+import { canPinch, usePinch } from './pinch'
 import { baseOf, toggleBase, useSettings } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
@@ -214,8 +216,13 @@ export default function App() {
   const feat = useFeatures()
   const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
-  const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
-  const textZoom = useDeferredValue(zoom) // the panel answers at once, and the pages are laid out again after it
+  const [zoom, setSize] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
+  const lateZoom = useDeferredValue(zoom) // the panel answers at once, and the pages are laid out again after it
+  // last sized by two fingers. z: what the open page was given at once; far: what the pages out of sight keep meanwhile
+  const [pinched, setPinched] = useState<{ z: number; far: number; on: boolean } | null>(null)
+  const textZoom = pinched && lateZoom !== zoom ? pinched.z : lateZoom
+  const farZoom = pinched && (pinched.on || lateZoom !== zoom) ? pinched.far : lateZoom
+  const setZoom = useCallback((z: number | ((z: number) => number)) => { setPinched(null); setSize(z) }, [])
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   // the side menu stays drawn a moment after it closes, to slide out
@@ -590,6 +597,7 @@ export default function App() {
   // the book with a mouse wheel or two fingers on a trackpad: one move turns one page, however long it goes on by itself.
   // Large text scrolls inside its page first, and turns it only with a new move from its end.
   const main = useRef<HTMLElement>(null)
+  usePinch(main, canPinch && !!route, zoom, textZoom, (z, on) => { setSize(z); setPinched(p => ({ z: on ? z : p?.z ?? textZoom, far: p?.on ? p.far : textZoom, on })) }, () => { tapRef.current = null })
   const turn = useRef({ next, prev })
   useEffect(() => { turn.current = { next, prev } }, [next, prev])
   const wheels = !!route && mode === 'book'
@@ -799,7 +807,8 @@ export default function App() {
     const down = (e: PointerEvent) => {
       from = { x: e.clientX, y: e.clientY }
       touch = e.pointerType === 'mouse' ? null : from
-      if (e.pointerType === 'mouse' || getPick().on || getHifz().test) return // the hifz test has no menu to open
+      up() // a second finger: they are sizing the text, not holding a word
+      if (!e.isPrimary || e.pointerType === 'mouse' || getPick().on || getHifz().test) return // the hifz test has no menu to open
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
       start = { x: e.clientX, y: e.clientY }
@@ -989,14 +998,14 @@ export default function App() {
         onClick={onMainClick}
         data-top={(slim && mode === 'book' && !barsHidden) || undefined} data-low={(slim && mode === 'book' && (!barsHidden || (floating && !resting))) || undefined}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
+        style={{ touchAction: canPinch ? 'pan-x pan-y' : undefined, /* two fingers size the text (pinch.ts), not the whole site */ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute left-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!left-0 !w-7' : 'lg:left-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} farZoom={farZoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute right-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!right-0 !w-7' : 'lg:right-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -1004,9 +1013,10 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage}
+          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} farZoom={farZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} pinched={!!pinched}
             auto={feat.autoscroll && !hifz.test && !voiceOn ? `calc(${FOOT + (player.open ? 76 : 10)}px + var(--sys-bottom, 0px) + var(--gest))` : undefined} />
         )}
+        <ZoomNote bottom={`calc(${FOOT + (player.open || voiceOn || hifz.test || picking ? 76 : 14)}px + var(--sys-bottom, 0px) + var(--gest))`} />
       </main>
 
       {/* previous / next surah (or juz / hizb) */}

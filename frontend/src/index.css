@@ -279,9 +279,19 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 
 /* enlarged text: flowing paragraphs */
-/* start-aligned, not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the
-   browser, so justifying spreads the slack as wide gaps between words, which grow with the zoom */
+/* not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the browser, so justifying spreads
+   the slack as wide gaps between words, which grow with the zoom. Every line stands in the middle instead, its slack
+   shared by the two edges, and the page stays balanced at any size (chosen by the user) */
 .reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.35; margin: 0; }
+.reflow .reflow-p { text-align: center; text-wrap: pretty; }
+.mushaf-print .reflow .reflow-p { line-height: 1.95; word-spacing: -0.05em; }
+/* the letters of the tajweed print stand in a tall box: the shade of a word with a meaning would touch the line under it */
+.reflow .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong, .q-hc)::after { inset-block: 0.14em; }
+/* two fingers are sizing the text (pinch.ts, which keeps the place too) */
+main[data-sizing] .flow { width: calc(100% / var(--grow, 1)); transform: scale(var(--grow, 1)); transform-origin: 100% 0; }
+main[data-sizing] :is(.scroll-inner, .page-scroll) { overflow-anchor: none; }
+/* a verse's last word and its number: one piece */
+.reflow-p .q-last { white-space: nowrap; }
 .reflow-p .q-word { white-space: nowrap; }
 .reflow-p > span > span[data-w^="﴿"] { vertical-align: middle; margin-inline: 0.08em; }
 
@@ -738,6 +748,15 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
 
 /* phones: the page's own heads and number make way for the bars that stand on them; they keep their room */
+/* the text's size as it changes (ZoomNote.tsx): the pill of the page number, a little larger and filled, to be read over the text */
+.zoom-note { position: absolute; left: 50%; z-index: 40; transform: translate(-50%, 6px); pointer-events: none; user-select: none; white-space: nowrap;
+  padding: 0.42em 1.25em 0.5em; border-radius: 999px; font: 14px/1.5 var(--font-ui, inherit); color: var(--ink); background: var(--page); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--page), inset 0 0 0 3.5px color-mix(in srgb, var(--accent) 24%, transparent), 0 6px 20px rgb(0 0 0 / .16);
+  opacity: 0; visibility: hidden; transition: opacity .3s ease-out, transform .3s ease-out, visibility 0s .3s; }
+.zoom-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .14s ease-out, transform .14s ease-out; }
+.zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .zoom-note, .zoom-note.is-on { transform: translateX(-50%); transition: none; } }
+
 .page-heads, .page-foot { transition: opacity .24s ease-out; }
 main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
