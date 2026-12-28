@@ -168,10 +168,12 @@ function pageSpan(page?: PageData) {
 // A word's glyphs in the page font, with those that are not the word (a pause sign, the star of a quarter, the sign of a
 // sajda or the line over it) in a span of their own: they keep the ink's colour when the word is coloured.
 function glyphs(g: string, t: string): React.ReactNode {
-  const all = [...g], from = t.startsWith('۞') ? 1 : 0, to = from + t.split(' ').filter(x => /[\u0621-\u064A\u0671]/.test(x)).length
+  const all = [...g], from = t.startsWith('۞') ? 1 : 0
+  let to = from // a space may stand between two glyphs, and is not one of them
+  for (let left = t.split(' ').filter(x => /[\u0621-\u064A\u0671]/.test(x)).length; left > 0 && to < all.length; to++) if (all[to] !== ' ') left--
   if (!from && to >= all.length) return g
-  const sign = (x: string[]) => x.length > 0 && <span className="q-sign">{x.join('')}</span>
-  return <>{sign(all.slice(0, from))}{all.slice(from, to).join('')}{sign(all.slice(to))}</>
+  const sign = (x: string[], star = '') => x.length > 0 && <span className={`q-sign ${star}`}>{x.join('')}</span>
+  return <>{sign(all.slice(0, from), 'q-star')}{all.slice(from, to).join('')}{sign(all.slice(to))}</>
 }
 // The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
 const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }

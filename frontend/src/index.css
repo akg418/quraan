@@ -210,6 +210,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
 .q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: var(--heavy); }
 .q-glow .q-sign { text-shadow: none; }
+[data-print="m1441"] .q-star { -webkit-text-stroke: .034em currentColor; } /* the star of a quarter: its petals are thin and apart in this print's font */
 .q-word.q-gharib.q-lined { color: transparent; padding: 0.3em 0.25em 0.5em; margin: -0.3em -0.25em -0.5em; /* room for the ink outside the word's box */ -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(to top, var(--rare) calc(var(--cut) + 0.5em), var(--ink) 0); }
 /* the tajweed letters keep their colours: a faint shade behind the word instead */
