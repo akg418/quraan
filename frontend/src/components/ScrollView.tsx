@@ -4,7 +4,7 @@ import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
 import { useAfter } from '../pinch'
-import { useSettings } from '../settings'
+import { useSetting } from '../settings'
 import { usePageFont } from '../qcf'
 import { holdAwake } from '../wakelock'
 
@@ -295,7 +295,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     settled.current = t.smooth && !t.rough ? null : { page: t.page, by: top - el.offsetTop, until: performance.now() + 20_000, to: t }
     measure()
   }
-  const mushaf = useSettings().mushaf
+  const mushaf = useSetting(s => s.mushaf)
   usePageFont(mushaf, jump.page) // renders again when the font is there
   // the reader moved while the page was loading: stay where they went
   const letGo = () => { settled.current = null; if (pending.current?.rough) pending.current = null }

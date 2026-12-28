@@ -97,6 +97,22 @@ export function prepare(box: HTMLElement, page: string) {
   if (!running) { running = true; idle(step) }
 }
 
+// The colours of the whole screen are about to change (settings.ts): the lines off screen are left out, so that only the
+// page being read is coloured at once. Gives what brings them back after it, a few a frame.
+export function restAway() {
+  const out: HTMLElement[] = []
+  for (const box of document.querySelectorAll<HTMLElement>('.mushaf-page [data-drawn]')) {
+    const p = box.getBoundingClientRect()
+    if (p.right > 1 && p.left < innerWidth - 1 && p.bottom > -80 && p.top < innerHeight + 80) continue
+    out.push(...box.querySelectorAll<HTMLElement>('.q-line:not(.q-wait)'))
+  }
+  for (const l of out) l.classList.add('q-wait')
+  return function back() {
+    for (const l of out.splice(0, 4)) l.classList.remove('q-wait')
+    if (out.length) requestAnimationFrame(back)
+  }
+}
+
 // a page that may be turned to: its lines come before the others', still one a frame
 export const drawSoon = (el: HTMLElement) => first([...el.querySelectorAll<HTMLElement>('.q-wait')])
 
