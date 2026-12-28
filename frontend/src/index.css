@@ -9,6 +9,7 @@
   --page-ink: #e6dfcf;
   --muted: #8b9099;
   --accent: #c8a565;
+  --accent-text: var(--accent); /* the accent for small writing and under a button's: on the light themes a darker one, as theirs is too pale to read (4.5:1) */
   --accent-soft: rgba(200, 165, 101, 0.14);
   --line: #252a32;
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
@@ -21,8 +22,9 @@
   --page: #fbf7ee;
   --ink: #2a2418;
   --page-ink: #14100a;
-  --muted: #7d7464;
+  --muted: #686051;
   --accent: #9b7a3a;
+  --accent-text: #6a552b;
   --accent-soft: rgba(155, 122, 58, 0.12);
   --line: #ddd3bf;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -34,7 +36,7 @@
   --bg-2: #0c0c0c;
   --page: #000000;
   --ink: #f4f4f4;
-  --page-ink: #f4f4f4;
+  --page-ink: #d9d6cf; /* softer than the white of the menus: on pure black it glares */
   --muted: #8d8d8d;
   --accent: #c8a565;
   --accent-soft: rgba(200, 165, 101, 0.13);
@@ -61,8 +63,9 @@
   --page: #fdf3df;
   --ink: #1d1710;
   --page-ink: #0f0b07;
-  --muted: #7a6c55;
+  --muted: #665946;
   --accent: #a0742c;
+  --accent-text: #6a4e21;
   --accent-soft: rgba(160, 116, 44, 0.13);
   --line: #d8c7a6;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -73,9 +76,10 @@
   --bg-2: #e6e6e6;
   --page: #ffffff;
   --ink: #111111;
-  --page-ink: #000000;
-  --muted: #6f6f6f;
+  --page-ink: #1a1a1a;
+  --muted: #666666;
   --accent: #2f6f4f;
+  --accent-text: #2c6649;
   --accent-soft: rgba(47, 111, 79, 0.11);
   --line: #d9d9d9;
   --shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
@@ -87,8 +91,9 @@
   --page: #eef6ee;
   --ink: #13301f;
   --page-ink: #071a10;
-  --muted: #5f7766;
+  --muted: #4d6655;
   --accent: #2f7d4f;
+  --accent-text: #25623e;
   --accent-soft: rgba(47, 125, 79, 0.12);
   --line: #bcd3c0;
   --shadow: 0 0 0 1px rgba(20, 60, 30, 0.06);
@@ -102,6 +107,7 @@
   --page-ink: #04090e;
   --muted: #586d7e;
   --accent: #1a6da8;
+  --accent-text: #19659b;
   --accent-soft: rgba(26, 109, 168, 0.12);
   --line: #c8dce9;
   --shadow: 0 0 0 1px rgba(26, 109, 168, 0.08);
@@ -122,6 +128,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --text-color-accent: var(--accent-text); /* text-accent alone: lines, grounds and ornaments keep the accent itself */
   --color-accent-soft: var(--accent-soft);
   --color-line: var(--line);
   --font-quran: "Amiri Quran", "Amiri", serif;
@@ -151,6 +158,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 /* ---------- Mushaf page ---------- */
 .mushaf-page {
   container-type: inline-size;
+  --accent-text: var(--accent); /* the page and its styles keep their own */
   --ink: var(--page-ink); /* the text of the page is darker than the rest of the app's */
   background: var(--page);
   box-shadow: var(--shadow);
@@ -183,7 +191,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
 .q-word.q-gharib { --rare: var(--accent); color: var(--rare); }
-:is([data-theme="light"], [data-theme="cream"]) .q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 88%, #2a2418); } /* their gold alone is too pale to read */
+[data-base="light"] .q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 76%, var(--ink)); } /* the accent alone is too pale to read on light paper */
 .q-word.q-gharib.q-hc { --rare: color-mix(in srgb, var(--accent) 40%, var(--ink)); } /* still read over a yellow or an orange */
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
 .q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
@@ -218,40 +226,42 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 [data-base="dark"] .mushaf-page[data-style="bosphorus"] { --accent: #d6b25c; --accent-soft: rgba(214, 178, 92, .14); --navy: #7f9fd0; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines { position: relative; isolation: isolate; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines::before {
-  content: ""; position: absolute; z-index: -1; inset: -2.7cqw -5.6cqw -2.1cqw; pointer-events: none; }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-1.5cqw); } /* clear of the frame */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(.9cqw); }
+  content: ""; position: absolute; z-index: -1; inset: -3.3cqw -5.6cqw -4.4cqw; pointer-events: none; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-2.1cqw); } /* clear of the frame, which is itself clear of the marks over the first line and under the last */
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(3.1cqw); }
 /* the Amiri type reaches further above and below its lines than the prints */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -2.8cqw; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -4.4cqw; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-heads { transform: translateY(-2.5cqw); }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(1.5cqw); }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(3.3cqw); }
 .mushaf-page[data-style="atlas"] .page-lines::before { border: 2.5cqw solid transparent; border-image: url("/frames/atlas.svg") 30 round; }
 .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 82%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw var(--accent), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 60%, var(--page)); }
+/* by night its lines are quieter than the text */
+[data-base="dark"] .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 42%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw color-mix(in srgb, var(--accent) 75%, var(--page)), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 35%, var(--page)); }
 .mushaf-page[data-style="bosphorus"] .page-lines::before { border-radius: .6cqw; box-shadow: inset 0 0 0 .3cqw var(--navy), inset 0 0 0 .6cqw var(--page), inset 0 0 0 2cqw color-mix(in srgb, var(--accent) 62%, var(--page)), inset 0 0 0 2.25cqw var(--page), inset 0 0 0 2.5cqw var(--navy); }
 /* the wide green frame, with its flowers: the lines come in from it, the surah and juz stand over it in the ink of the
-   text, and under it the page's number alone. Verse numbers are wine on pale green */
+   text, and under it the page's side, number and quarter. Verse numbers are wine on pale green */
 .mushaf-page[data-style="rawda"] .page-in { padding-inline: 5.8%; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines { margin-block: 5cqw 4.8cqw; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -7.2cqw -6cqw; border: 4.9cqw solid transparent; border-image: url("/frames/rawda.svg") 40 round; }
-[data-base="dark"] .mushaf-page[data-style="rawda"] .page-lines::before { opacity: .72; }
+[data-base="dark"] .mushaf-page:is([data-style="rawda"], [data-style="atlas"]) .page-lines::before { opacity: .72; }
 .mushaf-page[data-style="rawda"][data-style] .page-heads { flex-direction: row-reverse; font-size: 3.1cqw !important; line-height: 1.35 !important; color: var(--ink); transform: translateY(-.6cqw); }
 .mushaf-page[data-style="rawda"][data-style] .page-foot { transform: translateY(1.2cqw); }
-.mushaf-page[data-style="rawda"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; font-size: 1.25em; }
-.mushaf-page[data-style="rawda"] .foot-pill :is(svg, span:first-child ~ span) { display: none; }
+.mushaf-page[data-style="rawda"] .foot-pill { font-size: 1.25em; }
 .mushaf-page[data-style="rawda"] .foot-pill > span:first-child > span { display: inline; }
+/* a phone has no width to spare: a thinner frame, and wider lines in it */
+@media (max-width: 639px) {
+  .mushaf-page[data-style="rawda"] .page-in { padding-inline: 4.2%; }
+  .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -5.8cqw -6cqw; border-width: 4.1cqw; }
+}
 .mushaf-page[data-style="rawda"] .q-gmark { color: #7c2946; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #d3e3c8 94%, transparent); }
 [data-base="dark"] .mushaf-page[data-style="rawda"] .q-gmark { color: #e8b3c6; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #2b4a33 94%, transparent); }
 .mushaf-page[data-print="v1"] .q-gmark { --halo: .45em .45em at center; }
-/* these two set the whole verse in one ink: a word's meaning still opens when it is pressed */
-.mushaf-page:is([data-style="rawda"], [data-style="clean"]) .q-word.q-gharib { --rare: var(--ink); }
 .mushaf-page[data-style="clean"] .q-gmark { color: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 .mushaf-page[data-style="clean"] .q-mark svg { --accent: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 /* the plain one: paper, text and nothing else */
 .mushaf-page[data-style="clean"], [data-page-style="clean"] .book::before { background: var(--page); }
 .mushaf-page[data-style="clean"]::after { display: none; }
 .mushaf-page[data-style="clean"] .surah-art { display: none; }
-.mushaf-page[data-style="clean"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; }
-.mushaf-page[data-style="clean"] .foot-pill svg { display: none; }
 
 /* ---------- Page slide ---------- */
 /* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */
@@ -279,9 +289,19 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 
 /* enlarged text: flowing paragraphs */
-/* start-aligned, not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the
-   browser, so justifying spreads the slack as wide gaps between words, which grow with the zoom */
+/* not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the browser, so justifying spreads
+   the slack as wide gaps between words, which grow with the zoom. Every line stands in the middle instead, its slack
+   shared by the two edges, and the page stays balanced at any size (chosen by the user) */
 .reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.35; margin: 0; }
+.reflow .reflow-p { text-align: center; text-wrap: pretty; }
+.mushaf-print .reflow .reflow-p { line-height: 1.95; word-spacing: -0.05em; }
+/* the letters of the tajweed print stand in a tall box: the shade of a word with a meaning would touch the line under it */
+.reflow .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong, .q-hc)::after { inset-block: 0.14em; }
+/* two fingers are sizing the text (pinch.ts, which keeps the place too) */
+main[data-sizing] .flow { width: calc(100% / var(--grow, 1)); transform: scale(var(--grow, 1)); transform-origin: 100% 0; }
+main[data-sizing] :is(.scroll-inner, .page-scroll) { overflow-anchor: none; }
+/* a verse's last word and its number: one piece */
+.reflow-p .q-last { white-space: nowrap; }
 .reflow-p .q-word { white-space: nowrap; }
 .reflow-p > span > span[data-w^="﴿"] { vertical-align: middle; margin-inline: 0.08em; }
 
@@ -626,8 +646,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .readers { overflow-x: auto; margin-bottom: 1em; }
 .readers table { border-collapse: collapse; min-width: 40rem; font-size: .8rem; line-height: 1.9; }
 .readers :is(th, td) { border: 1px solid var(--line); padding: .35rem .5rem; text-align: center; vertical-align: middle; }
-.readers th { color: var(--accent); font-weight: 600; }
-.tafsir-text .tafsir-q { color: var(--accent); font-family: var(--font-quran, inherit); }
+.readers th { color: var(--accent-text); font-weight: 600; }
+.tafsir-text .tafsir-q { color: var(--accent-text); font-family: var(--font-quran, inherit); }
 .tafsir-text .poem {
   margin: 0.65em 0;
   padding: 0.55em 0.85em;
@@ -669,6 +689,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
 .q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
+[data-base="light"] .q-gmark { color: color-mix(in srgb, var(--accent) 82%, var(--ink)); }
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 /* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another.
    No point in the font may pass 16383: past it the browser's sums overflow, and a
@@ -738,12 +759,26 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
 
 /* phones: the page's own heads and number make way for the bars that stand on them; they keep their room */
+/* the text's size as it changes (ZoomNote.tsx): the pill of the page number, a little larger and filled, to be read over the text */
+.zoom-note { position: absolute; left: 50%; z-index: 40; transform: translate(-50%, 6px); pointer-events: none; user-select: none; white-space: nowrap;
+  padding: 0.42em 1.25em 0.5em; border-radius: 999px; font: 14px/1.5 var(--font-ui, inherit); color: var(--ink); background: var(--page); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--page), inset 0 0 0 3.5px color-mix(in srgb, var(--accent) 24%, transparent), 0 6px 20px rgb(0 0 0 / .16);
+  opacity: 0; visibility: hidden; transition: opacity .3s ease-out, transform .3s ease-out, visibility 0s .3s; }
+.zoom-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .14s ease-out, transform .14s ease-out; }
+.zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .zoom-note, .zoom-note.is-on { transform: translateX(-50%); transition: none; } }
+
+/* a page whose file is on its way (lazyPage.tsx): not shown at all when it comes at once */
+.page-spin { animation: spin 1s linear infinite, fade-late .25s .2s both; }
+@keyframes fade-late { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 .page-heads, .page-foot { transition: opacity .24s ease-out; }
 main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
+.bg-accent.text-bg { background-color: var(--accent-text); }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
 .slim-hit { position: relative; }
 button.slim-hit::before, .slim-hit > button::before { content: ''; position: absolute; inset: -5px 0; }
-button.slim-hit::before { inset-inline: -4px; }
+button.slim-hit::before { inset-inline: -3px; } /* half the room between two of them: none reaches over the next */
 .slim-hit > button { position: relative; }
 
 /* the verse opened in the verse menu: softly shaded so it's clear which verse the menu belongs to.

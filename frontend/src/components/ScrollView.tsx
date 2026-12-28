@@ -3,6 +3,7 @@ import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
+import { useAfter } from '../pinch'
 import { useSettings } from '../settings'
 import { usePageFont } from '../qcf'
 import { holdAwake } from '../wakelock'
@@ -21,11 +22,13 @@ type Props = {
   jump: Jump
   scope: Scope
   zoom: number
+  farZoom: number // the size of the pages out of sight: theirs waits while two fingers size the text
   juz: Division[]
   posRef: React.MutableRefObject<Pos | null>
   hl?: VerseRef | null
   auto?: string // the feature is on: where its button sits above the bottom
   onVisible: (page: number) => void
+  pinched?: boolean // the size was last changed by two fingers
 }
 
 // The page moving by itself, for reading without a hand on it (feature: autoscroll). A finger still moves it as it likes.
@@ -69,15 +72,16 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
 
 // Single pages stacked vertically. Pages mount only near the viewport; when text is
 // enlarged they grow with their content, so heights are measured rather than assumed.
-export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, juz, posRef, hl, auto, onVisible }: Props) {
+export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, farZoom: far, juz, posRef, hl, auto, onVisible, pinched }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const slots = useRef(new Map<number, HTMLDivElement>())
   const heights = useRef(new Map<number, number>())
   const current = useRef(jump.page)
   const [near, setNear] = useState<Set<number>>(() => new Set([jump.page])) // the page itself first, those around it once it is on the screen
   const [cur, setCur] = useState(jump.page)
-  const reflow = zoom > 1.01
-  const est = reflow ? pageH * zoom * zoom * 0.9 : pageH
+  const farZoom = useAfter(far) // a new size: the pages on the screen first, the others after them
+  const reflow = farZoom > 1.01, mid = zoom === farZoom ? 0 : cur // which pages come first: asked only while a size is on its way
+  const est = reflow ? pageH * farZoom * farZoom * 0.9 : pageH
 
   const nums = useMemo(() => Array.from({ length: scope.end - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, scope.end])
   const data = usePages([...near].sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b))
@@ -315,10 +319,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   // keep the reading position when text size or width changes
   const lastPos = useRef<Pos | null>(null)
+  const drawnAt = useRef(zoom)
   useEffect(() => {
     heights.current.clear()
     const p = lastPos.current
-    const kept = settled.current
+    const kept = settled.current, c = ref.current
+    const sized = drawnAt.current !== zoom
+    drawnAt.current = zoom
+    if (pinched && sized && c) { // the place was kept under the fingers: it only has to stay while the pages above take their height
+      const el = slots.current.get(current.current)
+      if (el && !c.closest('[data-sizing]')) settled.current = { page: current.current, by: c.scrollTop - el.offsetTop, until: performance.now() + 5_000, to: { page: current.current, smooth: false, frac: (c.scrollTop + padTop + 5 - el.offsetTop) / el.offsetHeight } }
+      return
+    }
     if (kept && performance.now() < kept.until) { pending.current = { ...kept.to, smooth: false, rough: false }; requestAnimationFrame(resolve) } // just opened: still to the same place
     else if (p) { pending.current = { page: p.page, smooth: false, frac: p.frac }; requestAnimationFrame(resolve) }
   }, [zoom, pageW, mushaf]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -360,7 +372,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   // the pages only change when the set near the view, their data or the layout does, not on scroll
   const pageList = useMemo(() => nums.map(n => {
-            const isNear = near.has(n)
+            const isNear = near.has(n), z = Math.abs(n - mid) < 2 ? zoom : farZoom
             return (
               <div key={n} data-page={n}
                 ref={el => { if (el) slots.current.set(n, el); else slots.current.delete(n) }}
@@ -368,11 +380,11 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
                   <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air}
-                    scope={scope} zoom={zoom} autoHeight={reflow} hl={hl} />
+                    scope={scope} zoom={z} autoHeight={z > 1.01} hl={hl} />
                 )}
               </div>
             )
-          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, reflow, hl, est])
+          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, farZoom, mid, hl, est])
 
   return (
     <div className="absolute inset-0">

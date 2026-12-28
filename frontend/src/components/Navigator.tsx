@@ -11,6 +11,7 @@ import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orien
 import { THEMES, isDefaultLook, resetLook, setSettings, useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
+import { wantKhatma } from '../khatma'
 import { glow } from '../glow'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
@@ -82,10 +83,13 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', d: D.downloads, appOnly: true },
 ]
 
+// Each turns on what is named here and turns off the rest, but for KEPT: tools of no one way of reading, left as they are.
+// A new feature is added to those it suits, or a press on any of them turns it off.
+const KEPT: FeatureId[] = ['backup', 'downloads']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
-  { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'similar', 'find', 'gharib'] },
-  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'gharib', 'display'] },
+  { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
+  { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'similar', 'gharib', 'display'] },
 ]
 
 type Tab = 'menu' | 'surah' | 'juz' | 'notes' | 'marks'
@@ -230,7 +234,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const allEnabled = allOn(feat)
   const applyPreset = (ids: FeatureId[]) => {
     const keep = new Set(ids)
-    for (const id of FEATURE_IDS) setFeature(id, keep.has(id))
+    for (const id of FEATURE_IDS) if (!KEPT.includes(id)) setFeature(id, keep.has(id))
   }
 
   // The menu: a line for the features' guide, the rest in groups that open under their name
@@ -263,7 +267,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
       { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
-      ...has(feat.khatma, { label: 'خطة الختمة', d: D.khatma, fn: goHash('#/home') }),
       ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
       ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
     ] },
@@ -282,8 +285,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
             </button>
           </div>
           <div className="nav-leaf justify-between gap-1.5">
-            {/* the plain dark one is what the night switch above gives, once more after «استعادة الافتراضي» below */}
-            {THEMES.filter(t => t.id !== 'dark').map(t => {
+            {THEMES.map(t => {
               const active = settings.theme === t.id && !customColors
               return (
                 <button key={t.id} onClick={() => setSettings({ theme: t.id, page: null, ink: null })} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
@@ -309,7 +311,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       top: (
         <div className="nav-leaf gap-1.5">
           {PRESETS.map(p => {
-            const active = SWITCHED.every(id => feat[id] === p.ids.includes(id))
+            const active = SWITCHED.every(id => KEPT.includes(id) || feat[id] === p.ids.includes(id))
             return (
               <button key={p.id} onClick={() => applyPreset(p.ids)} aria-pressed={active}
                 className={`flex-1 rounded-full border px-1 py-1.5 text-[11px] font-medium whitespace-nowrap transition ${active ? 'border-accent bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink [[data-base=light]_&]:border-frame'}`}>
@@ -476,6 +478,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
+                {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
                 <button onClick={menu.onToggleTheme} role="switch" aria-checked={menu.theme === 'dark'} className={row}>
                   {icon(D.moon)}<span className="flex-1">القراءة الليلية</span><Switch slim on={menu.theme === 'dark'} />
                 </button>

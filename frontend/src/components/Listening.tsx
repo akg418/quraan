@@ -6,9 +6,9 @@ import { useBack } from '../back'
 import { closeTafsir, fetchTafsir, openTafsir, useTafsir } from '../meanings'
 import type { VRef } from '../player'
 import { getPlayer, pauseRecitation, setRepeat, skip, toggle, usePlayer, verseProgress } from '../player'
-import { SURAH_FONT, fontFamily, loadPageFont, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, loadPageFont, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import { retryDelay } from '../retry'
-import { baseOf, useSettings } from '../settings'
+import { useSettings } from '../settings'
 import { SvgIcon } from './Icons'
 import { AyahMark } from './MushafPage'
 import Seek from './Seek'
@@ -87,7 +87,6 @@ function Verse({ text, under }: { text: Text; under?: ReactNode }) {
   const state = usePageFont(settings.mushaf, text.page), ready = state !== 'waiting'
   const mushaf = state === 'absent' ? 'default' : settings.mushaf // its font can't be had now: Amiri
   const font = mushaf === 'default' ? undefined : fontFamily(mushaf, text.page)
-  const dark = baseOf(settings) === 'dark'
   const space = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null), par = useRef<HTMLParagraphElement>(null)
   const shared = !!under
   const touched = useRef(0) // when the listener last scrolled by hand
@@ -134,12 +133,12 @@ function Verse({ text, under }: { text: Text; under?: ReactNode }) {
       {ready && (
         <p ref={par} className={`listen-verse reflow-p w-full ${font ? 'is-print' : ''}`}>
           {text.words.map((w, i) => {
-            if (w.e) return <span key={i}><AyahMark n={w.t} v="" dim={false} glyph={font ? w.g : undefined} font={font} /></span>
+            if (w.e) return <span key={i}><AyahMark n={w.t} v="" dim={false} glyph={font ? w.g : undefined} font={font} palette={font && tajweedPalette(mushaf, font, settings.theme)} /></span>
             const now = p.wordSync && p.curWord !== null && w.p === p.curWord
             const word = font ? w.g : w.t
             // the tajweed font keeps its own colours, so its word is told by a soft band
             const style: React.CSSProperties & Record<string, string | undefined> = { fontFamily: font }
-            if (font && mushaf === 'v4') { style.fontPalette = dark ? `--${font}-d` : undefined; style['--hp'] = `--${font}-h` }
+            if (font && mushaf === 'v4') { style.fontPalette = tajweedPalette(mushaf, font, settings.theme); style['--hp'] = `--${font}-h` }
             return <span key={i}><span className={`q-word relative ${now ? `q-recite-word ${mushaf === 'v4' ? 'q-now' : ''}` : ''}`} style={style}>{word}<span className="q-glow" aria-hidden><span>{word}</span></span></span> </span>
           })}
         </p>

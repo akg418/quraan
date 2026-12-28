@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef } from 'react'
+import { Fragment, memo, useLayoutEffect, useRef } from 'react'
 import Waiting from './Waiting'
 import type { PageData, Surah, VerseRef, Word } from '../api'
 import { inRange, layoutOf, toArabicDigits } from '../api'
@@ -7,9 +7,9 @@ import { useFind, wordKey } from '../find'
 import { beforeFrom, useHifz } from '../hifz'
 import { hasWordSync, usePlayerOn } from '../player'
 import { useWrongWord } from '../voice/voice'
-import { baseOf, useSettings } from '../settings'
+import { useSettings } from '../settings'
 import type { MushafId } from '../settings'
-import { SURAH_FONT, fontFamily, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
@@ -58,8 +58,8 @@ export function pageSurahId(page?: PageData) {
 
 // Verse-end marker. Clicking it opens the verse menu; badges show a note and the فواصل sitting on the verse.
 // In a printed mushaf the marker is the font's own glyph.
-type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; qiraaMark?: boolean; glyph?: string; font?: string; hc?: string; fasil?: string[]; focus?: string }
-export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, focus = '' }: MarkProps) {
+type MarkProps = { n: string; dim: boolean; v: string; noted?: boolean; qiraaMark?: boolean; glyph?: string; font?: string; palette?: string; hc?: string; fasil?: string[]; focus?: string }
+export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, palette, hc, fasil, focus = '' }: MarkProps) {
   // a highlighted verse's marker is coloured with it
   const cls = `${hc ? 'q-hc' : ''} ${focus}`
   const badges = <>
@@ -70,7 +70,7 @@ export function AyahMark({ n, dim, v, noted, qiraaMark, glyph, font, hc, fasil, 
   if (glyph)
     return (
       <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark q-gmark relative inline-block shrink-0 transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`}
-        style={{ fontFamily: font, ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>{glyph}{badges}</span>
+        style={{ fontFamily: font, fontPalette: palette, ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>{glyph}{badges}</span>
     )
   return (
     <span data-w={`﴿${n}﴾`} data-mark={v} title="خيارات الآية" className={`q-mark relative inline-flex shrink-0 items-center justify-center transition-opacity ${dim ? 'opacity-25' : ''} ${cls}`} style={{ width: '1.15em', height: '1.15em', ...(hc ? { '--hc': hc } as React.CSSProperties : {}) }}>
@@ -125,6 +125,10 @@ const WEAVE = 'M20 20L52.39 20M64.69 20L80 20M80 20L80 52.39M80 64.69L80 80M80 8
 const WEAVE_IN = 'M25.5 25.5L57.89 25.5M70.19 25.5L74.5 25.5M74.5 25.5L74.5 57.89M74.5 70.19L74.5 74.5M74.5 74.5L42.11 74.5M29.81 74.5L25.5 74.5M25.5 74.5L25.5 42.11M25.5 29.81L25.5 25.5'
 const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN} strokeWidth="1.5" /></>
 
+// Lines of the v2 print whose letters touch, moved apart by a hair (em): page, then line from 0. On 541 the tail of
+// «منافع» ran into the tanween of «قوي» under it; the lines around them have room.
+const APART: Record<number, Record<number, number>> = { 541: { 2: -0.07, 3: 0.07 } }
+
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
 const fitted = new Map<string, { size: number; loose: number[] }>()
@@ -176,6 +180,17 @@ const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.
 // line's edge → the width it lacks
 const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
 
+// The size the print's lines are fitted to at 100 % (the fit in MushafPage), in cqw, for a page whose text is enlarged and
+// has no lines to measure: the zoom is counted from the size the reader sees at 100 %. The numbers are the page's paddings.
+function printSize(page: PageData, print: MushafId, glyph: boolean, width: number, height: number, air: number) {
+  const short = page.number <= 2, base = BASE_FONT * (short ? 1.12 : 1)
+  const slot = (((height * 0.948 - 2 * air) / width) * 100 - 16) / 15
+  if (!glyph) return short ? base : Math.min(base, slot * 0.56)
+  const w = (pageFit[layoutOf(print)] as { w: number[] }).w[page.number - 1] / 1000
+  const between = short ? 0.2 * (Math.max(...page.lines.map(l => (l.type === 'text' ? l.words.length : 1))) - 1) : 0
+  return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * 0.6)
+}
+
 function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
   const isShort = !!page && page.number <= 2
@@ -188,7 +203,6 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
   const glyph = printed && fontState !== 'absent', fontReady = fontState === 'ready'
   const mushaf: MushafId = printed && !glyph ? 'default' : print
   const font = glyph && page ? fontFamily(mushaf, page.number) : undefined
-  const dark = baseOf(settings) === 'dark'
   const thuluth = useSurahFont()
 
   const fitKey = `${settings.style}:${mushaf === print ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
@@ -320,7 +334,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const style: React.CSSProperties & Record<string, string | undefined> = {}
     if (font) {
       style.fontFamily = font
-      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : dark ? `--${font}-d` : undefined
+      if (mushaf === 'v4') style.fontPalette = cls.includes('q-hidden') ? `--${font}-h` : tajweedPalette(mushaf, font, settings.theme)
     }
     if (hc) style['--hc'] = hc
     const hasQ = feat.qiraat && wordHasQiraat(qiraat, w.s, w.a, w.p)
@@ -341,7 +355,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
       {rc.includes('q-now') && <span className="q-glow" aria-hidden><span>{text}</span></span>}
     </span>
   }
-  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} palette={font && tajweedPalette(mushaf, font, settings.theme)} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${edge} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
@@ -359,21 +373,26 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         </div>
 
         {reflow && page && glyph && !fontReady ? <div className="flex-1"><Waiting className="absolute inset-x-[8%] top-1/2 z-10 -translate-y-1/2" /></div> : reflow && page ? (
-          <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner -mx-[3%] min-h-0 flex-1 overflow-y-auto px-[3%]'}`}
-            style={{ fontSize: `${BASE_FONT * zoom}cqw` }}>
-            {groupLines(page).map((b, i) =>
+          <div className={`reflow text-ink ${autoHeight ? 'flex-1' : 'scroll-inner min-h-0 flex-1 overflow-x-hidden overflow-y-auto' /* a letter past the edge would let it take the swipe that turns the page */} -mx-[3%] px-[1.5%]`}
+            style={{ fontSize: `calc(${fitted.get(fitKey)?.size ?? printSize(page, print, glyph, width, height, air)}cqw * ${zoom})` }}>
+            {/* scaled while two fingers size the text (pinch.ts) */}
+            <div className="flow" data-zoom={zoom}>{groupLines(page).map((b, i) =>
               b.type === 'surah' ? (
-                <div key={i} data-surah-head={b.surah} className="my-[0.35em] flex items-center" style={{ height: '1.5em', fontSize: `${1 / Math.sqrt(zoom)}em` }}>
+                <div key={i} data-surah-head={b.surah} className="my-[0.35em] flex items-center" style={{ height: '1.5em', fontSize: `calc(1em * ${1 / Math.sqrt(zoom)} * var(--head, 1))` }}>
                   <SurahHeader surah={surahs.find(s => s.id === b.surah)} dim={out({ s: b.surah, a: 1 })} />
                 </div>
               ) : b.type === 'bismillah' ? (
                 <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}>{glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}</p>
               ) : (
                 <p key={i} className="reflow-p">
-                  {b.words.map((w, j) => <span key={j}>{(w.e ? mark : word)(w, j, ends(b.words, j))} </span>)}
+                  {b.words.map((w, j) => {
+                    const n = b.words[j + 1]?.e ? b.words[j + 1] : undefined // the verse's number, if it comes next
+                    if (w.e && j) return null // drawn with the word before it: a verse's number is never alone on a line
+                    return <Fragment key={j}><span className={n && 'q-last'}>{(w.e ? mark : word)(w, j, ends(b.words, j))}{n && <> {mark(n, j + 1, ends(b.words, j + 1))}</>}</span>{' '}</Fragment>
+                  })}
                 </p>
               ),
-            )}
+            )}</div>
           </div>
         ) : (
         <div
@@ -388,6 +407,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
               <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />
             ))}
           {page && (!glyph || fontReady) && page.lines.map((line, i) => {
+            const apart = mushaf === 'v2' ? APART[page.number] : undefined
             const h = isShort ? undefined : `${100 / 15}%`
             if (line.type === 'surah')
               return (
@@ -405,7 +425,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />
             return (
-              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h }}>
+              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h, ...(apart?.[i] && { position: 'relative', top: `${apart[i]}em` }) }}>
                 {line.words.map((w, j) => (w.e ? mark : word)(w, j, ends(line.words, j)))}
               </div>
             )
@@ -419,8 +439,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
             const shade = 'color-mix(in srgb, var(--accent) 26%, transparent)'
             return (
               <div
-                className="foot-pill inline-flex items-center gap-[0.75em] rounded-full border border-accent/35 bg-accent-soft/60 px-[0.95em] py-[0.22em] font-quran"
-                style={{ boxShadow: 'inset 0 0 0 0.16em var(--page), inset 0 0 0 0.22em color-mix(in srgb, var(--accent) 22%, transparent)' }}
+                className="foot-pill inline-flex items-center gap-[0.75em] border border-transparent px-[0.95em] py-[0.22em] font-quran"
                 title={`صفحة ${toArabicDigits(page.number)} (${isRight ? 'يمنى' : 'يسرى'}) · ${hizbLabel(page.hizb, page.rub)}`}
                 aria-label={`صفحة ${page.number} (${isRight ? 'يمنى' : 'يسرى'})، ${hizbLabel(page.hizb, page.rub)}`}
               >
