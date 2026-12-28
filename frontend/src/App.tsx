@@ -65,10 +65,10 @@ const FOOTER = 48
 // phones: tall enough for buttons a finger can't miss. They may stand over the page's first and last lines (the user's
 // choice): they are away while it is read
 const SLIM_HEADER = 54
-const SLIM_FOOTER = 58
+const SLIM_FOOTER = 52
 // in the Android app the phone's own bars stand beyond them
 const APP_HEADER = 48
-const APP_FOOTER = 52
+const APP_FOOTER = 46
 // what our bars leave of the page's empty room to the phone's own (systemBars.ts): counted as when they were thinner, or
 // the phone's bars would stay hidden on more phones, and ours go under them
 const APP_ROOM = { top: 38, bottom: 44 }
@@ -926,7 +926,7 @@ export default function App() {
   // what stands on the bars is ink on the page: no frames, no shadows (index.css .ink); is-on = its panel is open
   const iconBtn = 'ink grid shrink-0 place-items-center rounded-full'
   const slimBtn = `${iconBtn} slim-hit size-11`
-  const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-11 min-w-12 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
+  const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-10 min-w-12 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
 
   return (
     <div className="flex h-full flex-col" style={{ paddingLeft: dockL, paddingRight: dockR }}>
@@ -937,22 +937,22 @@ export default function App() {
         inert={barsHidden || undefined}
         className={`relative z-30 grid shrink-0 ${barsHidden ? 'is-away' : ''} bar-page grid-cols-[1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: `calc(${HEAD}px + var(--sys-top, 0px))`, paddingTop: 'var(--sys-top, 0px)' }}>
         {slim ? (<>
-          <div className="flex items-center">
+          <div className="flex items-center gap-1.5">
             <button className={`${slimBtn} ${navOpen ? 'is-on' : ''}`}
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
               <Icon d="M4 6h16M4 12h16M10 18h10" className="size-[22px]" />
-            </button>
-          </div>
-          {/* the text size is in the panel the last button opens */}
-          <div className="flex items-center gap-1.5">
-            <button className={slimBtn} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
-              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[22px]" />
             </button>
             {feat.find && (
               <button className={`${slimBtn} ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
                 <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-[22px]" />
               </button>
             )}
+          </div>
+          {/* the text size is in the panel the last button opens */}
+          <div className="flex items-center gap-1.5">
+            <button className={slimBtn} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[22px]" />
+            </button>
             {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={slimBtn} iconClass="size-[22px]" />}
             <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط وطبعة المصحف" title="الخط وطبعة المصحف" aria-expanded={zoomOpen}
               className={`${slimBtn} ${zoomOpen ? 'is-on' : ''}`}>
@@ -1039,11 +1039,11 @@ export default function App() {
         {!voiceOn && !hifz.test && !picking && !(mini && vp.w < 960) && (
           <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-3" style={{ height: `calc(${FOOT}px - var(--gest))` }}>
             {feat.recitation && !player.open && (
-              <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main ${slim ? 'slim-hit size-11' : 'size-10'}`}>
+              <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main size-10 ${slim ? 'slim-hit' : ''}`}>
                 <Icon d="M8 5.5v13l10.5-6.5z" className={`${slim ? 'size-[22px]' : 'size-5'} fill-current`} />
               </button>
             )}
-            <VoiceButton slim={slim} className={`${iconBtn} ${slim ? 'slim-hit size-11' : 'size-10'}`} />
+            <VoiceButton slim={slim} className={`${iconBtn} size-10 ${slim ? 'slim-hit' : ''}`} />
           </div>
         )}
         <button data-slide="1" className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'التالية' : 'التالي'}: ${hasNext ? label(route.kind, currentId + 1) : ''}`}>

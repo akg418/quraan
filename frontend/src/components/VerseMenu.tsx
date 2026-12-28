@@ -59,17 +59,13 @@ export function VerseHint({ bottom }: { bottom: number }) {
   if (done) return null
   const word = wordAudio ? <> · و<b>أي كلمة</b> لنطقها</> : gharib ? <> · و<b>الكلمة الملوّنة</b> لمعناها</> : null
   return (
-    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
-      <span className="relative grid size-7 shrink-0 place-items-center text-accent" aria-hidden>
-        <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
-        <span className="relative text-[10px] font-semibold">١</span>
-      </span>
+    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-1 rounded-xl border border-accent/40 bg-bg-2/95 py-1.5 pr-3 pl-1 text-[13px] shadow-lg max-sm:max-w-[17.5rem] max-sm:text-[11.5px] backdrop-blur" style={{ bottom }}>
       <span className="leading-snug">
         <b className="text-accent">تلميح:</b>{' '}
         <span className="max-sm:hidden">اضغط على <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل{word}</span>
         <span className="sm:hidden">المس <b>رقم الآية</b> للتفسير والمشاركة{word} · و<b>أعلى الصفحة</b> لإظهار القائمة</span>
       </span>
-      <button onClick={markTried} aria-label="إخفاء" className="grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
+      <button onClick={markTried} aria-label="إخفاء" className="slim-hit grid size-7 shrink-0 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink">
         <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
     </div>
