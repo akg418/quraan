@@ -5,7 +5,8 @@
 golden.json is the source: the notes of «القرآن الكريم وبحاشيته توجيه وإعراب القراءات العشر» (فائق فؤاد الغندور), one on
 a line, each tied to its words (at: surah, verse, first word, how many, the word itself, whether the book prints it in
 red, how it was tied). In its text, p is what the book prints and f, where there is one, the same with its misprints
-mended. Mend there, never in qiraat.json, and run this again: it may be run as often as one likes.
+mended. mushaf: the note opens with the word as the mushaf in our hands has it (Hafs), and what follows tells how others
+read it; the notes that open with another reading of it do not have this. Mend there, never in qiraat.json, and run this again: it may be run as often as one likes.
 The table of who read what (w) is build-qiraat.mjs's: it is not touched.
 """
 import html, json, re, sys
@@ -36,7 +37,11 @@ def tidy(p, first, number):
 
 def shown(note):
     lines = [tidy(t.get('f', t['p']), i == 0, note['n']) for i, t in enumerate(note['text'])]
-    return ''.join('<p>%s</p>' % re.sub(r'\(([^()]{1,90})\)', r'<span class="tafsir-q">(\1)</span>', html.escape(q, quote=False)) for q in lines if q)
+    head = ''
+    if note.get('mushaf'):  # on a line of its own, told apart from the readings: «(تبلوا): حمزة … بتاءين» reads as if it were his
+        word, lines[0] = re.match(r'\(([^()]+)\)\s*:?\s*(.*)$', lines[0]).groups()
+        head = '<p class="tafsir-w">الكلمة في المصحف: <span class="tafsir-q">%s</span></p>' % html.escape(word.strip(' :،'), quote=False)
+    return head + ''.join('<p>%s</p>' % re.sub(r'\(([^()]{1,90})\)', r'<span class="tafsir-q">(\1)</span>', html.escape(q, quote=False)) for q in lines if q)
 
 
 def bones(s):
