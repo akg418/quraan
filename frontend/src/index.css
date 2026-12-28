@@ -173,9 +173,12 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
   /* the letters of the prints are thinner on a screen than on paper: each is drawn once more, a hair aside. This
      much gives them the weight they have in the Madinah mushaf's app, on every theme. Never up or down: the browser
      puts a line on whole pixels, and half a pixel made some lines heavier than those beside them */
-  --heavy: .015em 0 0 currentColor;
+  --heavy: .015em 0 0 var(--heavy-ink, currentColor);
 }
-.mushaf-page[data-print="m1441"] { --heavy: .022em 0 0 currentColor; } /* its letters are 5% smaller on the page: this gives them the 1422 print's weight */
+/* a computer's screen has fewer pixels: the copy doubles the soft edge of every letter there, and the page came out 15 to 18%
+   heavier than on a phone. How far aside the copy is changes nothing of that, its strength does: this much gives the phone's weight */
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) { .mushaf-page { --heavy-ink: color-mix(in srgb, currentColor 35%, transparent); } }
+.mushaf-page[data-print="m1441"] { --heavy: .022em 0 0 var(--heavy-ink, currentColor); } /* its letters are 5% smaller on the page: this gives them the 1422 print's weight */
 .mushaf-page[data-print="v4"] { --heavy: 0 0 transparent; } /* the copy has one colour: it would edge the tajweed colours in black */
 .q-line, .reflow-p { text-shadow: var(--heavy); } /* on the line, whose letters' size it is measured in */
 .q-line {
