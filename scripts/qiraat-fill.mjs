@@ -1,13 +1,18 @@
 // Puts in the narrators that Quranpedia leaves out of a reading, and takes out those it puts in one they do not read
 // (scripts/qiraat-fill.json says who, where and by what text).
 import fs from 'node:fs'
-const { fill, wrong, books } = JSON.parse(fs.readFileSync(new URL('qiraat-fill.json', import.meta.url), 'utf8'))
+const { fill, wrong, books, reword } = JSON.parse(fs.readFileSync(new URL('qiraat-fill.json', import.meta.url), 'utf8'))
 
 export function fillRawis(v, rawis) {
   const id = name => {
     const i = rawis.findIndex(r => r.join('/') === name)
     if (i < 0) throw new Error(`no narrator ${name}`)
     return i
+  }
+  for (const f of reword) { // a slip in the source's description
+    const face = v[f.at]?.w.find(w => w[0] === f.pos)?.[3].find(x => x[0].normalize('NFC') === f.in.normalize('NFC'))
+    if (face) face[0] = f.to
+    else console.warn(`${f.at}: no such wording: ${f.in}`)
   }
   for (const f of wrong) {
     const face = v[f.at]?.w.find(w => w[0] === f.pos)?.[3].find(x => x[0].normalize('NFC') === f.in.normalize('NFC'))

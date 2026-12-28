@@ -136,7 +136,19 @@ func TestTawjihTexts(t *testing.T) {
 	twice := regexp.MustCompile(`[\x{064B}-\x{0650}\x{0652}]{2}`)
 	alone := regexp.MustCompile(`(^|[^\x{0621}-\x{065F}\x{0670}\x{0671}\x{06D6}-\x{06ED}])[\x{064B}-\x{0652}]`)
 	odd := regexp.MustCompile(`[\x{E000}-\x{F8FF}\x{FFFD}\x{200B}-\x{200F}\x{202A}-\x{202E}]`)
+	// al-Kisai by his first name, written as the preposition
+	ali := regexp.MustCompile(`(حمزة|عمرو|نافع|كثير|حفص|شعبة|عامر) وعلى( |$)`)
+	headed := 0
 	for i, h := range qiraatData.Easy {
+		if strings.HasPrefix(h, `<p class="tafsir-w">الكلمة في المصحف: `) {
+			headed++
+			if strings.Count(h, "<p") < 2 {
+				t.Errorf("note %d has a heading and nothing under it", i)
+			}
+		}
+		if ali.MatchString(h) {
+			t.Errorf("note %d: %s", i, ali.FindString(h))
+		}
 		text := tags.ReplaceAllString(h, "")
 		if strings.TrimSpace(text) == "" || odd.MatchString(text) {
 			t.Errorf("note %d is empty or has a character no font shows: %.80s", i, text)
@@ -155,6 +167,9 @@ func TestTawjihTexts(t *testing.T) {
 		if strings.Count(text, "(") != strings.Count(text, ")") || strings.Count(text, "﴿") != strings.Count(text, "﴾") {
 			t.Errorf("note %d: a bracket is left open: %.80s", i, text)
 		}
+	}
+	if headed != 1365 {
+		t.Errorf("%d notes open with the mushaf's word, want 1365", headed)
 	}
 }
 

@@ -684,6 +684,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .readers table { border-collapse: collapse; min-width: 40rem; font-size: .8rem; line-height: 1.9; }
 .readers :is(th, td) { border: 1px solid var(--line); padding: .35rem .5rem; text-align: center; vertical-align: middle; }
 .readers th { color: var(--accent-text); font-weight: 600; }
+.tafsir-text .tafsir-w { font-size: .92em; color: var(--muted); } /* the word a note opens with, as the mushaf has it */
 .tafsir-text .tafsir-q { color: var(--accent-text); font-family: var(--font-quran, inherit); }
 .tafsir-text .poem {
   margin: 0.65em 0;
