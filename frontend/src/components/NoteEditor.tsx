@@ -35,7 +35,7 @@ export default function NoteEditor({ surahs }: { surahs: Surah[] }) {
   const name = surahs.find(s => s.id === t.s)?.name
 
   return (
-    <div ref={leaves} className="fade-in fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4 backdrop-blur-sm" onPointerDown={e => { if (e.target === e.currentTarget) closeNote() }}>
+    <div ref={leaves} className="fade-in fixed inset-0 z-[60] grid place-items-center bg-black/50 p-4" onPointerDown={e => { if (e.target === e.currentTarget) closeNote() }}>
       <div role="dialog" aria-modal="true" aria-label="ملاحظة" className="w-full max-w-lg rounded-2xl border border-accent/30 bg-bg-2 p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-medium">ملاحظة على <span className="font-quran text-lg text-accent">سورة {name}</span> – آية {toArabicDigits(t.a)}</h2>

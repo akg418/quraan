@@ -35,7 +35,7 @@ fi
 rm -rf app/src/main/assets/web app/src/main/jniLibs
 mkdir -p app/src/main/assets/web
 cp -R ../frontend/dist/. app/src/main/assets/web/
-rm -f app/src/main/assets/web/quraan.apk
+rm -rf app/src/main/assets/web/quraan.apk app/src/main/assets/web/voice # the speech model is downloaded on demand, as in the browser
 rm -rf app/src/main/assets/web/fonts/m1441 # tens of MB: the app keeps each page's as it is read
 for abi in arm64-v8a:arm64 armeabi-v7a:arm; do
   mkdir -p "app/src/main/jniLibs/${abi%%:*}"

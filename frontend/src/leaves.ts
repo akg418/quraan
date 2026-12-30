@@ -9,6 +9,13 @@ export function leaves(el: HTMLElement | null, stay?: () => boolean) {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const copy = el.cloneNode(true) as HTMLElement
     const scrolled = [el, ...el.querySelectorAll<HTMLElement>('*')].map((e, i) => [i, e.scrollTop] as const).filter(x => x[1])
+    // what is scrolled out of sight is not laid out again in the copy: only its height is kept
+    const from = [...el.querySelectorAll<HTMLElement>('.scroll-thin')], to = [...copy.querySelectorAll<HTMLElement>('.scroll-thin')]
+    from.forEach((box, n) => {
+      const r = box.getBoundingClientRect(), a = [...box.querySelectorAll<HTMLElement>('p, .poem, section, details')], b = to[n].querySelectorAll<HTMLElement>('p, .poem, section, details')
+      const rects = a.map(x => x.getBoundingClientRect())
+      rects.forEach((q, i) => { if (q.bottom < r.top || q.top > r.bottom) b[i].style.cssText += `;content-visibility:hidden;box-sizing:border-box;height:${q.height}px` })
+    })
     queueMicrotask(() => {
       if (el.isConnected || stay?.()) return // only its ref changed, or its place was taken
       // to the rest of the app it is not a dialog any more

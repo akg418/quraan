@@ -1,5 +1,5 @@
 // Listening: takes the microphone's audio, has the latest stretch of it turned into Quran phonetic symbols by
-// HisnLabs Tajweed v2, finds which verse is being recited, follows it word by word, and checks tashkeel & tajweed.
+// a streaming model (or HisnLabs Tajweed v2 alone, where it can't be had), finds which verse is being recited, follows it word by word, and checks tashkeel & tajweed.
 import { against, otherWord, type Other } from './letters.ts'
 import { LEAD_SEC, type DecodeOut, type RawSymbol } from './mel.ts'
 import { Pace, checkPhrase, soundsDue, phonemeToFold, phonetizeWords, type Remark } from './phonetize.ts'
@@ -12,7 +12,15 @@ export type Deps = {
   find: (letters: string) => Promise<Hit[]>
   begins: (letters: string) => Promise<Start[]> // the places these letters may begin at, best first
   words: (s: number, a: number) => Promise<Expected[]> // from this verse on
+  live?: LiveDeps // absent: the sound is read again at every look
   near?: () => Promise<Expected[]> // the words of the page that is open: what is recited is likely there
+}
+// The streaming model, which reads the sound as it comes in. Only what is to be heard again goes to `read`.
+export type LiveDeps = {
+  push: (wave: Float32Array) => void
+  cut: () => void // what is pushed next does not follow on from what was
+  frames: (now: number) => number // how many it gives for the sound up to this time
+  read: (from: number, now: number) => Promise<{ raw: RawSymbol[]; odds: Sound | null } | null>
 }
 export type Event =
   | { type: 'found'; at: Expected }
@@ -62,12 +70,12 @@ const HELD = 0.6 // seconds of voice past the last sound written
 const UNSURE = 2 // seconds after a word is said that it is taken for right, if it could not be judged by then
 const PLAIN = 0.8 // a word this like its text is shown at once: if its vowels or tajweed are then found wrong it is covered again
 const SLOW = 0.6 // seconds a look takes on a device that can't keep up: it is given less to do
-const BEHIND = 3 // seconds of sound that may be left waiting while a word is heard again
+const BEHIND = 3, BEHIND_LIVE = 8 // seconds of sound that may be left waiting while a word is heard again
 const CLEAR = 0.45 // how sure of a letter the model must be for it to count against a word stopped at
 const DOUBT = 10 // how much likelier (natural log) what the model wrote must be than the text for it to be a mistake
 type Said = { i: number; from: number; before?: number } // when a word began, and the one before it in the same breath
 type Slip = { i: number; remark?: Remark } // the word to stop at, and what is wrong in its vowels or tajweed when its letters are right
-type Sound = { lp: Float32Array; at: number[] } // at: the time of each frame
+export type Sound = { lp: Float32Array; at: number[] } // at: the time of each frame
 
 export class Listener {
   private odds: Sound | null = null // of the last look
@@ -105,7 +113,7 @@ export class Listener {
   private voiced = false // the voice was still going on there
   private took = 0 // seconds the last looks took to be read
   private get slow() { return this.took > SLOW }
-  private get behind() { return this.now - this.end > (this.slow ? 1 : BEHIND) }
+  private get behind() { return this.now - this.end > (this.deps.live ? BEHIND_LIVE : this.slow ? 1 : BEHIND) }
   private phrase = Infinity // the end of the breath being judged, when the next one has begun
   private readTo = 0 // everything before this was looked at with the reciter silent
   private deps: Deps
@@ -114,6 +122,7 @@ export class Listener {
 
   push(chunk: Float32Array) {
     if (this.held) return
+    this.deps.live?.push(chunk)
     const w = new Float32Array(this.wave.length + chunk.length)
     w.set(this.wave); w.set(chunk, this.wave.length)
     this.wave = w
@@ -135,12 +144,14 @@ export class Listener {
   private loud = (l: number) => l > this.edge
   get speaking() { return this.levels.slice(-4).some(this.loud) }
   // often, so that the page keeps up with the voice: where a look takes longer than this the next begins as it ends
-  get ready() { return this.fresh >= RATE * 0.35 }
+  get ready() { return this.deps.live ? this.deps.live.frames(this.now) > this.lookedAt : this.fresh >= RATE * 0.35 }
+  private lookedAt = 0 // the frames there were at the last look
 
   // stop taking anything in (the microphone is closed, or a test is between two questions); the place is kept
   hold(on: boolean) {
     if (on && this.tracker) this.show(this.tracker, () => true)
     this.held = on
+    this.deps.live?.cut()
     this.epoch++
     this.start = this.now
     this.wave = new Float32Array(0)
@@ -204,6 +215,7 @@ export class Listener {
 
   // the symbols in this sound, which began at start, and how likely each was all along it. slower: it is played so much slower
   private async hear(wave: Float32Array, on: boolean[], start: number, slower = 1): Promise<{ raw: RawSymbol[]; odds: Sound | null } | null> {
+    if (this.deps.live && slower === 1) return this.deps.live.read(start, start + wave.length / RATE)
     // long silences confuse the model: only 0.3 s of them is kept on each side of speech
     const kept: number[] = []
     for (let i = 0, last = -9; i < on.length; i++) {
@@ -218,7 +230,8 @@ export class Listener {
       said = new Float32Array(Math.floor(speech.length * slower))
       for (let k = 0; k < said.length; k++) { const x = k / slower, f = Math.floor(x); said[k] = speech[f] * (1 - x + f) + (speech[f + 1] ?? 0) * (x - f) }
     }
-    const { symbols, odds } = await this.deps.read(said)
+    const asked = this.now, { symbols, odds } = await this.deps.read(said)
+    if (this.deps.live) this.took = this.took * 0.6 + (this.now - asked) * 0.4 // following costs little: only this tells a slow device
     const when = (slow: number) => { const t = slow / slower, idx = Math.max(0, Math.min(kept.length - 1, Math.floor(t * 10))); return start + kept[idx] / 10 + (t - idx / 10) }
     return { raw: symbols.map(x => ({ c: x.c, p: x.p, t: when(x.t) })), odds: odds ? { lp: odds.lp, at: Array.from({ length: odds.frames }, (_, f) => when((f + 0.5) * odds.step - LEAD_SEC)) } : null }
   }
@@ -273,6 +286,7 @@ export class Listener {
 
   async look() {
     this.fresh = 0
+    if (this.deps.live) this.lookedAt = this.deps.live.frames(this.now)
     const epoch = this.epoch
     const loud = this.levels.map(this.loud), lastSound = loud.lastIndexOf(true)
     if (lastSound < 0) { this.keepFrom(this.now - 0.5); return }
@@ -288,7 +302,7 @@ export class Listener {
     this.end = this.now
     this.voiced = this.levels.slice(-3).some(this.loud)
     const start = this.start, on = this.levels.map(this.loud), got = await this.hear(this.wave, on, start)
-    if (epoch === this.epoch) this.took = this.took * 0.6 + (this.now - this.end) * 0.4
+    if (epoch === this.epoch && !this.deps.live) this.took = this.took * 0.6 + (this.now - this.end) * 0.4
     if (!got || epoch !== this.epoch) return
     const raw = this.raw = got.raw
     this.odds = got.odds
@@ -681,6 +695,8 @@ export class Listener {
       this.recent = [...this.recent, ...whole.map(i => ({ i, from: r.at.get(i)?.[0] ?? 0, before: r.at.get(i - 1)?.[0] }))].slice(-60)
       if (epoch !== this.epoch) return
     }
+    // words heard plainly are shown before anything is heard again: that takes a while on a phone
+    if (!r.mistake && !r.away && !t.waiting) this.show(t, i => i !== this.late?.i && !this.doubt.has(i) && Math.max(this.sure.get(i) ?? 0, r.like?.get(i) ?? 0) >= PLAIN)
     let slip: Slip | null = null
     if (this.late && !r.mistake && !r.away && !t.waiting) {
       const { i, remark, at } = this.late, again = r.at.get(i)

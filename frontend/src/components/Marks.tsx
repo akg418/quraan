@@ -205,7 +205,7 @@ export function AllMarks({ surahs, onGo }: { surahs: Surah[]; onGo: (s: number, 
   return (
     <div>
       {colors.length > 0 && (
-        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-bg-2/97 px-3 py-2 backdrop-blur">
+        <div className="sticky top-0 z-10 flex flex-wrap items-center gap-1.5 bg-bg-2 px-3 py-2">
           <span className="text-[11px] text-muted">فلترة باللون:</span>
           <button onClick={() => setOnly(null)} className={`rounded-full border px-2.5 py-0.5 text-xs ${!only ? 'border-accent text-accent' : 'border-line text-muted'}`}>الكل ({toArabicDigits(fawasil.length + hls.length)})</button>
           {colors.map(c => (

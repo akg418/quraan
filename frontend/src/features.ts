@@ -12,18 +12,19 @@ export type FeatureId =
   | 'wordAudio' | 'recitation' | 'tafsir'
   | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'contest' | 'similar' | 'qiraat' | 'gharib' | 'downloads'
   | 'breath' | 'sleep' | 'khatma' | 'sajda' | 'autoscroll' | 'backup'
+  | 'prayer'
 
 export const FEATURE_IDS: FeatureId[] = [
   'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
   'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'contest', 'similar', 'qiraat', 'gharib', 'downloads',
-  'breath', 'sleep', 'khatma', 'sajda', 'autoscroll', 'backup',
+  'breath', 'sleep', 'khatma', 'sajda', 'autoscroll', 'backup', 'prayer',
 ]
 
 const KEY = 'features'
 type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
-const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'contest', 'find', 'search', 'gharib']
+const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'contest', 'find', 'search', 'gharib', 'prayer']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
 export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
@@ -34,7 +35,8 @@ const DEFAULTS_KEY = 'features.defaults'
 // v5 (23 Dec 2026): the mushaf's prints and colours, and quick find once more for who has it off. The sound of a
 // pressed word, until then on for everyone, is off until switched on.
 // v6 (27 Dec 2026): the recitation contest
-const DEFAULTS_VER = '6'
+// v7 (30 Dec 2026): prayer times and the qibla
+const DEFAULTS_VER = '7'
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }
@@ -68,8 +70,8 @@ function read(): State {
       const ver = raw(DEFAULTS_KEY)
       if (ver !== DEFAULTS_VER) {
         if (ver === '1') saved.find = false
-        for (const id of ver === '5' ? ['contest'] : ver === '4' ? ['display', 'find', 'contest'] : ver === '3' ? ['display', 'find', 'gharib', 'contest'] : DEFAULT_ON) saved[id] = true
-        if (ver !== '5') saved.wordAudio = false
+        for (const id of ver === '6' ? ['prayer'] : ver === '5' ? ['contest', 'prayer'] : ver === '4' ? ['display', 'find', 'contest', 'prayer'] : ver === '3' ? ['display', 'find', 'gharib', 'contest', 'prayer'] : DEFAULT_ON) saved[id] = true
+        if (ver !== '5' && ver !== '6') saved.wordAudio = false
         try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
       }
       const s = always({ ...none(), ...saved })
@@ -105,6 +107,7 @@ const listen = (to: Set<() => void>) => (f: () => void) => { to.add(f); return (
 const onShown = listen(subs), onSwitched = listen(switches)
 export const useFeatures = () => useSyncExternalStore(onShown, () => shown)
 export const useSwitches = () => useSyncExternalStore(onSwitched, () => st) // for the lists of switches themselves
+export const onFeatures = onSwitched // outside the page: the adhan
 // one of them alone: what draws a whole page isn't drawn again for a switch that changes nothing in it
 export const useFeature = (id: FeatureId) => useSyncExternalStore(onShown, () => shown[id])
 export function setFeature(id: FeatureId, on: boolean) { st = always({ ...st, [id]: on }); emit() }
@@ -123,5 +126,6 @@ export const ROUTE_FEATURE: [prefix: string, id: FeatureId, name: string][] = [
   ['#/hifz', 'hifzPage', 'الحفظ والمراجعة'],
   ['#/recite', 'recite', 'تسميع الآيات'],
   ['#/contest', 'contest', 'مسابقة التسميع'],
+  ['#/prayer', 'prayer', 'الصلاة والقبلة'],
   ['#/downloads', 'downloads', 'التنزيلات'],
 ]

@@ -34,8 +34,8 @@ export function IosInstallSheet({ onClose }: { onClose: () => void }) {
   ]
   return (
     <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق على iPhone">
-      <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="sheet-up relative w-full rounded-t-3xl border-t border-accent/35 bg-bg-2/98 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border">
+      <div className="fade-in absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="sheet-up relative w-full rounded-t-3xl border-t border-accent/35 bg-bg-2 p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl sm:border">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <img src="/apple-touch-icon.png" alt="" className="size-12 rounded-xl" />

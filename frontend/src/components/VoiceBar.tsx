@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import type { Surah } from '../api'
 import { toArabicDigits, tied } from '../api'
 import { fetchLatest, updateLink } from '../app'
-import { MODEL_MB, MODEL_SIZE, VOICE_OLD_APP, beginVoice, goOn, hearWord, passWord, peek, pickVerse, setHide, speaking, startVoice, stopVoice, useVoice, verseOf, pauseVoice, resumeVoice } from '../voice/voice'
+import { VOICE_OLD_APP, beginVoice, goOn, have, hearWord, passWord, peek, pickVerse, setHide, speaking, startVoice, stopVoice, useVoice, verseOf, pauseVoice, resumeVoice } from '../voice/voice'
 import type { Stop } from '../voice/voice'
 import { micBands } from '../voice/mic'
 import { CheckIcon, CloseButton, SvgIcon } from './Icons'
@@ -74,7 +74,7 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
   const ref = (x: { s: number; a: number }) => <><span className="font-quran text-base">{name(x.s)}</span> {toArabicDigits(Math.max(1, x.a))}</>
   if (v.status === 'off') return null
   if (v.status === 'notice') return <Notice />
-  if (v.status === 'intro') return <Intro error={v.error} />
+  if (v.status === 'intro') return <Intro error={v.error} size={v.size} />
   const btn = 'min-h-10 shrink-0 rounded-xl px-4 text-[13px] font-medium transition'
   const bottomOf = `calc(${bottom}px + var(--sys-bottom, 0px) + var(--gest))`
   if (v.wrong && v.stopped) return <Stopped wrong={v.wrong} hidden={v.hide} bottom={bottomOf} name={name} />
@@ -116,12 +116,12 @@ export default function VoiceBar({ surahs, bottom, folds, onFold, barsHidden }: 
         <button onClick={() => openPanel()} aria-haspopup="dialog" aria-label="خيارات التسميع بالصوت" disabled={v.status === 'loading'} className="min-w-0 flex-1 pr-3.5 pl-2 text-right leading-snug" aria-live="polite">
           <span className={`flex items-center text-[15px] font-semibold ${here ? '' : 'gap-1.5'}`}>
             <span className="q-trunc">{
-              v.status === 'loading' ? (v.got ? `جارٍ التنزيل ${toArabicDigits(Math.min(100, Math.round((v.got / MODEL_SIZE) * 100)))}٪` : 'جارٍ التجهيز…')
+              v.status === 'loading' ? (v.got ? `جارٍ التنزيل ${toArabicDigits(Math.min(100, Math.round((v.got / Math.max(v.got, v.size)) * 100)))}٪` : 'جارٍ التجهيز…')
                 : finding ? 'اقرأ من أي موضع…' : v.status === 'finished' ? 'ختمت، تقبّل الله' : here ? `سورة ${name(here.s)}` : 'التسميع'
             }</span>{here ? <span className="shrink-0 whitespace-pre font-normal text-muted"> · {toArabicDigits(Math.max(1, here.a))}</span> : !finding && <Beta />}
           </span>
           <span className={`block q-trunc text-xs ${v.error ? 'text-[#e0626f]' : 'text-muted'}`}>{
-            v.error || (v.paused && !panel ? 'الميكروفون مغلق' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(MODEL_MB)} ميجابايت، مرة واحدة فقط` : 'لحظات') : finding ? 'سأجد الآية وأتابعك'
+            v.error || (v.paused && !panel ? 'الميكروفون مغلق' : v.status === 'loading' ? (v.got ? `${toArabicDigits(Math.round(v.got / 1e6))} من ${toArabicDigits(Math.round(Math.max(v.got, v.size) / 1e6))} ميجابايت، مرة واحدة فقط` : 'لحظات') : finding ? 'سأجد الآية وأتابعك'
               : v.wrong ? 'أعد الآية من أولها'
               : v.right ? <span className="inline-flex items-center gap-1 text-accent"><CheckIcon className="size-3" />صحيح، أكمل</span>
               : v.mistakes ? `تنبيهات: ${toArabicDigits(v.mistakes)}` : 'أتابع قراءتك')
@@ -205,7 +205,7 @@ function Notice() {
   }, [])
   return (
     <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom),calc(0.75rem+var(--sys-bottom,0px)))] sm:items-center" role="alertdialog" aria-modal="true" aria-labelledby="voice-notice" aria-describedby="voice-notice-text">
-      <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
+      <div className="fade-in absolute inset-0 bg-black/40" onClick={stopVoice} />
       <div className="sheet glass sheet-up relative max-h-full w-full max-w-sm overflow-y-auto rounded-3xl p-6 text-center">
         <span className="mx-auto grid size-12 place-items-center rounded-full bg-accent-soft text-accent"><SvgIcon d={MIC} className="size-6" /></span>
         <h2 id="voice-notice" className="mt-3 font-semibold">قبل أن تبدأ التسميع</h2>
@@ -220,7 +220,7 @@ function Notice() {
 }
 
 // first time: what it does, what it can't, and the one download it needs
-function Intro({ error }: { error: string }) {
+function Intro({ error, size }: { error: string; size: number }) {
   useBack(true, stopVoice)
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') stopVoice() }
@@ -236,13 +236,13 @@ function Intro({ error }: { error: string }) {
   ]
   return (
     <div ref={leaves} className="fixed inset-0 z-[70] flex items-end justify-center px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom),calc(0.75rem+var(--sys-bottom,0px)))] sm:items-center" role="dialog" aria-modal="true" aria-label="التسميع بالصوت (بيتا)">
-      <div className="fade-in absolute inset-0 bg-black/40 backdrop-blur-[2px]" onClick={stopVoice} />
+      <div className="fade-in absolute inset-0 bg-black/40" onClick={stopVoice} />
       <div className="sheet glass sheet-up relative max-h-full w-full max-w-sm overflow-y-auto rounded-3xl p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 font-semibold"><SvgIcon d={MIC} className="size-5 text-accent" />التسميع بالصوت <Beta className="text-xs" /></h2>
           <CloseButton onClick={stopVoice} className="-my-1 -ml-1" />
         </div>
-        <p className="mt-2 text-xs text-accent">نسخة تجريبية ما زلنا نحسّنها.</p>
+        <p className="mt-2 text-xs text-accent">{have() ? 'تحديث: يتابعك أسرع ويسمعك أدق.' : 'نسخة تجريبية ما زلنا نحسّنها.'}</p>
         <ul className="mt-4 space-y-2.5 text-sm leading-relaxed text-ink/90">
           {points.map(p => <li key={p} className="flex gap-2.5"><span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" />{p}</li>)}
         </ul>
@@ -252,7 +252,7 @@ function Intro({ error }: { error: string }) {
             className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">حدّث التطبيق لاستخدام الميكروفون</button>
         ) : (
           <>
-            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">نزّل وابدأ ({toArabicDigits(MODEL_MB)} ميجابايت)</button>
+            <button onClick={beginVoice} className="mt-5 w-full rounded-xl bg-accent py-3 text-sm font-medium text-bg transition hover:opacity-90">نزّل وابدأ{size > 0 && ` (${toArabicDigits(Math.round(size / 1e6))} ميجابايت)`}</button>
             <p className="mt-2 text-center text-xs text-muted">مرة واحدة فقط، ويُفضّل على الواي فاي.</p>
           </>
         )}

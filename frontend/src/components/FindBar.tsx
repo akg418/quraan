@@ -9,6 +9,7 @@ import { CloseButton } from './Icons'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
+const SHOWN = 200 // rows of the list: thousands would freeze a phone
 // Find-in-mushaf bar: jumps to the nearest match after the reader, shows how many are before/after,
 // steps through them, and lists them all to jump anywhere.
 export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClose }: {
@@ -27,10 +28,12 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
   const listRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { input.current?.focus(); input.current?.select() }, [])
+  // one letter alone is in tens of thousands of places: megabytes to fetch, and nothing anyone looks for
+  const run = () => { runFind(normalizeArabic(q).replace(/\s/g, '').length < 2 ? '' : q, here).then(o => o && onGo(o)) }
   // debounce typing, then jump to the nearest occurrence at/after the current page
   useEffect(() => {
     if (q === f.q) return
-    const t = setTimeout(() => runFind(q, here).then(o => o && onGo(o)), 280)
+    const t = setTimeout(run, 280)
     return () => clearTimeout(t)
   }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -47,11 +50,11 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
     return surahs.filter(x => normalizeArabic(x.name).includes(name) || x === known).slice(0, 6)
   }, [q, surahs])
   const [moved, setMoved] = useState(false) // going through the matches: the surahs of that name make way for the page
-  const run = () => { runFind(q, here).then(o => o && onGo(o)) }
   const step = (d: number) => { setMoved(true); const o = selectFind(f.idx + d); if (o) onGo(o) }
   const close = () => { clearFind(); onClose() }
   useBack(true, close)
   const n = f.occ.length
+  const first = Math.max(0, Math.min(f.idx - SHOWN / 2, n - SHOWN))
   const before = f.idx, after = n - f.idx - 1
   const iconBtn = 'grid size-8 shrink-0 place-items-center rounded-lg text-muted transition hover:bg-accent-soft hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent'
 
@@ -101,7 +104,7 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
         {list && n > 0 && (
           <div ref={listRef} className="mt-1.5 max-h-[55vh] overflow-y-auto overscroll-contain border-t border-line pt-1">
             <div className="px-2 pb-1 pt-0.5 text-[11px] text-muted">الآيات ({toArabicDigits(n)})</div>
-            {f.occ.map((o, i) => (
+            {f.occ.slice(first, first + SHOWN).map((o, k) => { const i = first + k; return (
               <button key={i} data-cur={i === f.idx || undefined} onClick={() => { selectFind(i); onGo(o); setList(false) }}
                 className={`flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-right transition hover:bg-accent-soft ${i === f.idx ? 'bg-accent-soft' : ''}`}>
                 <span className={`mt-1 w-8 shrink-0 text-center text-[10px] tabular-nums ${i === f.idx ? 'text-accent' : 'text-muted'}`}>{toArabicDigits(i + 1)}</span>
@@ -110,7 +113,8 @@ export default function FindBar({ surahs, here, top, inBar, onGo, onSurah, onClo
                   <span className="block q-trunc font-quran text-base leading-[2.1] text-ink/90">{o.c}</span>
                 </span>
               </button>
-            ))}
+            ) })}
+            {n > SHOWN && <p className="px-2 py-2 text-center text-[11px] text-muted">تظهر أقرب {toArabicDigits(SHOWN)} آية، فأضف كلمة لتضييق البحث</p>}
           </div>
         )}
       </div>

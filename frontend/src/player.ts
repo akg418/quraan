@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Division, Surah } from './api'
 import { isOn } from './features'
 import { isNetError, showOffline } from './notice'
+import { takeSound } from './sound'
 import { ISMAIL, OLD_ISMAIL, audioBridge, folderOfFile, reciterBase, versePart, wordCounts } from './offline'
 import { JUZ_NAMES, SURAH_ALIAS, foldName } from './surahNames'
 import { loadTimings, wordTimings } from './timings'
@@ -328,6 +329,8 @@ export function warm(v: VRef) {
   if (!ctx) { clearTimeout(opening); opening = window.setTimeout(ac, 1000) }
   prefetchSegments(st.reciter, v)
 }
+// the menu it was got ready for closed without listening: opening the sound now would hold what opens in its place
+export const cool = () => clearTimeout(opening)
 function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)
@@ -433,6 +436,7 @@ function halt() {
 }
 // basmala: false goes straight to a surah's first verse
 function start(v: VRef, basmala = true) {
+  takeSound()
   halt()
   warmed = ''
   if (asleep()) set({ sleepAt: 0 }) // it passed while paused
@@ -492,7 +496,7 @@ export function play(from?: VRef, to?: VRef) {
 export const playFrom = (v: VRef) => start(v)
 export function toggle() {
   if (st.playing) { ctx?.suspend(); set({ playing: false, loading: false }) }
-  else if (st.cur && items.length && ctx) { ctx.resume(); set({ playing: true, sleepAt: asleep() ? 0 : st.sleepAt, seek: st.seek + 1, follow: true }) } // resume exactly where it paused
+  else if (st.cur && items.length && ctx) { takeSound(); ctx.resume(); set({ playing: true, sleepAt: asleep() ? 0 : st.sleepAt, seek: st.seek + 1, follow: true }) } // resume exactly where it paused
   else if (finished) start(st.from)
   else play()
 }

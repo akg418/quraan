@@ -43,6 +43,7 @@ const D = {
   sajda: 'M4 20h16M6 20c0-7 3-11 6-14 3 3 6 7 6 14',
   backup: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
   contest: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.500v1A3.5 3.5 0 008 10.5M16 6h3.5v1A3.5 3.5 0 0116 10.5M12 14v6M8.5 20h7',
+  prayer: 'M4 8l8-4 8 4v11H4zM4 11.500l8-3.500 8 3.500M13.500 19v-5h3v5',
   recite: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   hidden: 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1',
   hifz: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4',
@@ -73,6 +74,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'similar', label: 'الآيات المتشابهة', d: D.similar },
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها', d: D.qiraat },
   { id: 'wordAudio', label: 'نطق الكلمة عند لمسها', d: D.speaker },
+  { id: 'prayer', label: 'مواقيت الصلاة والأذان والقبلة', d: D.prayer },
   { id: 'breath', label: 'وقفة بعد كل آية للترديد', d: D.headphones },
   { id: 'sleep', label: 'مؤقت النوم للتلاوة', d: D.moon },
   { id: 'khatma', label: 'خطة ختمة بوردٍ يومي', d: D.khatma },
@@ -84,7 +86,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
 
 // Each turns on what is named here and turns off the rest, but for KEPT: tools of no one way of reading, left as they are.
 // A new feature is added to those it suits, or a press on any of them turns it off.
-const KEPT: FeatureId[] = ['backup', 'downloads']
+const KEPT: FeatureId[] = ['backup', 'downloads', 'prayer']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
   { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
@@ -497,6 +499,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
                 {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
+                {feat.prayer && single('مواقيت الصلاة', D.clock, goHash('#/prayer'))}
+                {feat.prayer && single('اتجاه القبلة', D.prayer, goHash('#/prayer/qibla'))}
                 {menu.onOpenMicroSession && single('دقيقة مع القرآن', D.clock, run(menu.onOpenMicroSession))}
                 <button onClick={() => setFeature('gharib', !feat.gharib)} role="switch" aria-checked={feat.gharib} className={row}>
                   {icon(D.meaning)}<span className="flex-1">معنى الكلمة</span><Switch slim on={feat.gharib} />

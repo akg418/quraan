@@ -261,7 +261,7 @@ export default function Search({ surahs, juz, hizb, onOpenVerse }: Props) {
   }, [scope, surahs])
 
   const positive = res?.terms.filter(t => !t.neg) ?? []
-  const input = 'w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-4 text-lg shadow-lg shadow-black/10 outline-none backdrop-blur transition placeholder:text-muted placeholder:text-base focus:border-accent'
+  const input = 'w-full rounded-2xl border border-line bg-bg-2/80 py-3.5 pr-12 pl-4 text-lg shadow-lg shadow-black/10 outline-none transition placeholder:text-muted placeholder:text-base focus:border-accent'
   const toggle = (on: boolean) => `rounded-xl border px-3 py-2 text-sm transition ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-bg-2 text-muted hover:text-ink'}`
 
   return (

@@ -8,3 +8,5 @@ keystore.properties
 # built by scripts/build-apk.sh
 app/src/main/assets/web/
 app/src/main/jniLibs/
+# copied from frontend/public/sounds by app/build.gradle
+app/src/main/res/raw/

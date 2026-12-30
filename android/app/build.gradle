@@ -11,8 +11,8 @@ android {
         applicationId 'app.quraan'
         minSdk 24
         targetSdk 36
-        versionCode 35
-        versionName '1.34'
+        versionCode 36
+        versionName '1.35'
     }
     signingConfigs {
         release {
@@ -37,3 +37,10 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+// the adhan the phone plays (PrayerAlarms) is the site's own file: one copy is kept in the repository
+tasks.register('adhanSound', Copy) {
+    from rootProject.file('../frontend/public/sounds/adhan.mp3')
+    into 'src/main/res/raw'
+}
+preBuild.dependsOn 'adhanSound'

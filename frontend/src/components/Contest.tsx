@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { HIZB, JUZ, SURAHS, toArabicDigits as ar, versesWord } from '../api'
 import { Refused, call, goodbye, holdMic, keepMe, lastName, loadMe, micElsewhere, onMe, standHere, type Listed, type Me, type Room, type Rules } from '../contest'
 import { indexOf, loadCfg, ls, poolOf } from '../recitePool'
-import { closeEar, getEar, openEar, useEar } from '../voice/answer'
-import { HowRow, VoiceButton, versesOf } from './Answering'
+import { closeEar, hasModel, useEar } from '../voice/answer'
+import { MODEL_MB } from '../voice/voice'
+import { HowRow, versesOf } from './Answering'
 import { askConfirm } from './ConfirmDialog'
 import ContestPlay from './ContestPlay'
 import ContestReport from './ContestReport'
 import Credit from './Credit'
 import { CheckIcon } from './Icons'
 import InviteSheet from './InviteSheet'
+import MicOrb from './MicOrb'
 import { ScopeRows, newSeg, segName } from './ScopeRows'
 
 // The recitation contest (#/contest, a room at #/contest/<id>): a name for as long as one is here, the rooms that are
@@ -398,15 +400,17 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
   const mine = room.me === room.host, ready = room.players[room.me].ready
   const waiting = room.players.filter(p => !p.ready).length
   const hears = ear.status !== 'off' && ear.status !== 'loading'
-  // readiness follows the microphone: closed, or lost with a reload, one is not ready
-  // (when it is another tab of theirs that listens, that one says so)
+  // One says they are ready, and only with the microphone open: closed, or lost with a reload, they no longer are
+  // (unless it is another tab of theirs that listens)
   useEffect(() => {
-    if (ready === hears) return
+    if (!ready || hears) return
     let on = true
-    if (hears) press('ready', { on: true })
-    else micElsewhere().then(yes => { if (on && !yes) press('ready', { on: false }) })
+    micElsewhere().then(yes => { if (on && !yes) press('ready', { on: false }) })
     return () => { on = false }
   }, [ready, hears, room]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [nudge, setNudge] = useState(0) // times they said they are ready with it closed
+  useEffect(() => { if (hears) setNudge(0) }, [hears])
+  const getReady = () => { if (ready || hears) press('ready', { on: !ready }); else setNudge(n => n + 1) }
   const link = `${location.origin}/#/contest/${room.id}`
   return (
     <>
@@ -428,6 +432,23 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
           {room.players.length < room.max && <li className="px-5 py-3 text-xs text-muted">{room.max < MOST && `${ar(room.players.length)} من ${ar(room.max)}، `}بانتظار متسابقين</li>}
         </ul>
       </section>
+      <section className={`${card} flex flex-col items-center px-5 pt-3 pb-5 text-center`}>
+        <MicOrb nudge={nudge} />
+        <p className={`min-h-6 text-sm ${nudge ? 'font-medium text-[#e0626f]' : ''}`} role={nudge ? 'alert' : 'status'} key={nudge}>
+          {ear.status === 'loading' ? (nudge ? 'انتظر حتى يُفتح الميكروفون' : 'يُجهَّز الميكروفون…')
+            : hears ? 'نسمعك. اضغط لإغلاق الميكروفون' : nudge ? 'افتح الميكروفون أولًا لتكون مستعدًا' : 'اضغط لفتح الميكروفون'}</p>
+        <p className="mt-1 max-w-sm text-xs leading-relaxed text-muted">تجيب بصوتك، ويُصحَّح على جهازك ولا يُرسل إلى أحد.{!hasModel() && ` أول مرة يُنزَّل ${ar(MODEL_MB)} م.ب.`}</p>
+        {ear.error && <p className="mt-2 text-sm text-[#e3a948]" role="alert">{ear.error}</p>}
+        <button onClick={getReady} aria-pressed={ready}
+          className={`mt-5 flex h-14 w-full max-w-sm items-center justify-center gap-2 rounded-2xl text-lg font-medium transition ${ready ? 'bg-accent-soft text-accent inset-ring inset-ring-accent/50' : 'bg-accent text-bg hover:opacity-90'}`}>
+          {ready ? <><CheckIcon className="size-5" />أنت مستعد<span className="text-sm font-normal opacity-75">· إلغاء</span></> : 'أنا مستعد'}
+        </button>
+        <p className="mt-3 min-h-5 text-xs text-muted" role="status">{room.players.length < 2 ? 'تبدأ المسابقة باثنين على الأقل.' : waiting ? 'تبدأ حين يستعد الجميع.' : mine ? 'الجميع مستعد.' : 'الجميع مستعد، ننتظر صاحب الغرفة.'}</p>
+        <div className="mt-3 flex w-full max-w-sm gap-2">
+          {mine && <button onClick={() => press('start')} disabled={room.players.length < 2 || waiting > 0} className={`${main} flex-1`}>ابدأ المسابقة</button>}
+          <button onClick={onLeave} className={`${quiet} ${mine ? '' : 'flex-1'}`}>خروج</button>
+        </div>
+      </section>
       <section className={card}>
         {edit ? <>
           <RulesFields rules={edit} onChange={setEdit} />
@@ -443,16 +464,6 @@ function Lobby({ room, press, onLeave }: { room: Room; press: (what: string, bod
             {mine && <button onClick={() => { setEdit(room.rules); setSize(room.max); const pw = passOf(room.id); setDoor({ locked: room.locked, password: room.locked ? pw : '', kept: room.locked && !pw }) }} className="shrink-0 text-muted transition hover:text-accent">تعديل</button>}
           </div>
         )}
-      </section>
-      <section className={`${card} p-5`}>
-        <p className="mb-3 text-sm text-muted">تجيب بصوتك، ويُصحَّح على جهازك ولا يُرسل إلى أحد.</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <VoiceButton on={hears} loading={ear.status === 'loading'} onClick={() => { if (getEar().status === 'off') openEar(); else closeEar() }} label="افتح الميكروفون واستعد" off="مستعد · إغلاق الميكروفون" />
-          {mine && <button onClick={() => press('start')} disabled={room.players.length < 2 || waiting > 0} className={main}>ابدأ المسابقة</button>}
-          <button onClick={onLeave} className={`${quiet} mr-auto`}>خروج</button>
-        </div>
-        {ear.error && <p className="mt-3 text-sm text-[#e3a948]" role="alert">{ear.error}</p>}
-        <p className="mt-3 min-h-5 text-xs text-muted" role="status">{room.players.length < 2 ? 'تبدأ المسابقة باثنين على الأقل.' : waiting ? 'تبدأ حين يستعد الجميع.' : mine ? 'الجميع مستعد.' : 'الجميع مستعد، ننتظر صاحب الغرفة.'}</p>
       </section>
     </>
   )
