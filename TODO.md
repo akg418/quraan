@@ -20,5 +20,6 @@ Changes that are still to be made. Write your name next to one when you start it
 
 ## Ideas for later
 
-- [ ] Adhan and adhkar.
+- [x] Adhan, with the prayer times and the qibla.
+- [ ] Adhkar.
 - [ ] A stronger model for voice recitation. It needs a server with a GPU, and that costs money every month.

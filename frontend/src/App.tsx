@@ -17,6 +17,7 @@ const Hifz = lazyPage(() => import('./components/Hifz'))
 const Recite = lazyPage(() => import('./components/Recite'))
 const Contest = lazyPage(() => import('./components/Contest'))
 const Downloads = lazyPage(() => import('./components/Downloads'))
+const Prayer = lazyPage(() => import('./components/Prayer'))
 const Usul = lazyPage(() => import('./components/Usul'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazyPage(() => import('./components/Admin'), false)
@@ -101,9 +102,10 @@ const isReciteHash = () => location.hash.startsWith('#/recite')
 const isContestHash = () => location.hash.startsWith('#/contest')
 const isFeaturesHash = () => location.hash.startsWith('#/features')
 const isDownloadsHash = () => location.hash.startsWith('#/downloads')
+const isPrayerHash = () => location.hash.startsWith('#/prayer')
 const isUsulHash = () => location.hash.startsWith('#/usul')
 const isAdminHash = () => location.hash.startsWith('#/admin')
-const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isContestHash() || isFeaturesHash() || isDownloadsHash() || isUsulHash() || isAdminHash()
+const isSpecialHash = () => isHomeHash() || isSearchHash() || isSimilarHash() || isHifzHash() || isReciteHash() || isContestHash() || isFeaturesHash() || isDownloadsHash() || isPrayerHash() || isUsulHash() || isAdminHash()
 
 function defaultRoute(): NonNullable<Route> {
   const l = store.get<{ kind: ScopeKind; id: number; page: number; frac?: number } | null>('last', null)
@@ -194,6 +196,7 @@ export default function App() {
   const [contestPage, setContestPage] = useState(isContestHash)
   const [features, setFeatures] = useState(isFeaturesHash)
   const [downloads, setDownloads] = useState(isDownloadsHash)
+  const [prayerPage, setPrayerPage] = useState(isPrayerHash)
   const [usulPage, setUsulPage] = useState(isUsulHash)
   const [admin, setAdmin] = useState(isAdminHash)
   const [hl, setHl] = useState<VerseRef | null>(() => { const r = resolveRoute(); return r?.v ? { s: r.id, a: r.v } : null })
@@ -539,6 +542,7 @@ export default function App() {
       setContestPage(isContestHash())
       setFeatures(isFeaturesHash())
       setDownloads(isDownloadsHash())
+      setPrayerPage(isPrayerHash())
       setUsulPage(isUsulHash())
       setAdmin(isAdminHash())
       setRoute(r)
@@ -833,7 +837,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  useWakeLock(contestPage || !!route && !admin && !downloads && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
+  useWakeLock(contestPage || !!route && !admin && !downloads && !prayerPage && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
   // every page outside the reader stands in the same frame: only what is in it changes
@@ -843,6 +847,7 @@ export default function App() {
   if (hifzPage && !feat.hifzPage) return off('hifzPage', 'الحفظ والمراجعة')
   if (recitePage && !feat.recite) return off('recite', 'تسميع الآيات')
   if (contestPage && !feat.contest) return off('contest', 'مسابقة التسميع')
+  if (prayerPage && !feat.prayer) return off('prayer', 'الصلاة والقبلة')
   if (similar && !feat.similar) return off('similar', 'المتشابهات')
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
@@ -862,6 +867,8 @@ export default function App() {
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
   if (contestPage) return inSite('contest', <Contest />)
+
+  if (prayerPage) return inSite('prayer', <Prayer />)
 
   if (similar)
     return inSite('similar', <Similar surahs={surahs}
@@ -1103,7 +1110,7 @@ export default function App() {
       {wirdToast && !navOpen && (
         <div role="status" aria-live="polite"
           style={{ top: `calc(${HEAD + 12}px + var(--sys-top, 0px))` }} // clear of the player and the hint, which sit at the bottom
-          className="fade-in fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl backdrop-blur">
+          className="fade-in fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto flex w-fit max-w-[calc(100vw-24px)] items-start gap-3 rounded-2xl border border-accent/45 bg-bg-2/95 px-4 py-3 shadow-2xl">
           <div className="min-w-0 text-right">
             <p className="font-quran text-base leading-[2] text-ink">
               «أَحَبُّ الأَعْمَالِ إِلَى اللَّهِ أَدْوَمُهَا وَإِنْ قَلَّ»

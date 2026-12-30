@@ -42,6 +42,7 @@ const D = {
   sajda: 'M4 20h16M6 20c0-7 3-11 6-14 3 3 6 7 6 14',
   backup: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
   contest: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.500v1A3.5 3.5 0 008 10.5M16 6h3.5v1A3.5 3.5 0 0116 10.5M12 14v6M8.5 20h7',
+  prayer: 'M4 8l8-4 8 4v11H4zM4 11.500l8-3.500 8 3.500M13.500 19v-5h3v5',
   recite: 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2',
   hidden: 'M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.1A9.8 9.8 0 0112 5c5 0 9 4.5 10 7a11 11 0 01-3 4.1M6.1 6.1A11.4 11.4 0 002 12c1 2.5 5 7 10 7a9.6 9.6 0 004.3-1',
   hifz: 'M4 19V6a2 2 0 012-2h12v15H6a2 2 0 00-2 2zM9 9l2 2 4-4',
@@ -73,6 +74,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'qiraat', label: 'القراءات المتواترة وتوجيهها', d: D.qiraat },
   { id: 'gharib', label: 'معنى الكلمة', d: D.meaning },
   { id: 'wordAudio', label: 'نطق الكلمة عند لمسها', d: D.speaker },
+  { id: 'prayer', label: 'مواقيت الصلاة والأذان والقبلة', d: D.prayer },
   { id: 'breath', label: 'وقفة بعد كل آية للترديد', d: D.headphones },
   { id: 'sleep', label: 'مؤقت النوم للتلاوة', d: D.moon },
   { id: 'khatma', label: 'خطة ختمة بوردٍ يومي', d: D.khatma },
@@ -263,6 +265,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     tools: { id: 'tools', label: 'الأدوات والخواص', d: 'M4 7h8M18 7h2M4 17h2M12 17h8M15 4.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM9 14.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z', items: [
       { label: 'مصحف', d: D.mushaf, fn: onClose }, // the drawer is over the page
       ...has(menu.onOpenMicroSession, { label: 'دقيقة مع القرآن', d: D.clock, fn: run(menu.onOpenMicroSession!) }),
+      ...has(feat.prayer, { label: 'مواقيت الصلاة', d: D.clock, fn: goHash('#/prayer') }),
+      ...has(feat.prayer, { label: 'اتجاه القبلة', d: D.prayer, fn: goHash('#/prayer/qibla') }),
       ...has(feat.khatma, { label: 'خطة الختمة', d: D.khatma, fn: goHash('#/home') }),
       ...has(feat.backup && menu.onOpenBackup, { label: 'نسخة احتياطية', d: D.backup, fn: run(menu.onOpenBackup!) }),
       ...has(feat.bookmark, { label: 'علامة الصفحة', fn: run(menu.onToggleMark), on: menu.marked, d: RIBBON, fill: true }), // filled while the page is marked
@@ -354,7 +358,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
   return (
     <div className={`fixed inset-0 z-[55] ${leaving ? 'nav-leaving pointer-events-none' : ''}`} inert={leaving || undefined} onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className="nav-dim fade-in absolute inset-0 bg-black/30 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="nav-dim fade-in absolute inset-0 bg-black/30" onClick={onClose} />
       <aside role={leaving ? undefined : 'dialog'} aria-label={tab === 'menu' ? 'القائمة' : inIndex ? 'الفهرس' : 'انتقال سريع'}
         className="nav-panel absolute top-[calc(0.5rem+var(--sys-top,0px))] right-2 bottom-[calc(0.5rem+var(--sys-bottom,0px))] flex w-[min(380px,calc(100vw-2.5rem))] max-[359px]:w-[calc(100vw-1.625rem)] flex-col overflow-hidden rounded-3xl border border-line/50 bg-bg-2/85 shadow-2xl backdrop-blur-2xl backdrop-saturate-150">
 

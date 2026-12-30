@@ -7,12 +7,13 @@ import { openPlayer, stop as stopPlayer } from '../player'
 import { playWord, stopWord } from '../audio'
 import { hapticConfirm } from '../haptics'
 import { fold } from './fold'
-import { Listener, type Event, type Hit, type Start } from './listen'
+import { Listener, type Deps, type Event, type Hit, type Start } from './listen'
+import { Live } from './live'
 import type { DecodeOut } from './mel'
 import { openMic } from './mic'
 import { openers } from './openers'
 import type { Expected } from './track'
-import { MODEL_SIZE } from './model'
+import { LIVE_SIZE, MODEL_SIZE } from './model'
 import type { FromWorker, ToWorker } from './worker'
 
 // Recitation by voice (beta): press the microphone and the verses are covered; recite from anywhere, the verse is found,
@@ -23,7 +24,8 @@ export { MODEL_SIZE }
 export type Stop = { at: Expected; kind: 'skip' | 'word' | 'extra' | 'verse' | 'tashkeel' | 'tajweed'; msg?: string; heard?: Hit }
 type State = {
   status: 'off' | 'notice' | 'intro' | 'loading' | 'finding' | 'following' | 'finished'
-  got: number // bytes of the model downloaded; 0 when it only has to be opened
+  got: number // bytes of the models downloaded; 0 when they only have to be opened
+  size: number // and how many there are to download
   error: string
   hide: boolean // the words ahead stay covered until they are said
   tajweed: boolean // stop at slips in the vowels and tajweed too
@@ -49,7 +51,7 @@ export type Drill = {
 }
 const TAJWEED_KEY = 'voice.tajweed'
 const loadTajweed = () => ls.get<boolean>(TAJWEED_KEY, true)
-const idle: State = { status: 'off', got: 0, error: '', hide: true, tajweed: loadTajweed(), said: null, next: null, wrong: null, stopped: false, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
+const idle: State = { status: 'off', got: 0, size: 0, error: '', hide: true, tajweed: loadTajweed(), said: null, next: null, wrong: null, stopped: false, hits: [], mistakes: 0, unsure: false, right: false, paused: false, drill: null }
 let st = idle
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => { st = { ...st, ...p }; subs.forEach(f => f()) }
@@ -66,27 +68,53 @@ export const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof 
 const HAVE = 'voice.ready.v2'
 export const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { return false } }
 
-// ---- the model, loaded once per visit ----
+// Following the voice takes a second model. Those who have the first are told its size, once, before it is downloaded.
+const TOLD = 'voice.live'
+const told = () => ls.get<boolean>(TOLD, false)
+const toGet = () => (have() ? 0 : MODEL_SIZE) + (told() ? 0 : LIVE_SIZE)
+
+// ---- the models, loaded once per visit ----
 const EMPTY: DecodeOut = { symbols: [], endT: 0 }
 let worker: Worker | null = null, loaded: Promise<void> | null = null, ids = 0
+let liveLoaded: Promise<boolean> | null = null, liveIs: (ok: boolean) => void = () => {}, liveRun = 0
+let before = 0 // bytes of the first model, when the second is on its way
+let live: { stream: Live; broke: () => void } | null = null // of the recitation going on
 const waiting = new Map<number, (out: DecodeOut) => void>()
 const ONE_THREAD = 'voice.oneThread' // the threads did not start in this browser: not tried again
 export function loadModel() {
   return (loaded ??= new Promise<void>((ok, fail) => open(!ls.get<boolean>(ONE_THREAD, false), ok, fail)))
 }
+// the one that follows the voice, after the first. Without it (no connection, no space) the first does both, slower
+function loadLive(): Promise<boolean> {
+  return (liveLoaded ??= new Promise<boolean>(ok => {
+    liveIs = is => { if (!is) liveLoaded = null; ok(is) }
+    if (worker) worker.postMessage({ type: 'loadLive' } satisfies ToWorker)
+    else liveIs(false)
+  }))
+}
+function follow(deps: Deps) {
+  const run = ++liveRun, stream = new Live()
+  const send = (m: ToWorker) => worker?.postMessage(m)
+  live = { stream, broke: () => { delete deps.live; stream.end() } }
+  deps.live = { frames: stream.frames, read: stream.read, push: wave => send({ type: 'more', run, wave }), cut: () => send({ type: 'cut', run }) }
+  send({ type: 'begin', run })
+}
 function open(threads: boolean, ok: () => void, fail: (e: Error) => void) {
   let slow = 0
   worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' })
   const again = () => { if (!threads) return; clearTimeout(slow); worker?.terminate(); ls.set(ONE_THREAD, true); open(false, ok, fail) }
-  const dead = (why: string) => { clearTimeout(slow); worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f(EMPTY)); waiting.clear(); fail(new Error(why)) }
+  const dead = (why: string) => { clearTimeout(slow); worker?.terminate(); worker = null; loaded = null; waiting.forEach(f => f(EMPTY)); waiting.clear(); live?.broke(); liveIs(false); liveLoaded = null; fail(new Error(why)) }
   worker.onerror = e => dead(e.message)
   worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data
-    if (m.type === 'progress') set({ got: m.got })
+    if (m.type === 'progress') set({ got: before + m.got })
     else if (m.type === 'opening') slow = window.setTimeout(again, 25000)
     else if (m.type === 'stuck') again()
     else if (m.type === 'ready') { clearTimeout(slow); try { localStorage.setItem(HAVE, '1') } catch { /* blocked */ } ok() }
     else if (m.type === 'failed') dead(m.why)
+    else if (m.type === 'live') liveIs(m.ok)
+    else if (m.type === 'block') { if (m.run === liveRun) live?.stream.add(m.lp) }
+    else if (m.type === 'liveBroke') { if (m.run === liveRun) live?.broke() }
     else { waiting.get(m.id)?.(m.type === 'heard' ? m.out : EMPTY); waiting.delete(m.id) }
   }
   worker.postMessage({ type: 'load', threads } satisfies ToWorker)
@@ -324,7 +352,7 @@ export function startVoice() {
   try {
     if (!localStorage.getItem(NOTICE)) { localStorage.setItem(NOTICE, '1'); set({ ...idle, tajweed: st.tajweed, status: 'notice' }); return }
   } catch { /* blocked: it can't be known whether it was said */ }
-  if (VOICE_OLD_APP || !have() || !supported()) { set({ ...idle, tajweed: st.tajweed, status: 'intro', error: supported() || VOICE_OLD_APP ? '' : 'هذا المتصفح لا يدعم التسميع بالصوت' }); return }
+  if (VOICE_OLD_APP || toGet() || !supported()) { set({ ...idle, size: toGet(), tajweed: st.tajweed, status: 'intro', error: supported() || VOICE_OLD_APP ? '' : 'هذا المتصفح لا يدعم التسميع بالصوت' }); return }
   beginVoice()
 }
 
@@ -333,7 +361,9 @@ export async function beginVoice() {
   const my = ++run
   stopPlayer()
   openPlayer(false)
-  set({ ...idle, status: 'loading', tajweed: st.tajweed })
+  const size = toGet(), first = have() ? 0 : MODEL_SIZE
+  ls.set(TOLD, true)
+  set({ ...idle, status: 'loading', size, tajweed: st.tajweed })
   right.clear()
   const early: Float32Array[] = [] // said while the model was still opening
   let l: Listener | null = null, looking = false
@@ -350,21 +380,27 @@ export async function beginVoice() {
     closeMic = close
     if (have()) cover() // else once the model is here: the page can be read while it downloads
   } catch (e) {
-    if (my === run) set({ ...idle, tajweed: st.tajweed, status: 'intro', error: (e as Error).name === 'NotAllowedError' ? 'اسمح باستخدام الميكروفون لهذا الموقع ثم أعد المحاولة' : 'تعذّر فتح الميكروفون' })
+    if (my === run) set({ ...idle, size: size || MODEL_SIZE, tajweed: st.tajweed, status: 'intro', error: (e as Error).name === 'NotAllowedError' ? 'اسمح باستخدام الميكروفون لهذا الموقع ثم أعد المحاولة' : 'تعذّر فتح الميكروفون' })
     return
   }
+  let following = false
+  before = 0
   try {
     // both ready before the first words are heard
     near().catch(() => {})
     for (const f of [begins, find]) f('الحمدللهربالعالمين').catch(() => {})
     navigator.storage?.persist?.().catch(() => {}) // ask the browser not to drop the model when space is short
     await loadModel()
+    before = first
+    following = await loadLive()
   } catch {
-    if (my === run) { stopVoice(); set({ status: 'intro', error: 'تعذّر تنزيل نموذج التسميع. تأكد من الاتصال والمساحة ثم أعد المحاولة' }) }
+    if (my === run) { stopVoice(); set({ status: 'intro', size: size || MODEL_SIZE, error: 'تعذّر تنزيل نموذج التسميع. تأكد من الاتصال والمساحة ثم أعد المحاولة' }) }
     return
   }
   if (my !== run) return
-  l = listener = new Listener({ read, find, begins, words, near }, e => { if (my === run) on(e) })
+  const deps: Deps = { read, find, begins, words, near }
+  if (following) follow(deps)
+  l = listener = new Listener(deps, e => { if (my === run) on(e) })
   l.checkTajweed = st.tajweed
   if (have()) early.splice(0).forEach(x => l!.push(x))
   set({ status: 'finding', got: 0 })
@@ -401,7 +437,7 @@ export function stopVoice() {
   clearTimeout(rightTimer)
   round = now = null
   closeMic?.()
-  closeMic = listener = null
+  closeMic = listener = live = null
   if (st.stopped) stopWord()
   uncover()
   set({ ...idle, tajweed: st.tajweed })

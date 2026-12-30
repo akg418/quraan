@@ -254,7 +254,7 @@ export default function Similar({ surahs, onOpenVerse }: {
         </div>
         <Credit />
       <button onClick={() => siteBox(scroller.current)?.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="لفوق" title="لفوق"
-        className={`fixed bottom-6 left-6 z-30 grid size-11 place-items-center rounded-full border border-accent/40 bg-bg-2/95 text-accent shadow-xl backdrop-blur transition hover:bg-accent hover:text-bg ${showTop ? '' : 'pointer-events-none translate-y-4 opacity-0'}`}>
+        className={`fixed bottom-6 left-6 z-30 grid size-11 place-items-center rounded-full border border-accent/40 bg-bg-2/95 text-accent shadow-xl transition hover:bg-accent hover:text-bg ${showTop ? '' : 'pointer-events-none translate-y-4 opacity-0'}`}>
         <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5M5 12l7-7 7 7" /></svg>
       </button>
     </div>

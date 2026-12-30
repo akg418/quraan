@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { SURAHS, toArabicDigits as ar } from '../api'
 import { Refused, slipsOf, type Ask, type Result, type Room } from '../contest'
 import { indexOf } from '../recitePool'
-import { closeEar, dueAfter, getEar, hush, listenFor, openEar, useEar, verseWords, type Due } from '../voice/answer'
+import { dueAfter, getEar, hush, listenFor, useEar, verseWords, type Due } from '../voice/answer'
 import type { Expected } from '../voice/track'
-import { DueText, EarLine, VerseText, VoiceButton, askWord, surahName } from './Answering'
+import { DueText, EarLine, VerseText, askWord, surahName } from './Answering'
+import MicOrb from './MicOrb'
 
 // A contest under way. By turns: one answers, the rest see the question and how long it took. All at once: everyone goes
 // through the same questions on their own, without waiting for the network between two.
@@ -117,9 +118,10 @@ export default function ContestPlay({ room, now, act, onLeave }: { room: Room; n
                   <p className="font-quran text-2xl leading-[2.4]"><VerseText words={q.verse} /></p>
                   {my ? <>
                     <div className="mt-3 rounded-xl border border-dashed border-accent/50 p-4 font-quran text-2xl leading-[2.4]"><DueText due={q.due} from={q.verse[0].s} open={false} ear={ear} /></div>
-                    <div className="mt-3 flex min-h-11 flex-wrap items-center gap-3">
-                      {hears ? <EarLine ear={ear} /> : <VoiceButton on={false} loading={ear.status === 'loading'} onClick={() => { if (getEar().status === 'off') openEar(); else closeEar() }} label="افتح الميكروفون" />}
-                      <button disabled={!live} onClick={() => answer('skip', getEar().slips)} className="mr-auto rounded-xl border border-line px-4 py-2 text-sm transition hover:border-accent/50 hover:text-accent disabled:opacity-40">لا أعرف، {turns ? 'تجاوز' : 'التالية'}</button>
+                    <div className="mt-3 flex min-h-11 items-center gap-2">
+                      <MicOrb small />
+                      <div className="min-w-0 flex-1">{hears ? <EarLine ear={ear} /> : <p className="text-sm text-[#e3a948]" role="status">{ear.status === 'loading' ? 'يُجهَّز الميكروفون…' : 'افتح الميكروفون لتجيب'}</p>}</div>
+                      <button disabled={!live} onClick={() => answer('skip', getEar().slips)} className="shrink-0 rounded-xl border border-line px-4 py-2 text-sm transition hover:border-accent/50 hover:text-accent disabled:opacity-40">لا أعرف، {turns ? 'تجاوز' : 'التالية'}</button>
                     </div>
                     {ear.error && <p className="mt-2 text-sm text-[#e3a948]" role="alert">{ear.error}</p>}
                   </> : <p className="mt-3 rounded-xl border border-dashed border-line p-4 text-sm text-muted"><bdi>{who}</bdi> يجيب الآن…</p>}

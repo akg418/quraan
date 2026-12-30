@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import { toArabicDigits } from '../api'
 import { openTafsir } from '../meanings'
 import { openNote, useNotes } from '../notes'
-import { openPlayer, play, warm } from '../player'
+import { openPlayer, cool, play, warm } from '../player'
 import { COLORS, addFasil, colorVerses, editFasil, removeHighlight, useMarks, vkey } from '../marks'
 import { ColorChoices, FasilRow, MarkLine, removeFasil } from './Marks'
 import { MARKER, startPick } from '../pick'
@@ -59,7 +59,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
   if (done) return null
   const word = wordAudio ? <> · و<b>أي كلمة</b> لنطقها</> : gharib ? <> · و<b>الكلمة الملوّنة</b> لمعناها</> : null
   return (
-    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl backdrop-blur" style={{ bottom }}>
+    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-2.5 rounded-2xl border border-accent/50 bg-bg-2/95 py-2 pr-3 pl-1.5 text-sm shadow-2xl" style={{ bottom }}>
       <span className="relative grid size-7 shrink-0 place-items-center text-accent" aria-hidden>
         <svg viewBox="0 0 40 40" className="absolute inset-0" fill="none" stroke="currentColor" strokeWidth="1.8"><rect x="9" y="9" width="22" height="22" rx="1.5" /><rect x="9" y="9" width="22" height="22" rx="1.5" transform="rotate(45 20 20)" /></svg>
         <span className="relative text-[10px] font-semibold">١</span>
@@ -183,7 +183,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
     addEventListener('resize', resize)
     addEventListener('keydown', key)
     addEventListener('scroll', scroll, true)
-    return () => { removeEventListener('resize', resize); document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
+    return () => { cool(); removeEventListener('resize', resize); document.removeEventListener('pointerdown', away, true); removeEventListener('keydown', key); removeEventListener('scroll', scroll, true) }
   }, [m])
   useBack(!!m, close)
 
@@ -213,7 +213,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
   useLayoutEffect(() => { setBox(m && wide ? place(m, w, high) : null) }, [m, wide, w, high])
   if (!m || !here) return copied && (
     <div role="status" aria-live="polite" style={{ top: 'calc(4.25rem + var(--sys-top, 0px))' }}
-      className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl backdrop-blur">
+      className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl">
       {copied.ok ? 'تم نسخ الآية' : 'تعذّر نسخ الآية'}
     </div>
   )
@@ -242,9 +242,9 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
 
   return (
     <>
-      {sheet && <div ref={leaves} className="fade-in fixed inset-0 z-[57] bg-black/35 backdrop-blur-[1px]" onClick={close} />}
+      {sheet && <div ref={leaves} className="fade-in fixed inset-0 z-[57] bg-black/35" onClick={close} />}
       <div ref={leaves} role="dialog" aria-label="الفواصل"
-        className={`verse-menu verse-marks fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl backdrop-blur ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
+        className={`verse-menu verse-marks fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
         style={pos}>
         {sheet && <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line/90" aria-hidden="true" />}
       <div className="flex items-center justify-between">

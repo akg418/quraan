@@ -41,6 +41,11 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - Recitation contests online, in public or password rooms, by turns or all at once, with a report at the end.
 - A list of similar verses with their differences marked.
 
+**Prayer**
+- Prayer times for where you are, by 14 calculation methods, and the time left to the next one.
+- The adhan at its time, for the prayers you choose. The Android app calls even when it is closed; the site, while it is open.
+- A compass to the qibla, corrected for the magnetic north. All of it is worked out on the device, and works offline.
+
 **Off until you switch them on**
 - A khatma plan with a daily portion, auto-scroll, a sleep timer, a silence after each verse to repeat it, a notice on
   pages with a verse of sajda, and a backup file of your marks, notes and settings.
@@ -129,7 +134,10 @@ free once they leave. Speech is judged on each player's own device, so the serve
 `frontend/src/voice` turns speech into Quranic phonetic symbols in the browser with
 [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 matmul ONNX via
 [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), a one-time
-download of ~26 MB, Apache-2.0). Only the folded letters go to the API to find the verse they come from. The text
+download of ~26 MB, Apache-2.0). Following the voice is the work of a second, streaming model,
+[Tilawa](https://tilawa.dev) v1 lite (~25 MB, CC BY 4.0, served from `frontend/public/voice`): it reads each moment once,
+so words show sooner on a phone, and the first is asked only about a doubted word. Without it the first does both.
+Contests need the first alone. Only the folded letters go to the API to find the verse they come from. The text
 is covered, and each word shows once it was said right. It stops at a wrong or missed word, and at slips in the vowels
 and basic tajweed (madd, shaddah, ghunnah, ikhfa, iqlab, qalqalah). It can be wrong, and does not replace reciting to a teacher.
 
@@ -183,12 +191,13 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
   Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi.
 - **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation.
 - **Recitations:** [everyayah.com](https://everyayah.com).
+- **Adhan:** [Aaqib Azeez](https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3) (CC0). **Prayer times:** [adhan-js](https://github.com/batoulapps/adhan-js) (MIT).
 - **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The
   qira'at explanations are from *Hujjat al-Qira'at* by Ibn Zanjala and *Sharh Tayyibat an-Nashr* by an-Nuwayri.
 - **Simplified qira'at explanations:** the Quran with the explanation and grammar of the ten qira'at, prepared by
   Fa'iq Fu'ad al-Ghandur (`scripts/build-tawjih-easy.py`).
 - **Roots and lemmas:** Quranic Arabic Corpus, through [quran-morphology](https://github.com/mustafa0x/quran-morphology).
-- **Voice model:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 ONNX via [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), distilled from `obadx/muaalem-model-v3_2` on `tarteel-ai/whisper-base-ar-quran`), Apache-2.0.
+- **Voice model:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 ONNX via [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), distilled from `obadx/muaalem-model-v3_2` on `tarteel-ai/whisper-base-ar-quran`), Apache-2.0. Following the voice: `spliced-clean-lite` (int8) of [Tilawa](https://github.com/yazinsai/tilawa) (tilawa.dev), CC BY 4.0, unchanged; its [sources](https://github.com/yazinsai/tilawa/blob/main/NOTICE.md).
 - **Other fonts:** Amiri Quran and IBM Plex Sans Arabic, under the SIL Open Font License.
 
 ---

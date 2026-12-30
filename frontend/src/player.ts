@@ -328,6 +328,8 @@ export function warm(v: VRef) {
   if (!ctx) { clearTimeout(opening); opening = window.setTimeout(ac, 1000) }
   prefetchSegments(st.reciter, v)
 }
+// the menu it was got ready for closed without listening: opening the sound now would hold what opens in its place
+export const cool = () => clearTimeout(opening)
 function clip(v: VRef): Promise<Clip> {
   const u = url(v)
   let c = clips.get(u)

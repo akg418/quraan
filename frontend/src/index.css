@@ -519,7 +519,8 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .sheet.is-leaving { translate: 0 calc(100% + 28px) !important; transition: translate var(--go-out); }
 .sheet-card > * + * { border-top: 1px solid color-mix(in srgb, var(--ink) 9%, transparent); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass, .sheet, .player-panel { background: var(--bg-2) !important; } }
-@media (prefers-reduced-transparency: reduce) { .glass, .sheet, .player-panel { background: var(--bg-2) !important; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+/* and on phones and tablets: a blur is worked out again for every frame it moves in */
+@media (prefers-reduced-transparency: reduce), (max-width: 639px), (pointer: coarse) { .glass, .sheet, .player-panel { background: var(--bg-2) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; } }
 /* the recitation's progress: a line with a knob to drag. What takes the finger is much taller than what is seen */
 .seek { --h: 4px; --k: 14px; display: flex; align-items: center; height: 28px; cursor: pointer; touch-action: none; outline: none; -webkit-tap-highlight-color: transparent; }
 .seek-line { --at: 0%; position: relative; flex: 1; height: var(--h); border-radius: 9px; background: color-mix(in srgb, var(--ink) 15%, transparent); }
@@ -618,7 +619,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .q-glow { transition: none; } }
 
 /* tafsir panel (slides in from the left) and word-meaning tooltip */
-.tafsir-panel { animation: tafsir-in var(--go-in); }
+.tafsir-panel:where(:not(.sheet-up)) { animation: tafsir-in var(--go-in); }
 .player-panel { animation: player-in var(--go-in); }
 @keyframes player-in { from { transform: translateX(104%); } to { transform: none; } }
 @keyframes tafsir-in { from { transform: translateX(-100%); } to { transform: none; } }
@@ -648,6 +649,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .going.word-tip { animation: nav-dim-out var(--go-out) forwards; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .tafsir-panel, .player-panel, .word-tip { animation: none; } }
+
+/* drawn whole before it moves */
+@media (prefers-reduced-motion: no-preference) { .sheet-up:not(.going, .going *), .tafsir-panel:not(.going *) { will-change: transform; animation-delay: .034s; animation-fill-mode: backwards; } }
 
 /* horizontal rows that scroll without showing a bar */
 .scroll-none { scrollbar-width: none; }
@@ -846,3 +850,38 @@ button.slim-hit::before { inset-inline: -4px; }
 /* the thin frame round each card in the surah, juz and hizb lists: a touch of the text colour, so neighbouring
    cards stay apart in every theme (the plain line colour is nearly the page colour) */
 @utility border-frame { border-color: color-mix(in srgb, var(--ink) 18%, transparent); }
+
+/* the qibla (Qibla.tsx): the dial turns under a fixed mark at the top of the screen */
+.qibla { width: min(100%, 19rem); }
+.qibla svg { display: block; width: 100%; overflow: visible; }
+.qibla-ring { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; transition: stroke .25s; }
+.qibla-dial { transform-origin: 150px 150px; transform: rotate(var(--turn, 0deg)); transition: transform .16s linear; will-change: transform; }
+.qibla-up { transform-box: fill-box; transform-origin: center; transform: rotate(calc(var(--turn, 0deg) * -1)); transition: transform .16s linear; } /* what is read stays upright */
+.qibla-ticks { stroke: var(--muted); stroke-width: 1.5; opacity: .55; }
+.qibla-wind { fill: var(--muted); font-size: 17px; }
+.qibla-wind.is-north { fill: #d9606d; font-weight: 600; }
+.qibla-line { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+.qibla-spot { fill: var(--bg-2); stroke: var(--accent); stroke-width: 2; transition: fill .25s; }
+.qibla-kaaba { fill: #1c1a17; stroke: var(--accent); stroke-width: .75; stroke-linejoin: round; }
+.qibla-belt { stroke: #d9b45c; stroke-width: 2.5; }
+.qibla-door { fill: #d9b45c; }
+.qibla-hub { fill: var(--accent); }
+.qibla-top { fill: var(--ink); transition: fill .25s; }
+.qibla.is-facing .qibla-ring { stroke: var(--accent); stroke-width: 3; }
+.qibla.is-facing .qibla-spot, .qibla.is-facing .qibla-top { fill: var(--accent); }
+
+/* the contest's microphone (MicOrb.tsx). Only transforms and opacity follow the voice, so nothing is laid out or painted again */
+.mic-orb { --size: 5.5rem; position: relative; display: grid; place-items: center; width: var(--size); height: var(--size); margin: 1.9rem; flex-shrink: 0; border-radius: 999px; color: var(--accent); }
+.mic-orb.is-small { --size: 3.25rem; margin: .9rem; }
+.mic-face { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; background: var(--bg-2); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, var(--line)); transition: background .22s, color .22s, box-shadow .22s, scale .15s; }
+.mic-orb:hover .mic-face { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mic-orb:active .mic-face { scale: .95; }
+.mic-orb.is-on .mic-face { background: var(--accent); color: var(--bg); box-shadow: none; }
+.mic-face svg { width: 38%; height: 38%; }
+.mic-halo { position: absolute; inset: 0; border-radius: inherit; background: var(--accent); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.mic-orb.is-on .mic-halo { opacity: .13; transform: scale(calc(1.18 + var(--v, 0) * .62)); }
+.mic-orb.is-on .mic-halo.is-near { opacity: .2; transform: scale(calc(1.06 + var(--v, 0) * .32)); }
+.mic-waves { display: flex; align-items: center; gap: calc(var(--size) * .05); height: 44%; }
+.mic-waves i { width: calc(var(--size) * .055); min-width: 3px; height: 100%; border-radius: 99px; background: currentColor; transform: scaleY(.18); }
+.mic-spin { width: 34%; height: 34%; border-radius: 99px; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .mic-waves i { transform: scaleY(.6); } .mic-face { transition: none; } }

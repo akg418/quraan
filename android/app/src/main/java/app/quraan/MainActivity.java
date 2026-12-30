@@ -86,18 +86,66 @@ public class MainActivity extends Activity {
     private File extDir;
     private String ua;
 
-    private static final int ASK_MIC = 2, SAVE_TEXT = 3, OPEN_TEXT = 4;
+    private static final int ASK_MIC = 2, SAVE_TEXT = 3, OPEN_TEXT = 4, ASK_PLACE = 5, ASK_CALLS = 6;
     private String textToSave;
     private android.webkit.ValueCallback<Uri[]> opening; // the page's file field, waiting for the reader's choice
+    private android.webkit.GeolocationPermissions.Callback placeAsked; // the page's request for the place, waiting for the reader's answer
     private PermissionRequest micRequest; // the page's request, waiting for the reader's answer
 
     @Override
     public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
+        boolean yes = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == ASK_PLACE && placeAsked != null) {
+            placeAsked.invoke(home, yes, false);
+            placeAsked = null;
+        }
+        // refused for good, Android asks nothing any more: only its settings can allow it
+        if (code == ASK_CALLS) {
+            if (!yes && !shouldShowRequestPermissionRationale(names.length > 0 ? names[0] : "")) openNoticeSettings();
+            prayerState();
+        }
         if (code != ASK_MIC || micRequest == null) return;
-        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) micRequest.grant(micRequest.getResources());
+        if (yes) micRequest.grant(micRequest.getResources());
         else micRequest.deny();
         micRequest = null;
+    }
+
+    private void prayerState() { web.evaluateJavascript("dispatchEvent(new Event('prayer-state'))", null); }
+
+    private void openNoticeSettings() {
+        try {
+            startActivity(Build.VERSION.SDK_INT >= 26
+                ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+                : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception ignored) { }
+    }
+
+    // the call to prayer (adhan.ts)
+    private class Prayers {
+        @JavascriptInterface
+        public void schedule(String json) { PrayerAlarms.schedule(getApplicationContext(), json); }
+
+        @JavascriptInterface
+        public String state() {
+            return "{\"notify\":" + getSystemService(android.app.NotificationManager.class).areNotificationsEnabled() + ",\"exact\":" + PrayerAlarms.exact(MainActivity.this) + "}";
+        }
+
+        @JavascriptInterface
+        public void ask() {
+            runOnUiThread(() -> {
+                if (!getSystemService(android.app.NotificationManager.class).areNotificationsEnabled()) {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, ASK_CALLS);
+                    else openNoticeSettings();
+                } else if (Build.VERSION.SDK_INT >= 31 && !PrayerAlarms.exact(MainActivity.this)) {
+                    try { startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() { PrayerAlarms.stop(getApplicationContext()); }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -170,7 +218,18 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(offlineJobs, "QuraanOffline");
         web.addJavascriptInterface(audioJobs, "QuraanAudio");
         web.addJavascriptInterface(new Screen(), "QuraanScreen");
+        web.addJavascriptInterface(new Prayers(), "QuraanPrayer");
         web.setWebChromeClient(new WebChromeClient() {
+            // where the phone is, for the prayer times and the qibla: only our own page
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback answer) {
+                if (!host.equals(Uri.parse(origin).getHost())) { answer.invoke(origin, false, false); return; }
+                if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) { answer.invoke(origin, true, false); return; }
+                if (placeAsked != null) placeAsked.invoke(home, false, false);
+                placeAsked = answer;
+                requestPermissions(new String[] { Manifest.permission.ACCESS_COARSE_LOCATION }, ASK_PLACE);
+            }
+
             // the site asks for the microphone (reciting by voice): only our own page, and only the microphone
             @Override
             public void onPermissionRequest(PermissionRequest r) {
@@ -1052,6 +1111,7 @@ public class MainActivity extends Activity {
             case "png": return "image/png";
             case "woff2": return "font/woff2";
             case "wasm": return "application/wasm";
+            case "mp3": return "audio/mpeg";
             case "woff": return "font/woff";
             case "ttf": return "font/ttf";
             default: return "application/octet-stream";
