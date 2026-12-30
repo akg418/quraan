@@ -6,6 +6,7 @@ import { indexOf } from '../recitePool'
 import { Listener, type Event } from './listen'
 import { openMic } from './mic'
 import type { Expected } from './track'
+import { takeSound } from '../sound'
 import { VOICE_OLD_APP, begins, chime, find, getVoice, have, loadModel, read, stopVoice, supported, useVoice, words } from './voice'
 
 // Answering a question by voice: some verses are due, the reciter says them, and is told when they are done and where
@@ -73,6 +74,7 @@ export async function openEar(): Promise<boolean> {
   const my = ++run
   if (getVoice().status !== 'off') stopVoice()
   stopPlayer()
+  takeSound()
   set({ ...idle, status: 'loading' })
   try {
     const close = await openMic(x => { if (listener) { listener.push(x); pump() } })

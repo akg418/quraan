@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toArabicDigits as ar } from '../api'
-import { CALLS_CLOSED, OLD_APP, allowed, askAllowed, playAdhan, stopAdhan, useAdhan } from '../adhan'
+import { CALLS_CLOSED, OLD_APP, allowed, askAllowed, playAdhan, endTrial, stopAdhan, useAdhan } from '../adhan'
 import { CITIES } from '../cities'
-import { METHODS, NAMES, PRAYERS, locate, methodOf, placeOf, setPrayer, usePrayer, type Method, type Place, type Prayer as P } from '../prayer'
+import { METHODS, NAMES, nameAt, PRAYERS, locate, methodOf, placeOf, setPrayer, usePrayer, type Method, type Place, type Prayer as P } from '../prayer'
 import { callsAfter, dayAt, timesOn } from '../prayerTimes'
 import Credit from './Credit'
 import { SvgIcon } from './Icons'
@@ -91,7 +91,7 @@ function Times({ place }: { place: Place }) {
       <section className={`${card} overflow-hidden`}>
         <div className="border-b border-line px-5 py-5 text-center">
           <p className="text-xs text-muted">{dates[0]} · {dates[1]}</p>
-          {next && <><p className="mt-3 text-sm">{next.p === 'dhuhr' && dayAt(next.at, place.tz).getDay() === 5 ? 'الجمعة' : NAMES[next.p]} بعد</p>
+          {next && <><p className="mt-3 text-sm">{nameAt(next.p, next.at, place.tz)} بعد</p>
             <p className="mt-1 text-4xl font-medium tabular-nums" dir="ltr" role="timer">{two(Math.floor(s / 3600))}:{two(Math.floor(s / 60) % 60)}:{two(s % 60)}</p></>}
         </div>
         <ul className="divide-y divide-line/70">
@@ -137,8 +137,9 @@ function Calls() {
     document.addEventListener('visibilitychange', look) // back from the phone's settings
     return () => { removeEventListener('prayer-state', look); document.removeEventListener('visibilitychange', look) }
   }, [look])
-  useEffect(() => stopAdhan, [])
   const any = cfg.adhan.length > 0
+  useEffect(() => endTrial, [])
+  useEffect(() => { if (!any) endTrial() }, [any])
   return (
     <section className={`${card} divide-y divide-line/70 text-sm`}>
       <button role="switch" aria-checked={any} onClick={() => { setPrayer({ adhan: any ? [] : [...PRAYERS] }); if (!any) askAllowed() }} className="flex w-full items-center gap-3 px-5 py-3.5 text-right">

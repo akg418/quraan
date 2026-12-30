@@ -105,7 +105,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
     <div ref={leaves} className={`fixed inset-0 ${dock ? 'pointer-events-none z-[46]' : t.over ? 'z-[65]' : 'z-[55]'}`} onPointerDown={e => { if (e.target === e.currentTarget) closeTafsir() }}>
       {!dock && <div className="fade-in absolute inset-0 bg-black/35" onClick={closeTafsir} />}
       <aside role={dock ? 'complementary' : 'dialog'} aria-label="التفسير" style={phone ? undefined : { width: dock || clampW(t.width) }}
-        className={`tafsir-panel absolute flex flex-col ${dock ? 'pointer-events-auto bg-bg-2' : 'bg-bg-2/98 shadow-2xl'} ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
+        className={`tafsir-panel absolute flex flex-col ${dock ? 'pointer-events-auto bg-bg-2' : 'bg-bg-2 shadow-2xl'} ${phone ? 'sheet-up inset-x-0 bottom-0 h-[84dvh] rounded-t-3xl border-t border-line' : 'inset-y-0 left-0 border-r border-line'}`}>
         {phone && <div className="mx-auto mt-2.5 mb-0.5 h-1 w-10 shrink-0 rounded-full bg-line/90" aria-hidden="true" />}
         {/* drag the edge to widen or narrow the panel (within limits); double-click resets */}
         {!phone && (
@@ -193,7 +193,7 @@ export default function TafsirPanel({ surahs, dock, dockMax, onScreen, onGo }: {
           })()}
 
           {(t.tab === 'tafsir' || t.tab === 'irab') && <>
-          {t.tab === 'tafsir' && <div className="sticky top-0 z-10 -mx-4 mt-3 flex flex-wrap gap-1 border-b border-line/60 bg-bg-2/97 px-4 py-2">
+          {t.tab === 'tafsir' && <div className="sticky top-0 z-10 -mx-4 mt-3 flex flex-wrap gap-1 border-b border-line/60 bg-bg-2 px-4 py-2">
             {TAFASIR.map(x => (
               <button key={x.id} onClick={() => setTafsirSource(x.id)}
                 className={`shrink-0 rounded-full border px-3 py-1 text-xs transition ${t.source === x.id ? 'border-accent/60 bg-accent-soft text-accent' : 'border-line text-muted hover:text-ink'}`}>{x.name}</button>

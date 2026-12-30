@@ -91,7 +91,7 @@ export default function MicroSession({
       onPointerDown={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="fade-in absolute inset-0 bg-black/40" onClick={onClose} />
       <section role="dialog" aria-modal="true" aria-label="دقيقة مع القرآن"
-        className="sheet-up relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-accent/35 bg-bg-2/98 shadow-2xl sm:max-h-[84dvh] sm:max-w-xl sm:rounded-3xl sm:border">
+        className="sheet-up relative flex max-h-[88dvh] w-full flex-col overflow-hidden rounded-t-3xl border-t border-accent/35 bg-bg-2 shadow-2xl sm:max-h-[84dvh] sm:max-w-xl sm:rounded-3xl sm:border">
         <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-line/90 sm:hidden" aria-hidden="true" />
 
         <header className="flex items-center justify-between gap-2 border-b border-line/70 px-5 pt-4 pb-3.5">

@@ -39,7 +39,7 @@ function read(): PrayerCfg {
     const p = v.place
     return {
       place: p && num(p.lat, 90) && num(p.lng, 180) ? { lat: p.lat, lng: p.lng, name: String(p.name ?? ''), ...(CITIES.some(c => c.tz === p.tz) ? { tz: p.tz } : {}) } : null,
-      method: v.method in METHODS ? v.method : null,
+      method: Object.hasOwn(METHODS, v.method ?? '') ? v.method : null,
       hanafi: !!v.hanafi,
       adhan: PRAYERS.filter(x => Array.isArray(v.adhan) && v.adhan.includes(x)),
       sound: v.sound === 'tone' ? 'tone' : 'adhan',
@@ -76,3 +76,6 @@ export function locate(): Promise<Place> {
     }, e => fail(new NoPlace(e.code === 1 ? 'لم يُسمح بتحديد الموقع. اسمح به من الإعدادات أو اختر مدينتك' : 'تعذّر تحديد الموقع. تأكد من تشغيله أو اختر مدينتك')), { timeout: 20000, maximumAge: 600000 })
   })
 }
+// the noon prayer is Friday's on a Friday, by the day at the place
+export const isFriday = (at: number, tz?: string) => new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: tz }).format(at) === 'Fri'
+export const nameAt = (p: Prayer, at: number, tz?: string) => (p === 'dhuhr' && isFriday(at, tz) ? 'الجمعة' : NAMES[p])

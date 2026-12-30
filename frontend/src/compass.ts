@@ -33,10 +33,9 @@ export function useCompass(at: { lat: number; lng: number } | null, tell: (headi
     import('geomagnetism').then(m => { if (on) decl.current = m.default.model(new Date(), { allowOutOfBoundsModel: true }).point([lat, lng]).decl }).catch(() => {})
     return () => { on = false }
   }, [lat, lng])
-  const listens = state === 'waiting' || state === 'on'
+  const listens = state !== 'ask' || !IS_IOS // one slow to begin is still heard
   useEffect(() => {
     if (!listens) return
-    let got = false
     const hear = (e: Event) => {
       const o = e as IosEvent
       const turned = screen.orientation?.angle ?? 0
@@ -44,14 +43,18 @@ export function useCompass(at: { lat: number; lng: number } | null, tell: (headi
       if (typeof o.webkitCompassHeading === 'number' && o.webkitCompassHeading >= 0) h = o.webkitCompassHeading + turned
       else if ((o.absolute || e.type === 'deviceorientationabsolute') && o.alpha !== null && o.beta !== null && o.gamma !== null) h = headingOf(o.alpha, o.beta, o.gamma, turned)
       else return // turns counted from wherever the phone was: no north in them
-      if (!got) { got = true; setState('on') }
+      setState('on')
       said.current((h + decl.current + 360) % 360, Math.abs(o.beta ?? 0) < 55 && Math.abs(o.gamma ?? 0) < 55)
     }
     const kinds = 'ondeviceorientationabsolute' in window ? ['deviceorientationabsolute'] : ['deviceorientation']
     kinds.forEach(k => addEventListener(k, hear))
-    const t = setTimeout(() => { if (!got) setState(asks() && !asked.current ? 'ask' : 'none') }, 2000)
-    return () => { clearTimeout(t); kinds.forEach(k => removeEventListener(k, hear)) }
+    return () => kinds.forEach(k => removeEventListener(k, hear))
   }, [listens])
+  useEffect(() => {
+    if (state !== 'waiting') return
+    const t = setTimeout(() => setState(asks() && !asked.current ? 'ask' : 'none'), 2000)
+    return () => clearTimeout(t)
+  }, [state])
   // asked for with a press
   const start = () => { asked.current = true; (DeviceOrientationEvent as unknown as Asks).requestPermission?.().then(r => setState(r === 'granted' ? 'waiting' : 'none')).catch(() => setState('none')) }
   return { state, start }

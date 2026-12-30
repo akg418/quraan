@@ -86,7 +86,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
 
 // Each turns on what is named here and turns off the rest, but for KEPT: tools of no one way of reading, left as they are.
 // A new feature is added to those it suits, or a press on any of them turns it off.
-const KEPT: FeatureId[] = ['backup', 'downloads']
+const KEPT: FeatureId[] = ['backup', 'downloads', 'prayer']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
   { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },

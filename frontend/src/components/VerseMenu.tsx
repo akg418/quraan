@@ -59,7 +59,7 @@ export function VerseHint({ bottom }: { bottom: number }) {
   if (done) return null
   const word = wordAudio ? <> · و<b>أي كلمة</b> لنطقها</> : gharib ? <> · و<b>الكلمة الملوّنة</b> لمعناها</> : null
   return (
-    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-1 rounded-xl border border-accent/40 bg-bg-2/95 py-1.5 pr-3 pl-1 text-[13px] shadow-lg max-sm:max-w-[17.5rem] max-sm:text-[11.5px]" style={{ bottom }}>
+    <div role="note" className="verse-hint fixed right-[var(--dock-r)] left-[var(--dock)] z-40 mx-auto flex w-fit max-w-[calc(100vw-24px)] items-center gap-1 rounded-xl border border-accent/40 bg-bg-2 py-1.5 pr-3 pl-1 text-[13px] shadow-lg max-sm:max-w-[17.5rem] max-sm:text-[11.5px]" style={{ bottom }}>
       <span className="leading-snug">
         <b className="text-accent">تلميح:</b>{' '}
         <span className="max-sm:hidden">اضغط على <b>رقم الآية</b> أو بالزر الأيمن للتفسير والمشاركة والفواصل{word}</span>
@@ -209,7 +209,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
   useLayoutEffect(() => { setBox(m && wide ? place(m, w, high) : null) }, [m, wide, w, high])
   if (!m || !here) return copied && (
     <div role="status" aria-live="polite" style={{ top: 'calc(4.25rem + var(--sys-top, 0px))' }}
-      className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2/95 px-4 py-2 text-sm shadow-2xl">
+      className="fade-in pointer-events-none fixed right-[var(--dock-r)] left-[var(--dock)] z-[65] mx-auto w-fit max-w-[calc(100vw-24px)] rounded-full border border-accent/45 bg-bg-2 px-4 py-2 text-sm shadow-2xl">
       {copied.ok ? 'تم نسخ الآية' : 'تعذّر نسخ الآية'}
     </div>
   )
@@ -240,7 +240,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
     <>
       {sheet && <div ref={leaves} className="fade-in fixed inset-0 z-[57] bg-black/35" onClick={close} />}
       <div ref={leaves} role="dialog" aria-label="الفواصل"
-        className={`verse-menu verse-marks fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2/98 shadow-2xl ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
+        className={`verse-menu verse-marks fixed z-[58] overflow-y-auto overscroll-contain border-accent/35 bg-bg-2 shadow-2xl ${sheet ? 'sheet-up rounded-t-3xl border-t px-4 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]' : 'fade-in rounded-2xl border p-3'}`}
         style={pos}>
         {sheet && <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-line/90" aria-hidden="true" />}
       <div className="flex items-center justify-between">

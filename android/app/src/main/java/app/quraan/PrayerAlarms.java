@@ -25,7 +25,7 @@ public class PrayerAlarms extends BroadcastReceiver {
     private static final String ADHAN = "adhan", TONE = "prayer"; // the channels
     private static final int NOTICE = 2;
     private static final long LATE = 10 * 60_000; // a call that came later than this is told quietly
-    private static final String[] NAMES = { "الفجر", "الظهر", "العصر", "المغرب", "العشاء" };
+    private static final String[] NAMES = { "الفجر", "الظهر", "العصر", "المغرب", "العشاء", "الجمعة" };
 
     @Override
     public void onReceive(Context c, Intent i) {
@@ -37,7 +37,7 @@ public class PrayerAlarms extends BroadcastReceiver {
 
     private static SharedPreferences kept(Context c) { return c.getSharedPreferences("prayer", Context.MODE_PRIVATE); }
 
-    // {sound: "adhan" | "tone", calls: [[time in ms, prayer 0..4]]}, in order
+    // {sound: "adhan" | "tone", calls: [[time in ms, prayer 0..4, 5 Friday's]]}, in order
     static void schedule(Context c, String json) {
         kept(c).edit().putString("plan", json).apply();
         next(c);

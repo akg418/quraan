@@ -11,6 +11,7 @@ import { Listener, type Deps, type Event, type Hit, type Start } from './listen'
 import { Live } from './live'
 import type { DecodeOut } from './mel'
 import { openMic } from './mic'
+import { takeSound } from '../sound'
 import { openers } from './openers'
 import type { Expected } from './track'
 import { LIVE_SIZE, MODEL_SIZE } from './model'
@@ -68,7 +69,7 @@ export const supported = () => !!navigator.mediaDevices?.getUserMedia && typeof 
 const HAVE = 'voice.ready.v2'
 export const have = () => { try { return localStorage.getItem(HAVE) === '1' } catch { return false } }
 
-// Following the voice takes a second model. Those who have the first are told its size, once, before it is downloaded.
+// Following the voice takes a second model. Its size is told before it is downloaded, until it is here.
 const TOLD = 'voice.live'
 const told = () => ls.get<boolean>(TOLD, false)
 const toGet = () => (have() ? 0 : MODEL_SIZE) + (told() ? 0 : LIVE_SIZE)
@@ -360,9 +361,9 @@ export async function beginVoice() {
   stopVoice() // started again while listening: the microphone open now is closed first
   const my = ++run
   stopPlayer()
+  takeSound()
   openPlayer(false)
   const size = toGet(), first = have() ? 0 : MODEL_SIZE
-  ls.set(TOLD, true)
   set({ ...idle, status: 'loading', size, tajweed: st.tajweed })
   right.clear()
   const early: Float32Array[] = [] // said while the model was still opening
@@ -393,6 +394,7 @@ export async function beginVoice() {
     await loadModel()
     before = first
     following = await loadLive()
+    if (following) ls.set(TOLD, true)
   } catch {
     if (my === run) { stopVoice(); set({ status: 'intro', size: size || MODEL_SIZE, error: 'تعذّر تنزيل نموذج التسميع. تأكد من الاتصال والمساحة ثم أعد المحاولة' }) }
     return
@@ -419,6 +421,7 @@ export function pauseVoice() {
 }
 export async function resumeVoice() {
   if (!st.paused) return
+  takeSound()
   const my = run, mine = ++opening
   set({ paused: false, error: '' })
   try {
