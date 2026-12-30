@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Surah } from '../api'
-import { toArabicDigits } from '../api'
+import { toArabicDigits, tied } from '../api'
 import { fetchLatest, updateLink } from '../app'
 import { VOICE_OLD_APP, beginVoice, goOn, have, hearWord, passWord, peek, pickVerse, setHide, speaking, startVoice, stopVoice, useVoice, verseOf, pauseVoice, resumeVoice } from '../voice/voice'
 import type { Stop } from '../voice/voice'
@@ -23,7 +23,7 @@ export const Beta = ({ className = '' }: { className?: string }) => <span classN
 export function VoiceButton({ className, slim }: { className: string; slim?: boolean }) {
   return (
     <button onClick={startVoice} aria-label="التسميع بالصوت (بيتا)" title="التسميع بالصوت (بيتا): اقرأ من أي موضع" className={`relative ${className}`}>
-      <SvgIcon d={MIC} className="size-5" />
+      <SvgIcon d={MIC} className={slim ? 'size-[22px]' : 'size-5'} />
       <span className={`absolute rounded-full px-1 text-[9px] font-medium ${slim ? '-top-0.5 -left-1.5' : 'top-0.5 -left-1'} leading-3.5 text-accent`} aria-hidden>بيتا</span>
     </button>
   )
@@ -176,9 +176,9 @@ function Stopped({ wrong, hidden, bottom, name }: { wrong: Stop; hidden: boolean
         </div>
         <p ref={text} className={`stop-verse scroll-thin max-h-[26vh] overflow-y-auto overscroll-contain py-2 text-center font-quran ${whole ? 'text-xl' : 'text-[1.65rem]'}`}>
           {led.length < before.length && <span className="text-muted">… </span>}
-          {led.map(w => <span key={w.p}>{w.t} </span>)}
-          <span className={`stop-word ${seen ? 'is-seen' : ''}`} aria-hidden={!seen}>{at.t}</span>
-          {whole && verse.filter(w => w.p > at.p).map(w => <span key={w.p} className="fade-in"> {w.t}</span>)}
+          {led.map(w => <span key={w.p}>{tied(w.t)} </span>)}
+          <span className={`stop-word ${seen ? 'is-seen' : ''}`} aria-hidden={!seen}>{tied(at.t)}</span>
+          {whole && verse.filter(w => w.p > at.p).map(w => <span key={w.p} className="fade-in"> {tied(w.t)}</span>)}
         </p>
         {(msg || heard) && <p className="pb-1 text-center text-[13px] text-muted">{heard ? <>قرأت من سورة {name(heard.s)} {toArabicDigits(Math.max(1, heard.a))}</> : msg}</p>}
         <div className="mt-2 flex gap-2">

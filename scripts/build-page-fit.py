@@ -1,24 +1,25 @@
 """frontend/src/pageFit.json: how wide each printed page is, so the reader knows its font size without measuring it.
 
-For each printed mushaf (v1: 1405, v2: 1421, v4: tajweed) and each page: the width of its
+For each printed mushaf (v1: 1405, v2: 1421, v4: tajweed, m1441: 1441) and each page: the width of its
 widest line, in thousandths of the font size, and which of its lines the print sets in the middle with normal word
 gaps instead of stretching them (scripts/print-lines.json: [page, line]). The widths are read from the page fonts
-themselves, one per page, downloaded to a cache folder.
+themselves, one per page, downloaded to a cache folder (m1441's are the site's own: scripts/build-mushaf-1441.py).
 
   pip install fonttools brotli
-  python scripts/build-page-fit.py <cache folder>
+  python scripts/build-page-fit.py <cache folder> [the prints to do, if not all]
 """
 import io, json, os, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from fontTools.ttLib import TTFont
 
 CDN = "https://verses.quran.foundation/fonts/quran/hafs"
-DIRS = {"v1": "v1/woff2", "v2": "v2/woff2", "v4": "v4/colrv1/woff2"}
+DIRS = {"v1": "v1/woff2", "v2": "v2/woff2", "v4": "v4/colrv1/woff2", "m1441": None}
+OWN = os.path.join(os.path.dirname(__file__), "../frontend/public/fonts/m1441")
 DATA = os.path.join(os.path.dirname(__file__), "../backend/app/data")
 
 
 def font(kind, page, cache):
-    path = os.path.join(cache, f"{kind}-p{page}.woff2")
+    path = os.path.join(cache, f"{kind}-p{page}.woff2") if DIRS[kind] else os.path.join(OWN, f"p{page}.woff2")
     if not os.path.exists(path):
         req = urllib.request.Request(f"{CDN}/{DIRS[kind]}/p{page}.woff2", headers={"User-Agent": "Mozilla/5.0"})
         body = urllib.request.urlopen(req, timeout=60).read()
@@ -34,7 +35,7 @@ def pages_of(kind):
         with open(os.path.join(DATA, name), encoding="utf-8") as f:
             return json.load(f)
     pages = load("pages.json" if kind == "v1" else "pages-v2.json")
-    if kind == "v4":  # the 1421 print's words on lines of its own (see pagesV4 in backend/app/app.go)
+    if kind in ("v4", "m1441"):  # the 1421 print's words on lines of its own (see pagesV4 in backend/app/app.go)
         for page, lines in load("lines-v4.json").items():
             p = pages[int(page) - 1]
             words = [w for line in p["lines"] for w in line.get("words", [])]
@@ -62,15 +63,16 @@ def fit(kind, page, centred, cache):
 def main():
     cache = sys.argv[1]
     os.makedirs(cache, exist_ok=True)
-    out = {}
+    path = os.path.join(os.path.dirname(__file__), "../frontend/src/pageFit.json")
+    with open(path, encoding="utf-8") as f:
+        out = json.load(f)
     with open(os.path.join(os.path.dirname(__file__), "print-lines.json"), encoding="utf-8") as f:
         centred = json.load(f)["centred"]
-    for kind in DIRS:
+    for kind in sys.argv[2:] or DIRS:
         pages = pages_of(kind)
         with ThreadPoolExecutor(12) as pool:
-            fits = list(pool.map(lambda p: fit(kind, p, centred[kind], cache), pages))
+            fits = list(pool.map(lambda p: fit(kind, p, centred.get(kind) or centred["v4"], cache), pages))
         out[kind] = {"w": [w for w, _ in fits], "short": {str(p["number"]): s for p, (_, s) in zip(pages, fits) if s}}
-    path = os.path.join(os.path.dirname(__file__), "../frontend/src/pageFit.json")
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(out, f, separators=(",", ":"))
         f.write("\n")

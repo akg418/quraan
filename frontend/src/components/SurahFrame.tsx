@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { baseOf, useSettings } from '../settings'
+import { baseOf, useSetting } from '../settings'
 import { FRAMES } from '../surahFrameArt'
 
 // The surah header, drawn from the frame artwork: the light frame on light themes, the dark one on dark themes, both in
@@ -16,22 +16,25 @@ const Piece = ({ p, x }: { p: Art; x: number }) => (
 )
 
 export default function SurahFrame({ id, name, dim, onInfo }: { id?: number; name: string; dim: boolean; onInfo?: () => void }) {
-  const mode = baseOf(useSettings()) === 'dark' ? 'dark' : 'light'
+  const mode = useSetting(baseOf) === 'dark' ? 'dark' : 'light'
   const art = FRAMES[mode]
   const { w, h, cutL, cutR, period } = art
   const ends = cutL + (w - cutR)
   const box = useRef<HTMLDivElement>(null)
   const [links, setLinks] = useState(30)
+  const shape = useRef(0) // width to height, kept: measuring it in a change of theme had the whole screen's colours worked out twice
   // as many chain links as the box's shape needs (at its height, the frame is h tall)
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    const fit = () => {
+    const fit = () => { if (shape.current) setLinks(Math.max(1, Math.round((shape.current * h - ends) / period))) }
+    const measure = () => {
       const { width, height } = el.getBoundingClientRect()
-      if (width && height) setLinks(Math.max(1, Math.round(((width / height) * h - ends) / period)))
+      if (width && height) shape.current = width / height
+      fit()
     }
-    fit()
-    const ro = new ResizeObserver(fit)
+    if (shape.current) fit(); else measure()
+    const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
   }, [h, ends, period])

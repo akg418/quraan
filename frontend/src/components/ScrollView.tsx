@@ -3,7 +3,8 @@ import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
 import MushafPage from './MushafPage'
-import { useSettings } from '../settings'
+import { useAfter } from '../pinch'
+import { useSetting } from '../settings'
 import { usePageFont } from '../qcf'
 import { holdAwake } from '../wakelock'
 
@@ -21,11 +22,13 @@ type Props = {
   jump: Jump
   scope: Scope
   zoom: number
+  farZoom: number // the size of the pages out of sight: theirs waits while two fingers size the text
   juz: Division[]
   posRef: React.MutableRefObject<Pos | null>
   hl?: VerseRef | null
   auto?: string // the feature is on: where its button sits above the bottom
   onVisible: (page: number) => void
+  pinched?: boolean // the size was last changed by two fingers
 }
 
 // The page moving by itself, for reading without a hand on it (feature: autoscroll). A finger still moves it as it likes.
@@ -39,6 +42,7 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
     const c = box.current
     if (!on || !c) return
     holdAwake(true)
+    c.dataset.auto = '1'
     let y = c.scrollTop, before = 0, f = 0, touch = false
     const down = () => { touch = true }, up = () => { touch = false }
     const go = (now: number) => {
@@ -52,7 +56,7 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
     c.addEventListener('touchstart', down, { passive: true })
     c.addEventListener('touchend', up)
     c.addEventListener('touchcancel', up)
-    return () => { cancelAnimationFrame(f); holdAwake(false); c.removeEventListener('touchstart', down); c.removeEventListener('touchend', up); c.removeEventListener('touchcancel', up) }
+    return () => { cancelAnimationFrame(f); holdAwake(false); delete c.dataset.auto; c.removeEventListener('touchstart', down); c.removeEventListener('touchend', up); c.removeEventListener('touchcancel', up) }
   }, [on, speed, box])
   const btn = 'grid size-10 place-items-center rounded-full transition hover:bg-accent-soft disabled:opacity-30'
   const icon = (d: string, fill = 'none') => <svg viewBox="0 0 24 24" className="size-5" fill={fill} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
@@ -69,15 +73,16 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
 
 // Single pages stacked vertically. Pages mount only near the viewport; when text is
 // enlarged they grow with their content, so heights are measured rather than assumed.
-export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, juz, posRef, hl, auto, onVisible }: Props) {
+export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, farZoom: far, juz, posRef, hl, auto, onVisible, pinched }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const slots = useRef(new Map<number, HTMLDivElement>())
   const heights = useRef(new Map<number, number>())
   const current = useRef(jump.page)
   const [near, setNear] = useState<Set<number>>(() => new Set([jump.page])) // the page itself first, those around it once it is on the screen
   const [cur, setCur] = useState(jump.page)
-  const reflow = zoom > 1.01
-  const est = reflow ? pageH * zoom * zoom * 0.9 : pageH
+  const farZoom = useAfter(far) // a new size: the pages on the screen first, the others after them
+  const reflow = farZoom > 1.01, mid = zoom === farZoom ? 0 : cur // which pages come first: asked only while a size is on its way
+  const est = reflow ? pageH * farZoom * farZoom * 0.9 : pageH
 
   const nums = useMemo(() => Array.from({ length: scope.end - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, scope.end])
   const data = usePages([...near].sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b))
@@ -143,9 +148,9 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
       measure()
       if (!pending.current) trackPos()
     })
-    if (!activeRef.current) { activeRef.current = true; setActive(true) }
+    if (!activeRef.current && !ref.current?.dataset.auto) { activeRef.current = true; setActive(true) } // moving by itself, the page is being read: no strip over it
     window.clearTimeout(idle.current)
-    idle.current = window.setTimeout(() => { activeRef.current = false; setActive(false) }, 1100)
+    idle.current = window.setTimeout(() => { activeRef.current = false; setActive(false) }, 1500)
   }
   const activeRef = useRef(false)
   useLayoutEffect(paintThumb) // after any render, put the thumb back where the ref says
@@ -290,7 +295,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     settled.current = t.smooth && !t.rough ? null : { page: t.page, by: top - el.offsetTop, until: performance.now() + 20_000, to: t }
     measure()
   }
-  const mushaf = useSettings().mushaf
+  const mushaf = useSetting(s => s.mushaf)
   usePageFont(mushaf, jump.page) // renders again when the font is there
   // the reader moved while the page was loading: stay where they went
   const letGo = () => { settled.current = null; if (pending.current?.rough) pending.current = null }
@@ -315,10 +320,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   // keep the reading position when text size or width changes
   const lastPos = useRef<Pos | null>(null)
+  const drawnAt = useRef(zoom)
   useEffect(() => {
     heights.current.clear()
     const p = lastPos.current
-    const kept = settled.current
+    const kept = settled.current, c = ref.current
+    const sized = drawnAt.current !== zoom
+    drawnAt.current = zoom
+    if (pinched && sized && c) { // the place was kept under the fingers: it only has to stay while the pages above take their height
+      const el = slots.current.get(current.current)
+      if (el && !c.closest('[data-sizing]')) settled.current = { page: current.current, by: c.scrollTop - el.offsetTop, until: performance.now() + 5_000, to: { page: current.current, smooth: false, frac: (c.scrollTop + padTop + 5 - el.offsetTop) / el.offsetHeight } }
+      return
+    }
     if (kept && performance.now() < kept.until) { pending.current = { ...kept.to, smooth: false, rough: false }; requestAnimationFrame(resolve) } // just opened: still to the same place
     else if (p) { pending.current = { page: p.page, smooth: false, frac: p.frac }; requestAnimationFrame(resolve) }
   }, [zoom, pageW, mushaf]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -360,7 +373,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
   // the pages only change when the set near the view, their data or the layout does, not on scroll
   const pageList = useMemo(() => nums.map(n => {
-            const isNear = near.has(n)
+            const isNear = near.has(n), z = Math.abs(n - mid) < 2 ? zoom : farZoom
             return (
               <div key={n} data-page={n}
                 ref={el => { if (el) slots.current.set(n, el); else slots.current.delete(n) }}
@@ -368,11 +381,11 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
                   <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air}
-                    scope={scope} zoom={zoom} autoHeight={reflow} hl={hl} />
+                    scope={scope} zoom={z} autoHeight={z > 1.01} hl={hl} />
                 )}
               </div>
             )
-          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, reflow, hl, est])
+          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, farZoom, mid, hl, est])
 
   return (
     <div className="absolute inset-0">
@@ -384,18 +397,18 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
 
       {auto && <AutoScroll box={ref} bottom={auto} onStart={letGo} />}
 
-      {/* custom scrollbar: slim rail with a gold capsule; its surah/juz/page label is hidden on phones, upright
+      {/* custom scrollbar: slim rail with a gold capsule, in the margin beside the lines on a phone; its surah/juz/page label is hidden on phones, upright
           (narrow) or sideways (short) */}
       <div ref={railRef}
         style={{ top: padTop + 16, bottom: padBottom + 16 }}
-        className={`rail absolute left-2 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
+        className={`rail absolute left-0 z-20 w-6 cursor-pointer select-none sm:left-4 ${show ? 'active' : ''}`}
         onPointerDown={railDown}
         onPointerMove={railMove}
         onClick={railClick}
         onPointerUp={release}
         onPointerCancel={release}>
-        <div className="rail-track absolute inset-y-0 left-1/2 -translate-x-1/2 rounded-full" />
-        <div ref={thumbRef} className={`rail-thumb absolute left-1/2 -translate-x-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
+        <div className="rail-track absolute inset-y-0 left-[7.5px] -translate-x-1/2 sm:left-1/2 rounded-full" />
+        <div ref={thumbRef} className={`rail-thumb absolute left-[7.5px] -translate-x-1/2 sm:left-1/2 rounded-full ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}>
           <div className={`rail-label pointer-events-none absolute max-md:hidden [@media(max-height:519px)]:hidden top-1/2 left-full ml-3 -translate-y-1/2 ${showLabel ? 'opacity-100' : '-translate-x-1 opacity-0'}`}>
             <div className="flex items-center gap-3 whitespace-nowrap rounded-xl border border-accent/35 bg-bg-2/95 py-1.5 pr-3 pl-4 shadow-xl">
               <span className="font-quran text-lg leading-none text-ink" style={{ transform: 'translateY(-0.22em)' }}>{s ? `سورة ${s.name}` : ''}</span>

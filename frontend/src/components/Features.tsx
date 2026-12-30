@@ -1,7 +1,7 @@
 import Credit from './Credit'
 import { toArabicDigits } from '../api'
 import { APK_URL, IN_APP, countDownload } from '../app'
-import { SWITCHED, allOn, setAll, setFeature, useFeatures, type FeatureId } from '../features'
+import { SWITCHED, allOn, setAll, setFeature, useSwitches, type FeatureId } from '../features'
 import { RECITERS, hasWordSync } from '../player'
 import { WIRD_SHOWN } from '../wird'
 import Switch from './Switch'
@@ -47,7 +47,7 @@ const GROUPS: Group[] = [
       {
         basic: true,
         title: 'تكبير الخط والقراءة بلا تشتيت',
-        what: 'تكبير الآيات حتى ٢٥٠٪ مع إعادة تنسيق السطور، وإخفاء الأشرطة بلمسة على الصفحة، وخيار عدم إطفاء الشاشة.',
+        what: 'تكبير الآيات حتى ٢٥٠٪ بحركة إصبعين على الصفحة أو من الأزرار، مع إعادة تنسيق السطور، وإخفاء الأشرطة بلمسة على الصفحة، وخيار عدم إطفاء الشاشة.',
         go: { label: 'القراءة', hash: READ },
       },
       {
@@ -108,7 +108,7 @@ const GROUPS: Group[] = [
         id: 'backup',
         title: 'نسخة احتياطية',
         what: 'حفظ علاماتك وملاحظاتك وحفظك وإعداداتك في ملف، واستعادتها على أي جهاز.',
-        hint: 'من «الأدوات والخواص» في القائمة الجانبية',
+        hint: 'من «العرض والتخصيص» في القائمة الجانبية',
       },
       {
         basic: true,
@@ -137,12 +137,12 @@ const GROUPS: Group[] = [
         basic: true,
         title: 'تحديد الآية',
         what: 'لوّن آية أو عدة آيات باللون الذي تختاره، كقلم التحديد. الآيات التي حددتها تجدها في تبويب «العلامات».',
-        hint: 'من «تحديد» في قائمة الآية، ثم المس آخر آية تريدها أو اسحب طرف التحديد، واختر اللون',
+        hint: 'من «تحديد» في قائمة الآية، ثم المس آخر آية تريدها أو اسحب طرف التحديد، واختر اللون، ثم اضغط علامة الصح',
       },
       {
         id: 'display',
         title: 'طبعات المصحف والألوان',
-        what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ، ومصحف التجويد الملوّن، مع أشكال للصفحة وسمات لونية جاهزة وتخصيص الألوان.',
+        what: 'الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ و١٤٤١هـ، ومصحف التجويد الملوّن، مع أشكال للصفحة وسمات لونية جاهزة وتخصيص الألوان.',
         hint: 'من «العرض والتخصيص» في القائمة الجانبية',
       },
     ],
@@ -153,8 +153,8 @@ const GROUPS: Group[] = [
     items: [
       {
         basic: true,
-        title: 'التفاسير وأسباب النزول وغريب القرآن',
-        what: '٧ تفاسير عربية موثوقة، مع أسباب النزول ومعاني الكلمات الغريبة لكل آية مباشرة من رقم الآية.',
+        title: 'التفاسير والإعراب وأسباب النزول وغريب القرآن',
+        what: '١١ تفسيرًا عربيًا موثوقًا، مع إعراب كل آية وأسباب النزول ومعاني الكلمات الغريبة لكل آية مباشرة من رقم الآية.',
       },
       {
         basic: true,
@@ -165,7 +165,7 @@ const GROUPS: Group[] = [
       {
         id: 'qiraat',
         title: 'القراءات المتواترة وتوجيهها',
-        what: 'خط سفلي منقّط خفيف تحت الكلمات التي فيها خلاف بين القراء العشرة؛ بالضغط عليها تُعرض أوجه القراءة والقرّاء والرواة مع استماع للرواية وتوجيه القراءة، المبسّط منه والمفصّل، مع صفحة «أصول القراءات» (موقوفة افتراضيًا للحفاظ على بساطة المصحف).',
+        what: 'خط سفلي منقّط خفيف تحت الكلمات التي فيها خلاف بين القراء العشرة؛ بالضغط عليها تُعرض أوجه القراءة والقرّاء والرواة مع استماع للرواية وتوجيه القراءة وإعرابها (موقوفة افتراضيًا للحفاظ على بساطة المصحف).',
       },
       {
         id: 'wordAudio',
@@ -262,9 +262,9 @@ const GROUPS: Group[] = [
 const shown = (f: F) => !(f.appOnly && !('QuraanAudio' in window)) && !(f.webOnly && IN_APP)
 
 export default function Features() {
-  const on = useFeatures()
+  const on = useSwitches()
   const all = allOn(on)
-  const ids = SWITCHED // as the menu counts them
+  const ids = SWITCHED
   const visibleGroups = GROUPS.map(g => ({ ...g, items: g.items.filter(shown) })).filter(g => g.items.length > 0)
 
   return (

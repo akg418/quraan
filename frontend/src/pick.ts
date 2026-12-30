@@ -5,7 +5,7 @@ import { vkey } from './marks'
 // تحديد الآيات: verses that follow one another being picked on the page, to be coloured together. While it is on, a tap
 // on a verse takes the pick to it and does nothing else (App.tsx); it stays while pages are turned.
 export type Picked = { s: number; a: number; page: number }
-type State = { on: boolean; from: Picked | null; to: Picked | null; sel: ReadonlySet<string> }
+type State = { on: boolean; from: Picked | null; to: Picked | null; sel: ReadonlySet<string>; color?: string } // color: tried on them, not saved until the reader says so
 const off: State = { on: false, from: null, to: null, sel: new Set() }
 let st = off
 const subs = new Set<() => void>()
@@ -20,7 +20,7 @@ export function versesOf(from: Picked, to: Picked) {
   }
   return out
 }
-const range = (from: Picked, to: Picked) => set({ on: true, from, to, sel: new Set(versesOf(from, to).map(v => vkey(v.s, v.a))) })
+const range = (from: Picked, to: Picked) => set({ ...st, on: true, from, to, sel: new Set(versesOf(from, to).map(v => vkey(v.s, v.a))) })
 const FAR = 20 // pages, a juz: a verse further than that starts a new pick
 
 export const MARKER = 'M9 14l-3 3v3h4l2-3M9 14l8-10 4 3.5-8 9.5zM3 21h4' // its icon
@@ -28,6 +28,7 @@ export const getPick = () => st
 export const usePick = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
 export const startPick = (v: Picked) => range(v, v)
 export const stopPick = () => set(off)
+export const tryColor = (color: string) => { if (st.on) set({ ...st, color }) }
 // a verse was tapped: it becomes the last one, or the first when it comes before them
 export function extendPick(v: Picked) {
   const { from, to } = st

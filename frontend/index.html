@@ -45,7 +45,7 @@
           document.documentElement.classList.add('opening');
           if (intro) {
             // the name in the colour of the page's text, or in black or white where the reader's own two are too close to read it
-            var inks = { dark: '#e6dfcf', black: '#f4f4f4', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#000000', green: '#071a10', blue: '#04090e' };
+            var inks = { dark: '#e6dfcf', black: '#e2ddd2', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#101010', green: '#071a10', blue: '#000000' };
             var ink = (s && s.ink) || inks[t];
             var lum = function (hex) {
               return [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {
@@ -69,16 +69,17 @@
         var at = location.hash.match(/^#\/(?:surah|juz|hizb)\/\d+\/(\d+)/), last = JSON.parse(localStorage.getItem('last') || 'null');
         var n = at ? +at[1] : /^(#\/?)?$/.test(location.hash) ? (last && last.page) || 1 : 0;
         var saved = JSON.parse(localStorage.getItem('reader.settings') || 'null');
-        var m = (localStorage.getItem('reader.mushaf-v2') && saved && saved.mushaf) || 'v2';
-        if (n >= 1 && n <= 604 && /^(default|v1|v2|v4)$/.test(m)) {
+        var moved = localStorage.getItem('reader.mushaf-v2'), m = (moved && saved && saved.mushaf) || 'm1441'; // the default of settings.ts
+        if (m === 'v2' && moved !== '2') m = 'm1441'; // about to be moved to it (settings.ts)
+        if (n >= 1 && n <= 604 && /^(default|v1|v2|v4|m1441)$/.test(m)) {
           var ahead = function (as, href) {
             var l = document.createElement('link');
             l.rel = 'preload'; l.as = as; l.href = href; l.crossOrigin = 'anonymous';
             if (as === 'font') l.type = 'font/woff2';
             document.head.appendChild(l);
           };
-          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'v2' || m === 'v4' ? '&m=' + m : ''));
-          if (m !== 'default') ahead('font', 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
+          ahead('fetch', '/api/pages/' + n + '?v=7' + (m === 'm1441' ? '&m=v4' : m === 'v2' || m === 'v4' ? '&m=' + m : ''));
+          if (m !== 'default') ahead('font', m === 'm1441' ? '/fonts/m1441/p' + n + '.woff2?v=1' : 'https://verses.quran.foundation/fonts/quran/hafs/' + (m === 'v4' ? 'v4/colrv1' : m) + '/woff2/p' + n + '.woff2');
         }
       } catch (e) {}
     </script>

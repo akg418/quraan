@@ -7,8 +7,10 @@
   --page: #15181e;
   --ink: #e6dfcf;
   --page-ink: #e6dfcf;
+  --word: var(--accent); /* on the page: a word with a meaning. The verse numbers too, unless --mark is given */
   --muted: #8b9099;
   --accent: #c8a565;
+  --accent-text: var(--accent); /* the accent for small writing and under a button's: on the light themes a darker one, as theirs is too pale to read (4.5:1) */
   --accent-soft: rgba(200, 165, 101, 0.14);
   --line: #252a32;
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
@@ -21,8 +23,10 @@
   --page: #fbf7ee;
   --ink: #2a2418;
   --page-ink: #14100a;
-  --muted: #7d7464;
+  --word: #8a6414; /* on the light papers the accent alone is too pale to read; mixed with the ink it goes dull */
+  --muted: #686051;
   --accent: #9b7a3a;
+  --accent-text: #6a552b;
   --accent-soft: rgba(155, 122, 58, 0.12);
   --line: #ddd3bf;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -34,7 +38,7 @@
   --bg-2: #0c0c0c;
   --page: #000000;
   --ink: #f4f4f4;
-  --page-ink: #f4f4f4;
+  --page-ink: #e2ddd2; /* softer than the white of the menus: on pure black it glares */
   --muted: #8d8d8d;
   --accent: #c8a565;
   --accent-soft: rgba(200, 165, 101, 0.13);
@@ -61,8 +65,10 @@
   --page: #fdf3df;
   --ink: #1d1710;
   --page-ink: #0f0b07;
-  --muted: #7a6c55;
+  --word: #8e5a0a;
+  --muted: #665946;
   --accent: #a0742c;
+  --accent-text: #6a4e21;
   --accent-soft: rgba(160, 116, 44, 0.13);
   --line: #d8c7a6;
   --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
@@ -73,9 +79,11 @@
   --bg-2: #e6e6e6;
   --page: #ffffff;
   --ink: #111111;
-  --page-ink: #000000;
-  --muted: #6f6f6f;
+  --page-ink: #101010;
+  --word: #187a4e;
+  --muted: #666666;
   --accent: #2f6f4f;
+  --accent-text: #2c6649;
   --accent-soft: rgba(47, 111, 79, 0.11);
   --line: #d9d9d9;
   --shadow: 0 0 0 1px rgba(0, 0, 0, 0.05);
@@ -87,8 +95,10 @@
   --page: #eef6ee;
   --ink: #13301f;
   --page-ink: #071a10;
-  --muted: #5f7766;
+  --word: #1b7843;
+  --muted: #4d6655;
   --accent: #2f7d4f;
+  --accent-text: #25623e;
   --accent-soft: rgba(47, 125, 79, 0.12);
   --line: #bcd3c0;
   --shadow: 0 0 0 1px rgba(20, 60, 30, 0.06);
@@ -99,9 +109,12 @@
   --bg-2: #eff6fb;
   --page: #fafdff;
   --ink: #111c26;
-  --page-ink: #04090e;
+  --page-ink: #000000; /* black, the sky blue and the darker one as the Madinah mushaf's app has them (the user's wish) */
+  --word: #4287b0;
+  --mark: #34698f;
   --muted: #586d7e;
   --accent: #1a6da8;
+  --accent-text: #19659b;
   --accent-soft: rgba(26, 109, 168, 0.12);
   --line: #c8dce9;
   --shadow: 0 0 0 1px rgba(26, 109, 168, 0.08);
@@ -122,6 +135,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --text-color-accent: var(--accent-text); /* text-accent alone: lines, grounds and ornaments keep the accent itself */
   --color-accent-soft: var(--accent-soft);
   --color-line: var(--line);
   --font-quran: "Amiri Quran", "Amiri", serif;
@@ -145,16 +159,28 @@ body {
 }
 html.opening, html.opening body { background: var(--opening); } /* until the intro is drawn (index.html) */
 
-/* theme switch: the whole screen changes at once (settings.ts recolor) */
-.recoloring, .recoloring *, .recoloring *::before, .recoloring *::after { transition: none !important; }
+/* theme switch: the whole screen changes at once (settings.ts recolor). Not ::before and ::after: none of them fades its colours,
+   and naming them had the browser work out two more for every word */
+[data-still-self], [data-still], [data-still] * { transition: none !important; }
 
 /* ---------- Mushaf page ---------- */
 .mushaf-page {
   container-type: inline-size;
+  --accent-text: var(--accent); /* the page and its styles keep their own */
   --ink: var(--page-ink); /* the text of the page is darker than the rest of the app's */
   background: var(--page);
   box-shadow: var(--shadow);
+  /* the letters of the prints are thinner on a screen than on paper: each is drawn once more, a hair aside. This
+     much gives them the weight they have in the Madinah mushaf's app, on every theme. Never up or down: the browser
+     puts a line on whole pixels, and half a pixel made some lines heavier than those beside them */
+  --heavy: .015em 0 0 var(--heavy-ink, currentColor);
 }
+/* a computer's screen has fewer pixels: the copy doubles the soft edge of every letter there, and the page came out 15 to 18%
+   heavier than on a phone. How far aside the copy is changes nothing of that, its strength does: this much gives the phone's weight */
+@media (min-width: 640px) and (hover: hover) and (pointer: fine) { .mushaf-page { --heavy-ink: color-mix(in srgb, currentColor 35%, transparent); } }
+.mushaf-page[data-print="m1441"] { --heavy: .022em 0 0 var(--heavy-ink, currentColor); } /* its letters are 5% smaller on the page: this gives them the 1422 print's weight */
+.mushaf-page[data-print="v4"] { --heavy: 0 0 transparent; } /* the copy has one colour: it would edge the tajweed colours in black */
+.q-line, .reflow-p { text-shadow: var(--heavy); } /* on the line, whose letters' size it is measured in */
 .q-line {
   font-family: var(--font-quran);
   display: flex;
@@ -182,17 +208,17 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
   text-underline-offset: 0.52em;
 }
 /* opt-in meanings of rare words: the word itself takes the theme's colour (the dotted line belongs to the qira'at) */
-.q-word.q-gharib { --rare: var(--accent); color: var(--rare); }
-:is([data-theme="light"], [data-theme="cream"]) .q-word.q-gharib { --rare: color-mix(in srgb, var(--accent) 88%, #2a2418); } /* their gold alone is too pale to read */
+.q-word.q-gharib { --rare: var(--word); color: var(--rare); }
 .q-word.q-gharib.q-hc { --rare: color-mix(in srgb, var(--accent) 40%, var(--ink)); } /* still read over a yellow or an orange */
 /* only the word is coloured: not the pause sign beside it, the star of a quarter, or the line over a sajda */
-.q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: none; }
+.q-word:not(.q-hidden) > .q-sign { color: var(--ink); text-shadow: var(--heavy); }
 .q-glow .q-sign { text-shadow: none; }
+[data-print="m1441"] .q-star { -webkit-text-stroke: .034em currentColor; } /* the star of a quarter: its petals are thin and apart in this print's font */
 .q-word.q-gharib.q-lined { color: transparent; padding: 0.3em 0.25em 0.5em; margin: -0.3em -0.25em -0.5em; /* room for the ink outside the word's box */ -webkit-background-clip: text; background-clip: text;
   background-image: linear-gradient(to top, var(--rare) calc(var(--cut) + 0.5em), var(--ink) 0); }
 /* the tajweed letters keep their colours: a faint shade behind the word instead */
 .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong)::after { content: ''; position: absolute; z-index: -1; pointer-events: none; inset: -0.06em -0.06em; border-radius: 0.3em; background: color-mix(in srgb, var(--accent) 10%, var(--page)); }
-.q-hl { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
+.q-hl { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); } /* glow, not a box: the mushaf font sits low in its line box, so a background box looks misplaced */
 
 /* scrolled, one page runs into the next, with a thin line of the theme's colour half way between them: the whole strip is
    the card, not each page */
@@ -201,7 +227,7 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .page-strip > :first-child .mushaf-page { border-start-start-radius: 18px; border-start-end-radius: 18px; }
 .page-strip > :last-child .mushaf-page { border-end-start-radius: 18px; border-end-end-radius: 18px; }
 .page-strip > * + * { position: relative; }
-.page-strip > * + *::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.page-strip > * + *::before { content: ""; position: absolute; inset: 0 2% auto; height: 1px; background: linear-gradient(to right, transparent, color-mix(in srgb, var(--ink) 30%, transparent), transparent); } /* the book's line between two pages */
 
 /* ---------- Page styles (settings.ts STYLES) ---------- */
 /* each has its frame around the lines, and its colour in the verse numbers, the surah's heading and the foot of the page.
@@ -211,6 +237,10 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 .mushaf-page[data-style="nile"] { --accent: #9c3a2b; --accent-soft: rgba(156, 58, 43, .1); }
 .mushaf-page[data-style="atlas"] { --accent: #2c7441; --accent-soft: rgba(44, 116, 65, .12); }
 .mushaf-page[data-style="bosphorus"] { --accent: #97701c; --accent-soft: rgba(151, 112, 28, .13); --navy: #27497d; }
+/* a word with a meaning and the verse numbers take the style's colour, a little darker where it is too pale to read */
+.mushaf-page:not([data-style="own"]) { --word: var(--accent); --mark: var(--word); }
+[data-base="light"] .mushaf-page[data-style="clean"] { --word: #127f51; }
+[data-base="light"] .mushaf-page[data-style="bosphorus"] { --word: #8c6512; }
 [data-base="dark"] .mushaf-page[data-style="rawda"] { --accent: #86c28f; --accent-soft: rgba(134, 194, 143, .14); }
 [data-base="dark"] .mushaf-page[data-style="clean"] { --accent: #4fd39a; --accent-soft: rgba(79, 211, 154, .14); }
 [data-base="dark"] .mushaf-page[data-style="nile"] { --accent: #dc9079; --accent-soft: rgba(220, 144, 121, .13); }
@@ -218,40 +248,42 @@ html.opening, html.opening body { background: var(--opening); } /* until the int
 [data-base="dark"] .mushaf-page[data-style="bosphorus"] { --accent: #d6b25c; --accent-soft: rgba(214, 178, 92, .14); --navy: #7f9fd0; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines { position: relative; isolation: isolate; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-lines::before {
-  content: ""; position: absolute; z-index: -1; inset: -2.7cqw -5.6cqw -2.1cqw; pointer-events: none; }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-1.5cqw); } /* clear of the frame */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(.9cqw); }
+  content: ""; position: absolute; z-index: -1; inset: -3.3cqw -5.6cqw -4.4cqw; pointer-events: none; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-heads { transform: translateY(-2.1cqw); } /* clear of the frame, which is itself clear of the marks over the first line and under the last */
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]) .page-foot { transform: translateY(3.1cqw); }
 /* the Amiri type reaches further above and below its lines than the prints */
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -2.8cqw; }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-lines::before { inset: -3.6cqw -5.6cqw -4.4cqw; }
 .mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-heads { transform: translateY(-2.5cqw); }
-.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(1.5cqw); }
+.mushaf-page:is([data-style="rawda"], [data-style="nile"], [data-style="atlas"], [data-style="bosphorus"]):not(.mushaf-print) .page-foot { transform: translateY(3.3cqw); }
 .mushaf-page[data-style="atlas"] .page-lines::before { border: 2.5cqw solid transparent; border-image: url("/frames/atlas.svg") 30 round; }
 .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 82%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw var(--accent), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 60%, var(--page)); }
+/* by night its lines are quieter than the text */
+[data-base="dark"] .mushaf-page[data-style="nile"] .page-lines::before { box-shadow: inset 0 0 0 .5cqw color-mix(in srgb, var(--ink) 42%, var(--page)), inset 0 0 0 1.15cqw var(--page), inset 0 0 0 1.4cqw color-mix(in srgb, var(--accent) 75%, var(--page)), inset 0 0 0 2cqw var(--page), inset 0 0 0 2.2cqw color-mix(in srgb, var(--ink) 35%, var(--page)); }
 .mushaf-page[data-style="bosphorus"] .page-lines::before { border-radius: .6cqw; box-shadow: inset 0 0 0 .3cqw var(--navy), inset 0 0 0 .6cqw var(--page), inset 0 0 0 2cqw color-mix(in srgb, var(--accent) 62%, var(--page)), inset 0 0 0 2.25cqw var(--page), inset 0 0 0 2.5cqw var(--navy); }
 /* the wide green frame, with its flowers: the lines come in from it, the surah and juz stand over it in the ink of the
-   text, and under it the page's number alone. Verse numbers are wine on pale green */
+   text, and under it the page's side, number and quarter. Verse numbers are wine on pale green */
 .mushaf-page[data-style="rawda"] .page-in { padding-inline: 5.8%; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines { margin-block: 5cqw 4.8cqw; }
 .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -7.2cqw -6cqw; border: 4.9cqw solid transparent; border-image: url("/frames/rawda.svg") 40 round; }
-[data-base="dark"] .mushaf-page[data-style="rawda"] .page-lines::before { opacity: .72; }
+[data-base="dark"] .mushaf-page:is([data-style="rawda"], [data-style="atlas"]) .page-lines::before { opacity: .72; }
 .mushaf-page[data-style="rawda"][data-style] .page-heads { flex-direction: row-reverse; font-size: 3.1cqw !important; line-height: 1.35 !important; color: var(--ink); transform: translateY(-.6cqw); }
 .mushaf-page[data-style="rawda"][data-style] .page-foot { transform: translateY(1.2cqw); }
-.mushaf-page[data-style="rawda"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; font-size: 1.25em; }
-.mushaf-page[data-style="rawda"] .foot-pill :is(svg, span:first-child ~ span) { display: none; }
+.mushaf-page[data-style="rawda"] .foot-pill { font-size: 1.25em; }
 .mushaf-page[data-style="rawda"] .foot-pill > span:first-child > span { display: inline; }
+/* a phone has no width to spare: a thinner frame, and wider lines in it */
+@media (max-width: 639px) {
+  .mushaf-page[data-style="rawda"] .page-in { padding-inline: 4.2%; }
+  .mushaf-page[data-style="rawda"][data-style] .page-lines::before { inset: -6.2cqw -5.8cqw -6cqw; border-width: 4.1cqw; }
+}
 .mushaf-page[data-style="rawda"] .q-gmark { color: #7c2946; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #d3e3c8 94%, transparent); }
 [data-base="dark"] .mushaf-page[data-style="rawda"] .q-gmark { color: #e8b3c6; background: radial-gradient(ellipse var(--halo, .4em .44em at calc(50% + .067em) calc(50% + .048em)), #2b4a33 94%, transparent); }
 .mushaf-page[data-print="v1"] .q-gmark { --halo: .45em .45em at center; }
-/* these two set the whole verse in one ink: a word's meaning still opens when it is pressed */
-.mushaf-page:is([data-style="rawda"], [data-style="clean"]) .q-word.q-gharib { --rare: var(--ink); }
 .mushaf-page[data-style="clean"] .q-gmark { color: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 .mushaf-page[data-style="clean"] .q-mark svg { --accent: color-mix(in srgb, var(--ink) 52%, var(--page)); }
 /* the plain one: paper, text and nothing else */
 .mushaf-page[data-style="clean"], [data-page-style="clean"] .book::before { background: var(--page); }
 .mushaf-page[data-style="clean"]::after { display: none; }
 .mushaf-page[data-style="clean"] .surah-art { display: none; }
-.mushaf-page[data-style="clean"] .foot-pill { border-color: transparent; background: none; box-shadow: none !important; }
-.mushaf-page[data-style="clean"] .foot-pill svg { display: none; }
 
 /* ---------- Page slide ---------- */
 /* the pages lie side by side in one strip: the book's outline is rounded and casts the shadow, not each page */
@@ -279,9 +311,19 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: inherit; }
 
 /* enlarged text: flowing paragraphs */
-/* start-aligned, not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the
-   browser, so justifying spreads the slack as wide gaps between words, which grow with the zoom */
+/* not justified: a mushaf word is one glyph (QCF) or a word kashida cannot stretch in the browser, so justifying spreads
+   the slack as wide gaps between words, which grow with the zoom. Every line stands in the middle instead, its slack
+   shared by the two edges, and the page stays balanced at any size (chosen by the user) */
 .reflow-p { font-family: var(--font-quran); text-align: start; line-height: 2.35; margin: 0; }
+.reflow .reflow-p { text-align: center; text-wrap: pretty; }
+.mushaf-print .reflow .reflow-p { line-height: 1.95; word-spacing: -0.05em; }
+/* the letters of the tajweed print stand in a tall box: the shade of a word with a meaning would touch the line under it */
+.reflow .q-word.q-gharib-v4:not(.q-now, .q-sel, .q-hov, .q-wrong, .q-hc)::after { inset-block: 0.14em; }
+/* two fingers are sizing the text (pinch.ts, which keeps the place too) */
+main[data-sizing] .flow { width: calc(100% / var(--grow, 1)); transform: scale(var(--grow, 1)); transform-origin: 100% 0; }
+main[data-sizing] :is(.scroll-inner, .page-scroll) { overflow-anchor: none; }
+/* a verse's last word and its number: one piece */
+.reflow-p .q-last { white-space: nowrap; }
 .reflow-p .q-word { white-space: nowrap; }
 .reflow-p > span > span[data-w^="﴿"] { vertical-align: middle; margin-inline: 0.08em; }
 
@@ -298,7 +340,10 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 .no-native-scroll::-webkit-scrollbar { display: none; }
 
 /* custom rail used in the scroll view */
-.rail { touch-action: none; }
+.rail { touch-action: none; opacity: 0; transition: opacity .35s ease; } /* seen only while the pages move, or under the mouse */
+.rail.active { opacity: 1; transition-duration: .12s; }
+@media (hover: hover) { .rail:hover { opacity: 1; } }
+@media not all and (hover: hover) { .rail:not(.active) { pointer-events: none; } } /* the ends of the lines under it are the page's again */
 .rail-track { width: 3px; background: color-mix(in srgb, var(--ink) 9%, transparent); transition: width .2s ease; }
 .rail-thumb {
   width: 5px;
@@ -308,6 +353,11 @@ html.reading-phone .book.by-touch::after { box-shadow: var(--shadow), 0 0 0 30px
 }
 .rail:hover .rail-track, .rail.active .rail-track { width: 5px; }
 .rail:hover .rail-thumb, .rail.active .rail-thumb { width: 9px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 50%, transparent); }
+/* a phone held upright: the lines reach close to the screen's edge, so it stays thin and never spreads over them */
+@media (max-width: 639.98px) {
+  .rail-track, .rail:hover .rail-track, .rail.active .rail-track { width: 2px; }
+  .rail-thumb, .rail:hover .rail-thumb, .rail.active .rail-thumb { width: 5px; box-shadow: none; }
+}
 .rail-label { transition: opacity .25s ease, transform .25s ease; }
 
 /* truncate without clipping Arabic ascenders/descenders: the clip box gets room above and below
@@ -356,7 +406,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 :root.has-mouse .q-word:hover:not(.q-spoken) { color: var(--accent); }
 .q-word.q-loading { color: color-mix(in srgb, var(--accent) 60%, var(--ink)); }
 /* no background box: the Quran font draws glyphs below the span's box, so a box never fits; the glow follows the letters */
-.q-word.q-playing { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 35%, transparent); }
+.q-word.q-playing { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 35%, transparent); }
 .q-word.q-error { color: #e0626f; }
 /* Hit area: a word's box is 1em tall but lines sit ~1.65em apart and the vowels/tall letters overflow it,
    so an invisible pseudo-element stretches each word over its whole line (and the gap to its neighbours).
@@ -390,12 +440,10 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .qiraa-badge { position: absolute; bottom: -0.04em; left: -0.04em; width: 0.32em; height: 0.32em; border-radius: 999px;
   border: 0.06em solid var(--accent); background: var(--bg-2); }
 /* quick-navigation panel slides in from the right */
-.nav-panel { animation: nav-in var(--go-in); }
-/* Phones: no frosted glass behind or in the menu. Blurring the page anew on every frame of the slide made the menu
-   stutter on middling phones; a nearly solid panel over a plain shade looks the same at a glance. */
+/* No frosted glass behind or in the menu. Blurring the page anew on every frame of the slide made it stutter on middling
+   phones and on laptops; a nearly solid panel over a plain shade looks the same at a glance. */
+.nav-panel { background: color-mix(in srgb, var(--bg-2) 97%, var(--ink)); will-change: transform; animation: nav-in var(--go-in) .034s both; } /* drawn whole before it moves */
 @media (pointer: coarse) {
-  .nav-dim { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgb(0 0 0 / 0.4) !important; }
-  .nav-panel { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: color-mix(in srgb, var(--bg-2) 97%, var(--ink)) !important; will-change: transform; animation-delay: .034s; animation-fill-mode: both; } /* drawn whole before it moves */
   .nav-glow > i { filter: none; mix-blend-mode: normal !important; } /* the light is soft already: blurring it on every frame was felt under each switch */
 }
 .nav-panel { contain: layout paint style; }
@@ -415,10 +463,19 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .nav-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .24s cubic-bezier(.2, .8, .2, 1); }
 .nav-fold.is-open { grid-template-rows: 1fr; }
 .nav-tree { position: relative; min-height: 0; overflow: hidden; }
-/* one thin line comes down from the group's icon and turns in at the last of its lines; it draws itself as the group opens */
-.nav-tree::before { content: ''; position: absolute; top: 0; bottom: 1.375rem; right: 26px; width: 11px; border: solid color-mix(in srgb, var(--accent) 45%, var(--bg-2)); border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 12px; clip-path: inset(0 0 100% 0); transition: clip-path .2s ease-in; pointer-events: none; }
-.nav-fold.is-open > .nav-tree::before { clip-path: inset(0); transition: clip-path .42s .06s cubic-bezier(.3, .7, .2, 1); }
+/* one thin line comes down from the group's icon and turns in at the last of its lines; it draws itself as the group opens,
+   its colour coming up along it with a soft end, and goes back the same way */
+.nav-tree::before { content: ''; position: absolute; top: 0; bottom: 1.375rem; right: 26px; width: 11px; border: solid color-mix(in srgb, var(--accent) 45%, var(--bg-2)); border-width: 0 1.5px 1.5px 0; border-bottom-right-radius: 12px; opacity: 0; -webkit-mask: linear-gradient(#000 38%, transparent 62%) 0 100% / 100% 262%; mask: linear-gradient(#000 38%, transparent 62%) 0 100% / 100% 262%;
+  transition: -webkit-mask-position .24s ease-in, mask-position .24s ease-in, opacity .24s ease-in; pointer-events: none; }
+.nav-fold.is-open > .nav-tree::before { opacity: 1; -webkit-mask-position: 0 0; mask-position: 0 0; transition: -webkit-mask-position .6s .05s cubic-bezier(.3, .6, .3, 1), mask-position .6s .05s cubic-bezier(.3, .6, .3, 1), opacity .5s .05s ease-out; }
 .nav-leaf { position: relative; display: flex; align-items: center; width: calc(100% - 2.35rem); min-height: 2.75rem; margin-right: 2.35rem; padding-inline: .4rem .85rem; /* close to the branch, just clear of its curve */ border-radius: 99px; text-align: start; font-size: 14px; }
+/* the lines of a closed group aren't laid out until it opens; without the transition they would vanish as it begins to close */
+@supports (transition-behavior: allow-discrete) {
+  .nav-fold > .nav-tree > .nav-leaf { transition: content-visibility .24s allow-discrete; }
+  .nav-fold:not(.is-open) > .nav-tree > .nav-leaf { content-visibility: hidden; }
+}
+/* a card of a long list, not on the screen yet (useFilling.ts): as tall as its three lines */
+[data-late] { content-visibility: hidden; contain-intrinsic-height: 58.5px; }
 /* small to look at; each side takes the touch over the whole height of its line */
 .nav-pick { position: relative; display: grid; padding: 2px; border-radius: 99px; background: color-mix(in srgb, var(--ink) 10%, transparent); font-size: 10.5px; line-height: 1; }
 .nav-pick > i { position: absolute; top: 2px; bottom: 2px; right: 2px; border-radius: 99px; background: var(--accent); transition: transform .26s cubic-bezier(.2, .8, .2, 1); }
@@ -446,7 +503,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 
 /* find-in-mushaf matches: all of them tinted, the selected one glowing */
 .q-word.q-find { color: color-mix(in srgb, var(--accent) 75%, var(--ink)); text-decoration: underline 0.06em color-mix(in srgb, var(--accent) 55%, transparent); text-underline-offset: 0.35em; }
-.q-word.q-find-cur { color: var(--accent); text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 40%, transparent); }
+.q-word.q-find-cur { color: var(--accent); text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 75%, transparent), 0 0 0.9em color-mix(in srgb, var(--accent) 40%, transparent); }
 
 /* mutashabihat: differing words in the verse (gold) and in its look-alike (rose) */
 .sim-diff { color: var(--accent); text-decoration: underline 0.07em color-mix(in srgb, var(--accent) 60%, transparent); text-underline-offset: 0.4em; }
@@ -602,7 +659,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 
 /* verse being recited by the player: gold text on a soft band (.q-now, below) */
 .q-word.q-recite { color: var(--accent); }
-[data-base="dark"] .q-word.q-recite { text-shadow: 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
+[data-base="dark"] .q-word.q-recite { text-shadow: var(--heavy), 0 0 0.35em color-mix(in srgb, var(--accent) 38%, transparent); }
 .q-word.q-recite-word { color: var(--accent); }
 /* the recited word's glow comes from a copy of the word laid over it (.q-glow, in MushafPage): the copy's letters
    are see-through so only their glow shows, and only its opacity fades. Fading text-shadow on the word itself made
@@ -610,7 +667,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
    The copy fills the word's box, which is exactly the font's height, and sets its line just as tall (100cqh):
    no leading is left above the letters, so the copy's baseline lands on the word's own, in every font. */
 .q-glow { position: absolute; inset: 0; container-type: size; pointer-events: none; user-select: none;
-  color: transparent; font-palette: var(--hp, normal); opacity: 0; transition: opacity .06s linear; will-change: opacity; }
+  color: transparent; font-family: var(--hf, inherit); font-palette: var(--hp, normal); opacity: 0; transition: opacity .06s linear; will-change: opacity; }
 .q-glow > span { display: block; white-space: nowrap; text-align: center; line-height: 100cqh;
   text-shadow: 0 0 0.4em color-mix(in srgb, var(--accent) 42%, transparent); }
 /* it comes in quickly and goes at once, so the last word is out before the next one is bright */
@@ -627,8 +684,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
 .readers { overflow-x: auto; margin-bottom: 1em; }
 .readers table { border-collapse: collapse; min-width: 40rem; font-size: .8rem; line-height: 1.9; }
 .readers :is(th, td) { border: 1px solid var(--line); padding: .35rem .5rem; text-align: center; vertical-align: middle; }
-.readers th { color: var(--accent); font-weight: 600; }
-.tafsir-text .tafsir-q { color: var(--accent); font-family: var(--font-quran, inherit); }
+.readers th { color: var(--accent-text); font-weight: 600; }
+.tafsir-text .tafsir-w { font-size: .92em; color: var(--muted); } /* the word a note opens with, as the mushaf has it */
+.tafsir-text .tafsir-q { color: var(--accent-text); font-family: var(--font-quran, inherit); }
 .tafsir-text .poem {
   margin: 0.65em 0;
   padding: 0.55em 0.85em;
@@ -661,7 +719,9 @@ input[type="range"].page-range { accent-color: var(--accent); }
    asked for on top of it is not in the fit: on a phone the fullest lines ran out past the page's edge */
 .mushaf-print .q-line { gap: 0; }
 /* no stroke round the letters (-webkit-text-stroke), however thin: the browser then draws every word as a shape instead of
-   from its store of letters, and turning pages took about twice the work, on phones three times */
+   from its store of letters, and turning pages took about twice the work, on phones three times.
+   --heavy is a second copy from that store: a page is drawn in 22 ms with it, 14 without and 198 with a stroke (2026-12-28,
+   a phone's screen on a computer) */
 /* a phone's page: narrower margins, so larger letters. The framed styles need theirs for the frame */
 @media (max-width: 639px) { .mushaf-page:is([data-style="own"], [data-style="clean"]) .page-in { padding-inline: 1.9%; } }
 .mushaf-print .q-line.centered { gap: 0.2em; }
@@ -672,7 +732,7 @@ input[type="range"].page-range { accent-color: var(--accent); }
 /* and so does every line of a page just put in, until prepare() has taken it over: measuring one page (or a surah's
    frame) lays out all that is in the document, so a page beside it that wasn't waiting yet was drawn whole, at once */
 [data-hold]:not([data-drawn]) > .q-line { content-visibility: hidden; }
-.q-gmark { color: var(--accent); line-height: 1; } /* the tajweed font keeps its own colours */
+.q-gmark { color: var(--mark, var(--word)); line-height: 1; } /* the tajweed font keeps its own colours */
 .q-gmark.q-hc { color: color-mix(in srgb, var(--accent) 55%, var(--ink)); }
 /* the bismillah of the printed mushafs (Basmala.tsx): its glyphs have no width of their own and are laid over one another.
    No point in the font may pass 16383: past it the browser's sums overflow, and a
@@ -742,12 +802,26 @@ footer.bar-page::after { bottom: 100%; background: linear-gradient(to top, var(-
 @media (prefers-reduced-motion: reduce) { .bar-page { transition: none !important; } }
 
 /* phones: the page's own heads and number make way for the bars that stand on them; they keep their room */
+/* the text's size as it changes (ZoomNote.tsx): the pill of the page number, a little larger and filled, to be read over the text */
+.zoom-note { position: absolute; left: 50%; z-index: 40; transform: translate(-50%, 6px); pointer-events: none; user-select: none; white-space: nowrap;
+  padding: 0.42em 1.25em 0.5em; border-radius: 999px; font: 14px/1.5 var(--font-ui, inherit); color: var(--ink); background: var(--page); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2.5px var(--page), inset 0 0 0 3.5px color-mix(in srgb, var(--accent) 24%, transparent), 0 6px 20px rgb(0 0 0 / .16);
+  opacity: 0; visibility: hidden; transition: opacity .3s ease-out, transform .3s ease-out, visibility 0s .3s; }
+.zoom-note.is-on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .14s ease-out, transform .14s ease-out; }
+.zoom-note b { display: inline-block; min-width: 2.9em; text-align: center; font-weight: 600; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .zoom-note, .zoom-note.is-on { transform: translateX(-50%); transition: none; } }
+
+/* a page whose file is on its way (lazyPage.tsx): not shown at all when it comes at once */
+.page-spin { animation: spin 1s linear infinite, fade-late .25s .2s both; }
+@keyframes fade-late { from { opacity: 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }
 .page-heads, .page-foot { transition: opacity .24s ease-out; }
 main[data-top] .page-heads, main[data-low] .page-foot { opacity: 0; }
+.bg-accent.text-bg { background-color: var(--accent-text); }
 /* buttons drawn smaller than a finger needs: the touch reaches past them */
 .slim-hit { position: relative; }
 button.slim-hit::before, .slim-hit > button::before { content: ''; position: absolute; inset: -5px 0; }
-button.slim-hit::before { inset-inline: -4px; }
+button.slim-hit::before { inset-inline: -3px; } /* half the room between two of them: none reaches over the next */
 .slim-hit > button { position: relative; }
 
 /* the verse opened in the verse menu: softly shaded so it's clear which verse the menu belongs to.

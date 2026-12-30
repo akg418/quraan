@@ -18,7 +18,7 @@ const Recite = lazyPage(() => import('./components/Recite'))
 const Contest = lazyPage(() => import('./components/Contest'))
 const Downloads = lazyPage(() => import('./components/Downloads'))
 const Prayer = lazyPage(() => import('./components/Prayer'))
-const Usul = lazyPage(() => import('./components/Usul'))
+const Readers = lazyPage(() => import('./components/Readers'))
 import Features, { FeatureOff } from './components/Features'
 const Admin = lazyPage(() => import('./components/Admin'), false)
 import { getFeatures, useFeatures, verseMenuOn } from './features'
@@ -38,7 +38,9 @@ import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, se
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
-import { baseOf, toggleBase, useSettings } from './settings'
+import ZoomNote from './components/ZoomNote'
+import { canPinch, usePinch } from './pinch'
+import { baseOf, toggleBase, useSetting } from './settings'
 import ReaderChrome from './components/ReaderChrome'
 import SurahInfoModal from './components/SurahInfoModal'
 import MicroSession from './components/MicroSession'
@@ -55,18 +57,23 @@ import { recordPageRead } from './wird'
 import { hapticConfirm, hapticTick } from './haptics'
 import type { NavTab } from './components/Navigator'
 import { replaceUrl } from './back'
+import { useRehearsal } from './useRehearsal'
 import { pressedByKey } from './keys'
 import { whenStored } from './stored'
 
 const DOCK_MIN = 340 // px, the narrowest the tafsir is beside the mushaf
 const HEADER = 50
 const FOOTER = 48
-// phones: thin enough to stand in the empty room above and below the page's text, over none of its lines
-const SLIM_HEADER = 48
+// phones: tall enough for buttons a finger can't miss. They may stand over the page's first and last lines (the user's
+// choice): they are away while it is read
+const SLIM_HEADER = 54
 const SLIM_FOOTER = 52
-// in the Android app they share that room with the phone's own bars: no more than their buttons
-const APP_HEADER = 38
-const APP_FOOTER = 44
+// in the Android app the phone's own bars stand beyond them
+const APP_HEADER = 48
+const APP_FOOTER = 46
+// what our bars leave of the page's empty room to the phone's own (systemBars.ts): counted as when they were thinner, or
+// the phone's bars would stay hidden on more phones, and ours go under them
+const APP_ROOM = { top: 38, bottom: 44 }
 const HIFZ_BAR = 100 // two rows of buttons and the space under them
 const MAX: Record<ScopeKind, number> = { surah: 114, juz: 30, hizb: 60 }
 type Mode = 'book' | 'scroll'
@@ -212,13 +219,17 @@ export default function App() {
   }, [hl, hlMarks])
   const [page, setPage] = useState<number>(() => resolveRoute()?.page ?? 0)
   const [jump, setJump] = useState<Jump>(() => { const r = resolveRoute(); return { page: r?.page ?? 0, smooth: false, n: 0, frac: r?.y, verse: r?.v ? { s: r.id, a: r.v } : undefined } })
-  const settings = useSettings()
-  const theme = baseOf(settings)
+  const theme = useSetting(baseOf)
   const feat = useFeatures()
   const [savedMode, setMode] = useState<Mode>(() => store.get('mode', isOverlay(window.innerWidth, window.innerHeight) ? 'book' : 'scroll')) // a phone opens as a book
   const mode: Mode = savedMode
-  const [zoom, setZoom] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
-  const textZoom = useDeferredValue(zoom) // the panel answers at once, and the pages are laid out again after it
+  const [zoom, setSize] = useState<number>(() => Math.min(ZOOM_MAX, store.get('zoom', 1)))
+  const lateZoom = useDeferredValue(zoom) // the panel answers at once, and the pages are laid out again after it
+  // last sized by two fingers. z: what the open page was given at once; far: what the pages out of sight keep meanwhile
+  const [pinched, setPinched] = useState<{ z: number; far: number; on: boolean } | null>(null)
+  const textZoom = pinched && lateZoom !== zoom ? pinched.z : lateZoom
+  const farZoom = pinched && (pinched.on || lateZoom !== zoom) ? pinched.far : lateZoom
+  const setZoom = useCallback((z: number | ((z: number) => number)) => { setPinched(null); setSize(z) }, [])
   const [zoomOpen, setZoomOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   // the side menu stays drawn a moment after it closes, to slide out
@@ -293,7 +304,7 @@ export default function App() {
   useEffect(() => onSystemBars(askBars), [])
   useLayoutEffect(() => {
     if (paging) setImmersive(immersive, false)
-    else setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_HEADER), bottom: Math.max(0, room - APP_FOOTER) })
+    else setImmersive(immersive, barsHidden, { top: Math.max(0, room - APP_ROOM.top), bottom: Math.max(0, room - APP_ROOM.bottom) })
     document.documentElement.classList.toggle('in-pages', paging)
   }, [immersive, barsHidden, room, paging, asked])
   useEffect(() => () => setImmersive(false, false), [])
@@ -556,7 +567,7 @@ export default function App() {
     // is under the bar changes (Site.tsx). Not a view transition: taking its pictures of the two screens held the
     // phone for longer than drawing them.
     const on = () => {
-      const was = !!document.querySelector('[data-site]')
+      const was = !!document.querySelector('[data-site]:not([data-unseen] *)')
       if (was === !resolveRoute()) return change()
       flushSync(change)
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('root')?.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })
@@ -594,6 +605,7 @@ export default function App() {
   // the book with a mouse wheel or two fingers on a trackpad: one move turns one page, however long it goes on by itself.
   // Large text scrolls inside its page first, and turns it only with a new move from its end.
   const main = useRef<HTMLElement>(null)
+  usePinch(main, canPinch && !!route, zoom, textZoom, (z, on) => { setSize(z); setPinched(p => ({ z: on ? z : p?.z ?? textZoom, far: p?.on ? p.far : textZoom, on })) }, () => { tapRef.current = null })
   const turn = useRef({ next, prev })
   useEffect(() => { turn.current = { next, prev } }, [next, prev])
   const wheels = !!route && mode === 'book'
@@ -803,7 +815,8 @@ export default function App() {
     const down = (e: PointerEvent) => {
       from = { x: e.clientX, y: e.clientY }
       touch = e.pointerType === 'mouse' ? null : from
-      if (e.pointerType === 'mouse' || getPick().on || getHifz().test) return // the hifz test has no menu to open
+      up() // a second finger: they are sizing the text, not holding a word
+      if (!e.isPrimary || e.pointerType === 'mouse' || getPick().on || getHifz().test) return // the hifz test has no menu to open
       const el = (e.target as Element).closest?.('.q-word[data-v]') as HTMLElement | null
       if (!el) return
       start = { x: e.clientX, y: e.clientY }
@@ -837,6 +850,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
+  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 2)
   useWakeLock(contestPage || !!route && !admin && !downloads && !prayerPage && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
@@ -852,9 +866,9 @@ export default function App() {
   if (searching && !feat.search) return off('search', 'البحث')
   if (downloads)
     return inSite('downloads', <Downloads surahs={surahs} juz={juz} hizb={hizb} />)
-  if (usulPage && !feat.qiraat) return off('qiraat', 'أصول القراءات')
+  if (usulPage && !feat.qiraat) return off('qiraat', 'القراء العشرة')
   if (usulPage)
-    return inSite('qiraat', <Usul onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />)
+    return inSite('qiraat', <Readers onBackToMushaf={() => { location.hash = `#/surah/${surahAtPage(surahs, page)?.id ?? 1}/${page}` }} />)
   if (features)
     return inSite('features', <Features />)
   if (hifzPage)
@@ -878,9 +892,9 @@ export default function App() {
     return inSite('search', <Search surahs={surahs} juz={juz} hizb={hizb}
       onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />)
 
-  if (!route)
-    return inSite('home', <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
+  const home = () => inSite('home', <Home surahs={surahs} juz={juz} hizb={hizb} bookmarks={feat.bookmark ? bookmarks : []} showMarks={feat.bookmark} canSearch={feat.search} last={last} onOpen={(...a) => { setMarkFrom(0); open(...a) }} onOpenMark={openMark} onSearch={q => { location.hash = `#/search?tab=words${q ? `&q=${encodeURIComponent(q)}` : ''}` }}
       onOpenVerse={(s, a, p) => { setMarkFrom(0); location.hash = `#/surah/${s}/${p}?v=${a}` }} onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))} />)
+  if (!route) return home()
 
   const ready = !!scope && page >= 1 && page <= TOTAL_PAGES
   const displayPage = spread ? (page % 2 === 0 ? page - 1 : page) : page
@@ -919,8 +933,34 @@ export default function App() {
 
   // what stands on the bars is ink on the page: no frames, no shadows (index.css .ink); is-on = its panel is open
   const iconBtn = 'ink grid shrink-0 place-items-center rounded-full'
-  const slimBtn = `${iconBtn} slim-hit h-9 w-10`
-  const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-9 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
+  const slimBtn = `${iconBtn} slim-hit size-11`
+  const navBtn = `ink group flex items-center rounded-full text-sm disabled:invisible ${slim ? 'slim-hit h-10 min-w-12 max-w-[calc(50%-56px)] gap-1 px-2' : 'h-10 max-w-[calc(50%-64px)] gap-2.5 px-4'}`
+
+  const menu = (tab: NavTab, leaving: boolean) => (
+    <Navigator tab={tab} leaving={leaving} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
+      menu={{
+        mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
+        hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
+        tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
+        playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
+        onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+        onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
+        onOpenMicroSession: () => setMicroOpen(true),
+        onArrive: () => arrive.current(),
+        onOpenBackup: () => setBackupOpen(true),
+        onVoice: startVoice,
+        onWirdDone: showWirdToast,
+      }}
+      surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
+      current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
+      onClose={closeNav}
+      onSurah={id => { setNavOpen(false); open('surah', id) }}
+      onJuz={n => { setNavOpen(false); open('juz', n) }}
+      onHizb={n => { setNavOpen(false); open('hizb', n) }}
+      onOpenBookmark={b => { setNavOpen(false); openMark(b) }}
+      onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
+      onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+  )
 
   return (
     <div className="flex h-full flex-col" style={{ paddingLeft: dockL, paddingRight: dockR }}>
@@ -931,26 +971,26 @@ export default function App() {
         inert={barsHidden || undefined}
         className={`relative z-30 grid shrink-0 ${barsHidden ? 'is-away' : ''} bar-page grid-cols-[1fr_auto] items-center gap-1.5 px-2 select-none sm:px-6`} style={{ height: `calc(${HEAD}px + var(--sys-top, 0px))`, paddingTop: 'var(--sys-top, 0px)' }}>
         {slim ? (<>
-          <div className="flex items-center">
+          <div className="flex items-center gap-1.5">
             <button className={`${slimBtn} ${navOpen ? 'is-on' : ''}`}
               onClick={() => setNavOpen('menu')} aria-haspopup="dialog" aria-expanded={!!navOpen} aria-label="القائمة" title="القائمة">
-              <Icon d="M4 6h16M4 12h16M10 18h10" className="size-5" />
-            </button>
-          </div>
-          {/* the text size is in the panel the last button opens */}
-          <div className="flex items-center">
-            <button className={slimBtn} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
-              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[18px]" />
+              <Icon d="M4 6h16M4 12h16M10 18h10" className="size-[22px]" />
             </button>
             {feat.find && (
               <button className={`${slimBtn} ${findOpen ? 'is-on' : ''}`} onClick={() => setFindOpen(o => !o)} aria-label="بحث في المصحف" title="بحث في المصحف">
-                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-[18px]" />
+                <Icon d="M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-3.5-3.5" className="size-[22px]" />
               </button>
             )}
-            {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={slimBtn} />}
+          </div>
+          {/* the text size is in the panel the last button opens */}
+          <div className="flex items-center gap-1.5">
+            <button className={slimBtn} onClick={goHome} aria-label="الصفحة الرئيسية" title="الصفحة الرئيسية">
+              <Icon d="M4 5h6v6H4zM14 5h6v6h-6zM4 15h6v6H4zM14 15h6v6h-6z" className="size-[22px]" />
+            </button>
+            {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={slimBtn} iconClass="size-[22px]" />}
             <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط وطبعة المصحف" title="الخط وطبعة المصحف" aria-expanded={zoomOpen}
               className={`${slimBtn} ${zoomOpen ? 'is-on' : ''}`}>
-              <span className="text-lg leading-none font-medium">أ<span className="text-[13px]">أ</span></span>
+              <span className="text-xl leading-none font-medium">أ<span className="text-[15px]">أ</span></span>
             </button>
           </div>
         </>) : <>
@@ -996,14 +1036,14 @@ export default function App() {
         onClick={onMainClick}
         data-top={(slim && mode === 'book' && !barsHidden) || undefined} data-low={(slim && mode === 'book' && (!barsHidden || (floating && !resting))) || undefined}
         className={`relative flex flex-1 items-center justify-center ${mode === 'scroll' ? 'overflow-hidden' : 'overflow-x-clip'}`}
-        style={{ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
+        style={{ touchAction: canPinch ? 'pan-x pan-y' : undefined, /* two fingers size the text (pinch.ts), not the whole site */ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
         {ready && scope && mode === 'book' && (
           <>
             <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute left-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!left-0 !w-7' : 'lg:left-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
-            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
+            <Book page={page} spread={spread} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} farZoom={farZoom} hl={hl} marks={feat.bookmark ? bookmarks.map(b => b.page) : []} onPageChange={setPage} />
             <button onClick={prev} disabled={atStart} aria-label="الصفحة السابقة" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute right-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!right-0 !w-7' : 'lg:right-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M9 6l6 6-6 6" className="size-6" />
@@ -1011,9 +1051,10 @@ export default function App() {
           </>
         )}
         {ready && scope && mode === 'scroll' && (
-          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage}
+          <ScrollView padTop={overlay ? 0 : HEAD} padBottom={overlay ? 0 : FOOT} pageW={pageW} pageH={pageH} air={air} surahs={surahs} scope={scope} zoom={textZoom} farZoom={farZoom} juz={juz} jump={jump} posRef={posRef} hl={hl} onVisible={setPage} pinched={!!pinched}
             auto={feat.autoscroll && !hifz.test && !voiceOn ? `calc(${FOOT + (player.open ? 76 : 10)}px + var(--sys-bottom, 0px) + var(--gest))` : undefined} />
         )}
+        <ZoomNote bottom={`calc(${FOOT + (player.open || voiceOn || hifz.test || picking ? 76 : 14)}px + var(--sys-bottom, 0px) + var(--gest))`} />
       </main>
 
       {/* previous / next surah (or juz / hizb) */}
@@ -1023,17 +1064,17 @@ export default function App() {
         inert={barsHidden || undefined}
         className={`z-30 flex shrink-0 relative ${barsHidden ? 'is-away' : quiet ? 'opacity-0 pointer-events-none has-[:focus-visible]:opacity-100' : ''} bar-page items-center justify-between px-3 select-none sm:px-8 ${((hifz.test || voiceOn || picking) && vp.w < 1200) || (mini && vp.w < 960) ? '[&>button]:invisible' : ''}`} style={{ height: `calc(${FOOT}px + var(--sys-bottom, 0px))`, paddingBottom: 'calc(var(--sys-bottom, 0px) + var(--gest))', paddingRight: vp.w >= 960 && (player.open || testOn || voiceOn) ? (player.open && testOn ? 144 : 100) : undefined }}>{/* the test/player bar takes the footer on smaller screens */}
         <button className={navBtn} disabled={!hasPrev} onClick={() => open(route.kind, currentId - 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'السابقة' : 'السابق'}: ${hasPrev ? label(route.kind, currentId - 1) : ''}`}>
-          <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 text-muted transition group-hover:translate-x-0.5" />
+          <Icon d="M9 6l6 6-6 6" className="size-4 shrink-0 max-sm:size-5 text-muted transition group-hover:translate-x-0.5" />
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
             {!slim && !(mini && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'السابقة' : 'السابق'}</span>}
-            <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
+            <span className={`block q-trunc font-quran ${slim ? 'text-[16px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasPrev ? label(route.kind, currentId - 1) : ''}</span>
           </span>
         </button>
         {!voiceOn && !hifz.test && !picking && !(mini && vp.w < 960) && (
-          <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-2" style={{ height: `calc(${FOOT}px - var(--gest))` }}>
+          <div data-slide=".5" className="absolute inset-x-0 top-0 mx-auto flex w-fit items-center gap-1 max-sm:gap-3" style={{ height: `calc(${FOOT}px - var(--gest))` }}>
             {feat.recitation && !player.open && (
               <button onClick={() => openPlayer()} aria-label="استمع: اختر القارئ ومن أي آية إلى أي آية" title="استمع: اختر القارئ ومن أي آية إلى أي آية" className={`${iconBtn} ink-main size-10 ${slim ? 'slim-hit' : ''}`}>
-                <Icon d="M8 5.5v13l10.5-6.5z" className="size-5 fill-current" />
+                <Icon d="M8 5.5v13l10.5-6.5z" className={`${slim ? 'size-[22px]' : 'size-5'} fill-current`} />
               </button>
             )}
             <VoiceButton slim={slim} className={`${iconBtn} size-10 ${slim ? 'slim-hit' : ''}`} />
@@ -1042,40 +1083,18 @@ export default function App() {
         <button data-slide="1" className={navBtn} disabled={!hasNext} onClick={() => open(route.kind, currentId + 1)} aria-label={`${kindWord} ${route.kind === 'surah' ? 'التالية' : 'التالي'}: ${hasNext ? label(route.kind, currentId + 1) : ''}`}>
           <span className="flex min-w-0 items-baseline gap-2.5 sm:-translate-y-[5px]">
             {!slim && !(mini && vp.w - dock < 1100) && <span className="shrink-0 text-xs text-muted max-md:hidden">{kindWord} {route.kind === 'surah' ? 'التالية' : 'التالي'}</span>}
-            <span className={`block q-trunc font-quran ${slim ? 'text-[15px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasNext ? label(route.kind, currentId + 1) : ''}</span>
+            <span className={`block q-trunc font-quran ${slim ? 'text-[16px] leading-[2]' : 'text-lg leading-[1.8]'}`}>{hasNext ? label(route.kind, currentId + 1) : ''}</span>
           </span>
-          <Icon d="M15 6l-6 6 6 6" className="size-4 shrink-0 text-muted transition group-hover:-translate-x-0.5" />
+          <Icon d="M15 6l-6 6 6 6" className="size-4 shrink-0 max-sm:size-5 text-muted transition group-hover:-translate-x-0.5" />
         </button>
       </footer>
 
       {zoomOpen && (
         <DisplaySettings zoom={zoom} setZoom={setZoom} top={HEAD + 4} onClose={closeDisplay} />
       )}
-      {navDrawn && (
-        <Navigator tab={navDrawn} leaving={!navOpen} tabs={{ marks: feat.marks, notes: feat.notes, bookmark: feat.bookmark }}
-          menu={{
-            mode, onMode: switchMode, theme, onToggleTheme: toggleTheme,
-            hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
-            tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
-            playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
-            marked, onToggleMark: toggleMark,
-            onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
-            onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
-            onOpenMicroSession: () => setMicroOpen(true),
-            onArrive: () => arrive.current(),
-            onOpenBackup: () => setBackupOpen(true),
-            onVoice: startVoice,
-            onWirdDone: showWirdToast,
-          }}
-          surahs={surahs} juz={juz} hizb={hizb} bookmarks={bookmarks}
-          current={{ surah: curSurah?.id, juz: curJuz?.number, hizb: [...hizb].reverse().find(h => h.startPage <= displayPage)?.number }}
-          onClose={closeNav}
-          onSurah={id => { setNavOpen(false); open('surah', id) }}
-          onJuz={n => { setNavOpen(false); open('juz', n) }}
-          onHizb={n => { setNavOpen(false); open('hizb', n) }}
-          onOpenBookmark={b => { setNavOpen(false); openMark(b) }}
-          onRemoveBookmark={p => saveMarks(bookmarks.filter(b => b.page !== p))}
-          onVerse={(s, a, p) => { setNavOpen(false); location.hash = `#/surah/${s}/${p}?v=${a}` }} />
+      {navDrawn && menu(navDrawn, !navOpen)}
+      {unseen >= 0 && !navDrawn && (
+        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? menu('menu', true) : home()}</div>
       )}
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}
@@ -1103,7 +1122,7 @@ export default function App() {
         onChoose={m => { addMark(markAsk, m === 'many'); setMarkAsk(null) }} />}
       {fromAsk && <PageMarkFromAsk page={fromAsk.page} from={getMarkFrom()} onCancel={cancelMark}
         onChoose={how => { markFromHere(fromAsk, how); setFromAsk(null) }} />}
-      <QiraatModal surahs={surahs} />
+      <QiraatModal surahs={surahs} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />
       {surahs[surahInfo - 1] && <SurahInfoModal surah={surahs[surahInfo - 1]} onClose={closeSurahInfo} />}
       {backupOpen && <BackupSheet onClose={() => setBackupOpen(false)} />}
       {microOpen && <MicroSession surahs={surahs} onClose={() => setMicroOpen(false)} onOpenVerse={(s, a, p) => { location.hash = `#/surah/${s}/${p}?v=${a}` }} />}

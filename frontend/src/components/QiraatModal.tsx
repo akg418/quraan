@@ -1,21 +1,29 @@
 import { useEffect, useRef, useState } from 'react'
-import { toArabicDigits, type Surah } from '../api'
-import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat } from '../qiraat'
+import { toArabicDigits, versePage, type Surah } from '../api'
+import { closeQiraat, loadPageQiraat, useQiraatModal, type PageQiraat, type QiraatTarget } from '../qiraat'
 import { CloseButton, SvgIcon } from './Icons'
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 import { pauseRecitation } from '../player'
 import Failed from './Failed'
 
-type Source = 'easy' | 'zanjala' | 'nuwayri'
+const SCROLL = 'M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5'
 
-export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
+const body = (list: string[]) => (
+  <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
+    {list.map((html, idx) => (
+      <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
+    ))}
+  </div>
+)
+
+export default function QiraatModal({ surahs, onOpenVerse }: { surahs: Surah[]; onOpenVerse: (s: number, a: number, page: number) => void }) {
   const target = useQiraatModal()
   const [data, setData] = useState<PageQiraat | null>(null)
   const [err, setErr] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [wordIdx, setWordIdx] = useState(0)
-  const [sourceTab, setSourceTab] = useState<Source | null>(null)
+  const [refPage, setRefPage] = useState<{ to: string; at: NonNullable<QiraatTarget> } | null>(null) // where a word with no text here has it, with its page in the open print
   const [playingAudio, setPlayingAudio] = useState<string | null>(null)
   const audioRef = useRef<HTMLAudioElement | null>(null)
 
@@ -44,7 +52,6 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
         } else {
           setWordIdx(0)
         }
-        setSourceTab(null)
       })
       .catch(() => { if (live) setErr(true) })
     return () => { live = false; stopAudio() }
@@ -57,6 +64,15 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [target])
 
+  const ref = target ? data?.v[`${target.s}:${target.a}`]?.r?.[String(wordIdx)]?.[0] : undefined
+  useEffect(() => {
+    if (!ref) return
+    let live = true
+    const [s, a, p] = ref.split(':').map(Number)
+    versePage({ s, a }).then(page => { if (live) setRefPage({ to: ref, at: { s, a, p, page } }) }).catch(() => {})
+    return () => { live = false }
+  }, [ref])
+
   useBack(!!target, closeQiraat)
   if (!target) return null
 
@@ -64,22 +80,20 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
   const entry = data?.v[`${target.s}:${target.a}`]
   const words = entry?.w ?? []
   const currentWord = words[wordIdx] ?? words[0]
-  // each source's texts split into the ones that discuss this word and the ones about other words of the verse
+  // the verse's texts split into the ones that discuss this word and the ones about its other words
   const curIdx = currentWord ? words.indexOf(currentWord) : -1
-  const split = (ids: number[] | undefined, map: number[][] | undefined, texts: Record<string, string> | undefined) => {
-    const own: string[] = []
-    const other: string[] = []
-    ;(ids ?? []).forEach((id, j) => {
-      const html = texts?.[String(id)]
-      if (!html) return
-      if (!currentWord || map?.[j]?.includes(curIdx)) own.push(html) // a verse with no word of its own: its commentary is all there is
-      else other.push(html)
-    })
-    return { own, other }
-  }
-  const zanjala = split(entry?.t, entry?.tm, data?.tawjih)
-  const nuwayri = split(entry?.n, entry?.nm, data?.nuwayri)
-  const easy = split(entry?.e, entry?.em, data?.easy)
+  const own: string[] = []
+  const other: string[] = []
+  ;(entry?.e ?? []).forEach((id, j) => {
+    const html = data?.easy?.[String(id)]
+    if (!html) return
+    if (!currentWord || entry?.em?.[j]?.includes(curIdx)) own.push(html) // a verse with no word of its own: its commentary is all there is
+    else other.push(html)
+  })
+  // a word told of elsewhere: its text is shown here too, under the place it is from
+  const same = own.length ? undefined : entry?.r?.[String(curIdx)]
+  const [refS, refA] = (same?.[0] ?? '').split(':').map(Number)
+  const goRef = refPage && refPage.to === same?.[0] ? refPage.at : null
 
   const playRiwayah = (path: string) => {
     if (!data) return
@@ -153,7 +167,7 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
           {data && (
             <div className="space-y-4">
               {/* Faces of Qira'at */}
-              {currentWord && <div className="space-y-2.5">
+              {currentWord && currentWord[3].length > 0 && <div className="space-y-2.5">
                 {currentWord[3].map(([faceText, rawiIds, audio, audioRawi], fi) => {
                   const fullUrl = audio ? (audio.startsWith('http') ? audio : `${data.audioBase}${audio}`) : ''
                   const isPlaying = !!fullUrl && playingAudio === fullUrl
@@ -189,66 +203,48 @@ export default function QiraatModal({ surahs }: { surahs: Surah[] }) {
                     </div>
                   )
                 })}
-                {new Set(currentWord[3].flatMap(f => f[1])).size < data.rawis.length && (
+                {currentWord[3].length > 0 && new Set(currentWord[3].flatMap(f => f[1])).size < data.rawis.length && (
                   <p className="px-1 text-xs leading-relaxed text-muted">لم تُذكر قراءة بقية الرواة.</p>
                 )}
               </div>}
 
-              {/* Per-source Classical Tawjih tabs (NEVER merged) */}
-              {(() => {
-                const books: { id: Source; tab: string; label: string; own: string[]; other: string[] }[] = [
-                  { id: 'easy' as const, tab: 'توجيه مبسّط', label: 'توجيه مبسّط', ...easy },
-                  { id: 'zanjala' as const, tab: 'حجة القراءات · ابن زنجلة', label: data.tawjihBook || 'حجة القراءات — أبو زرعة ابن زنجلة', ...zanjala },
-                  { id: 'nuwayri' as const, tab: 'شرح طيبة النشر · النويري', label: data.nuwayriBook || 'شرح طيبة النشر — أبو القاسم النويري (ت 857هـ)', ...nuwayri },
-                ].filter(b => b.own.length + b.other.length > 0)
-                if (!books.length) return null
-                const active = books.find(b => b.id === sourceTab) ?? books.find(b => b.own.length) ?? books[0] // until one is picked: the first that speaks of this word
-                const activeBookLabel = toArabicDigits(active.label)
-                const body = (list: string[]) => (
-                  <div className="tafsir-text space-y-3 text-sm leading-[2.05] text-ink/90" dir="rtl">
-                    {list.map((html, idx) => (
-                      <div key={idx} dangerouslySetInnerHTML={{ __html: html }} />
-                    ))}
+              {/* The tawjih of this word, then that of the verse's other words */}
+              {own.length > 0 && (
+                <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
+                    <SvgIcon d={SCROLL} className="size-3.5" />
+                    <span>التوجيه</span>
                   </div>
-                )
-                return (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="كتب توجيه القراءة">
-                      {books.map(b => (
-                        <button key={b.id} role="tab" aria-selected={b === active} onClick={() => setSourceTab(b.id)}
-                          className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${b === active ? 'bg-accent text-bg shadow-sm' : 'border border-line bg-bg/60 text-muted hover:text-ink'}`}>
-                          {b.tab}
-                        </button>
-                      ))}
-                    </div>
-
-                    {active.own.length > 0 && (
-                      <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
-                        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-accent">
-                          <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5" />
-                          <span>{activeBookLabel}</span>
-                        </div>
-                        {body(active.own)}
-                      </div>
-                    )}
-                    {active.own.length === 0 && (
-                      <p className="px-1 text-xs leading-relaxed text-muted">لم يُذكر لفظ هذه الكلمة صراحةً في توجيه هذا الكتاب لهذه الآية.</p>
-                    )}
-                    {active.other.length > 0 && (
-                      <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
-                          <span className="flex items-center gap-1.5">
-                            <SvgIcon d="M8 21h12a2 2 0 002-2v-2H10v2a2 2 0 11-4 0V5a2 2 0 10-4 0v3h4M19 17V5a2 2 0 00-2-2H4M15 8h-5M15 12h-5" className="size-3.5 text-accent/80" />
-                            <span>توجيه مواضع أخرى في نفس الآية · {activeBookLabel}</span>
-                          </span>
-                          <span className="text-[11px] text-accent">عرض</span>
-                        </summary>
-                        <div className="mt-3 border-t border-line/60 pt-3">{body(active.other)}</div>
-                      </details>
-                    )}
-                  </div>
-                )
-              })()}
+                  {body(own)}
+                </div>
+              )}
+              {same && (
+                <div className="rounded-2xl border border-accent/30 bg-accent-soft/25 p-4">
+                  <button disabled={!goRef} onClick={() => { if (goRef) { closeQiraat(); onOpenVerse(goRef.s, goRef.a, goRef.page) } }}
+                    className="mb-3 flex w-full items-center justify-between gap-2 rounded-xl bg-accent-soft px-3 py-2 text-start text-xs leading-relaxed font-medium text-accent hover:bg-accent/20">
+                    <span>{refS < target.s || (refS === target.s && refA <= target.a) ? 'سبق ذكر توجيهها' : 'يأتي ذكر توجيهها'} في سورة {surahs[refS - 1]?.name}، آية {toArabicDigits(refA)}</span>
+                    <span className="shrink-0 underline underline-offset-4">الانتقال للموضع</span>
+                  </button>
+                  {body(same[1].map(id => data.easy?.[String(id)] ?? '').filter(Boolean))}
+                </div>
+              )}
+              {currentWord && !own.length && !same && (
+                <button onClick={() => { closeQiraat(); location.hash = '#/usul' }} className="px-1 text-xs leading-relaxed text-muted underline underline-offset-4 hover:text-accent">
+                  القراء العشرة وأصولهم العامة
+                </button>
+              )}
+              {other.length > 0 && (
+                <details className="rounded-2xl border border-line/80 bg-bg/45 p-3.5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-muted hover:text-accent">
+                    <span className="flex items-center gap-1.5">
+                      <SvgIcon d={SCROLL} className="size-3.5 text-accent/80" />
+                      <span>توجيه مواضع أخرى في نفس الآية</span>
+                    </span>
+                    <span className="text-[11px] text-accent">عرض</span>
+                  </summary>
+                  <div className="mt-3 border-t border-line/60 pt-3">{body(other)}</div>
+                </details>
+              )}
             </div>
           )}
         </div>

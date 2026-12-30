@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { SURAHS, toArabicDigits } from '../api'
+import { SURAHS, toArabicDigits, tied } from '../api'
 import { LETTERS } from '../introArt'
 import { MARKS } from '../logoMarks'
 import { fetchTafsir } from '../meanings'
@@ -66,7 +66,7 @@ function stripHtml(html: string): string {
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
-  const words = text.split(/[^\S\u00a0]+/).filter(Boolean) // a verse's number stays with its last word (\u00a0)
+  const words = tied(text).split(/[^\S\u00a0]+/).filter(Boolean) // a verse's number stays with its last word (\u00a0)
   const lines: string[] = []
   let cur = ''
   for (const w of words) {

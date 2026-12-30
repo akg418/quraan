@@ -2,8 +2,10 @@ import { useDeferredValue, useEffect, useLayoutEffect, useRef, useState } from '
 import type { Scope, Surah, VerseRef } from '../api'
 import { TOTAL_PAGES } from '../api'
 import { drawNow, drawSoon } from '../prepare'
+import { useSetting } from '../settings'
 import { usePages } from '../usePages'
 import MushafPage, { CoverPage } from './MushafPage'
+import { useAfter } from '../pinch'
 
 type Props = {
   page: number
@@ -14,6 +16,7 @@ type Props = {
   surahs: Surah[]
   scope: Scope
   zoom: number
+  farZoom: number // the size of the pages beside the open one: theirs waits while two fingers size it
   hl?: VerseRef | null
   marks?: number[] // bookmarked pages: a ribbon lies in the gutter of a marked spread
   onPageChange: (page: number) => void
@@ -31,7 +34,7 @@ const unitOf = (p: number, spread: boolean) => (spread ? Math.floor((p - 1) / 2)
 const pagesOf = (u: number, spread: boolean) => (spread ? [2 * u + 1, 2 * u + 2] : [u + 1])
 const beside = (t: { to: number; from: number }) => (t.to > t.from ? t.to - 1 : t.to + 1)
 
-export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, hl, marks = [], onPageChange }: Props) {
+export default function Book({ page, spread, pageW, pageH, air, surahs, scope, zoom, farZoom, hl, marks = [], onPageChange }: Props) {
   const unit = unitOf(page, spread)
   const minUnit = unitOf(scope.start, spread)
   const maxUnit = unitOf(scope.end, spread)
@@ -49,7 +52,9 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const root = useRef<HTMLDivElement>(null)
   const pagesBox = useRef<HTMLDivElement>(null)
   const drag = useRef<{ x: number; left: number; lastX: number; lastT: number; v: number } | null>(null)
-  const raf = useRef(0)
+  const coloured = useSetting(s => s.mushaf) === 'v4'
+  const strip = useRef<HTMLDivElement>(null) // all the pages, side by side
+  const slide = useRef<{ at: () => number; stop: () => void } | null>(null) // a turn by script, under way: where the pages are seen
   const quiet = useRef(0)
   const touching = useRef(false) // a finger is down, or has just lifted
   const lifted = useRef(0)
@@ -80,36 +85,60 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   }
 
   const halt = () => {
-    cancelAnimationFrame(raf.current)
-    raf.current = 0
     clearTimeout(quiet.current)
-    if (pagesBox.current) pagesBox.current.style.scrollSnapType = ''
+    const el = pagesBox.current, a = slide.current
+    slide.current = null
+    if (!el) { a?.stop(); return }
+    if (a) { // stopped on the way: the pages stay where they are seen
+      const seenAt = a.at()
+      a.stop()
+      el.style.scrollSnapType = 'none'
+      el.scrollLeft = seenAt
+    }
+    el.style.scrollSnapType = ''
   }
-  // by script: starts at the speed the page was let go with (px a ms) and slows down all the way
+  const done = () => {
+    slide.current = null
+    pagesBox.current!.style.scrollSnapType = ''
+    if (!tripRef.current) open(nearest()) // let go of by the mouse
+    rest()
+  }
+  // the tajweed print's coloured letters are slow to paint: a whole new page of them at once held the slide back, and
+  // step by step only what comes in is painted
+  const step = (x: number, v: number) => {
+    const el = pagesBox.current!, way = x - el.scrollLeft, tau = Math.min(95, Math.max(55, v > 0 ? Math.abs(way) / v : 70)), t0 = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      const left = way * Math.exp(-Math.max(0, now - t0) / tau)
+      if (Math.abs(left) < 0.5) { el.scrollLeft = x; done(); return }
+      el.scrollLeft = x - left
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    slide.current = { at: () => el.scrollLeft, stop: () => cancelAnimationFrame(raf) }
+  }
+  // by script: starts at the speed the page was let go with (px a ms) and slows down all the way. The pages are put in
+  // their new place at once and slid there from the old one by the browser itself (off the main thread): moved step by step
+  // from here they were painted again at every step, and on a computer saving power a turn stood still several times
   const glide = (x: number, v = 0) => {
     halt()
     const el = pagesBox.current!
-    el.style.scrollSnapType = 'none' // or every step would snap back to the page it leaves
-    const from = el.scrollLeft, way = x - from
-    const tau = Math.min(95, Math.max(55, v > 0 ? Math.abs(way) / v : 70))
-    const t0 = performance.now()
-    const tick = (now: number) => {
-      const left = way * Math.exp(-Math.max(0, now - t0) / tau)
-      el.scrollLeft = Math.abs(left) < 0.5 ? x : x - left
-      if (Math.abs(left) >= 0.5) raf.current = requestAnimationFrame(tick)
-      else {
-        raf.current = 0
-        el.style.scrollSnapType = ''
-        if (!tripRef.current) open(nearest()) // let go of by the mouse
-        rest()
-      }
-    }
-    raf.current = requestAnimationFrame(tick)
+    const from = el.scrollLeft
+    el.style.scrollSnapType = 'none' // or it would snap back to the page it leaves
+    if (coloured) { step(x, v); return }
+    el.scrollLeft = x
+    const way = el.scrollLeft - from, far = Math.abs(way)
+    if (far < 1) { done(); return }
+    const tau = Math.min(95, Math.max(55, v > 0 ? far / v : 70)), steps = 32
+    const last = Math.log(far * 2) // in taus: half a pixel is left
+    const a = strip.current!.animate(Array.from({ length: steps + 1 }, (_, i) => ({ transform: `translateX(${i === steps ? 0 : way * Math.exp(-last * i / steps)}px)` })), last * tau)
+    const s = slide.current = { at: () => el.scrollLeft - new DOMMatrix(getComputedStyle(strip.current!).transform).m41, stop: () => a.cancel() }
+    a.onfinish = () => { if (slide.current === s) done() }
   }
 
   // the pages stopped moving
   const rest = () => {
-    if (drag.current || raf.current) return // by script every step ends a scroll of its own
+    if (drag.current || slide.current) return // by script the scroll ends before the slide does
     root.current?.classList.remove('turning')
     const t = tripRef.current, el = pagesBox.current
     if (!el) return
@@ -133,7 +162,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     if (!hasScrollEnd) { clearTimeout(quiet.current); quiet.current = window.setTimeout(rest, 120) }
     const t = tripRef.current
     // moved by script, on the thread React works on: nothing is built until the pages are in place
-    if (t?.far || drag.current || raf.current) return
+    if (t?.far || drag.current || slide.current) return
     const u = nearest()
     if (u === shownRef.current) return
     if (t) show(u) // passing by on the way
@@ -245,6 +274,8 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   // browser's own scrolling doesn't, and there a quick reader would run past pages that are put off.
   const settled = useDeferredValue(shown)
   const near = touch ? shown : settled
+  // a new size: the open page first, then the two beside it, then the rest. A page takes long to lay out at a new size
+  const besideZoom = useAfter(farZoom), outerZoom = useAfter(besideZoom)
   // a far turn draws the page it leaves in the place just before the one it goes to
   const placeOf = (u: number) => (trip?.far && u === trip.from ? beside(trip) : u)
   // two pages each way (open as a spread: the way the reader is going), so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
@@ -263,7 +294,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     n < scope.start || n > scope.end ? (
       <CoverPage width={pageW} height={pageH} title={scope.title} subtitle={scope.subtitle} end={n > scope.end} />
     ) : n >= 1 && n <= TOTAL_PAGES ? (
-      <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air} scope={scope} zoom={zoom} hl={hl} />
+      <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air} scope={scope} zoom={oldP.includes(n) ? zoom : n >= oldP[0] - oldP.length && n < oldP[0] + 2 * oldP.length ? besideZoom : outerZoom} hl={hl} />
     ) : (
       <div className="mushaf-page rounded-[18px] opacity-30" style={{ width: pageW, height: pageH }} />
     )
@@ -286,14 +317,15 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
         className={`book-pages no-native-scroll absolute inset-0 overflow-y-hidden ${touch ? 'overflow-x-auto' : 'overflow-x-hidden rounded-[18px]'} ${spread ? 'spread' : ''}`}
         onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
         style={{ touchAction: swipes }}>
-        <div className="relative" style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
+        <div ref={strip} className={`relative ${touch || coloured ? '' : 'will-change-transform'}`} style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
           {places.map(u => <i key={u} className="page-stop" style={{ left: xOf(u) }} />)}
           {/* keyed by page unit: a page stays the same element from before its turn until after it */}
           {units.map(u => (
             <div key={u} data-unit={u} dir="rtl" aria-hidden={u !== shown || undefined}
               className="absolute top-0" style={{ left: xOf(placeOf(u)), width: totalW, height: pageH }}>
               {renderUnit(pagesOf(u, spread))}
-              <div className="absolute inset-y-0 bg-line" style={{ left: -GAP, width: GAP }} />
+              {/* one page at a time: the line the open book has down its middle, fading out at both ends */}
+              <div className={`absolute ${spread ? 'inset-y-0 bg-line' : 'inset-y-[2%] bg-gradient-to-b from-transparent via-ink/30 to-transparent'}`} style={{ left: -GAP, width: GAP }} />
               <div data-grab className="grab-zone absolute inset-y-0 left-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
               <div data-grab className="grab-zone absolute inset-y-0 right-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />
               <div data-grab className="grab-zone absolute inset-x-0 bottom-0 z-30" style={{ height: Math.max(22, pageH * 0.055) }} />

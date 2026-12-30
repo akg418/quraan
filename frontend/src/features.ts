@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { whenStored } from './stored'
+import { afterPaint } from './afterPaint'
 import { CAN_DOWNLOAD } from './offline'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
@@ -85,22 +86,30 @@ function read(): State {
 }
 function save(s: State) { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { /* blocked */ } }
 
-let st = read()
-const subs = new Set<() => void>()
-const emit = () => { save(st); subs.forEach(f => f()) }
+// A switch answers at once and the reader follows once that is on the screen: drawing the pages again in the same
+// moment held the switch still under the finger. st is what is chosen, shown what the reader has been drawn with.
+let st = read(), shown = st
+const switches = new Set<() => void>(), subs = new Set<() => void>()
+const follow = () => { shown = st; subs.forEach(f => f()) }
+const emit = () => { save(st); switches.forEach(f => f()); afterPaint(follow) }
 
 // not read(): it saves, and a tab of an older build and one of a newer would answer each other without end
 whenStored([KEY], () => {
   try {
     const saved = JSON.parse(raw(KEY) ?? 'null')
-    if (saved) { st = always({ ...none(), ...saved }); subs.forEach(f => f()) }
+    if (saved) { st = always({ ...none(), ...saved }); switches.forEach(f => f()); follow() }
   } catch { /* not ours */ }
 })
 
 export const getFeatures = () => st
 export const isOn = (id: FeatureId) => st[id]
-export const onFeatures = (f: () => void) => { subs.add(f); return () => { subs.delete(f) } }
-export const useFeatures = () => useSyncExternalStore(onFeatures, () => st)
+const listen = (to: Set<() => void>) => (f: () => void) => { to.add(f); return () => { to.delete(f) } }
+const onShown = listen(subs), onSwitched = listen(switches)
+export const useFeatures = () => useSyncExternalStore(onShown, () => shown)
+export const useSwitches = () => useSyncExternalStore(onSwitched, () => st) // for the lists of switches themselves
+export const onFeatures = onSwitched // outside the page: the adhan
+// one of them alone: what draws a whole page isn't drawn again for a switch that changes nothing in it
+export const useFeature = (id: FeatureId) => useSyncExternalStore(onShown, () => shown[id])
 export function setFeature(id: FeatureId, on: boolean) { st = always({ ...st, [id]: on }); emit() }
 export function setAll(on: boolean) { st = always(Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State); emit() }
 // what the reader can switch: not those always on, nor the downloads in a browser, where they are not shown

@@ -6,7 +6,7 @@ import { hapticConfirm, hapticTick } from '../haptics'
 import type { Highlight } from '../marks'
 import { colorVerses, restoreColors, useMarks } from '../marks'
 import type { Picked } from '../pick'
-import { dragPick, getPick, stopPick, usePick, versesOf } from '../pick'
+import { dragPick, getPick, stopPick, tryColor, usePick, versesOf } from '../pick'
 import { ColorChoices } from './Marks'
 import VerseCard from './VerseCard'
 import type { Box } from './VerseCard'
@@ -84,9 +84,9 @@ function Handle({ end }: { end: 'from' | 'to' }) {
   )
 }
 
-// The bar under the page while verses are being picked (pick.ts): how many, and the colour that ends it.
+// The bar under the page while verses are being picked (pick.ts): how many, the colour tried on them, and ✓ that puts it.
 export default function PickBar({ bottom, onHeight }: { bottom: string; onHeight: (px: number) => void }) {
-  const { on, sel } = usePick()
+  const { on, sel, color: tried } = usePick()
   const { hl } = useMarks()
   const [done, setDone] = useState<{ text: string; color: string | null; before: Record<string, Highlight | undefined> } | null>(null)
   const spot = useRef<HTMLDivElement>(null)
@@ -97,7 +97,7 @@ export default function PickBar({ bottom, onHeight }: { bottom: string; onHeight
   useEffect(() => { if (!done) return; const t = setTimeout(() => setDone(null), 6000); return () => clearTimeout(t) }, [done])
   useEffect(() => { onHeight(on ? HIGH : 0) }, [on, onHeight])
   // the card is placed in px: from an empty element that stands where the bar's foot goes
-  const open = on ? 372 : done ? 224 : 0
+  const open = on ? 404 : done ? 224 : 0
   const measure = () => {
     const r = spot.current?.getBoundingClientRect()
     if (!r) { if (box) setBox(null); return }
@@ -110,6 +110,7 @@ export default function PickBar({ bottom, onHeight }: { bottom: string; onHeight
 
   const picked = [...sel]
   const of = new Set(picked.map(k => hl[k]?.color))
+  const color = tried ?? (of.size === 1 ? [...of][0] : undefined)
   const paint = async (color: string | null) => {
     const { from, to } = getPick()
     if (!from || !to) return
@@ -130,9 +131,10 @@ export default function PickBar({ bottom, onHeight }: { bottom: string; onHeight
             <div key="pick" className="card-view flex items-center gap-1 px-2.5">
               <span role="status" className="min-w-11 shrink-0 text-center text-[13px] font-medium whitespace-nowrap">{picked.length === 1 ? 'آية' : versesWord(picked.length)}</span>
               <div className="scroll-none min-w-0 flex-1 overflow-x-auto">
-                <ColorChoices row value={of.size === 1 ? [...of][0] : undefined} onPick={paint} size="" />
+                <ColorChoices row value={color} onPick={c => { tryColor(c); hapticTick() }} size="" />
               </div>
               {picked.some(k => hl[k]) && <button onClick={() => paint(null)} aria-label="إزالة اللون" title="إزالة اللون" className={round}><SvgIcon d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" className="card-icon size-5" strokeWidth={1.8} /></button>}
+              <button onClick={() => color && paint(color)} disabled={!color} aria-label="تم: تلوين الآيات المحددة" title={color ? 'تم' : 'اختر لونًا أولًا'} className={`${round} disabled:opacity-35`}><SvgIcon d="M5 13l4 4L19 7" className="card-icon size-5" strokeWidth={1.8} /></button>
               <button onClick={stopPick} aria-label="إلغاء التحديد" title="إلغاء التحديد (Esc)" className={round}><SvgIcon d="M6 6l12 12M18 6L6 18" className="card-icon size-5" strokeWidth={1.8} /></button>
             </div>
           ) : done && (

@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES, fetchSurahs } from './api'
+import { APP_BUILD } from './app'
 import { WORD_FIX, fixFile } from './audio'
 import { TAFASIR } from './meanings'
 import { SURAH_FONT_URL, url as fontUrl } from './qcf'
 import ismailTimes from './ismailTimes.json?url'
 import { MUSHAFS } from './settings'
+import { ONLINE, downloadSurah, keptSurahs } from './tafsirBooks'
 
 // The Android app's "download everything" (MainActivity.Offline): every page font of the printed mushafs and
-// every tafsir except al-Muyassar (bundled in the app), kept on the phone for reading without internet.
+// every tafsir of quran.com except al-Muyassar (bundled in the app), kept on the phone for reading without internet.
+// The other tafsirs and the i'rab are fetched and kept from here (books), surah by surah.
+// The 1441 print's fonts come from the site itself: the app keeps those from build 36 on.
 type Bridge = { check(job: string): string; start(job: string): void; stop(): void; status(): string }
 const bridge = (window as unknown as { QuraanOffline?: Bridge }).QuraanOffline
 export const CAN_DOWNLOAD = !!bridge
@@ -16,28 +20,58 @@ export type OfflineStatus = { running: boolean; done: number; total: number; byt
 
 let job: Promise<string> | null = null
 const getJob = () => job ??= fetchSurahs().then(surahs => JSON.stringify({
-  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default').flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
-  tafsirs: TAFASIR.filter(t => t.id !== 16).map(t => String(t.id)),
+  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default' && (m.id !== 'm1441' || (APP_BUILD ?? 0) > 35)).flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
+  tafsirs: TAFASIR.filter(t => t.id !== 16 && !ONLINE.has(t.id)).map(t => String(t.id)),
   ayahs: surahs.map(s => s.versesCount),
 }))
 
 const parse = (s: string): OfflineStatus => JSON.parse(s)
+
+const books: OfflineStatus & { stop: boolean } = { running: false, done: 0, total: ONLINE.size * 114, bytes: 0, error: '', stop: false }
+async function getBooks() {
+  if (books.running) { books.stop = false; return } // stopped and begun again at once
+  Object.assign(books, { running: true, stop: false, error: '', bytes: 0 })
+  navigator.storage?.persist?.().catch(() => {}) // so that the phone does not drop them when it is short of room
+  const have = await keptSurahs()
+  const left = [...ONLINE].flatMap(b => Array.from({ length: 114 }, (_, i) => [b, i + 1])).filter(([b, s]) => !have.has(`${b}/${s}`))
+  books.done = books.total - left.length
+  let failed = 0
+  const worker = async () => {
+    for (let x = left.shift(); x && !books.stop; x = left.shift()) {
+      for (let tries = 1; ; tries++) {
+        try { books.bytes += await downloadSurah(x[0], x[1]); books.done++; break } catch {
+          if (!navigator.onLine) { books.stop = true; books.error = 'offline'; break }
+          if (tries === 3 || books.stop) { failed++; break }
+          await new Promise(r => setTimeout(r, 1500 * tries))
+        }
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker()])
+  if (failed && !books.stop) books.error = `failed:${failed}`
+  books.running = false
+}
+const both = (a: OfflineStatus): OfflineStatus => ({ running: a.running || books.running, done: a.done + books.done, total: a.total + books.total, bytes: a.bytes + books.bytes, error: a.error || books.error })
 
 export function useOfflineDownload() {
   const [st, setSt] = useState<OfflineStatus | null>(null)
   useEffect(() => {
     if (!bridge) return
     let live = true
-    getJob().then(j => live && setSt(parse(bridge.check(j)))).catch(() => {})
-    const t = setInterval(() => { if (live) setSt(s => (s?.running ? parse(bridge.status()) : s)) }, 700)
+    Promise.all([getJob(), keptSurahs()]).then(([j, have]) => {
+      if (!books.running) books.done = have.size
+      if (live) setSt(both(parse(bridge.check(j))))
+    }).catch(() => {})
+    const t = setInterval(() => { if (live) setSt(s => (s?.running ? both(parse(bridge.status())) : s)) }, 700)
     return () => { live = false; clearInterval(t) }
   }, [])
   const start = async () => {
     if (!bridge) return
     bridge.start(await getJob())
-    setSt(parse(bridge.status()))
+    void getBooks()
+    setSt(both(parse(bridge.status())))
   }
-  const stop = () => { bridge?.stop(); }
+  const stop = () => { bridge?.stop(); books.stop = true }
   return { st, start, stop }
 }
 

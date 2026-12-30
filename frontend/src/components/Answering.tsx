@@ -1,4 +1,4 @@
-import { SURAHS, toArabicDigits, versesWord } from '../api'
+import { SURAHS, toArabicDigits, versesWord, tied } from '../api'
 import type { Expected } from '../voice/track'
 import { hasModel, useEar, useModelGot, type Due } from '../voice/answer'
 import { MODEL_MB, MODEL_SIZE } from '../voice/voice'
@@ -10,7 +10,7 @@ const MIC = 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M
 export const surahName = (s: number) => SURAHS[s - 1]?.name ?? ''
 
 const Mark = ({ a }: { a: number }) => <span className="text-accent/80">﴿{toArabicDigits(a)}﴾</span>
-export const VerseText = ({ words }: { words: Expected[] }) => <>{words.map(w => w.t).join(' ')} {words[0] && <Mark a={words[0].a} />}</>
+export const VerseText = ({ words }: { words: Expected[] }) => <>{tied(words.map(w => w.t).join(' '))} {words[0] && <Mark a={words[0].a} />}</>
 
 // after a verb or «من»: آيتين
 export const versesOf = (n: number) => (n === 2 ? 'آيتين' : versesWord(n))
@@ -34,7 +34,7 @@ export function DueText({ due, from, open, ear, slips = ear?.slips ?? [] }: { du
             {surah && <span className={`block text-base text-muted ${open ? '' : 'invisible'}`}>سورة {surahName(v[0].s)}</span>}
             {v.map(w => {
               const said = open || !!ear?.said.has(w), wrong = ear?.wrong === w && !open, slip = slips.some(x => x.s === w.s && x.a === w.a && x.p === w.p)
-              return <span key={w.p}><span aria-hidden={!said} className={`rounded-md transition-colors duration-300 ${said ? (slip ? 'text-[#e0626f]' : open && !ask.has(w) ? 'text-muted' : '') : `text-transparent select-none ${wrong ? 'bg-[#e0626f]/25' : ear && ask.has(w) ? 'bg-ink/[0.06]' : ''}`}`}>{w.t}</span> </span>
+              return <span key={w.p}><span aria-hidden={!said} className={`rounded-md transition-colors duration-300 ${said ? (slip ? 'text-[#e0626f]' : open && !ask.has(w) ? 'text-muted' : '') : `text-transparent select-none ${wrong ? 'bg-[#e0626f]/25' : ear && ask.has(w) ? 'bg-ink/[0.06]' : ''}`}`}>{tied(w.t)}</span> </span>
             })}
             <span className={open ? '' : 'opacity-40'}><Mark a={v[0].a} /></span>{' '}
           </span>

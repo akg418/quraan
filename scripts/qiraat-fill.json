@@ -1,5 +1,8 @@
 {
   "note": "Narrators Quranpedia leaves out of a reading. Each is put in by the text of his own mushaf, King Fahd Complex (github.com/thetruetruth/quran-data-kfgqpc); the length of a madd, which a text does not show, is the one the source gives that narrator everywhere else. to: a reading that is there already; new: one the source lacks, worded as the source words it in the verse named in as.",
+  "reword": [
+    { "at": "10:30", "pos": 2, "in": "(تَبْلُوا) بياء ساكنة بعد التاء المفتوحة", "to": "(تَبْلُوا) بباء ساكنة بعد التاء المفتوحة" }
+  ],
   "fill": [
     { "at": "12:56", "pos": 8, "to": "(حَيْثُ يَشَآءُ) بالياء ومد المتصل 6 حركات", "rawis": ["ورش/نافع"] },
     { "at": "12:87", "pos": 14, "new": "(يَايَسُ) بألف بعد الياء الأولى وبفتح الياء الثانية وحذف الهمزة", "as": "13:31", "rawis": ["البزي/ابن كثير"] },
@@ -22,9 +25,13 @@
     { "at": "7:155", "pos": 10, "to": "إظهار اللام مفتوحة", "rawis": ["قالون/نافع", "ورش/نافع"] }
   ],
   "wrong": [
+    { "at": "3:13", "pos": 14, "in": "(كافرة يرونهمْ) بتفخيم راء كافرة وادغام التنوين في ياء يرونهم بغنة واسكان الميم", "rawis": ["روح/يعقوب", "رويس/يعقوب"], "from": "النشر: «ترونهم» with the ت is المدنيان and يعقوب; the note of this verse says the same" },
+    { "at": "25:44", "pos": 2, "in": "(تَحْسَبُ) بفتح السين", "rawis": ["روح/يعقوب", "رويس/يعقوب"], "audio": ["283/025044.mp3", "ابن جمّاز/أبو جعفر"], "from": "النشر: the س of يحسب is opened by أبو جعفر, ابن عامر, عاصم and حمزة alone, wherever it comes; the source itself has يعقوب with the kasra in every other verse" },
     { "at": "7:190", "pos": 6, "in": "(شِرْكاً) بكسر الشين وإسكان الراء وتنوين الكاف بالفتح وحذف الهمزة والألف", "rawis": ["خلف/حمزة", "خلاد/حمزة"], "from": "both books: ابن زنجلة names نافع and شعبة, النويري نافع, أبو جعفر and شعبة, and the rest say «شُرَكَاء», where the source has حمزة too" }
   ],
   "books": [
+    { "at": "3:13", "pos": 14, "to": "(كافرة ترونهمْ) بتفخيم راء كافرة واخفاء التنوين عند تاء ترونهم واسكان الميم", "rawis": ["روح/يعقوب", "رويس/يعقوب"], "from": "as in wrong" },
+    { "at": "25:44", "pos": 2, "to": "(تَحْسِبُ) بكسر السين", "rawis": ["روح/يعقوب", "رويس/يعقوب"], "from": "as in wrong" },
     { "at": "7:190", "pos": 6, "to": "(شِرْكاً) بكسر الشين وإسكان الراء وتنوين الكاف بالفتح وحذف الهمزة والألف", "rawis": ["ابن جمّاز/أبو جعفر", "ابن وردان/أبو جعفر"], "from": "النويري" },
     { "at": "2:173", "pos": 13, "to": "(فمنُ اضطُر) بضم النون والطاء", "rawis": ["ابن ذكوان/ابن عامر", "هشام/ابن عامر", "الدوري/الكسائي", "أبو الحارث/الكسائي", "إدريس/خلف", "إسحاق/خلف"], "from": "ابن زنجلة names the three imams who say it with a kasra and gives the rest of the seven a damma; النويري, who has the ten, adds only Yaqub to them (and Abu Jafar for the ta)" }
   ]

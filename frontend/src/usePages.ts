@@ -3,7 +3,7 @@ import type { PageData } from './api'
 import { TOTAL_PAGES, cachedPage, fetchPage, layoutOf, type Layout } from './api'
 import { loadPageFont } from './qcf'
 import { retryDelay } from './retry'
-import { useSettings, type MushafId } from './settings'
+import { useSetting, type MushafId } from './settings'
 
 // how many pages on each side of the ones on screen are fetched ahead, so turning a page never waits
 const AHEAD = 3
@@ -25,14 +25,14 @@ function prefetch(nums: number[], layout: Layout, mushaf: MushafId) {
   idle(() => {
     for (const n of around) {
       fetchPage(n, layout).catch(() => {})
-      loadPageFont(mushaf, n).catch(() => {}) // printed mushafs: one font per page
+      loadPageFont(mushaf, n, true).catch(() => {}) // printed mushafs: one font per page
     }
   })
 }
 
 // nums: the pages to draw, starting with the ones being read (`now` of them)
 export function usePages(nums: number[], now = 1) {
-  const mushaf = useSettings().mushaf
+  const mushaf = useSetting(s => s.mushaf)
   const layout = layoutOf(mushaf)
   const [data, setData] = useState<{ layout: string; pages: Record<number, PageData> }>({ layout, pages: {} })
   const [again, setAgain] = useState(0)

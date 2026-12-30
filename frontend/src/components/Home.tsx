@@ -7,9 +7,11 @@ import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import KhatmaCard from './KhatmaCard'
+import { khatmaWaiting, khatmaWanted } from '../khatma'
 import { useFeatures } from '../features'
 import { Tabs } from './Sheet'
 import { siteBox } from './Site'
+import { useFilling } from '../useFilling'
 
 type PageMark = { page: number; frac?: number; kind: ScopeKind; id: number }
 type Props = {
@@ -52,8 +54,8 @@ const DivCard = memo(({ d, kind, from, onOpen }: { d: Division; kind: 'juz' | 'h
     </button>
 ))
 
-const SurahCard = memo(({ s: x, onOpen }: { s: Surah; onOpen: Open }) => (
-    <button onClick={() => onOpen('surah', x.id)} className={tile}>
+const SurahCard = memo(({ s: x, onOpen, late }: { s: Surah; onOpen: Open; late?: boolean }) => (
+    <button data-late={late || undefined} onClick={() => onOpen('surah', x.id)} className={tile}>
       <span className="block text-[11px] text-muted"><span className="tabular-nums">{toArabicDigits(x.id)}</span> · {x.revelation === 'makkah' ? 'مكية' : 'مدنية'}</span>
       <span className="block truncate text-lg leading-normal">سورة {x.name}</span>
       <span className="block text-[10px] text-muted">آياتها {toArabicDigits(x.versesCount)} · ص {toArabicDigits(x.startPage)}</span>
@@ -61,6 +63,14 @@ const SurahCard = memo(({ s: x, onOpen }: { s: Surah; onOpen: Open }) => (
 ))
 
 let left: { tab: Tab; top: number } = { tab: 'surah', top: 0 } // how the index was left, for coming back to it
+
+// the surahs on the screen as the index opens, where it was left: the rows of surahGrid are 88 px apart, under about 300 px of heading
+function onOpening() {
+  const cols = innerWidth < 640 ? 2 : innerWidth < 1024 ? 3 : innerWidth < 1280 ? 4 : 6
+  const top = khatmaWaiting() ? 0 : left.top
+  const from = Math.max(0, Math.floor((top - 400) / 88)) * cols
+  return { from, to: from + (Math.ceil(innerHeight / 88) + 6) * cols }
+}
 
 export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
@@ -104,12 +114,15 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
   const [side, setSide] = useState(0) // where the section comes in from: 1 the right, -1 the left, 0 the page has just opened
   const tabs: [Tab, string][] = [['surah', 'السور'], ['juz', 'الأجزاء'], ['hizb', 'الأحزاب']]
   if (showMarks) tabs.push(['marks', 'العلامات'])
-  const [rest, setRest] = useState(false) // the sections not shown; every surah is drawn at once, so that no row comes in late
+  const [rest, setRest] = useState(false) // the sections not shown; the surahs are all there within a few frames, so that no row comes in late
   const box = useRef<HTMLDivElement>(null)
+  const [first] = useState(onOpening)
+  const filling = useFilling(box)
   useLayoutEffect(() => {
     const el = siteBox(box.current)
     if (!el) return
-    el.scrollTop = left.top
+    if (khatmaWanted()) left.top = 0
+    if (left.top) el.scrollTop = left.top // at its top already (Site.tsx); asking for it all the same has the page laid out within the press
     const on = () => { left.top = el.scrollTop }
     el.addEventListener('scroll', on, { passive: true })
     return () => el.removeEventListener('scroll', on)
@@ -244,7 +257,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
             </div></div>
             {/* a section once drawn stays, so going back to it is at once; it comes in from its tab's side */}
             <div style={{ '--side': side } as React.CSSProperties} className="overflow-x-clip">
-            <div hidden={tab !== 'surah'} className={`tab-pane ${side ? 'has-side' : ''}`}><div className={surahGrid}>{surahs.map(x => <SurahCard key={x.id} s={x} onOpen={onOpen} />)}</div></div>
+            <div hidden={tab !== 'surah'} className={`tab-pane ${side ? 'has-side' : ''}`}><div className={surahGrid}>{surahs.map((x, i) => <SurahCard key={x.id} s={x} onOpen={onOpen} late={filling && (i < first.from || i >= first.to)} />)}</div></div>
             {(rest || tab === 'juz') && <div hidden={tab !== 'juz'} className="tab-pane has-side"><div className={divGrid}>{juz.map(d => <DivCard key={d.number} d={d} kind="juz" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
             {(rest || tab === 'hizb') && <div hidden={tab !== 'hizb'} className="tab-pane has-side"><div className={divGrid}>{hizb.map(d => <DivCard key={d.number} d={d} kind="hizb" from={name(d.first.s)} onOpen={onOpen} />)}</div></div>}
             {tab === 'marks' && showMarks && (

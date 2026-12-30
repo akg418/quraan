@@ -16,7 +16,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 ## Features
 
 **Reading**
-- Four scripts: the 1405H and 1422H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
+- Five scripts: the 1405H, 1422H and 1441H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
 - Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
 - Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
@@ -27,8 +27,8 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 - A listening screen with only the verse being recited, and its tafsir under it if you like.
 
 **Understanding**
-- Seven Arabic tafsirs, reasons for revelation, rare word meanings, and an introduction to every surah.
-- The ten qira'at: words read differently are underlined, with who read what, audio, and the scholars' explanations.
+- Eleven Arabic tafsirs, the i'rab of every verse, reasons for revelation, rare word meanings, and an introduction to every surah.
+- The ten qira'at: words read differently are underlined, with who read what, audio, and their explanation and grammar.
 - Rare words are coloured on the page; press one for its meaning.
 - Search by word, root, phrase or proximity, with letter and word counts.
 - One box on the home page finds a surah, a verse (`2:255`), a juz, a page, or words from a verse.
@@ -159,7 +159,7 @@ and basic tajweed (madd, shaddah, ghunnah, ikhfa, iqlab, qalqalah). It can be wr
 | `GET /api/count?q=&script=u\|i&fold=1`, `/api/stats?scope=`, `/api/wordcounts` | Counts |
 | `GET /api/similar`, `/api/similar-verse` | Similar verses |
 | `GET /api/meanings/{n}`, `/api/asbab?s=&a=`, `/api/asbab/page/{n}`, `/api/surah-info/{id}` | Meanings, reasons for revelation, surah introductions |
-| `GET /api/qiraat/{n}`, `/api/qiraat/usul`, `/api/qiraat/usul/{id}` | Qira'at |
+| `GET /api/qiraat/{n}`, `/api/qiraat/readers` | Qira'at, and the ten readers |
 | `GET /api/quiz?scope=`, `/api/voice/find`, `/api/voice/words` | Drills and voice recitation |
 | `POST /api/contest/name`, `/api/contest/rooms`, `/api/contest/rooms/{id}/…` | Recitation contests |
 
@@ -175,7 +175,7 @@ Upstash Redis to keep its numbers. The report page (`/about/report/`) sends what
 
 **Android.** The app loads the live site when it is online, so most updates need no new version. Offline, it serves the
 bundled site at the same address and runs the Go API on the phone, so marks and notes are the same in both. Al-Muyassar
-tafsir is bundled; recitations, fonts and other tafsirs can be downloaded.
+tafsir is bundled; recitations, fonts, the other tafsirs and the i'rab can be downloaded.
 
 ```sh
 make apk
@@ -188,14 +188,14 @@ creates `android/release.keystore`. **Back it up:** phones refuse an update that
 ## Sources
 
 - **Text, page layouts, tafsirs and word audio:** quran.com (Quran.Foundation). The tafsirs are al-Muyassar, as-Sa'di,
-  Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi.
-- **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation.
+  Ibn Kathir, at-Tabari, al-Qurtubi, al-Baghawi and al-Wasit by Tantawi. Al-Mukhtasar is from QuranEnc, al-Jalalayn from AlQuran Cloud, and Aysar
+  at-Tafasir, at-Tahrir wat-Tanwir and the i'rab from [tafsir_api](https://github.com/spa5k/tafsir_api).
+- **Printed mushaf fonts:** King Fahd Glorious Quran Printing Complex, served by Quran.Foundation. The 1441H print's web font was prepared by [Ahmad ElGharib](https://t.me/quranfont) and is used here with his permission, from [quran-qcf4](https://github.com/MohamadHajjRabee/quran-qcf4).
 - **Recitations:** [everyayah.com](https://everyayah.com).
 - **Adhan:** [Aaqib Azeez](https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3) (CC0). **Prayer times:** [adhan-js](https://github.com/batoulapps/adhan-js) (MIT).
-- **Rare words, reasons for revelation, surah introductions and qira'at:** [Quranpedia](https://quranpedia.net). The
-  qira'at explanations are from *Hujjat al-Qira'at* by Ibn Zanjala and *Sharh Tayyibat an-Nashr* by an-Nuwayri.
-- **Simplified qira'at explanations:** the Quran with the explanation and grammar of the ten qira'at, prepared by
-  Fa'iq Fu'ad al-Ghandur (`scripts/build-tawjih-easy.py`).
+- **Rare words, reasons for revelation, surah introductions and the table of qira'at:** [Quranpedia](https://quranpedia.net).
+- **The explanation and grammar of the qira'at:** the Quran with the explanation and grammar of the ten qira'at in its
+  margin, prepared by Fa'iq Fu'ad al-Ghandur (`scripts/tawjih/golden.json`).
 - **Roots and lemmas:** Quranic Arabic Corpus, through [quran-morphology](https://github.com/mustafa0x/quran-morphology).
 - **Voice model:** [HisnLabs/tajweed-v2](https://huggingface.co/Hisnlabs/tajweed-v2) (int8 ONNX via [quran-program/practice-listener-models](https://huggingface.co/quran-program/practice-listener-models), distilled from `obadx/muaalem-model-v3_2` on `tarteel-ai/whisper-base-ar-quran`), Apache-2.0. Following the voice: `spliced-clean-lite` (int8) of [Tilawa](https://github.com/yazinsai/tilawa) (tilawa.dev), CC BY 4.0, unchanged; its [sources](https://github.com/yazinsai/tilawa/blob/main/NOTICE.md).
 - **Other fonts:** Amiri Quran and IBM Plex Sans Arabic, under the SIL Open Font License.

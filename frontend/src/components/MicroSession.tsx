@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { pageOf, toArabicDigits, type Surah } from '../api'
+import { pageOf, toArabicDigits, type Surah, tied } from '../api'
 import { fetchTafsir } from '../meanings'
 import { openPlayer, play } from '../player'
 import { CloseButton, SvgIcon } from './Icons'
@@ -134,7 +134,7 @@ export default function MicroSession({
                 <p className="font-quran text-xl leading-[2.4] sm:text-2xl">
                   {data.verses.map(v => (
                     <span key={`${v.s}:${v.a}`}>
-                      {v.words.join(' ')}{' '}
+                      {tied(v.words.join(' '))}{' '}
                       <span className="text-accent/85">﴿{toArabicDigits(v.a)}﴾</span>{' '}
                     </span>
                   ))}
@@ -164,10 +164,10 @@ export default function MicroSession({
                   ) : data.tafsir.some(Boolean) ? (
                     <div className="space-y-3 text-sm leading-[1.9] text-ink/90">
                       {data.verses.map((v, i) => (
-                        data.tafsir[i] ? (
+                        data.tafsir[i] && data.tafsir[i] !== data.tafsir[i - 1] ? ( // verses explained together have one text: once is enough
                           <div key={`${v.s}:${v.a}`}>
                             <span className="ml-1.5 inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
-                              آية {toArabicDigits(v.a)}
+                              {data.tafsir[i + 1] === data.tafsir[i] ? `الآيات ${toArabicDigits(v.a)}–${toArabicDigits(v.a + (data.tafsir[i + 2] === data.tafsir[i] ? 2 : 1))}` : `آية ${toArabicDigits(v.a)}`}
                             </span>
                             <span className="[&_p]:inline" dangerouslySetInnerHTML={{ __html: data.tafsir[i] }} />
                           </div>
