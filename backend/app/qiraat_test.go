@@ -221,3 +221,38 @@ func TestReaders(t *testing.T) {
 		t.Fatalf("%d %v %q, %d sections", r.Code, err, page.Title, len(page.Sections))
 	}
 }
+
+// Of a reading across two verses, each verse has the recording its own part is heard in (qiraat-wasl.mjs).
+func TestJoinedReadings(t *testing.T) {
+	loadQiraat(t)
+	for at, want := range map[string]string{
+		"1:3": "", "1:4": "288/001004.mp3 272/001003.mp3 277/001004.mp3", // the first has the text alone; the second is heard in its own verse
+		"42:11": "", "42:12": "",
+	} {
+		var words [][]json.RawMessage
+		if err := json.Unmarshal(qiraatData.V[at].W, &words); err != nil {
+			t.Fatal(at, err)
+		}
+		var got []string
+		found := false
+		for _, w := range words {
+			var text string
+			var faces [][]any
+			if json.Unmarshal(w[2], &text) != nil || json.Unmarshal(w[3], &faces) != nil {
+				t.Fatal(at)
+			}
+			if text != "الرَّحِيمِ مَالِكِ" && text != "الْبَصِيرُ لَهُ" {
+				continue
+			}
+			found = true
+			for _, f := range faces {
+				if len(f) > 2 {
+					got = append(got, f[2].(string))
+				}
+			}
+		}
+		if s := strings.Join(got, " "); !found || s != want {
+			t.Errorf("%s: %q, want %q", at, s, want)
+		}
+	}
+}
