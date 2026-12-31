@@ -31,7 +31,7 @@ import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
 import PickBar from './components/PickBar'
 import { extendPick, getPick, stopPick, usePick } from './pick'
-import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { VerseMenuUnseen, VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
 import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
@@ -64,6 +64,7 @@ import { whenStored } from './stored'
 const DOCK_MIN = 340 // px, the narrowest the tafsir is beside the mushaf
 const HEADER = 50
 const FOOTER = 48
+const BARS_REST = 30_000 // ms with no touch, and the bars a tap brought over the page go
 // phones: tall enough for buttons a finger can't miss. They may stand over the page's first and last lines (the user's
 // choice): they are away while it is read
 const SLIM_HEADER = 54
@@ -343,6 +344,21 @@ export default function App() {
     hidByRest.current = false
     if (!overlay) setBarsHidden(false)
   }, [floating, overlay])
+  // where the bars float over the page, those a tap brought back go by themselves once the screen is left alone; not while
+  // something is open over the page or verses are being picked, when a tap would not bring them back
+  const barsUp = overlay && !!route && !barsHidden && !zoomOpen && !navOpen && !findOpen && !picking
+  useEffect(() => {
+    if (!barsUp) return
+    let t = 0
+    const wait = () => {
+      clearTimeout(t)
+      t = window.setTimeout(() => { if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) wait(); else setBarsHidden(true) }, BARS_REST)
+    }
+    wait()
+    const touches = ['pointerdown', 'pointerup', 'touchend', 'wheel', 'keydown', 'focusin'] as const // focusin: a screen reader going over them
+    touches.forEach(e => addEventListener(e, wait, { capture: true, passive: true }))
+    return () => { clearTimeout(t); touches.forEach(e => removeEventListener(e, wait, true)) }
+  }, [barsUp])
   const edge = vp.w < 380 ? 12 : 16 // clear of the screen's round corner, and of the page's last line
   const corner = !overlay ? 14 : barsHidden ? edge : 'calc(7px + var(--sys-bottom, 0px) + var(--gest))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w, vp.h)
@@ -598,8 +614,8 @@ export default function App() {
   const unitOf = (p: number) => (spread ? Math.floor((p - 1) / 2) : p - 1)
   const step = spread ? 2 : 1
   const atStart = !scope || unitOf(page) <= unitOf(scope.start)
-  const atEnd = !scope || unitOf(page) >= unitOf(scope.end)
-  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(Math.min(scope.end, page + step), true) } }, [atEnd, scope, go, page, step])
+  const onLast = !scope || unitOf(page) >= unitOf(scope.end) // after it comes al-Fatiha again (Book.tsx, ScrollView.tsx)
+  const next = useCallback(() => { if (scope) { hapticTick(); go(onLast ? scope.start : Math.min(scope.end, page + step), true) } }, [onLast, scope, go, page, step])
   const prev = useCallback(() => { if (!atStart && scope) { hapticTick(); go(Math.max(scope.start, page - step), true) } }, [atStart, scope, go, page, step])
 
   // the book with a mouse wheel or two fingers on a trackpad: one move turns one page, however long it goes on by itself.
@@ -850,7 +866,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 2)
+  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 4)
   useWakeLock(contestPage || !!route && !admin && !downloads && !prayerPage && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
@@ -1030,7 +1046,7 @@ export default function App() {
       {/* pages span the full viewport under the header/footer so hiding the bars causes zero layout shift */}
       <main
         ref={main}
-        data-still={menuOpen || undefined}
+        data-under={menuOpen || undefined}
         data-slide=".5"
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
@@ -1039,7 +1055,7 @@ export default function App() {
         style={{ touchAction: canPinch ? 'pan-x pan-y' : undefined, /* two fingers size the text (pinch.ts), not the whole site */ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
         {ready && scope && mode === 'book' && (
           <>
-            <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
+            <button onClick={next} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute left-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!left-0 !w-7' : 'lg:left-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>
@@ -1094,7 +1110,7 @@ export default function App() {
       )}
       {navDrawn && menu(navDrawn, !navOpen)}
       {unseen >= 0 && !navDrawn && (
-        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? menu('menu', true) : home()}</div>
+        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? <VerseMenuUnseen /> : unseen === 1 ? menu('menu', true) : unseen === 2 ? <ShareVerseModal unseen /> : home()}</div>
       )}
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}

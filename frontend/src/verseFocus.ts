@@ -12,7 +12,12 @@ const set = (p: Partial<Focus>) => {
 }
 export const setSelectedVerse = (v: string | null) => set({ sel: v })
 export const setPinnedVerse = (v: string | null) => set({ pin: v })
-export const useVerseFocus = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
+// of them those that `on` takes, so that a page is drawn again for its own verses alone
+export function useVerseFocus(on: (v: { s: number; a: number }) => boolean): Focus {
+  const own = (v: string | null) => { if (!v) return ''; const [s, a] = v.split(':').map(Number); return on({ s, a }) ? v : '' }
+  const [hov, sel, pin] = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => `${own(st.hov)}|${own(st.sel)}|${own(st.pin)}`).split('|')
+  return { hov, sel, pin }
+}
 
 // mouse only: on touch screens a tap opens the menu straight away (sel covers it)
 if (typeof document !== 'undefined') {

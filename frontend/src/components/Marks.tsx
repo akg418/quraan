@@ -66,7 +66,7 @@ export function MarkLine({ color, name, onName, onColor, onRemove }: { color: st
     <div className="mark-line">
       {icon}
       {picking ? (
-        <div className="scroll-none fade-in min-w-0 flex-1 overflow-x-auto"><ColorChoices row value={color} onPick={c => { onColor(c); hapticConfirm(); setPicking(false) }} size="" /></div>
+        <div className="scroll-none fade-in -mx-0.5 min-w-0 flex-1 overflow-x-auto"><ColorChoices row value={color} onPick={c => { onColor(c); hapticConfirm(); setPicking(false) }} size="" /></div>
       ) : <>
         {onName ? <button onClick={onName} title="تعديل الفاصل" className="min-w-0 flex-1 truncate py-2 text-right text-[13px] font-medium hover:text-accent">{name}</button>
           : <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{name}</span>}

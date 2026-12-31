@@ -3,7 +3,7 @@ import { startTransition, useEffect, useState } from 'react'
 // The first opening of a screen takes the browser about twice as long as those after it: its letters are shaped at sizes
 // not used before, and its code runs for the first time. So once the reader is still, each of `screens` is drawn once,
 // unseen, and taken away. Gives the number of the one to draw now, or -1. Once in the life of the app.
-const STILL = 1500 // ms with no touch, key or scroll before one is drawn
+const STILL = 800 // ms with no touch, key or scroll before one is drawn
 const STAY = 250 // ms it stays: its long lists are filled by then
 const signs = ['pointerdown', 'pointermove', 'touchmove', 'keydown', 'wheel', 'scroll', 'hashchange'] as const
 let next = 0

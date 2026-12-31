@@ -4,7 +4,7 @@ import { IN_APP } from './app'
 // only these are taken from a file: nothing that names the device or opens the dashboard.
 const KEYS = [
   'bookmarks', 'last', 'mode', 'zoom', 'fawasil', 'highlights', 'hl.palette', 'notes', 'bookmark.mode', 'bookmark.from',
-  'hifz.marks', 'hifz.cards', 'hifz.unit', 'wird.v1', 'khatma', 'recite.cfg2', 'recite.history', 'recite.how', 'voice.history', 'voice.tajweed',
+  'hifz.marks', 'hifz.cards', 'hifz.unit', 'wird.v1', 'khatma', 'review.plan', 'recite.cfg2', 'recite.history', 'recite.how', 'voice.history', 'voice.tajweed',
   'reader.settings', 'reader.mushaf-v2', 'features', 'features.defaults', 'player.reciter', 'player.repeat', 'player.wordSync', 'player.breath',
   'tafsir.source', 'gharib.book', 'listen.tafsir', 'sim.marks', 'sim.min',
 ]

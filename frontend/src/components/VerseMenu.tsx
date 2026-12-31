@@ -135,6 +135,12 @@ function Choices({ items }: { items: Item[] }) {
   )
 }
 
+// The menu's words and shape, drawn once unseen before it is first asked for (useRehearsal.ts)
+const FIRST = ['استماع', 'تفسير', 'تحديد', 'فاصل', 'مشاركة', 'نسخ', 'المزيد']
+export const VerseMenuUnseen = () => (
+  <VerseCard box={{ x: 8, y: 200, w: FIRST.length * 51, h: HIGH, arrow: 180 }}><Choices items={FIRST.map(label => ({ label, d: MARKER, fn: () => {} }))} /></VerseCard>
+)
+
 export default function VerseMenu({ count, name, busy }: { count: (s: number) => number; name: (s: number) => string; busy: boolean /* reciting by voice */ }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()
@@ -196,7 +202,7 @@ export default function VerseMenu({ count, name, busy }: { count: (s: number) =>
     // not while the page is covered for a test: a tap uncovers a word there
     ...(f.marks && !busy && !getHifz().test ? [{ label: 'تحديد', title: 'تحديد الآيات وتلوينها', d: MARKER, fn: () => { close(); startPick(here) } }] : []),
     ...(f.marks ? [{ label: 'فاصل', d: 'M6 3h12v18l-6-4.5L6 21z', fn: () => setView('marks') }] : []),
-    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, surahName: name(m.s), text }) } },
+    { label: 'مشاركة', d: 'M4 12v8a2 2 0 002 2h12a2 2 0 002-2v-8M16 6l-4-4-4 4M12 2v13', fn: () => { const text = verseTextOnPage(m.s, m.a); close(); openShareVerse({ s: m.s, a: m.a, page: m.page, surahName: name(m.s), text }) } },
     { label: 'نسخ', d: 'M8 8h11v13H8zM5 16V3h11', fn: () => { copyVerse(m.s, m.a, name(m.s)).then(ok => setCopied({ ok })); close() } },
     ...(more.length ? [{ label: 'المزيد', d: 'M4 12a1 1 0 102 0 1 1 0 10-2 0M11 12a1 1 0 102 0 1 1 0 10-2 0M18 12a1 1 0 102 0 1 1 0 10-2 0', fn: () => setView('more'), dot: hasNote && f.notes }] : []),
   ]

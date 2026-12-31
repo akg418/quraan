@@ -1,4 +1,5 @@
 import { startTransition, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { Division, Scope, Surah, VerseRef } from '../api'
 import { surahAtPage, toArabicDigits } from '../api'
 import { usePages } from '../usePages'
@@ -71,6 +72,10 @@ function AutoScroll({ box, bottom, onStart }: { box: React.RefObject<HTMLDivElem
   )
 }
 
+// After the last page of the mushaf come the first ones again, in places of their own past it: a screen of them, for a wide
+// one too. Once the page is still there, the view is put back at the first ones' own places, where it looks the same.
+const MORE = 2
+
 // Single pages stacked vertically. Pages mount only near the viewport; when text is
 // enlarged they grow with their content, so heights are measured rather than assumed.
 export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, air, surahs, jump, scope, zoom, farZoom: far, juz, posRef, hl, auto, onVisible, pinched }: Props) {
@@ -84,8 +89,11 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   const reflow = farZoom > 1.01, mid = zoom === farZoom ? 0 : cur // which pages come first: asked only while a size is on its way
   const est = reflow ? pageH * farZoom * farZoom * 0.9 : pageH
 
-  const nums = useMemo(() => Array.from({ length: scope.end - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, scope.end])
-  const data = usePages([...near].sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b))
+  // near, cur and slots go by place: past `end` a place is that of the page `real` gives
+  const end = scope.end, places = end + MORE
+  const real = (n: number) => (n > end ? scope.start + n - end - 1 : n)
+  const nums = useMemo(() => Array.from({ length: places - scope.start + 1 }, (_, i) => scope.start + i), [scope.start, places])
+  const data = usePages([...new Set([...near].sort((a, b) => Math.abs(a - cur) - Math.abs(b - cur) || a - b).map(real))])
 
   useEffect(() => {
     const root = ref.current
@@ -109,7 +117,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
         if (!e.isIntersecting) continue
         const p = Number((e.target as HTMLElement).dataset.page)
         setCur(p)
-        if (p !== current.current) { current.current = p; onVisible(p) }
+        if (p !== current.current) { current.current = p; onVisible(real(p)) }
       }
     }, { root, rootMargin: '-50% 0px -50% 0px' })
     slots.current.forEach(el => { io.observe(el); center.observe(el) })
@@ -122,6 +130,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   const m = useRef({ ratio: 0, view: 0.1 }).current
   const thumbRef = useRef<HTMLDivElement>(null)
   const thumbPctOf = () => Math.max(5, m.view * 100)
+  // the rail ends with the last page: those after it are the first again
+  const height = (c: HTMLElement) => c.scrollHeight - ((slots.current.get(places)?.offsetTop ?? 0) + (slots.current.get(places)?.offsetHeight ?? 0) - (slots.current.get(end + 1)?.offsetTop ?? 0))
   const paintThumb = () => {
     const t = thumbRef.current
     if (!t) return
@@ -136,13 +146,37 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   const measure = () => {
     const c = ref.current
     if (!c) return
-    const max = c.scrollHeight - c.clientHeight
-    m.ratio = max > 0 ? c.scrollTop / max : 0
-    m.view = Math.min(1, c.clientHeight / c.scrollHeight)
+    const h = height(c), max = h - c.clientHeight
+    m.ratio = max > 0 ? Math.min(1, c.scrollTop / max) : 0
+    m.view = Math.min(1, c.clientHeight / h)
     paintThumb()
   }
+  // Back to the first pages' own places: once nothing moves the view (or at once, for what is about to move it), and only
+  // when the last page is out of sight, as nothing stands above the first
+  const touching = useRef(false)
+  const still = useRef(0)
+  const home = (now = false) => {
+    const c = ref.current, at = current.current
+    const from = slots.current.get(end + 1), to = slots.current.get(scope.start)
+    if (!c || !from || !to || at <= end) return
+    if (!now && (touching.current || grab.current != null || hold.current || pending.current || from.offsetTop > c.scrollTop + padTop + 12)) return
+    const first = real(at)
+    current.current = first
+    settled.current = null
+    const draw = () => { setCur(first); setNear(prev => new Set([...prev, first, first + 1, first + 2])) }
+    if (now) draw()
+    else flushSync(draw) // drawn there before the view comes, in the same frame
+    c.scrollTop += to.offsetTop - from.offsetTop
+    measure()
+    trackPos()
+  }
+  const homeSoon = () => { clearTimeout(still.current); if (current.current > end) still.current = window.setTimeout(home, 160) }
+  useEffect(() => () => clearTimeout(still.current), [])
+  const onTouch = (e: React.TouchEvent) => { touching.current = e.touches.length > 0; if (!touching.current) homeSoon() }
   const frame = useRef(0)
   const onScroll = () => {
+    homeSoon()
+    if (ref.current?.dataset.auto && !touching.current) home() // moving by itself it is never still
     if (!frame.current) frame.current = requestAnimationFrame(() => {
       frame.current = 0
       measure()
@@ -167,13 +201,13 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     const { r, h } = thumbBox()
     const k = Math.min(1, Math.max(0, (clientY - r.top - (grab.current ?? h / 2)) / (r.height - h)))
     const c = ref.current!
-    c.scrollTop = k * (c.scrollHeight - c.clientHeight)
+    c.scrollTop = k * (height(c) - c.clientHeight)
   }
   // page whose slot holds the top of the view
   const pageAtTop = () => {
     const c = ref.current!
     const y = c.scrollTop + padTop + 40 // a little into the view, past the gap between pages
-    for (let p = Math.max(scope.start, current.current - 3); p <= Math.min(scope.end, current.current + 3); p++) {
+    for (let p = Math.max(scope.start, current.current - 3); p <= Math.min(places, current.current + 3); p++) {
       const el = slots.current.get(p)
       if (el && y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) return { p, el }
     }
@@ -188,7 +222,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     // going back: first to the top of the page being read, unless already there
     else if (dir < 0 && at.el && c.scrollTop + padTop - (at.el.offsetTop + 14) > 24) p = at.p
     else p = at.p + dir
-    p = Math.min(scope.end, Math.max(scope.start, p))
+    p = Math.min(places, Math.max(scope.start, p))
     const el = slots.current.get(p)
     if (!el) return
     stepTo.current = p
@@ -202,6 +236,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     setDragging(false)
     window.setTimeout(() => { if (!hold.current) stepTo.current = null }, 0)
     hold.current = 0
+    homeSoon()
   }
   // On a phone the rail lies over the ends of the lines: a verse number under the finger gets the tap, not the rail.
   const onMark = useRef<{ mark: HTMLElement; x: number; y: number } | null>(null)
@@ -275,7 +310,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     if (!near.has(t.page)) setNear(prev => new Set([...prev, t.page - 1, t.page, t.page + 1]))
     const precise = t.surah != null || t.frac != null || t.verse != null
     // the page is there before its font, and its verses only after it
-    const drawn = data[t.page] && el.querySelector(t.verse || t.surah != null ? '[data-v]' : '.mushaf-page')
+    const drawn = data[real(t.page)] && el.querySelector(t.verse || t.surah != null ? '[data-v]' : '.mushaf-page')
     if (precise && !drawn) {
       if (!t.rough) { c.scrollTo({ top: el.offsetTop - 4 - padTop }); t.rough = true }
       return
@@ -300,10 +335,16 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   // the reader moved while the page was loading: stay where they went
   const letGo = () => { settled.current = null; if (pending.current?.rough) pending.current = null }
   useEffect(() => { // and by the keys
-    const key = () => { settled.current = null }
+    const key = (e: KeyboardEvent) => {
+      settled.current = null
+      const c = ref.current
+      if (e.key !== 'End' || !c || e.defaultPrevented || (e.target as Element).closest?.('input, textarea, [role="dialog"], [role="listbox"]')) return
+      e.preventDefault() // the last page, not the first ones after it
+      c.scrollTop = height(c) - c.clientHeight
+    }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
-  }, [])
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => { resolve() }) // retry after every render until the page is ready
   const again = useRef(resolve)
   useLayoutEffect(() => { again.current = resolve })
@@ -314,7 +355,10 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   }, [])
 
   useLayoutEffect(() => {
-    pending.current = { page: jump.page, smooth: jump.smooth, surah: jump.surah, frac: jump.frac, verse: jump.verse }
+    // from the last page on to the first: the one that stands under it
+    const on = jump.smooth && jump.page === scope.start && current.current === end
+    if (!on) home(true)
+    pending.current = { page: on ? end + 1 : jump.page, smooth: jump.smooth, surah: jump.surah, frac: jump.frac, verse: jump.verse }
     resolve()
   }, [jump.n]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -343,7 +387,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
     for (const p of [current.current - 1, current.current, current.current + 1]) {
       const el = slots.current.get(p)
       if (el && y >= el.offsetTop && y < el.offsetTop + el.offsetHeight) {
-        lastPos.current = { page: p, frac: (y - el.offsetTop) / el.offsetHeight }
+        lastPos.current = { page: real(p), frac: (y - el.offsetTop) / el.offsetHeight }
         posRef.current = lastPos.current
         return
       }
@@ -351,8 +395,8 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
   }
   useEffect(() => () => { posRef.current = null }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const s = surahAtPage(surahs, cur)
-  const j = [...juz].reverse().find(d => d.startPage <= cur)
+  const s = surahAtPage(surahs, real(cur))
+  const j = [...juz].reverse().find(d => d.startPage <= real(cur))
   const show = active || dragging
 
   // Show the floating surah pill only when entering a new surah (or while dragging the scrollbar), not on every scroll
@@ -380,16 +424,16 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
                 className="flex justify-center py-1.5"
                 style={{ minHeight: isNear ? undefined : (heights.current.get(n) ?? est + 12) }}>
                 {isNear && (
-                  <MushafPage page={data[n]} surahs={surahs} width={pageW} height={pageH} air={air}
+                  <MushafPage page={data[real(n)]} surahs={surahs} width={pageW} height={pageH} air={air}
                     scope={scope} zoom={z} autoHeight={z > 1.01} hl={hl} />
                 )}
               </div>
             )
-          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, farZoom, mid, hl, est])
+          }), [nums, scope, near, data, surahs, pageW, pageH, air, zoom, farZoom, mid, hl, est]) // eslint-disable-line react-hooks/exhaustive-deps -- real: with scope
 
   return (
     <div className="absolute inset-0">
-      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} onPointerDown={letGo} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
+      <div ref={ref} onScroll={onScroll} onWheel={letGo} onTouchMove={letGo} onPointerDown={letGo} onTouchStart={onTouch} onTouchEnd={onTouch} onTouchCancel={onTouch} className="page-scroll no-native-scroll absolute inset-0 overflow-y-auto overflow-x-hidden">
         <div style={{ paddingTop: padTop + 12, paddingBottom: padBottom + 12 }}>
           <div className="page-strip mx-auto" style={{ width: pageW }}>{pageList}</div>
         </div>
@@ -415,7 +459,7 @@ export default function ScrollView({ padTop = 0, padBottom = 0, pageW, pageH, ai
               <span className="h-5 w-px bg-accent/30" />
               <span className="flex flex-col text-[10px] leading-tight text-muted">
                 <span>{j ? `الجزء ${toArabicDigits(j.number)}` : ''}</span>
-                <span>صفحة {toArabicDigits(cur)}</span>
+                <span>صفحة {toArabicDigits(real(cur))}</span>
               </span>
             </div>
           </div>

@@ -7,6 +7,7 @@ import Failed from './Failed'
 import Verse from './VerseHit'
 import Credit from './Credit'
 import KhatmaCard from './KhatmaCard'
+import ReviewCard from './ReviewCard'
 import { khatmaWaiting, khatmaWanted } from '../khatma'
 import { useFeatures } from '../features'
 import { Tabs } from './Sheet'
@@ -74,7 +75,7 @@ function onOpening() {
 
 export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpenMark, onRemoveBookmark, onSearch, onOpenVerse, showMarks, canSearch }: Props) {
   const [q, setQ] = useState('')
-  const { khatma } = useFeatures()
+  const { khatma, review } = useFeatures()
   // the same box also searches the Quran text: surahs/juz/pages on top, matching verses under them
   const [verses, setVerses] = useState<{ q: string; res: SearchResult | null }>({ q: '', res: null }) // null: the search failed
   const [attempt, setAttempt] = useState(0)
@@ -252,6 +253,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
         ) : (
           <>
             {khatma && <KhatmaCard surahs={surahs} onOpen={onOpen} />}
+            {review && <ReviewCard surahs={surahs} juz={juz} onOpen={onOpen} />}
             <div className="sm:max-w-md"><div className="mb-5 rounded-2xl bg-bg-2 [&>div]:mb-0">
               <Tabs name="أقسام الفهرس" value={tab} tabs={tabs} onChange={k => { setSide(tabs.findIndex(x => x[0] === k) > tabs.findIndex(x => x[0] === tab) ? -1 : 1); setTab(k) }} />
             </div></div>

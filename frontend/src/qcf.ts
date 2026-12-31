@@ -40,13 +40,17 @@ const makeFace = (m: MushafId, page: number) =>
 // Each font made known to the browser makes it lay out every word on screen again, and one at a time that was a freeze at
 // every page turned. So a mushaf's fonts are all made known together; but making 604 of them takes a while too, so the
 // pages asked for first get theirs alone, and the others are made a few at a time while the browser rests.
+// Only of the mushaf being read: for the names in the fonts panel, each in its own print, one page's font is enough.
 const faces = new Map<MushafId, FontFace[]>() // by page - 1; holes until they are made
+const whole = new Set<MushafId>() // those whose fonts are all made, or being made
+const SLICE = 6 // ms of making them at a time
 const rest = (f: () => void) => { if (window.requestIdleCallback) window.requestIdleCallback(f, { timeout: 1000 }); else setTimeout(f, 60) }
 function makeRest(m: MushafId, all: FontFace[]) {
   const made: [number, FontFace][] = []
   let i = 0
   const some = () => {
-    for (let n = 0; n < 16 && i < TOTAL_PAGES; i++) if (!all[i]) { made.push([i, makeFace(m, i + 1)]); n++ }
+    const end = performance.now() + SLICE
+    for (; i < TOTAL_PAGES && performance.now() < end; i++) if (!all[i]) made.push([i, makeFace(m, i + 1)])
     if (i < TOTAL_PAGES) { rest(some); return }
     for (const [at, face] of made) if (!all[at]) document.fonts.add(all[at] = face)
   }
@@ -54,8 +58,9 @@ function makeRest(m: MushafId, all: FontFace[]) {
 }
 function faceOf(m: MushafId, page: number) {
   let all = faces.get(m)
-  if (!all) {
-    faces.set(m, all = new Array<FontFace>(TOTAL_PAGES))
+  if (!all) faces.set(m, all = new Array<FontFace>(TOTAL_PAGES))
+  if (!whole.has(m) && getSettings().mushaf === m) {
+    whole.add(m)
     makeRest(m, all)
   }
   const face = all[page - 1]

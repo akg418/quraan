@@ -139,20 +139,30 @@ const fitted = new Map<string, { size: number; loose: number[] }>()
 // The room between the words of each line that has a colour on it, in em (--gap): a stroke reaches just over it, so it
 // is one piece on a tight line and on a wide one. Like the size it depends only on the page's shape: measured once.
 const gaps = new Map<string, Record<number, string>>()
+const whole = new Set<string>() // those with every line measured
 const measured = new WeakMap<HTMLElement, string>() // line → what its --gap was measured for
+const gapOf = (line: HTMLElement, em: number) => {
+  const ws = [...line.children] as HTMLElement[] // offsets, not rects: a turning page is tilted
+  return `${Math.max(0, ...ws.slice(1).map((w, j) => ws[j].offsetLeft - w.offsetLeft - w.offsetWidth)) / em}em`
+}
+const emOf = (box: HTMLElement) => parseFloat(getComputedStyle(box).fontSize)
 function setGaps(box: HTMLElement, key: string) {
   const sure = fitted.has(key), known = (sure && gaps.get(key)) || {}, em = { px: 0 }
   box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => {
     if ((sure && measured.get(el) === key) || !el.querySelector(':scope > .q-from')) return
-    if (!known[i]) {
-      em.px ||= parseFloat(getComputedStyle(box).fontSize)
-      const ws = [...el.children] as HTMLElement[] // offsets, not rects: a turning page is tilted
-      known[i] = `${Math.max(0, ...ws.slice(1).map((w, j) => ws[j].offsetLeft - w.offsetLeft - w.offsetWidth)) / em.px}em`
-    }
+    known[i] ??= gapOf(el, em.px ||= emOf(box))
     el.style.setProperty('--gap', known[i])
     if (sure) measured.set(el, key); else measured.delete(el)
   })
   if (sure) gaps.set(key, known)
+}
+// As a finger comes down on the page, which is still as it was laid out: measured after the press, with the verse coloured
+// and its menu there, they had the browser lay out the whole screen once more
+function gapsAhead(box: HTMLElement | null, key: string) {
+  if (!box || !fitted.has(key) || whole.has(key) || box.querySelector('.q-wait, .q-held')) return
+  const em = emOf(box)
+  gaps.set(key, Object.fromEntries([...box.querySelectorAll<HTMLElement>('.q-line')].map((el, i) => [i, gapOf(el, em)])))
+  whole.add(key)
 }
 
 const spans = new WeakMap<PageData, { first: VerseRef; last: VerseRef }>()
@@ -318,7 +328,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
   }
   const marks = useMarks()
   // the verse under the mouse (its number) or open in the verse menu: shaded as a whole
-  const vf = useVerseFocus()
+  const vf = useVerseFocus(onPage)
   const pick = usePick()
   const focusOf = (w: Word) => { const k = `${w.s}:${w.a}`; return pick.sel.has(k) ? 'q-sel q-pick' : k === vf.sel ? 'q-sel' : k === vf.pin ? 'q-now' : k === vf.hov ? 'q-hov' : '' }
   const fasilOf = (w: Word) => { if (!feat.marks) return undefined; const f = marks.fawasil.filter(x => x.s === w.s && x.a === w.a).map(x => x.color); return f.length ? f : undefined }
@@ -407,6 +417,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         ) : (
         <div
           ref={linesRef}
+          onPointerDown={() => { if (!glyph || fontReady) gapsAhead(linesRef.current, fitKey) }}
           data-hold={(glyph && !isShort) || undefined}
           className={`page-lines flex flex-1 flex-col text-ink ${isShort ? 'relative justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}

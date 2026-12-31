@@ -11,13 +11,13 @@ export type FeatureId =
   | 'display' | 'bookmark' | 'marks' | 'notes'
   | 'wordAudio' | 'recitation' | 'tafsir'
   | 'find' | 'search' | 'hifzTest' | 'hifzPage' | 'recite' | 'contest' | 'similar' | 'qiraat' | 'gharib' | 'downloads'
-  | 'breath' | 'sleep' | 'khatma' | 'sajda' | 'autoscroll' | 'backup'
+  | 'breath' | 'sleep' | 'khatma' | 'review' | 'sajda' | 'autoscroll' | 'backup'
   | 'prayer'
 
 export const FEATURE_IDS: FeatureId[] = [
   'display', 'bookmark', 'marks', 'notes', 'wordAudio', 'recitation', 'tafsir',
   'find', 'search', 'hifzTest', 'hifzPage', 'recite', 'contest', 'similar', 'qiraat', 'gharib', 'downloads',
-  'breath', 'sleep', 'khatma', 'sajda', 'autoscroll', 'backup', 'prayer',
+  'breath', 'sleep', 'khatma', 'review', 'sajda', 'autoscroll', 'backup', 'prayer',
 ]
 
 const KEY = 'features'
