@@ -27,7 +27,7 @@ Changes that are still to be made. Write your name next to one when you start it
   - The verse menu, the first time it is opened (`frontend/src/components/VerseMenu.tsx`).
   - The side menu, the first time it is opened, and the first time a toggle inside it is pressed (`frontend/src/components/Navigator.tsx`, `DisplaySettings.tsx`, `Switch.tsx`).
   - PR 124 (2026-12-30) made popups open more smoothly: check on a phone whether the lag is still there after it.
-- [ ] **The app's bars hide by themselves.** When the reader taps to show the navigation bars and does not touch the screen again for 30 seconds, they should hide on their own.
+- [x] **The app's bars hide by themselves.** When the reader taps to show the navigation bars and does not touch the screen again for 30 seconds, they should hide on their own.
   - The bars are shown and hidden by `barsHidden` in `frontend/src/App.tsx`.
 
 ## Ideas for later

@@ -64,6 +64,7 @@ import { whenStored } from './stored'
 const DOCK_MIN = 340 // px, the narrowest the tafsir is beside the mushaf
 const HEADER = 50
 const FOOTER = 48
+const BARS_REST = 30_000 // ms with no touch, and the bars a tap brought over the page go
 // phones: tall enough for buttons a finger can't miss. They may stand over the page's first and last lines (the user's
 // choice): they are away while it is read
 const SLIM_HEADER = 54
@@ -343,6 +344,21 @@ export default function App() {
     hidByRest.current = false
     if (!overlay) setBarsHidden(false)
   }, [floating, overlay])
+  // where the bars float over the page, those a tap brought back go by themselves once the screen is left alone; not while
+  // something is open over the page or verses are being picked, when a tap would not bring them back
+  const barsUp = overlay && !!route && !barsHidden && !zoomOpen && !navOpen && !findOpen && !picking
+  useEffect(() => {
+    if (!barsUp) return
+    let t = 0
+    const wait = () => {
+      clearTimeout(t)
+      t = window.setTimeout(() => { if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) wait(); else setBarsHidden(true) }, BARS_REST)
+    }
+    wait()
+    const touches = ['pointerdown', 'pointerup', 'touchend', 'wheel', 'keydown', 'focusin'] as const // focusin: a screen reader going over them
+    touches.forEach(e => addEventListener(e, wait, { capture: true, passive: true }))
+    return () => { clearTimeout(t); touches.forEach(e => removeEventListener(e, wait, true)) }
+  }, [barsUp])
   const edge = vp.w < 380 ? 12 : 16 // clear of the screen's round corner, and of the page's last line
   const corner = !overlay ? 14 : barsHidden ? edge : 'calc(7px + var(--sys-bottom, 0px) + var(--gest))'
   const { spread, pageW, pageH, air } = layoutFor(mode, vp.w, vp.h)
