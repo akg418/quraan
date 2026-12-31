@@ -34,7 +34,8 @@ function hint(el: HTMLElement) {
 }
 
 let begun = false
-function finish(el: HTMLElement) {
+type Opening = HTMLElement & { pen?: { left: () => number; stop: () => void } | null } // pen: the worker that writes the name, where there is one
+function finish(el: Opening) {
   try { sessionStorage.setItem(KEY, '1') } catch { /* storage blocked: it shows again next time */ }
   const end = performance.now() + PATIENCE
   let leaving = false
@@ -43,6 +44,7 @@ function finish(el: HTMLElement) {
     leaving = true
     el.style.pointerEvents = 'none'
     el.animate({ opacity: [1, 0] }, { duration: FADE, easing: 'ease-in', fill: 'forwards' }).onfinish = () => {
+      el.pen?.stop()
       el.remove()
       document.documentElement.classList.remove('intro')
     }
@@ -52,7 +54,7 @@ function finish(el: HTMLElement) {
     if (!ready() && performance.now() < end) { setTimeout(look, 60); return }
     if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: how much is left can't be known
     const strokes = el.getAnimations({ subtree: true })
-    const left = Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0)))
+    const left = el.pen ? el.pen.left() : Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0)))
     el.addEventListener('pointerdown', leave)
     if (left) hint(el) // written already, it goes at once and the line would only flash
     setTimeout(leave, left ? left + HOLD : WAITED)
@@ -66,7 +68,7 @@ export default function Intro() {
     document.documentElement.classList.remove('opening')
     if (begun) return
     begun = true
-    const el = document.getElementById('intro')
+    const el = document.getElementById('intro') as Opening | null
     if (el && document.documentElement.classList.contains('intro')) finish(el)
     else el?.remove()
   }, [])
