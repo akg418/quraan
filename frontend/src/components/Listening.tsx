@@ -12,6 +12,7 @@ import { useSettings } from '../settings'
 import { SvgIcon } from './Icons'
 import { AyahMark } from './MushafPage'
 import Seek from './Seek'
+import { STAND_IN } from '../standIn'
 import { Sheet } from './Sheet'
 
 type Text = { key: string; page: number; words: Word[] }
@@ -81,12 +82,25 @@ const TAFSIR_KEY = 'listen.tafsir' // under the verse unless it was switched off
 
 // The verse, as large as the room allows. One too long for that at a readable size scrolls, led by the recited word.
 // under: what stands below it, which gets the room it leaves, and no less than a third of the screen
-function Verse({ text, under }: { text: Text; under?: ReactNode }) {
+function Verse({ text: asked, under }: { text: Text; under?: ReactNode }) {
   const p = usePlayer()
   const settings = useSettings()
-  const state = usePageFont(settings.mushaf, text.page), ready = state !== 'waiting'
-  const mushaf = state === 'absent' ? 'default' : settings.mushaf // its font can't be had now: Amiri
-  const font = mushaf === 'default' ? undefined : fontFamily(mushaf, text.page)
+  const state = usePageFont(settings.mushaf, asked.page)
+  // its font can't be had now: the verse in the 1441 print (standIn.ts), or as plain text
+  const lost = state === 'absent' && settings.mushaf !== STAND_IN
+  const [other, setOther] = useState<{ key: string; text?: Text } | null>(null)
+  useEffect(() => {
+    if (!lost) return
+    let live = true
+    const key = asked.key, [s, a] = key.split(':').slice(1).map(Number)
+    const none = setTimeout(() => { if (live) setOther(o => (o?.key === key ? o : { key })) }, 3000)
+    verseText({ s, a }, layoutOf(STAND_IN)).then(async text => { await loadPageFont(STAND_IN, text.page); return { key, text } }).catch(() => ({ key })).then(o => { if (live) setOther(o) })
+    return () => { live = false; clearTimeout(none) }
+  }, [lost, asked])
+  const stand = lost && other?.key === asked.key ? other : null
+  const ready = lost ? !!stand : state !== 'waiting', text = stand?.text ?? asked
+  const mushaf = stand?.text ? STAND_IN : state === 'absent' ? undefined : settings.mushaf
+  const font = mushaf && fontFamily(mushaf, text.page)
   const space = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null), par = useRef<HTMLParagraphElement>(null)
   const shared = !!under
   const touched = useRef(0) // when the listener last scrolled by hand
@@ -133,7 +147,7 @@ function Verse({ text, under }: { text: Text; under?: ReactNode }) {
       {ready && (
         <p ref={par} className={`listen-verse reflow-p w-full ${font ? 'is-print' : ''}`}>
           {text.words.map((w, i) => {
-            if (w.e) return <span key={i}><AyahMark n={w.t} v="" dim={false} glyph={font ? w.g : undefined} font={font} palette={font && tajweedPalette(mushaf, font, settings.theme)} /></span>
+            if (w.e) return <span key={i}><AyahMark n={w.t} v="" dim={false} glyph={font ? w.g : undefined} font={font} palette={font && mushaf && tajweedPalette(mushaf, font, settings.theme)} /></span>
             const now = p.wordSync && p.curWord !== null && w.p === p.curWord
             const word = font ? w.g : w.t
             // the tajweed font keeps its own colours, so its word is told by a soft band

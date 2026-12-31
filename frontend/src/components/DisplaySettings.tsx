@@ -140,7 +140,6 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     return () => { live = false; clearTimeout(t) }
   }, [theme])
   const sample = (m: MushafId) => {
-    if (m === 'default') return <span className="font-quran">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</span>
     const pg = m === 'v1' ? p1.v1 : p1.v2
     const line = pg?.lines.find(l => l.type === 'text')
     if (!line || line.type !== 'text' || !fonts.has(fontFamily(m, 1))) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />

@@ -3,7 +3,7 @@ import type { Division, Surah } from '../api'
 import { toArabicDigits } from '../api'
 import type { AudioJob, Usage, V } from '../offline'
 import {
-  CAN_DOWNLOAD, ISMAIL, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, basmalaFile, formatBytes, mainFolder, reciterBase, reciterFolders, recitedBytes, verseFiles,
+  CAN_DOWNLOAD, ISMAIL, PACKED, WBW, WORD_FILE_BYTES, WORD_FOLDERS, audioBridge, basmalaFile, formatBytes, mainFolder, reciterBase, reciterFolders, recitedBytes, verseFiles,
   versesBetween, wordBase, wordCounts, wordFiles,
 } from '../offline'
 import { RECITERS } from '../player'
@@ -99,7 +99,7 @@ export default function Downloads({ surahs, juz, hizb }: {
         </Card>
       )}
 
-      <Card title="المصاحف والتفاسير" note="خطوط المصاحف المطبوعة الثلاثة وجميع التفاسير والإعراب. المصحف بالخط الأميري وتفسير الميسّر وأدوات البحث تعمل دون اتصال منذ البداية.">
+      <Card title="المصاحف والتفاسير" note={`خطوط بقية المصاحف المطبوعة وبقية التفاسير. ${PACKED ? 'مصحف المدينة ١٤٤١هـ والتفسير الميسّر والمختصر والإعراب' : 'التفسير الميسّر'} وأدوات البحث تعمل دون اتصال منذ البداية.`}>
         <OfflineDownload bare />
       </Card>
 

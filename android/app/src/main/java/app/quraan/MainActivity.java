@@ -332,7 +332,12 @@ public class MainActivity extends Activity {
             // a contest is with others: never the API on the phone, even when this page came from the APK
             if (path.startsWith("/api/contest/")) return online() ? null : respond(503, "application/json", bytes("{\"error\":\"المسابقة تحتاج إلى الإنترنت\"}"), "no-store");
             if (path.startsWith("/api/")) return local || !online() ? localApi(r) : null;
-            // the 1441 print's page fonts are the site's own, but not in the APK (scripts/build-apk.sh): kept as they are read
+            // the 1441 print's page fonts and the two books are in the APK (scripts/build-apk.sh): from there online too, so
+            // that they are there when the connection is lost
+            if (path.startsWith("/fonts/m1441/") || path.startsWith("/books/")) {
+                WebResourceResponse p = packed(path);
+                if (p != null) return p;
+            }
             if (path.startsWith("/fonts/m1441/")) return kept(u, "font/woff2");
             return local ? asset(path) : null;
         }
@@ -355,6 +360,14 @@ public class MainActivity extends Activity {
             return respond(200, "audio/mpeg", in, "public, max-age=31536000");
         }
         return null;
+    }
+
+    // a file of the site that is in the APK, or null
+    private WebResourceResponse packed(String path) {
+        if (path.contains("..")) return null;
+        try {
+            return respond(200, mime(path), getAssets().open("web" + path), "public, max-age=2592000");
+        } catch (IOException e) { return null; }
     }
 
     // the site's files from assets/web; unknown paths are app routes, answered with index.html
