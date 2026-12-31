@@ -6,26 +6,33 @@ import { restAway } from './prepare'
 
 // Reader appearance: which printed mushaf to show, the colour theme, and optional custom page/text colours.
 
-export type MushafId = 'default' | 'v1' | 'v2' | 'v4' | 'm1441'
+export type MushafId = 'v1' | 'v2' | 'v4' | 'm1441'
 export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
-  { id: 'default', name: 'الخط الأميري', note: 'خط واضح بترتيب سطور مصحف المدينة' },
   { id: 'v1', name: 'مصحف المدينة ١٤٠٥هـ', note: 'خط مجمع الملك فهد – الطبعة القديمة' },
   { id: 'v2', name: 'مصحف المدينة ١٤٢٢هـ', note: 'خط مجمع الملك فهد – الطبعة الحديثة' },
   { id: 'm1441', name: 'مصحف المدينة ١٤٤١هـ', note: 'خط مجمع الملك فهد – أحدث طبعة' },
   { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'طبعة ١٤٢٢هـ بألوان أحكام التجويد' },
 ]
 
-export type ThemeId = 'dark' | 'black' | 'navy' | 'light' | 'cream' | 'white' | 'green' | 'blue'
+export type ThemeId = 'dark' | 'black' | 'navy' | 'gray' | 'brown' | 'emerald' | 'wine' | 'light' | 'cream' | 'white' | 'green' | 'blue' | 'paper' | 'apricot' | 'silver' | 'teal'
 // base: whether the rest of the UI is dark or light; page/ink fill the colour pickers, bg the system bars (same values as index.css)
 export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: string; ink: string; bg: string }[] = [
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
   { id: 'black', name: 'أسود', base: 'dark', page: '#000000', ink: '#e2ddd2', bg: '#000000' },
   { id: 'navy', name: 'ليلي', base: 'dark', page: '#101b2c', ink: '#dde6f2', bg: '#08101c' },
+  { id: 'gray', name: 'رمادي', base: 'dark', page: '#2b2f35', ink: '#dedcd5', bg: '#1f2226' },
+  { id: 'brown', name: 'بنّي', base: 'dark', page: '#211a13', ink: '#eadcc4', bg: '#15100b' },
+  { id: 'emerald', name: 'زمرّدي', base: 'dark', page: '#0f221a', ink: '#e4ebdd', bg: '#07130e' },
+  { id: 'wine', name: 'عنّابي', base: 'dark', page: '#28121a', ink: '#f0dfd9', bg: '#16090d' },
   { id: 'light', name: 'فاتح', base: 'light', page: '#fbf7ee', ink: '#14100a', bg: '#ece6d8' },
   { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#0f0b07', bg: '#e9dcc2' },
   { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#101010', bg: '#eeeeee' },
   { id: 'green', name: 'أخضر', base: 'light', page: '#eef6ee', ink: '#071a10', bg: '#d7e7d9' },
   { id: 'blue', name: 'أزرق', base: 'light', page: '#fafdff', ink: '#000000', bg: '#e7f1f8' },
+  { id: 'paper', name: 'ورق قديم', base: 'light', page: '#f2e6cb', ink: '#1c1308', bg: '#d9c7a2' },
+  { id: 'apricot', name: 'مشمشي', base: 'light', page: '#fff4ea', ink: '#1c1006', bg: '#f3d9c1' },
+  { id: 'silver', name: 'فضي', base: 'light', page: '#eef0f2', ink: '#12161a', bg: '#d9dde1' },
+  { id: 'teal', name: 'فيروزي', base: 'light', page: '#eefaf8', ink: '#061a1b', bg: '#cde6e4' },
 ]
 
 // How the page is dressed: its frame and the colour of its ornaments (index.css, «Page styles»). The names are ours.

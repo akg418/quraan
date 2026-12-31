@@ -9,7 +9,8 @@ import { hasWordSync, usePlayerOn } from '../player'
 import { useWrongWord } from '../voice/voice'
 import { useSetting } from '../settings'
 import type { MushafId } from '../settings'
-import { SURAH_FONT, fontFamily, glowLook, isInked, tajweedPalette, surahGlyph, usePageFont, useSurahFont } from '../qcf'
+import { SURAH_FONT, fontFamily, glowLook, isInked, tajweedPalette, surahGlyph, useSurahFont } from '../qcf'
+import { useStandIn } from '../standIn'
 import pageFit from '../pageFit.json'
 import { prepare } from '../prepare'
 import SurahFrame from './SurahFrame'
@@ -195,8 +196,8 @@ const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.
 // line's edge → the width it lacks
 const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
 
-// How wide each page of a print is, and its lines set in the middle (scripts/build-page-fit.py); Amiri has the 1405 one's lines
-const fitOf = (m: MushafId): { w: number[]; short: Record<string, number[]> } => pageFit[m === 'default' ? 'v1' : m]
+// How wide each page of a print is, and its lines set in the middle (scripts/build-page-fit.py)
+const fitOf = (m: MushafId): { w: number[]; short: Record<string, number[]> } => pageFit[m]
 
 // The size the print's lines are fitted to at 100 % (the fit in MushafPage), in cqw, for a page whose text is enlarged and
 // has no lines to measure: the zoom is counted from the size the reader sees at 100 %. The numbers are the page's paddings.
@@ -209,23 +210,23 @@ function printSize(page: PageData, print: MushafId, glyph: boolean, width: numbe
   return Math.min((short ? 75.5 : 85.8) / (w * 1.02 + between), short ? base : slot * slotFill())
 }
 
-function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
+function MushafPage({ page: asked, surahs, width, height, air = 0, scope, zoom = 1, autoHeight, hl }: Props) {
   const linesRef = useRef<HTMLDivElement>(null)
+  const { page, print, state: fontState } = useStandIn(asked, useSetting(s => s.mushaf))
   const isShort = !!page && page.number <= 2
   const reflow = zoom > 1.01 && !!page
-  const print = useSetting(s => s.mushaf), look = useSetting(s => s.style)
+  const look = useSetting(s => s.style)
   const theme = useSetting(s => (s.mushaf === 'v4' ? s.theme : 'light')) // in the code for the tajweed print alone: the rest takes its colours from the CSS
-  const printed = print !== 'default' && !!page?.lines.some(l => l.type === 'text' && l.words[0]?.g)
-  const fontState = usePageFont(printed ? print : 'default', page?.number)
-  // a print whose font can't be had now: its lines, in Amiri
+  const printed = !!page?.lines.some(l => l.type === 'text' && l.words[0]?.g)
+  // a print whose font can't be had now, nor the one that stands in for it: its lines, as plain text
   const glyph = printed && fontState !== 'absent', fontReady = fontState === 'ready'
-  const mushaf: MushafId = printed && !glyph ? 'default' : print
-  const font = glyph && page ? fontFamily(mushaf, page.number) : undefined
+  const mushaf = glyph ? print : undefined
+  const font = mushaf && page ? fontFamily(mushaf, page.number) : undefined
   const thuluth = useSurahFont()
 
-  const fitKey = `${look}:${mushaf === print ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
+  const fitKey = `${look}:${glyph || !page ? print : `${print}-text`}:${page?.number}:${(width / height).toFixed(2)}:${air}`
 
-  // Fit the 15 lines to the page width. Amiri: shrink if any line overflows. Printed mushaf glyphs: size
+  // Fit the 15 lines to the page width. Plain text: shrink if any line overflows. Printed mushaf glyphs: size
   // the font so the longest line spans the page, as in print (never taller than a line's slot).
   useLayoutEffect(() => {
     const box = linesRef.current
@@ -239,7 +240,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
     const key = fitKey
     const hit = fitted.get(key)
     // the few lines the print sets in the middle, with normal word gaps, instead of stretching them to the edges
-    // (scripts/print-lines.json); Amiri has the lines of the 1405 print, or of the one it stands in for
+    // (scripts/print-lines.json); plain text has the lines of the print it stands in for
     const short = fitOf(print).short[page.number] ?? []
     const loosen = (idx: number[]) => box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => el.classList.toggle('loose', idx.includes(i)))
     if (hit) { box.style.fontSize = `${hit.size}cqw`; loosen(hit.loose); return }
@@ -375,7 +376,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
       {rc.includes('q-now') && <span className="q-glow" aria-hidden><span>{text}</span></span>}
     </span>
   }
-  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} palette={font && tajweedPalette(mushaf, font, theme)} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
+  const mark = (w: Word, key: number, edge: string) => <AyahMark key={key} n={w.t} palette={font && mushaf && tajweedPalette(mushaf, font, theme)} dim={out(w)} v={`${w.s}:${w.a}`} noted={noted.has(noteKey(w.s, w.a))}
     qiraaMark={feat.qiraat && verseHasUnmatchedQiraat(qiraat, w.s, w.a)}
     glyph={font ? w.g : undefined} font={font} hc={hcOf(w)} fasil={fasilOf(w)} focus={`${focusOf(w)} ${edge} ${recite(w).includes('q-now') ? 'q-now' : ''}`} />
   const found = (w: Word) => find.keys.size === 0 ? '' : find.cur.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find-cur' : find.keys.has(wordKey(w.s, w.a, w.p ?? 0)) ? 'q-find' : ''
@@ -402,7 +403,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
                   <SurahHeader surah={surahs.find(s => s.id === b.surah)} dim={out({ s: b.surah, a: 1 })} />
                 </div>
               ) : b.type === 'bismillah' ? (
-                <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}>{glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}</p>
+                <p key={i} className={`reflow-p text-center ${out({ s: b.surah, a: 1 }) ? 'opacity-30' : ''}`}>{mushaf ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}</p>
               ) : (
                 <p key={i} className="reflow-p">
                   {b.words.map((w, j) => {
@@ -438,10 +439,10 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
               )
             if (line.type === 'bismillah')
               return (
-                // on the short opening pages lines take their natural height, and the bismillah, set in Amiri (whose
+                // on the short opening pages lines take their natural height, and the bismillah, as plain text (whose
                 // marks reach far above and below the line), would run into the verse under it: give it room
                 <div key={i} className={`q-line centered ${out({ s: line.surah, a: 1 }) ? 'opacity-30' : ''}`} style={{ height: h ?? '2em' }}>
-                  {glyph ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}
+                  {mushaf ? <Basmala mushaf={mushaf} /> : <span data-w={BISMILLAH}>{BISMILLAH}</span>}
                 </div>
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />

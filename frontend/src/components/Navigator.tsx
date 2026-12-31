@@ -8,7 +8,7 @@ import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
-import { THEMES, isDefaultLook, resetLook, setSettings, useSettings, type ThemeId } from '../settings'
+import { useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
 import { wantPlans } from '../plan'
@@ -18,9 +18,9 @@ import { useFilling } from '../useFilling'
 import { hapticConfirm } from '../haptics'
 import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } from './Icons'
 import { AllMarks } from './Marks'
-import CustomColors from './CustomColors'
 import Switch from './Switch'
 import { MIC } from './VoiceBar'
+import { DISPLAY_ICON } from './DisplaySettings'
 import Logo from './Logo'
 import { useBack } from '../back'
 
@@ -111,6 +111,7 @@ export type DrawerMenu = {
   playerOpen: boolean
   onTogglePlayer: () => void
   onOpenDisplay: () => void
+  onOpenThemes: () => void
   onHome: () => void
   onOpenSurahInfo?: () => void
   onOpenMicroSession?: () => void
@@ -184,7 +185,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   useEffect(() => setTab(initial), [initial])
   const [divKind, setDivKind] = useState<'juz' | 'hizb'>('juz')
   const [wirdOpen, setWirdOpen] = useState(false)
-  const [colorsOpen, setColorsOpen] = useState(false)
   const [openGroups, setOpenGroups] = useState<string[]>(() => { try { return (localStorage.getItem(GROUPS) ?? 'library').split(',') } catch { return ['library'] } })
   useEffect(() => {
     if (asked !== 'features') return
@@ -207,8 +207,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
   const [night, setNight] = useState<boolean | null>(null)
   const dark = night ?? menu?.theme === 'dark'
   useEffect(() => setNight(null), [menu?.theme])
-  const [picked, setPicked] = useState<ThemeId | null>(null) // and so does the tick on a theme
-  useEffect(() => setPicked(null), [settings])
   const rotation = useRotation()
   const keepAwake = useKeepAwake()
   const wird = useWird()
@@ -256,7 +254,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
   const marksCount = (tabs.marks ? marks.fawasil.length + hlRanges(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
   const showMarksTab = tabs.marks || !!tabs.bookmark
-  const customColors = !!(settings.page || settings.ink)
   const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)
   const enabledCount = visibleFeatures.filter(f => feat[f.id]).length
   const allEnabled = enabledCount === visibleFeatures.length // of the lines shown here: «معنى الكلمة» has one of its own above
@@ -297,35 +294,14 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     ], more: <>
       <Pick label="اتجاه المصحف" d={D.direction} value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
       {rotationSupported && <Pick label="دوران الشاشة" d={D.rotate} value={rotation} options={ROTATIONS} onPick={setRotation} />}
-      {leaf({ label: feat.display ? 'الخط وطبعة المصحف' : 'حجم الخط', d: D.type, fn: run(menu.onOpenDisplay) })}
+      {leaf({ label: feat.display ? 'الخط وطبعة المصحف' : 'حجم الخط', d: feat.display ? DISPLAY_ICON : D.type, fn: run(menu.onOpenDisplay) })}
       {feat.display && (
-        <>
-          <div className="nav-leaf">
-            <Icon d={D.drop} className={`${LEAF_ICON} text-muted`} /><span className="flex-1">ألوان المصحف</span>
-            <button onClick={() => setColorsOpen(o => !o)} aria-expanded={colorsOpen} aria-controls="nav-colors" className="-ml-2 inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs text-accent">
-              المزيد<ChevronDownIcon className={`size-3.5 transition-transform duration-200 ${colorsOpen ? 'rotate-180' : ''}`} />
-            </button>
-          </div>
-          <div className="nav-leaf justify-between gap-1.5">
-            {/* the light ones together, then the dark ones */}
-            {[...THEMES].sort((a, b) => Number(a.base === 'dark') - Number(b.base === 'dark')).map(t => {
-              const active = picked ? picked === t.id : settings.theme === t.id && !customColors
-              return (
-                <button key={t.id} onClick={() => { setPicked(t.id); afterPaint(() => setSettings({ theme: t.id, page: null, ink: null })) }} title={t.name} aria-label={`سمة ${t.name}`} aria-pressed={active} className="aspect-square w-7 min-w-0">
-                  <span data-theme={t.id} className="theme-dot font-quran">{active ? <CheckIcon className="size-[55%]" /> : 'ق'}</span>
-                </button>
-              )
-            })}
-          </div>
-          <div id="nav-colors" className={`nav-fold ${colorsOpen ? 'is-open' : ''}`} inert={!colorsOpen}>
-            <div className="min-h-0 overflow-hidden pr-[2.75rem] pl-3.5"><div className="pt-1 pb-3">
-              <CustomColors />
-              {!isDefaultLook(settings) && (
-                <button onClick={resetLook} className="mt-1 min-h-9 text-xs text-accent hover:underline">استعادة الافتراضي</button>
-              )}
-            </div></div>
-          </div>
-        </>
+        <button onClick={run(menu.onOpenThemes)} className="nav-leaf nav-row">
+          <Icon d={D.drop} className={`${LEAF_ICON} text-muted`} /><span className="flex-1">ألوان المصحف</span>
+          {/* the paper, the coloured words and the writing, as they are now */}
+          <span aria-hidden className="theme-trio" style={{ ...(settings.page && { '--page': settings.page }), ...(settings.ink && { '--page-ink': settings.ink }) } as React.CSSProperties}><i /><i /><i /></span>
+          <Icon d="M15 6l-6 6 6 6" className="mr-2 -ml-1 size-4 text-muted" />
+        </button>
       )}
     </> },
     features: { id: 'features', label: 'التحكم في المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',

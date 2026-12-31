@@ -23,7 +23,7 @@
     // what site.js reveals is hidden from the first paint on, not shown and then taken away
     document.documentElement.classList.add('js')
     // pick the theme before paint: the reader's own choice if there is one, else the system's
-    var lights = /^(light|cream|white|green|blue)$/ // site.js reads it too
+    var lights = /^(light|cream|white|green|blue|paper|apricot|silver|teal)$/ // site.js reads it too
     try {
       var t = (JSON.parse(localStorage.getItem('reader.settings') || 'null') || {}).theme
       var dark = t ? !lights.test(t) : matchMedia('(prefers-color-scheme: dark)').matches
@@ -71,7 +71,7 @@
           <article class="rise" style="--d:3"><h3>علامة الصفحة</h3><p>احفظ الصفحة التي وقفت عندها بزر العلامة أعلى الصفحة، صفحة واحدة تتحرك معك أو أكثر من صفحة.</p></article>
           <article class="rise" style="--d:4"><h3>الفواصل</h3><p>حفظ فواصل متعددة لختماتك ووردك، لكل فاصل اسم ولون يظهر على آيته، والرجوع إليها من تبويب «العلامات».</p></article>
           <article class="rise" style="--d:4"><h3>تحديد الآية</h3><p>لوّن آية أو عدة آيات باللون الذي تختاره، كقلم التحديد.</p></article>
-          <article class="rise" style="--d:4"><h3>طبعات المصحف والألوان</h3><p>الخط الأميري، ومصحف المدينة ١٤٠٥هـ و١٤٢٢هـ و١٤٤١هـ، ومصحف التجويد الملوّن، مع أشكال للصفحة وسمات لونية جاهزة وتخصيص الألوان.</p></article>
+          <article class="rise" style="--d:4"><h3>طبعات المصحف والألوان</h3><p>مصحف المدينة ١٤٠٥هـ و١٤٢٢هـ و١٤٤١هـ، ومصحف التجويد الملوّن، مع أشكال للصفحة وسمات لونية جاهزة وتخصيص الألوان.</p></article>
           <article class="rise" style="--d:5"><h3>القراءة الليلية</h3><p>زر في أعلى القائمة الجانبية ينقل المصحف كله إلى ألوان هادئة للّيل، ويعيده كما كان.</p></article>
         </div>
         <h2 class="cat write">التفسير والبحث والملاحظات</h2>

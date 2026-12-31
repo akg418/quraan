@@ -3,37 +3,41 @@ import { TOTAL_PAGES, fetchSurahs } from './api'
 import { APP_BUILD } from './app'
 import { WORD_FIX, fixFile } from './audio'
 import { TAFASIR } from './meanings'
-import { SURAH_FONT_URL, url as fontUrl } from './qcf'
+import { url as fontUrl } from './qcf'
 import ismailTimes from './ismailTimes.json?url'
 import { MUSHAFS } from './settings'
-import { ONLINE, downloadSurah, keptSurahs } from './tafsirBooks'
+import { BUNDLED, ONLINE, downloadSurah, keptSurahs } from './tafsirBooks'
 
 // The Android app's "download everything" (MainActivity.Offline): every page font of the printed mushafs and
 // every tafsir of quran.com except al-Muyassar (bundled in the app), kept on the phone for reading without internet.
-// The other tafsirs and the i'rab are fetched and kept from here (books), surah by surah.
-// The 1441 print's fonts come from the site itself: the app keeps those from build 36 on.
+// The other tafsirs are fetched and kept from here (books), surah by surah.
+// The 1441 print, al-Mukhtasar and the i'rab are the site's own files, and in the app itself from build 37 on. Build 36
+// keeps the print's fonts when it is asked to; the two books are kept from here in every build before 37.
 type Bridge = { check(job: string): string; start(job: string): void; stop(): void; status(): string }
 const bridge = (window as unknown as { QuraanOffline?: Bridge }).QuraanOffline
 export const CAN_DOWNLOAD = !!bridge
 
 export type OfflineStatus = { running: boolean; done: number; total: number; bytes: number; error: string }
 
+export const PACKED = (APP_BUILD ?? 0) > 36 // the 1441 print and the two books are in this build of the app
+const BOOKS = [...ONLINE].filter(b => !PACKED || !BUNDLED.has(b))
+
 let job: Promise<string> | null = null
 const getJob = () => job ??= fetchSurahs().then(surahs => JSON.stringify({
-  fonts: [SURAH_FONT_URL, ...MUSHAFS.filter(m => m.id !== 'default' && (m.id !== 'm1441' || (APP_BUILD ?? 0) > 35)).flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1)))],
+  fonts: MUSHAFS.filter(m => m.id !== 'm1441' || (!PACKED && (APP_BUILD ?? 0) > 35)).flatMap(m => Array.from({ length: TOTAL_PAGES }, (_, i) => fontUrl(m.id, i + 1))),
   tafsirs: TAFASIR.filter(t => t.id !== 16 && !ONLINE.has(t.id)).map(t => String(t.id)),
   ayahs: surahs.map(s => s.versesCount),
 }))
 
 const parse = (s: string): OfflineStatus => JSON.parse(s)
 
-const books: OfflineStatus & { stop: boolean } = { running: false, done: 0, total: ONLINE.size * 114, bytes: 0, error: '', stop: false }
+const books: OfflineStatus & { stop: boolean } = { running: false, done: 0, total: BOOKS.length * 114, bytes: 0, error: '', stop: false }
 async function getBooks() {
   if (books.running) { books.stop = false; return } // stopped and begun again at once
   Object.assign(books, { running: true, stop: false, error: '', bytes: 0 })
   navigator.storage?.persist?.().catch(() => {}) // so that the phone does not drop them when it is short of room
   const have = await keptSurahs()
-  const left = [...ONLINE].flatMap(b => Array.from({ length: 114 }, (_, i) => [b, i + 1])).filter(([b, s]) => !have.has(`${b}/${s}`))
+  const left = BOOKS.flatMap(b => Array.from({ length: 114 }, (_, i) => [b, i + 1])).filter(([b, s]) => !have.has(`${b}/${s}`))
   books.done = books.total - left.length
   let failed = 0
   const worker = async () => {
@@ -59,7 +63,7 @@ export function useOfflineDownload() {
     if (!bridge) return
     let live = true
     Promise.all([getJob(), keptSurahs()]).then(([j, have]) => {
-      if (!books.running) books.done = have.size
+      if (!books.running) books.done = [...have].filter(k => BOOKS.includes(+k.split('/')[0])).length
       if (live) setSt(both(parse(bridge.check(j))))
     }).catch(() => {})
     const t = setInterval(() => { if (live) setSt(s => (s?.running ? both(parse(bridge.status())) : s)) }, 700)

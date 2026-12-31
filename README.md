@@ -16,8 +16,8 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 ## Features
 
 **Reading**
-- Five scripts: the 1405H, 1422H and 1441H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
-- Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
+- Four scripts: the 1405H, 1422H and 1441H Madinah prints, and the colour-coded tajweed print.
+- Two facing pages or continuous scrolling, sixteen colour themes or your own colours, and text up to 250%.
 - Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
 
@@ -175,8 +175,8 @@ Upstash Redis to keep its numbers. The report page (`/about/report/`) sends what
 `MAIL_USER` and `MAIL_PASSWORD` (a Gmail address and its app password) and `REPORT_TO` (who gets it, separated by commas).
 
 **Android.** The app loads the live site when it is online, so most updates need no new version. Offline, it serves the
-bundled site at the same address and runs the Go API on the phone, so marks and notes are the same in both. Al-Muyassar
-tafsir is bundled; recitations, fonts, the other tafsirs and the i'rab can be downloaded.
+bundled site at the same address and runs the Go API on the phone, so marks and notes are the same in both. The 1441H print,
+the tafsirs al-Muyassar and al-Mukhtasar and the i'rab are bundled; recitations, the other prints and tafsirs can be downloaded.
 
 ```sh
 make apk

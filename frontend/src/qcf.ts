@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { TOTAL_PAGES } from './api'
+import surahNames from './fonts/surah-names-thuluth.woff2?url'
 import { retryDelay } from './retry'
 import { THEMES, getSettings, themeOf } from './settings'
 import type { MushafId, ThemeId } from './settings'
@@ -100,7 +101,6 @@ async function loadInked(fam: string, page: number, look: string, ahead: boolean
 
 // ahead: for a page not on the screen yet
 export function loadPageFont(m: MushafId, page: number, ahead = false, look?: string): Promise<void> {
-  if (m === 'default') return Promise.resolve()
   const fam = familyOf(m, page, look)
   let p = loaded.get(fam)
   if (p && !ahead && !ready.has(fam) && isInked(fam)) goOn()
@@ -156,18 +156,18 @@ function paletteRules(near: number) {
   document.head.appendChild(sheet)
 }
 
-// Fonts that would not come (offline and not kept on the phone yet): their pages are set in Amiri, which comes with the
-// app, until they do
+// Fonts that would not come (offline and not kept on the phone yet): their pages are shown in the 1441 print, which comes
+// with the app (standIn.ts), until they do; and where that one can't be had either, as plain text
 const absent = new Set<string>()
 if (typeof window !== 'undefined') window.addEventListener('online', () => absent.clear())
 const PATIENCE = 8000 // ms: connected, but nothing arrives
 
-export function usePageFont(m: MushafId, page?: number): 'ready' | 'waiting' | 'absent' {
-  const fam = page ? familyOf(m, page) : ''
+export function usePageFont(m?: MushafId, page?: number): 'ready' | 'waiting' | 'absent' {
+  const fam = m && page ? familyOf(m, page) : ''
   const [, tick] = useState(0)
   const [gaveUp, giveUp] = useState('')
   useEffect(() => {
-    if (!page || m === 'default' || ready.has(fam)) return
+    if (!page || !m || ready.has(fam)) return
     let live = true, tries = 0, timer = 0
     const missing = () => { if (live && !ready.has(fam)) { absent.add(fam); giveUp(fam) } }
     const patience = setTimeout(missing, PATIENCE)
@@ -182,26 +182,25 @@ export function usePageFont(m: MushafId, page?: number): 'ready' | 'waiting' | '
     window.addEventListener('online', online)
     return () => { live = false; clearTimeout(timer); clearTimeout(patience); window.removeEventListener('online', online) }
   }, [m, page, fam])
-  if (m === 'default' || (page && ready.has(fontFamily(m, page)))) return 'ready'
+  if (!m || (page && ready.has(fontFamily(m, page)))) return 'ready'
   return page && (gaveUp === fam || absent.has(fam)) ? 'absent' : 'waiting'
 }
 
-// Surah names in Thuluth: the King Fahd Complex surah-name font, from the same CDN as the page fonts (so the
-// Android app keeps it for offline reading). U+E000 is "سورة"; each name is U+E000 plus the surah number
+// Surah names in Thuluth: the King Fahd Complex surah-name font, one file that comes with the app.
+// U+E000 is "سورة"; each name is U+E000 plus the surah number
 // written as hex digits (المائدة, 5, is U+E005; الناس, 114, is U+E114). The glyphs are left-to-right
 // characters, so the name comes first in the string to land on the left: "سورة المائدة" read right to left.
 // (The font's "surah005" ligatures draw the words the other way round.) Show it with direction: ltr.
 export const SURAH_FONT = 'qcf-surah-names'
-export const SURAH_FONT_URL = `https://verses.quran.foundation/fonts/quran/surah-names/v1/sura_names.woff2`
 export const surahGlyph = (id: number) =>
   String.fromCodePoint(0xe000 + parseInt(String(id).padStart(3, '0'), 16)) + String.fromCodePoint(0xe000)
 let surahFont: Promise<void> | null = null
 let surahReady = false
 
 function loadSurahFont() {
-  surahFont ??= new FontFace(SURAH_FONT, `url(${SURAH_FONT_URL}) format('woff2')`, { display: 'block' }).load()
+  surahFont ??= new FontFace(SURAH_FONT, `url(${surahNames}) format('woff2')`, { display: 'block' }).load()
     .then(f => { document.fonts.add(f); surahReady = true })
-    .catch(() => { surahFont = null }) // offline and not kept yet: try again next time
+    .catch(() => { surahFont = null }) // the connection was lost: try again next time
   return surahFont
 }
 

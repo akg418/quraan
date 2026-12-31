@@ -10,6 +10,8 @@ import { MUSHAFS, PAPER, STYLES, baseOf, pickStyle, setSettings, themeOf, useSet
 import { leaves } from '../leaves'
 import { useBack } from '../back'
 
+// a page with two sliders: the panel holds the page's shape and print besides the text size
+export const DISPLAY_ICON = 'M18.5 9.5V5a2 2 0 00-2-2h-11a2 2 0 00-2 2v14a2 2 0 002 2H8M7.5 8h7M11.5 14h3.7M19.2 14h2.3M11.5 19.5h.8M16.3 19.5h5.2M15.2 14a2 2 0 104 0a2 2 0 10-4 0M12.3 19.5a2 2 0 104 0a2 2 0 10-4 0'
 export const ZOOM_MIN = 1
 export const ZOOM_MAX = 2.5
 export const stepZoom = (z: number, d: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((z + d) * 10) / 10))
@@ -138,7 +140,6 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
     return () => { live = false; clearTimeout(t) }
   }, [theme])
   const sample = (m: MushafId) => {
-    if (m === 'default') return <span className="font-quran">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</span>
     const pg = m === 'v1' ? p1.v1 : p1.v2
     const line = pg?.lines.find(l => l.type === 'text')
     if (!line || line.type !== 'text' || !fonts.has(fontFamily(m, 1))) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
