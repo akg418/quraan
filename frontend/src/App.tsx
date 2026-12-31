@@ -37,7 +37,7 @@ import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from 
 import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
-import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
+import DisplaySettings, { DISPLAY_ICON, ZOOM_MAX, stepZoom } from './components/DisplaySettings'
 import ThemesSheet from './components/ThemesSheet'
 import ZoomNote from './components/ZoomNote'
 import { canPinch, usePinch } from './pinch'
@@ -1011,7 +1011,7 @@ export default function App() {
             {feat.bookmark && <PageMarkButton marked={marked} onToggle={toggleMark} className={slimBtn} iconClass="size-[22px]" />}
             <button data-display-toggle onClick={() => setZoomOpen(o => !o)} aria-label="الخط وطبعة المصحف" title="الخط وطبعة المصحف" aria-expanded={zoomOpen}
               className={`${slimBtn} ${zoomOpen ? 'is-on' : ''}`}>
-              <span className="text-xl leading-none font-medium">أ<span className="text-[15px]">أ</span></span>
+              {feat.display ? <Icon d={DISPLAY_ICON} className="size-[22px]" /> : <span className="text-xl leading-none font-medium">أ<span className="text-[15px]">أ</span></span>}
             </button>
           </div>
         </>) : <>

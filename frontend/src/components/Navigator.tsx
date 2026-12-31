@@ -20,6 +20,7 @@ import { CheckIcon, ChevronDownIcon, CloseIcon, SvgIcon as Icon, CloseButton } f
 import { AllMarks } from './Marks'
 import Switch from './Switch'
 import { MIC } from './VoiceBar'
+import { DISPLAY_ICON } from './DisplaySettings'
 import Logo from './Logo'
 import { useBack } from '../back'
 
@@ -293,7 +294,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
     ], more: <>
       <Pick label="اتجاه المصحف" d={D.direction} value={menu.mode} options={[['book', 'أفقي'], ['scroll', 'رأسي']]} onPick={menu.onMode} />
       {rotationSupported && <Pick label="دوران الشاشة" d={D.rotate} value={rotation} options={ROTATIONS} onPick={setRotation} />}
-      {leaf({ label: feat.display ? 'الخط وطبعة المصحف' : 'حجم الخط', d: D.type, fn: run(menu.onOpenDisplay) })}
+      {leaf({ label: feat.display ? 'الخط وطبعة المصحف' : 'حجم الخط', d: feat.display ? DISPLAY_ICON : D.type, fn: run(menu.onOpenDisplay) })}
       {feat.display && (
         <button onClick={run(menu.onOpenThemes)} className="nav-leaf nav-row">
           <Icon d={D.drop} className={`${LEAF_ICON} text-muted`} /><span className="flex-1">ألوان المصحف</span>
