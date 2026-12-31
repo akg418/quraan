@@ -40,6 +40,7 @@ const D = {
   voice: 'M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4',
   scrolling: 'M12 4v15M6 13l6 6 6-6',
   khatma: 'M5 4h14v17l-7-4-7 4zM9 10l2 2 4-4',
+  review: 'M4 6h16v14H4zM4 10.5h16M8.5 3.5V8M15.5 3.5V8M9.5 15l2 2 3.5-3.5',
   sajda: 'M4 20h16M6 20c0-7 3-11 6-14 3 3 6 7 6 14',
   backup: 'M12 15V4M8 8l4-4 4 4M5 14v6h14v-6',
   contest: 'M8 4h8v6a4 4 0 01-8 0V4zM8 6H4.500v1A3.5 3.5 0 008 10.5M16 6h3.5v1A3.5 3.5 0 0116 10.5M12 14v6M8.5 20h7',
@@ -78,6 +79,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'breath', label: 'وقفة بعد كل آية للترديد', d: D.headphones },
   { id: 'sleep', label: 'مؤقت النوم للتلاوة', d: D.moon },
   { id: 'khatma', label: 'خطة ختمة بوردٍ يومي', d: D.khatma },
+  { id: 'review', label: 'خطة المراجعة بجدول يومي', d: D.review },
   { id: 'sajda', label: 'التنبيه إلى موضع السجدة', d: D.sajda },
   { id: 'autoscroll', label: 'التمرير التلقائي', d: D.scrolling },
   { id: 'backup', label: 'نسخة احتياطية', d: D.backup },
@@ -89,7 +91,7 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
 const KEPT: FeatureId[] = ['backup', 'downloads', 'prayer']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
-  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
+  { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'review', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
   { id: 'study', label: 'تدبّر وبحث', ids: ['search', 'find', 'notes', 'qiraat', 'similar', 'gharib', 'display'] },
 ]
 
@@ -499,6 +501,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
                 {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
+                {feat.review && single('خطة المراجعة', D.review, () => { wantKhatma(); goHash('#/home')() })}
                 {feat.prayer && single('مواقيت الصلاة', D.clock, goHash('#/prayer'))}
                 {feat.prayer && single('اتجاه القبلة', D.prayer, goHash('#/prayer/qibla'))}
                 {menu.onOpenMicroSession && single('دقيقة مع القرآن', D.clock, run(menu.onOpenMicroSession))}

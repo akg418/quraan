@@ -11,9 +11,9 @@ type Plan = {
   last?: { day: string; from: number } // the portion marked last, and the pages read before it: for taking it back
 }
 const KEY = 'khatma'
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-const dayNo = (k: string) => Math.round(Date.parse(`${k}T00:00:00Z`) / 86400000)
-const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+export const dayNo = (k: string) => Math.round(Date.parse(`${k}T00:00:00Z`) / 86400000)
+export const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max
 
 function read(): Plan | null {
   try {
@@ -47,7 +47,7 @@ export function markPortion() {
   if (!plan || plan.done >= TOTAL_PAGES) return
   set({ ...plan, done: portion(plan).to, last: { day: today(), from: plan.done } })
 }
-// the menu's line opens the home page at the plan's card, not where the index was left
+// the menu's line opens the home page at the plans' cards (this one and review.ts), not where the index was left
 let wanted = false
 export const wantKhatma = () => { wanted = true }
 export const khatmaWaiting = () => wanted // the same, without taking it

@@ -37,6 +37,8 @@ Changes that are still to be made. Write your name next to one when you start it
   - PR 124 (2026-12-30) made popups open more smoothly: check on a phone whether the lag is still there after it.
 - [x] **The app's bars hide by themselves.** When the reader taps to show the navigation bars and does not touch the screen again for 30 seconds, they should hide on their own.
   - The bars are shown and hidden by `barsHidden` in `frontend/src/App.tsx`.
+- [x] **A review plan for those who have memorized.** Like the khatma plan, and a feature of its own to switch on: the reader picks whole juz, surahs or both, and the days, and the table is made of them.
+  - In `frontend/src/review.ts` and `frontend/src/components/ReviewCard.tsx`.
 
 ## Ideas for later
 
