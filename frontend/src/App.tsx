@@ -38,6 +38,7 @@ import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, se
 import ScrollView, { type Jump, type Pos } from './components/ScrollView'
 import WordMeaningTip from './components/WordMeaningTip'
 import DisplaySettings, { ZOOM_MAX, stepZoom } from './components/DisplaySettings'
+import ThemesSheet from './components/ThemesSheet'
 import ZoomNote from './components/ZoomNote'
 import { canPinch, usePinch } from './pinch'
 import { baseOf, toggleBase, useSetting } from './settings'
@@ -235,6 +236,7 @@ export default function App() {
   const farZoom = pinched && (pinched.on || lateZoom !== zoom) ? pinched.far : lateZoom
   const setZoom = useCallback((z: number | ((z: number) => number)) => { setPinched(null); setSize(z) }, [])
   const [zoomOpen, setZoomOpen] = useState(false)
+  const [themesOpen, setThemesOpen] = useState(false)
   const [navOpen, setNavOpen] = useState<NavTab | false>(false)
   // the side menu stays drawn a moment after it closes, to slide out
   const [navDrawn, setNavDrawn] = useState<NavTab | false>(false)
@@ -962,7 +964,7 @@ export default function App() {
         hifzTest: hifz.test, onToggleHifzTest: () => setTest(!hifz.test),
         tafsirOpen: tafsirState.open, onOpenTafsir: openTafsirHere,
         playerOpen: player.open, onTogglePlayer: () => openPlayer(!player.open),
-        onOpenDisplay: () => setZoomOpen(true), onHome: goHome,
+        onOpenDisplay: () => setZoomOpen(true), onOpenThemes: () => setThemesOpen(true), onHome: goHome,
         onOpenSurahInfo: () => { if (curSurah) openSurahInfo(curSurah.id) },
         onOpenMicroSession: () => setMicroOpen(true),
         onArrive: () => arrive.current(),
@@ -1111,6 +1113,7 @@ export default function App() {
       {zoomOpen && (
         <DisplaySettings zoom={zoom} setZoom={setZoom} top={HEAD + 4} onClose={closeDisplay} />
       )}
+      {themesOpen && <ThemesSheet onClose={() => setThemesOpen(false)} />}
       {navDrawn && menu(navDrawn, !navOpen)}
       {unseen >= 0 && !navDrawn && (
         <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? <VerseMenuUnseen /> : unseen === 1 ? menu('menu', true) : unseen === 2 ? <ShareVerseModal unseen /> : home()}</div>
