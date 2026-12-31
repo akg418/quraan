@@ -24,7 +24,7 @@ const KEY = 'features'
 type State = Record<FeatureId, boolean>
 const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false])) as State
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
-const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'contest', 'find', 'search', 'gharib', 'prayer']
+const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'contest', 'find', 'search', 'gharib', 'prayer', 'downloads']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
 export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
@@ -36,7 +36,8 @@ const DEFAULTS_KEY = 'features.defaults'
 // pressed word, until then on for everyone, is off until switched on.
 // v6 (27 Dec 2026): the recitation contest
 // v7 (30 Dec 2026): prayer times and the qibla
-const DEFAULTS_VER = '7'
+// v8 (31 Dec 2026): the downloads page of the Android app
+const DEFAULTS_VER = '8'
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const has = (k: string) => { const v = raw(k); return !!v && v !== '[]' && v !== '{}' && v !== 'null' }
@@ -70,8 +71,8 @@ function read(): State {
       const ver = raw(DEFAULTS_KEY)
       if (ver !== DEFAULTS_VER) {
         if (ver === '1') saved.find = false
-        for (const id of ver === '6' ? ['prayer'] : ver === '5' ? ['contest', 'prayer'] : ver === '4' ? ['display', 'find', 'contest', 'prayer'] : ver === '3' ? ['display', 'find', 'gharib', 'contest', 'prayer'] : DEFAULT_ON) saved[id] = true
-        if (ver !== '5' && ver !== '6') saved.wordAudio = false
+        for (const id of ver === '7' ? ['downloads'] : ver === '6' ? ['prayer', 'downloads'] : ver === '5' ? ['contest', 'prayer', 'downloads'] : ver === '4' ? ['display', 'find', 'contest', 'prayer', 'downloads'] : ver === '3' ? ['display', 'find', 'gharib', 'contest', 'prayer', 'downloads'] : DEFAULT_ON) saved[id] = true
+        if (ver !== '5' && ver !== '6' && ver !== '7') saved.wordAudio = false
         try { localStorage.setItem(DEFAULTS_KEY, DEFAULTS_VER) } catch { /* blocked */ }
       }
       const s = always({ ...none(), ...saved })
