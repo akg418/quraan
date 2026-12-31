@@ -16,8 +16,8 @@ export const NAV: { hash: string; label: string; short?: string; d: string; feat
   { hash: '#/prayer', label: 'الصلاة والقبلة', short: 'الصلاة', d: 'M4 8l8-4 8 4v11H4zM4 11.500l8-3.500 8 3.500M13.500 19v-5h3v5', feature: 'prayer' },
   { hash: '#/features', label: 'المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z' },
 ]
-// the downloads page exists only in the Android app (the app's QuraanAudio bridge)
-if ('QuraanAudio' in window) NAV.push({ hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14', feature: 'downloads' })
+// the downloads page exists only in the Android app (the app's QuraanAudio bridge); its tab goes before the features'
+if ('QuraanAudio' in window) NAV.splice(-1, 0, { hash: '#/downloads', label: 'التنزيلات', d: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14', feature: 'downloads' })
 const activeOf = (h: string) => (h === '' || h === '#/' || h === '#' || h.startsWith('#/home') ? '#/' : NAV.slice(1).find(n => h.startsWith(n.hash))?.hash ?? '')
 
 export default function TopNav({ theme, onToggleTheme }: { theme: 'dark' | 'light'; onToggleTheme: () => void }) {
