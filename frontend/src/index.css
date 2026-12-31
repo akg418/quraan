@@ -872,7 +872,7 @@ button.slim-hit::before { inset-inline: -3px; } /* half the room between two of 
 .going.verse-card { animation: card-out .16s ease-in forwards; }
 @keyframes card-out { to { scale: 0.12; opacity: 0; } }
 /* all in view on a narrow phone too; with many of the reader's own colours the row scrolls */
-.color-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 4px; }
+.color-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px; } /* clear of the ring round the chosen one: what scrolls cuts it at its edge */
 .color-row > * { position: relative; flex: 0 1 23px; min-width: 17px; height: auto; aspect-ratio: 1; }
 .color-row input { width: 100%; height: 100%; }
 .color-row > button::before { content: ''; position: absolute; inset: -13px -2px; }

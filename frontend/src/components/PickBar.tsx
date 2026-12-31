@@ -130,7 +130,7 @@ export default function PickBar({ bottom, onHeight }: { bottom: string; onHeight
           {on ? (
             <div key="pick" className="card-view flex items-center gap-1 px-2.5">
               <span role="status" className="min-w-11 shrink-0 text-center text-[13px] font-medium whitespace-nowrap">{picked.length === 1 ? 'آية' : versesWord(picked.length)}</span>
-              <div className="scroll-none min-w-0 flex-1 overflow-x-auto">
+              <div className="scroll-none -mx-0.5 min-w-0 flex-1 overflow-x-auto">
                 <ColorChoices row value={color} onPick={c => { tryColor(c); hapticTick() }} size="" />
               </div>
               {picked.some(k => hl[k]) && <button onClick={() => paint(null)} aria-label="إزالة اللون" title="إزالة اللون" className={round}><SvgIcon d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" className="card-icon size-5" strokeWidth={1.8} /></button>}
