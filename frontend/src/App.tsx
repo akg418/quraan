@@ -614,8 +614,9 @@ export default function App() {
   const unitOf = (p: number) => (spread ? Math.floor((p - 1) / 2) : p - 1)
   const step = spread ? 2 : 1
   const atStart = !scope || unitOf(page) <= unitOf(scope.start)
-  const atEnd = !scope || unitOf(page) >= unitOf(scope.end)
-  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(Math.min(scope.end, page + step), true) } }, [atEnd, scope, go, page, step])
+  const onLast = !scope || unitOf(page) >= unitOf(scope.end)
+  const atEnd = !scope || (onLast && mode !== 'book') // after the book's last page comes al-Fatiha again (Book.tsx)
+  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(onLast ? scope.start : Math.min(scope.end, page + step), true) } }, [atEnd, onLast, scope, go, page, step])
   const prev = useCallback(() => { if (!atStart && scope) { hapticTick(); go(Math.max(scope.start, page - step), true) } }, [atStart, scope, go, page, step])
 
   // the book with a mouse wheel or two fingers on a trackpad: one move turns one page, however long it goes on by itself.

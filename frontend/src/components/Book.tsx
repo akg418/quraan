@@ -38,6 +38,10 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const unit = unitOf(page, spread)
   const minUnit = unitOf(scope.start, spread)
   const maxUnit = unitOf(scope.end, spread)
+  // After the last page comes the first again: it stands in the strip past the last one, where a turn finds it, and once the
+  // pages are still the strip is put back at its start (home). One page, one element: only its place changes.
+  const last = scope.start === 1 && scope.end === TOTAL_PAGES ? maxUnit + 1 : maxUnit
+  const real = (u: number) => (u > maxUnit ? minUnit : u)
   const [shown, setShown] = useState(unit)
   const shownRef = useRef(unit)
   const [ahead, setAhead] = useState<1 | -1>(1) // the way the reader is going
@@ -59,14 +63,15 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const touching = useRef(false) // a finger is down, or has just lifted
   const lifted = useRef(0)
   const seen = useRef(unit) // the last place the pages were seen at
+  const homing = useRef(false) // the first page goes back to its own place with what is drawn next
 
   const totalW = spread ? pageW * 2 : pageW
   const stride = totalW + GAP
 
   // every page has its place in one long strip; the next page lies to the left
-  const xOf = (u: number) => (maxUnit - u) * stride
-  const nearest = () => Math.min(maxUnit, Math.max(minUnit, maxUnit - Math.round(pagesBox.current!.scrollLeft / stride)))
-  const place = () => maxUnit - pagesBox.current!.scrollLeft / stride // between two pages: a fraction
+  const xOf = (u: number) => (last - u) * stride
+  const nearest = () => Math.min(last, Math.max(minUnit, last - Math.round(pagesBox.current!.scrollLeft / stride)))
+  const place = () => last - pagesBox.current!.scrollLeft / stride // between two pages: a fraction
   const placeStops = (at = place()) => {
     // almost there counts as there
     const lo = Math.floor(at + 0.2) - 1, hi = Math.ceil(at - 0.2) + 1
@@ -81,7 +86,17 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   // the reader turned to this page
   const open = (u: number) => {
     show(u)
-    if (u !== unit) onPageChange(pagesOf(u, spread)[0])
+    if (real(u) !== unit) onPageChange(pagesOf(real(u), spread)[0])
+  }
+  const putHome = () => {
+    homing.current = true
+    seen.current = shownRef.current = minUnit
+    setShown(minUnit)
+    setStops({ lo: minUnit - 1, hi: minUnit + 1 })
+  }
+  // not under a finger, nor before the pages are in place
+  const home = () => {
+    if (last > maxUnit && shownRef.current === last && !tripRef.current && !touching.current && !drag.current && !slide.current && Math.abs(pagesBox.current!.scrollLeft - xOf(last)) < 1) putHome()
   }
 
   const halt = () => {
@@ -143,9 +158,9 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     const t = tripRef.current, el = pagesBox.current
     if (!el) return
     if (!touching.current) placeStops() // not the end of an earlier turn, heard of while the next one is under way
-    if (!t) return
+    if (!t) { home(); return }
     const x = el.scrollLeft
-    if (Math.abs(x - xOf(t.to)) < 1) { show(t.to); travel(null); return }
+    if (Math.abs(x - xOf(t.to)) < 1) { show(t.to); travel(null); home(); return }
     // short of it: the reader took hold of the page and left it here, or it hasn't set off yet
     const taken = held.current
     clearTimeout(quiet.current)
@@ -180,11 +195,20 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     pagesBox.current!.scrollTo({ left: xOf(unit), behavior: 'instant' })
   }, [stride, minUnit, maxUnit, spread]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // before the turns below, which start from where the pages are
   useLayoutEffect(() => {
-    const at = tripRef.current?.to ?? shownRef.current
-    if (unit === at || drag.current) return
-    const far = Math.abs(unit - at) > 1 || !!tripRef.current?.far
-    show(at) // keys pressed quickly: the page passed on the way is there too
+    if (!homing.current) return
+    homing.current = false
+    pagesBox.current!.scrollTo({ left: xOf(minUnit), behavior: 'instant' })
+  })
+
+  useLayoutEffect(() => {
+    let at = tripRef.current?.to ?? shownRef.current
+    if (unit === real(at) || drag.current) return
+    if (at === maxUnit && unit === minUnit && last > maxUnit) { show(at); travel({ to: last, from: at, far: false }); return }
+    const far = Math.abs(unit - real(at)) > 1 || !!tripRef.current?.far
+    if (at !== real(at)) { halt(); at = real(at); putHome() } // it goes on from the first page
+    else show(at) // keys pressed quickly: the page passed on the way is there too
     travel({ to: unit, from: at, far })
   }, [unit]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -214,7 +238,7 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const onTouchEnd = (e: React.TouchEvent) => {
     if (e.touches.length) return
     clearTimeout(lifted.current)
-    lifted.current = window.setTimeout(() => { touching.current = false; if (pagesBox.current) placeStops() }, 150)
+    lifted.current = window.setTimeout(() => { touching.current = false; if (pagesBox.current) { placeStops(); home() } }, 150)
   }
 
   // ---- mouse: drag the edges ---- (the rest of the page stays selectable)
@@ -260,15 +284,16 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
     if (!d) return
     drag.current = null
     const v = e.timeStamp - d.lastT > 80 ? 0 : d.v, dx = e.clientX - d.x
-    const start = maxUnit - Math.round(d.left / stride)
+    const start = last - Math.round(d.left / stride)
     const turn = Math.abs(dx) > stride * 0.25 || (Math.abs(v) > 0.4 && v * dx > 0) ? Math.sign(dx) : 0
-    glide(xOf(Math.min(maxUnit, Math.max(minUnit, start + turn))), Math.abs(v))
+    glide(xOf(Math.min(last, Math.max(minUnit, start + turn))), Math.abs(v))
   }
 
   // ---- render ----
-  const oldP = pagesOf(shown, spread)
-  const newP = trip ? pagesOf(trip.to, spread) : oldP
+  const oldP = pagesOf(real(shown), spread)
+  const newP = trip ? pagesOf(real(trip.to), spread) : oldP
   const pre = spread ? [newP[0] - 2, newP[0] - 1, newP[1] + 1, newP[1] + 2, newP[0] + 4 * ahead, newP[1] + 4 * ahead] : [newP[0] - 1, newP[0] + 1, newP[0] + 2 * ahead, newP[0] - 2 * ahead]
+  if (last > maxUnit && shown >= maxUnit - 1) pre.push(...pagesOf(minUnit, spread)) // the first page is near too
   const data = usePages([...oldP, ...newP, ...pre], oldP.length)
   // By script a turn shares the main thread with React, so the pages beside the open one wait until it is over. The
   // browser's own scrolling doesn't, and there a quick reader would run past pages that are put off.
@@ -280,15 +305,18 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
   const placeOf = (u: number) => (trip?.far && u === trip.from ? beside(trip) : u)
   // two pages each way (open as a spread: the way the reader is going), so quick swipes don't run past what is built. The outer ones aren't needed yet, so they are built
   // in pieces between frames (settled); if the reader gets there first, at once
+  const spare = [shown, trip?.to, trip?.from].includes(minUnit) ? last : minUnit // of the first page's two places, the one it leaves empty
   const units = [...new Set([near - 1, near, near + 1, ...(spread ? [settled + 2 * ahead] : [settled - 2, settled + 2]), shown, ...(trip ? [trip.to] : [])])]
-    .filter(u => u >= minUnit && u <= maxUnit && !(trip?.far && u !== trip.from && u === beside(trip)))
+    .filter(u => u >= minUnit && u <= last && !(trip?.far && u !== trip.from && u === beside(trip)))
+    .filter((u, _, all) => last === maxUnit || u !== spare || !all.includes(spare === last ? minUnit : last))
     .sort((a, b) => a - b) // always in one order: a page whose place among them changes is taken out and laid out again
 
   const places = [...new Set([stops.lo, stops.lo + 1, stops.hi - 1, stops.hi, unit, shown, ...(trip ? [trip.to, beside(trip)] : [])])]
-    .filter(u => u >= minUnit && u <= maxUnit)
+    .filter(u => u >= minUnit && u <= last)
 
-  // on the first and last page a swipe towards nothing would be taken by the browser as its own "back": not allowed to start
-  const swipes = shown === maxUnit ? 'pan-right pan-y pinch-zoom' : shown === minUnit ? 'pan-left pan-y pinch-zoom' : undefined
+  // on the first page (and the last, where nothing comes after it) a swipe towards nothing would be taken by the browser as
+  // its own "back": not allowed to start
+  const swipes = shown === last ? 'pan-right pan-y pinch-zoom' : shown === minUnit ? 'pan-left pan-y pinch-zoom' : undefined
 
   const P = (n: number) =>
     n < scope.start || n > scope.end ? (
@@ -317,13 +345,13 @@ export default function Book({ page, spread, pageW, pageH, air, surahs, scope, z
         className={`book-pages no-native-scroll absolute inset-0 overflow-y-hidden ${touch ? 'overflow-x-auto' : 'overflow-x-hidden rounded-[18px]'} ${spread ? 'spread' : ''}`}
         onTouchStart={onTouchStart} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}
         style={{ touchAction: swipes }}>
-        <div ref={strip} className={`relative ${touch || coloured ? '' : 'will-change-transform'}`} style={{ width: (maxUnit - minUnit) * stride + totalW, height: pageH }}>
+        <div ref={strip} className={`relative ${touch || coloured ? '' : 'will-change-transform'}`} style={{ width: (last - minUnit) * stride + totalW, height: pageH }}>
           {places.map(u => <i key={u} className="page-stop" style={{ left: xOf(u) }} />)}
           {/* keyed by page unit: a page stays the same element from before its turn until after it */}
           {units.map(u => (
-            <div key={u} data-unit={u} dir="rtl" aria-hidden={u !== shown || undefined}
+            <div key={real(u)} data-unit={u} dir="rtl" aria-hidden={u !== shown || undefined}
               className="absolute top-0" style={{ left: xOf(placeOf(u)), width: totalW, height: pageH }}>
-              {renderUnit(pagesOf(u, spread))}
+              {renderUnit(pagesOf(real(u), spread))}
               {/* one page at a time: the line the open book has down its middle, fading out at both ends */}
               <div className={`absolute ${spread ? 'inset-y-0 bg-line' : 'inset-y-[2%] bg-gradient-to-b from-transparent via-ink/30 to-transparent'}`} style={{ left: -GAP, width: GAP }} />
               <div data-grab className="grab-zone absolute inset-y-0 left-0 z-30" style={{ width: Math.max(18, pageW * 0.06) }} />

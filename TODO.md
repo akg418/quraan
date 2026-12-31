@@ -18,7 +18,7 @@ Changes that are still to be made. Write your name next to one when you start it
   - In `frontend/src/components/Credit.tsx`.
 - [x] **Add a third, simpler book of qira'at explanations (tawjih).** It is added next to the two books already there and replaces neither: all three stay. The two are hard for an ordinary reader. The new one is 614 pages, so this is the largest change here.
 - [ ] **The verse share card in the 1441H print.** The card should draw the verse in the same 1441H Madinah print as the mushaf, not the one it uses now.
-- [ ] **From the last page back to al-Fatiha.** On the last page of the mushaf, a swipe to the left should open al-Fatiha again.
+- [x] **From the last page back to al-Fatiha.** On the last page of the mushaf, the swipe that turns to the next page should open al-Fatiha again.
 - [ ] **Find out why the current intro hangs.** The cause is not known yet.
 - [x] **The ring round the chosen colour is cut off.** In the bar for colouring verses, when the first colour (the red one) is chosen, the ring round it is clipped on its right side, next to the verse count.
   - The cause: the row of colours scrolls sideways (`overflow-x-auto`), which cuts anything drawn past its edge, and the ring is drawn outside the circle. The row leaves 4px at its sides, just the ring's own width, so the slight growth under the pointer (`hover:scale-110`) pushes it past the edge.
