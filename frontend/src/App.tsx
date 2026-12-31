@@ -614,9 +614,8 @@ export default function App() {
   const unitOf = (p: number) => (spread ? Math.floor((p - 1) / 2) : p - 1)
   const step = spread ? 2 : 1
   const atStart = !scope || unitOf(page) <= unitOf(scope.start)
-  const onLast = !scope || unitOf(page) >= unitOf(scope.end)
-  const atEnd = !scope || (onLast && mode !== 'book') // after the book's last page comes al-Fatiha again (Book.tsx)
-  const next = useCallback(() => { if (!atEnd && scope) { hapticTick(); go(onLast ? scope.start : Math.min(scope.end, page + step), true) } }, [atEnd, onLast, scope, go, page, step])
+  const onLast = !scope || unitOf(page) >= unitOf(scope.end) // after it comes al-Fatiha again (Book.tsx, ScrollView.tsx)
+  const next = useCallback(() => { if (scope) { hapticTick(); go(onLast ? scope.start : Math.min(scope.end, page + step), true) } }, [onLast, scope, go, page, step])
   const prev = useCallback(() => { if (!atStart && scope) { hapticTick(); go(Math.max(scope.start, page - step), true) } }, [atStart, scope, go, page, step])
 
   // the book with a mouse wheel or two fingers on a trackpad: one move turns one page, however long it goes on by itself.
@@ -1056,7 +1055,7 @@ export default function App() {
         style={{ touchAction: canPinch ? 'pan-x pan-y' : undefined, /* two fingers size the text (pinch.ts), not the whole site */ marginTop: `calc(-${HEAD}px - var(--sys-top, 0px))`, marginBottom: `calc(-${FOOT}px - var(--sys-bottom, 0px))` }}>
         {ready && scope && mode === 'book' && (
           <>
-            <button onClick={next} disabled={atEnd} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
+            <button onClick={next} aria-label="الصفحة التالية" tabIndex={barsHidden ? -1 : undefined}
               className={`ink !absolute left-2 z-40 hidden size-14 place-items-center rounded-full md:grid ${tight ? '!left-0 !w-7' : 'lg:left-6'} ${barsHidden ? 'opacity-0 pointer-events-none' : ''}`}>
               <Icon d="M15 6l-6 6 6 6" className="size-6" />
             </button>

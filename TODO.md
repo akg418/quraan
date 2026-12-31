@@ -18,7 +18,7 @@ Changes that are still to be made. Write your name next to one when you start it
   - In `frontend/src/components/Credit.tsx`.
 - [x] **Add a third, simpler book of qira'at explanations (tawjih).** It is added next to the two books already there and replaces neither: all three stay. The two are hard for an ordinary reader. The new one is 614 pages, so this is the largest change here.
 - [x] **The verse share card in the 1441H print.** The card should draw the verse in the same 1441H Madinah print as the mushaf, not the one it uses now.
-- [x] **From the last page back to al-Fatiha.** On the last page of the mushaf, the swipe that turns to the next page should open al-Fatiha again.
+- [x] **From the last page back to al-Fatiha.** On the last page of the mushaf, the swipe that turns to the next page should open al-Fatiha again. In both directions of the mushaf, across and down.
 - [x] **Find out why the current intro hangs.**
   - The cause: the page's own thread moved the pen, and the same thread starts the app and lays out the mushaf under it. On a slowed-down processor (6 times) the pen stood still for up to 1.9 seconds and 18 pictures were seen in all.
   - A worker writes the name now (`frontend/src/intro/`), and the app runs once it has begun.
