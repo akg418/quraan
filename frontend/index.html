@@ -29,7 +29,7 @@
       try {
         var s = JSON.parse(localStorage.getItem('reader.settings') || 'null'), t = s ? s.theme : JSON.parse(localStorage.getItem('theme') || '"light"');
         var night = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        var light = { light: 1, cream: 1, white: 1, green: 1, blue: 1 };
+        var light = { light: 1, cream: 1, white: 1, green: 1, blue: 1, paper: 1, apricot: 1, silver: 1, teal: 1 };
         // «as the phone»: the look kept for the side the phone is on now
         if (s && s.autoTheme && (light[t] ? 'light' : 'dark') !== night) { s = (s.kept && s.kept[night]) || { theme: night }; t = s.theme; }
         document.documentElement.dataset.theme = t = t || 'light';
@@ -39,13 +39,13 @@
         var intro = !sessionStorage.getItem('intro-seen') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
         // without it, the same on a phone that opens on the mushaf: there the page fills the screen
         if (intro || (innerWidth < 640 && innerHeight > innerWidth && /^(#\/?|#\/(surah|juz|hizb)\/.*)?$/.test(location.hash))) {
-          var pages = { dark: '#15181e', black: '#000000', navy: '#101b2c', light: '#fbf7ee', cream: '#fdf3df', white: '#ffffff', green: '#eef6ee', blue: '#fafdff' };
+          var pages = { dark: '#15181e', black: '#000000', navy: '#101b2c', light: '#fbf7ee', cream: '#fdf3df', white: '#ffffff', green: '#eef6ee', blue: '#fafdff', gray: '#2b2f35', brown: '#211a13', emerald: '#0f221a', paper: '#f2e6cb', apricot: '#fff4ea', silver: '#eef0f2', teal: '#eefaf8' };
           var bg = (s && s.page) || pages[t];
           document.documentElement.style.setProperty('--opening', bg);
           document.documentElement.classList.add('opening');
           if (intro) {
             // the name in the colour of the page's text, or in black or white where the reader's own two are too close to read it
-            var inks = { dark: '#e6dfcf', black: '#e2ddd2', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#101010', green: '#071a10', blue: '#000000' };
+            var inks = { dark: '#e6dfcf', black: '#e2ddd2', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#101010', green: '#071a10', blue: '#000000', gray: '#dedcd5', brown: '#eadcc4', emerald: '#e4ebdd', paper: '#1c1308', apricot: '#1c1006', silver: '#12161a', teal: '#061a1b' };
             var ink = (s && s.ink) || inks[t];
             var lum = function (hex) {
               return [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {

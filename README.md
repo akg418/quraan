@@ -17,7 +17,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 
 **Reading**
 - Five scripts: the 1405H, 1422H and 1441H Madinah prints, the colour-coded tajweed print, and Amiri Quran.
-- Two facing pages or continuous scrolling, eight colour themes or your own colours, and text up to 250%.
+- Two facing pages or continuous scrolling, fifteen colour themes or your own colours, and text up to 250%.
 - Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
 

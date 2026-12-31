@@ -120,6 +120,105 @@
   --shadow: 0 0 0 1px rgba(26, 109, 168, 0.08);
   color-scheme: light;
 }
+[data-theme="gray"] {
+  --bg: #1f2226;
+  --bg-2: #25282d;
+  --page: #2b2f35;
+  --ink: #dedcd5;
+  --page-ink: #dedcd5;
+  --muted: #a0a5ad;
+  --accent: #d0b27a;
+  --accent-soft: rgba(208, 178, 122, 0.15);
+  --line: #3b4047;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color-scheme: dark;
+}
+[data-theme="brown"] {
+  --bg: #15100b;
+  --bg-2: #1c1610;
+  --page: #211a13;
+  --ink: #eadcc4;
+  --page-ink: #eadcc4;
+  --muted: #a08f79;
+  --accent: #d3a05c;
+  --accent-soft: rgba(211, 160, 92, 0.14);
+  --line: #352a1f;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color-scheme: dark;
+}
+[data-theme="emerald"] {
+  --bg: #07130e;
+  --bg-2: #0b1a14;
+  --page: #0f221a;
+  --ink: #e4ebdd;
+  --page-ink: #e4ebdd;
+  --muted: #87a094;
+  --accent: #d0ad66;
+  --accent-soft: rgba(208, 173, 102, 0.14);
+  --line: #1c352a;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color-scheme: dark;
+}
+[data-theme="paper"] {
+  --bg: #d9c7a2;
+  --bg-2: #d0bc94;
+  --page: #f2e6cb;
+  --ink: #2b1f10;
+  --page-ink: #1c1308;
+  --word: #7d4a0c;
+  --muted: #5c4c34;
+  --accent: #8a5a1c;
+  --accent-text: #643f10;
+  --accent-soft: rgba(138, 90, 28, 0.14);
+  --line: #c6b186;
+  --shadow: 0 0 0 1px rgba(70, 50, 20, 0.06);
+  color-scheme: light;
+}
+[data-theme="apricot"] {
+  --bg: #f3d9c1;
+  --bg-2: #eccdb0;
+  --page: #fff4ea;
+  --ink: #33200f;
+  --page-ink: #1c1006;
+  --word: #a34a0c;
+  --muted: #6d5642;
+  --accent: #a34f14;
+  --accent-text: #823c0b;
+  --accent-soft: rgba(163, 79, 20, 0.13);
+  --line: #e2c1a2;
+  --shadow: 0 0 0 1px rgba(90, 45, 10, 0.06);
+  color-scheme: light;
+}
+[data-theme="silver"] {
+  --bg: #d9dde1;
+  --bg-2: #d0d5da;
+  --page: #eef0f2;
+  --ink: #1d232a;
+  --page-ink: #12161a;
+  --word: #7a5a17;
+  --muted: #565f69;
+  --accent: #46586b;
+  --accent-text: #3b4b5c;
+  --accent-soft: rgba(70, 88, 107, 0.13);
+  --line: #c1c8cf;
+  --shadow: 0 0 0 1px rgba(30, 45, 60, 0.06);
+  color-scheme: light;
+}
+[data-theme="teal"] {
+  --bg: #cde6e4;
+  --bg-2: #c2dfdc;
+  --page: #eefaf8;
+  --ink: #0f2f30;
+  --page-ink: #061a1b;
+  --word: #0e6f74;
+  --muted: #46666a;
+  --accent: #127277;
+  --accent-text: #0f5f63;
+  --accent-soft: rgba(18, 114, 119, 0.12);
+  --line: #acd2cf;
+  --shadow: 0 0 0 1px rgba(10, 70, 70, 0.06);
+  color-scheme: light;
+}
 
 /* A theme's sample. data-theme on it gives it that theme's own colours, so it always matches the real thing:
    the paper, a little of the theme's lines in it so near-white papers can be told apart, and the accent */
