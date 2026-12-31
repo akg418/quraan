@@ -8,7 +8,7 @@ import { hlRanges, useMarks } from '../marks'
 import { useNotes } from '../notes'
 import { CAN_DOWNLOAD } from '../offline'
 import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orientation'
-import { themeOf, useSettings } from '../settings'
+import { useSettings } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
 import { wantPlans } from '../plan'
@@ -297,8 +297,9 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       {feat.display && (
         <button onClick={run(menu.onOpenThemes)} className="nav-leaf nav-row">
           <Icon d={D.drop} className={`${LEAF_ICON} text-muted`} /><span className="flex-1">ألوان المصحف</span>
-          <span className="ml-2 text-xs text-muted">{settings.page || settings.ink ? 'ألوانك' : themeOf(settings.theme).name}</span>
-          <span aria-hidden className="size-6" style={settings.page ? { '--page': settings.page } as React.CSSProperties : undefined}><span className="theme-dot font-quran">ق</span></span>
+          {/* the paper, the coloured words and the writing, as they are now */}
+          <span aria-hidden className="theme-trio" style={{ ...(settings.page && { '--page': settings.page }), ...(settings.ink && { '--page-ink': settings.ink }) } as React.CSSProperties}><i /><i /><i /></span>
+          <Icon d="M15 6l-6 6 6 6" className="mr-2 -ml-1 size-4 text-muted" />
         </button>
       )}
     </> },
