@@ -22,7 +22,7 @@ export default function ThemesSheet({ onClose }: { onClose: () => void }) {
           const on = picked ? picked === t.id : s.theme === t.id && !own
           return (
             <button key={t.id} role="radio" aria-checked={on} onClick={() => { setPicked(t.id); afterPaint(() => setSettings({ theme: t.id, page: null, ink: null })) }}
-              className={`rounded-2xl p-1.5 text-center inset-ring transition active:scale-[.97] ${on ? 'bg-accent-soft inset-ring-2 inset-ring-accent' : 'inset-ring-ink/10 hover:inset-ring-accent/50'}`}>
+              className={`rounded-2xl p-1.5 text-center last:nth-[3n+1]:col-start-2 inset-ring transition active:scale-[.97] ${on ? 'bg-accent-soft inset-ring-2 inset-ring-accent' : 'inset-ring-ink/10 hover:inset-ring-accent/50'}`}>
               {/* data-theme gives the sample the theme's own colours: its paper on its background */}
               <span aria-hidden data-theme={t.id} className="theme-page">
                 <span>{[0, 1, 2].map(i => <span key={i}><i /><b /><i /></span>)}</span>

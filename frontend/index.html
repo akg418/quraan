@@ -39,13 +39,13 @@
         var intro = !sessionStorage.getItem('intro-seen') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
         // without it, the same on a phone that opens on the mushaf: there the page fills the screen
         if (intro || (innerWidth < 640 && innerHeight > innerWidth && /^(#\/?|#\/(surah|juz|hizb)\/.*)?$/.test(location.hash))) {
-          var pages = { dark: '#15181e', black: '#000000', navy: '#101b2c', light: '#fbf7ee', cream: '#fdf3df', white: '#ffffff', green: '#eef6ee', blue: '#fafdff', gray: '#2b2f35', brown: '#211a13', emerald: '#0f221a', paper: '#f2e6cb', apricot: '#fff4ea', silver: '#eef0f2', teal: '#eefaf8' };
+          var pages = { dark: '#15181e', black: '#000000', navy: '#101b2c', light: '#fbf7ee', cream: '#fdf3df', white: '#ffffff', green: '#eef6ee', blue: '#fafdff', gray: '#2b2f35', brown: '#211a13', emerald: '#0f221a', wine: '#28121a', paper: '#f2e6cb', apricot: '#fff4ea', silver: '#eef0f2', teal: '#eefaf8' };
           var bg = (s && s.page) || pages[t];
           document.documentElement.style.setProperty('--opening', bg);
           document.documentElement.classList.add('opening');
           if (intro) {
             // the name in the colour of the page's text, or in black or white where the reader's own two are too close to read it
-            var inks = { dark: '#e6dfcf', black: '#e2ddd2', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#101010', green: '#071a10', blue: '#000000', gray: '#dedcd5', brown: '#eadcc4', emerald: '#e4ebdd', paper: '#1c1308', apricot: '#1c1006', silver: '#12161a', teal: '#061a1b' };
+            var inks = { dark: '#e6dfcf', black: '#e2ddd2', navy: '#dde6f2', light: '#14100a', cream: '#0f0b07', white: '#101010', green: '#071a10', blue: '#000000', gray: '#dedcd5', brown: '#eadcc4', emerald: '#e4ebdd', wine: '#f0dfd9', paper: '#1c1308', apricot: '#1c1006', silver: '#12161a', teal: '#061a1b' };
             var ink = (s && s.ink) || inks[t];
             var lum = function (hex) {
               return [0.2126, 0.7152, 0.0722].reduce(function (sum, k, i) {

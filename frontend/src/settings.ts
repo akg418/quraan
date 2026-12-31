@@ -15,7 +15,7 @@ export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
   { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'طبعة ١٤٢٢هـ بألوان أحكام التجويد' },
 ]
 
-export type ThemeId = 'dark' | 'black' | 'navy' | 'gray' | 'brown' | 'emerald' | 'light' | 'cream' | 'white' | 'green' | 'blue' | 'paper' | 'apricot' | 'silver' | 'teal'
+export type ThemeId = 'dark' | 'black' | 'navy' | 'gray' | 'brown' | 'emerald' | 'wine' | 'light' | 'cream' | 'white' | 'green' | 'blue' | 'paper' | 'apricot' | 'silver' | 'teal'
 // base: whether the rest of the UI is dark or light; page/ink fill the colour pickers, bg the system bars (same values as index.css)
 export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: string; ink: string; bg: string }[] = [
   { id: 'dark', name: 'داكن', base: 'dark', page: '#15181e', ink: '#e6dfcf', bg: '#0b0d10' },
@@ -24,6 +24,7 @@ export const THEMES: { id: ThemeId; name: string; base: 'dark' | 'light'; page: 
   { id: 'gray', name: 'رمادي', base: 'dark', page: '#2b2f35', ink: '#dedcd5', bg: '#1f2226' },
   { id: 'brown', name: 'بنّي', base: 'dark', page: '#211a13', ink: '#eadcc4', bg: '#15100b' },
   { id: 'emerald', name: 'زمرّدي', base: 'dark', page: '#0f221a', ink: '#e4ebdd', bg: '#07130e' },
+  { id: 'wine', name: 'عنّابي', base: 'dark', page: '#28121a', ink: '#f0dfd9', bg: '#16090d' },
   { id: 'light', name: 'فاتح', base: 'light', page: '#fbf7ee', ink: '#14100a', bg: '#ece6d8' },
   { id: 'cream', name: 'كريمي', base: 'light', page: '#fdf3df', ink: '#0f0b07', bg: '#e9dcc2' },
   { id: 'white', name: 'أبيض', base: 'light', page: '#ffffff', ink: '#101010', bg: '#eeeeee' },

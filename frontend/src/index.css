@@ -159,6 +159,19 @@
   --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
   color-scheme: dark;
 }
+[data-theme="wine"] {
+  --bg: #16090d;
+  --bg-2: #1e0d13;
+  --page: #28121a;
+  --ink: #f0dfd9;
+  --page-ink: #f0dfd9;
+  --muted: #ab8c90;
+  --accent: #d9a566;
+  --accent-soft: rgba(217, 165, 102, 0.14);
+  --line: #40212b;
+  --shadow: 0 0 0 1px rgba(255, 255, 255, 0.03);
+  color-scheme: dark;
+}
 [data-theme="paper"] {
   --bg: #d9c7a2;
   --bg-2: #d0bc94;
