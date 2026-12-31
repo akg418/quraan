@@ -959,3 +959,13 @@ button.slim-hit::before { inset-inline: -3px; } /* half the room between two of 
 .mic-waves i { width: calc(var(--size) * .055); min-width: 3px; height: 100%; border-radius: 99px; background: currentColor; transform: scaleY(.18); }
 .mic-spin { width: 34%; height: 34%; border-radius: 99px; border: 2px solid color-mix(in srgb, var(--accent) 25%, transparent); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .mic-waves i { transform: scaleY(.6); } .mic-face { transition: none; } }
+
+/* a plan's sheets (PlanPaper.tsx): while one is open they alone are printed, each on a page of its own */
+.paper-print { display: none; }
+@media print {
+  html:has(.paper-print), body:has(> .paper-print) { height: auto !important; min-height: 0 !important; overflow: visible !important; background: #fff !important; }
+  body:has(> .paper-print) > :not(.paper-print) { display: none !important; }
+  .paper-print { display: block; }
+  .paper-print img { display: block; width: 210mm; height: 296.5mm; object-fit: contain; break-after: page; break-inside: avoid; }
+  .paper-print img:last-child { break-after: auto; }
+}

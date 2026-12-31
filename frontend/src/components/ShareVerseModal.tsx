@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { SURAHS, toArabicDigits, tied } from '../api'
-import { LETTERS } from '../introArt'
-import { MARKS } from '../logoMarks'
+import { loadLogoImage } from '../logoImage'
 import { fetchTafsir } from '../meanings'
 import { CloseButton, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
@@ -41,26 +40,6 @@ const CARD_THEMES: CardTheme[] = [
   { id: 'dark', name: 'ليلي', bg: '#131519', bg2: '#1b1e24', ink: '#f2ede2', muted: '#9c9484', accent: '#d4af5a', border: 'rgba(212,175,90,0.34)', logoInk: '#e6c25e', logoMark: '#f5efe6' },
   { id: 'emerald', name: 'زمردي', bg: '#0e221e', bg2: '#15312b', ink: '#f4f0e6', muted: '#9cb3aa', accent: '#d6b25e', border: 'rgba(214,178,94,0.34)', logoInk: '#e6c25e', logoMark: '#f5efe6' },
 ]
-
-const logoImgCache = new Map<string, Promise<HTMLImageElement>>()
-function loadLogoImage(ink: string, mark: string): Promise<HTMLImageElement> {
-  const key = `${ink}:${mark}`
-  let p = logoImgCache.get(key)
-  if (!p) {
-    const marksSvg = MARKS.map(([d, t]) => `<path d="${d}" transform="${t}"/>`).join('')
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="250 230 1500 1500"><path d="${LETTERS}" fill-rule="evenodd" fill="${ink}"/><g fill="${mark}">${marksSvg}</g></svg>`
-    p = new Promise((resolve, reject) => {
-      const img = new Image()
-      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }))
-      img.onload = () => { URL.revokeObjectURL(url); resolve(img) }
-      img.onerror = e => { URL.revokeObjectURL(url); reject(e) }
-      img.src = url
-    })
-    p.catch(() => logoImgCache.delete(key))
-    logoImgCache.set(key, p)
-  }
-  return p
-}
 
 function stripHtml(html: string): string {
   const d = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html')
@@ -440,7 +419,7 @@ export default function ShareVerseModal({ unseen = false }: { unseen?: boolean }
     setStatus('')
     setWeb(null)
     if (!hasSystemSheet()) { setPicking(true); return }
-    getCard().then(c => shareOnSheet(c.blob, fileName)).catch(e => { if ((e as Error).name !== 'AbortError') setPicking(true) })
+    getCard().then(c => shareOnSheet([[c.blob, fileName]])).catch(e => { if ((e as Error).name !== 'AbortError') setPicking(true) })
   }
 
   const shareTo = (pf: Platform | null) => {

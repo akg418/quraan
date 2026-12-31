@@ -48,7 +48,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 
 **Off until you switch them on**
 - A khatma plan with a daily portion, a review plan that spreads the juz and surahs you have memorized over the days you
-  choose, auto-scroll, a sleep timer, a silence after each verse to repeat it, a notice on
+  choose, both to be ticked day by day and printed on paper or sent to WhatsApp, auto-scroll, a sleep timer, a silence after each verse to repeat it, a notice on
   pages with a verse of sajda, and a backup file of your marks, notes and settings.
 
 The reader starts simple. Recitation, tafsir, marks and search are on from the beginning; the rest is switched on from

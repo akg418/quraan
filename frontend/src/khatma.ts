@@ -1,55 +1,41 @@
-import { useSyncExternalStore } from 'react'
-import { TOTAL_PAGES } from './api'
-import { whenStored } from './stored'
+import { TOTAL_PAGES, surahAtPage, type Surah } from './api'
+import { countIn, dayNo, dayOf, pagesIn, planStore, rowOf, rowsFrom, seq, spread, today, whole, type Part, type Row } from './plan'
 
-// A khatma in so many days: each day's portion is what is left over the days left, so a missed day is spread over the rest.
-// A portion counts only when the reader says it was read. Kept in this browser.
-type Plan = {
-  days: number
-  start: string // the first day, YYYY-MM-DD
-  done: number // pages read, from the first
-  last?: { day: string; from: number } // the portion marked last, and the pages read before it: for taking it back
-}
-const KEY = 'khatma'
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
-export const dayNo = (k: string) => Math.round(Date.parse(`${k}T00:00:00Z`) / 86400000)
-export const whole = (n: unknown, min: number, max: number): n is number => Number.isInteger(n) && (n as number) >= min && (n as number) <= max
+// A khatma in so many days (plan.ts)
+type Plan = { days: number; start: string; rows: Row[] }
+// Before the table it was kept as the pages read from the first, and the portion marked last. The copy of the site inside
+// an app not updated yet still reads it so when there is no internet: both are written.
+type Old = { done: number; last?: { day: string; from: number } }
 
-function read(): Plan | null {
-  try {
-    const p = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    if (!p || !whole(p.days, 1, 604) || !whole(p.done, 0, TOTAL_PAGES) || Number.isNaN(Date.parse(p.start))) return null
-    const l = p.last
-    return { days: p.days, start: p.start, done: p.done, last: l && whole(l.from, 0, p.done) && typeof l.day === 'string' ? { day: l.day, from: l.from } : undefined }
-  } catch { return null }
+function fromOld(days: number, start: string, { done, last }: Old): Row[] {
+  const s = dayNo(start), at = last ? dayNo(last.day) : s + Math.round(days * done / TOTAL_PAGES)
+  const before = last ? last.from : done
+  const rows = spread(seq(1, before), at > s ? seq(s, at - 1) : [at - 1], true)
+  if (last && done > before) rows.push(rowOf(at, seq(before + 1, done), true))
+  const first = last ? at + 1 : before ? Math.max(at, s) : s
+  return [...rows, ...spread(seq(done + 1, TOTAL_PAGES), seq(first, Math.max(first, s + days - 1)))]
 }
-let plan = read()
-const subs = new Set<() => void>()
-const emit = () => subs.forEach(f => f())
-whenStored([KEY], () => { plan = read(); emit() })
-function set(p: Plan | null) {
-  plan = p
-  try { if (p) localStorage.setItem(KEY, JSON.stringify(p)); else localStorage.removeItem(KEY) } catch { /* blocked */ }
-  emit()
+// the days done one after the other from the first page on
+function toOld(rows: Row[]): Old {
+  let done = 0, last: Old['last']
+  for (const r of rows) { const p = pagesIn(r); if (!r.done || p[0] !== done + 1 || p.at(-1) !== done + p.length) break; last = { day: r.day, from: done }; done += p.length }
+  return { done, last }
 }
-export const useKhatma = () => useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => plan)
 
-// the portion to read now: today's, or tomorrow's once today's is marked
-export function portion(p: Plan) {
-  const doneToday = p.last?.day === today()
-  const left = Math.max(1, p.days - Math.max(0, dayNo(today()) - dayNo(p.start)) - (doneToday ? 1 : 0))
-  const n = Math.ceil((TOTAL_PAGES - p.done) / left)
-  return { from: p.done + 1, to: p.done + n, left, doneToday }
-}
-export const startKhatma = (days: number) => set({ days, start: today(), done: 0 })
-export const endKhatma = () => set(null)
-export function markPortion() {
-  if (!plan || plan.done >= TOTAL_PAGES) return
-  set({ ...plan, done: portion(plan).to, last: { day: today(), from: plan.done } })
-}
-// the menu's line opens the home page at the plans' cards (this one and review.ts), not where the index was left
-let wanted = false
-export const wantKhatma = () => { wanted = true }
-export const khatmaWaiting = () => wanted // the same, without taking it
-export const khatmaWanted = () => { const w = wanted; wanted = false; return w }
-export const unmarkPortion = () => { if (plan?.last) set({ ...plan, done: plan.last.from, last: undefined }) }
+export const khatma = planStore<Plan>('khatma', o => {
+  const { days, start, done, last } = o as Partial<Plan & Old>
+  if (!whole(days, 1, 604) || typeof start !== 'string' || Number.isNaN(dayNo(start))) return null
+  const rows = rowsFrom(o.rows)
+  if (rows && countIn(rows) === TOTAL_PAGES) return { days, start, rows }
+  if (!whole(done, 0, TOTAL_PAGES)) return null
+  const l = last && whole(last.from, 0, done) && typeof last.day === 'string' && dayNo(last.day) >= dayNo(start) ? last : undefined
+  return { days, start, rows: fromOld(days, start, { done, last: l }) }
+}, p => ({ days: p.days, start: p.start, ...toOld(p.rows), rows: p.rows }))
+
+export const startKhatma = (days: number) => { const n = dayNo(today()); khatma.set({ days, start: dayOf(n), rows: spread(seq(1, TOTAL_PAGES), seq(n, n + days - 1)) }) }
+export const endKhatma = () => khatma.set(null)
+
+export const khatmaParts = (r: Row, surahs: Surah[]): Part[] => r.runs.map(([from, to]) => {
+  const a = surahAtPage(surahs, from), b = surahAtPage(surahs, to)
+  return { from, to, surah: a?.id ?? 1, names: a && b ? (a === b ? a.name : `${a.name} – ${b.name}`) : '' }
+})
