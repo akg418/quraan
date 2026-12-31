@@ -11,7 +11,7 @@ import { ROTATIONS, rotationSupported, setRotation, useRotation } from '../orien
 import { THEMES, isDefaultLook, resetLook, setSettings, useSettings, type ThemeId } from '../settings'
 import { keepAwakeSupported, setKeepAwake, useKeepAwake } from '../wakelock'
 import { WIRD_GOALS, WIRD_SHOWN, completeTodayWird, setWirdGoal, useWird } from '../wird'
-import { wantKhatma } from '../khatma'
+import { wantPlans } from '../plan'
 import { glow } from '../glow'
 import { afterPaint } from '../afterPaint'
 import { useFilling } from '../useFilling'
@@ -500,8 +500,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
               <nav className="px-2 pt-1" aria-label="القائمة" onPointerDown={glow}>
                 {single('الفهرس', D.index, () => { setQ(''); setTab('surah') })}
-                {feat.khatma && single('خطة الختمة', D.khatma, () => { wantKhatma(); goHash('#/home')() })}
-                {feat.review && single('خطة المراجعة', D.review, () => { wantKhatma(); goHash('#/home')() })}
+                {feat.khatma && single('خطة الختمة', D.khatma, () => { wantPlans(); goHash('#/home')() })}
+                {feat.review && single('خطة المراجعة', D.review, () => { wantPlans(); goHash('#/home')() })}
                 {feat.prayer && single('مواقيت الصلاة', D.clock, goHash('#/prayer'))}
                 {feat.prayer && single('اتجاه القبلة', D.prayer, goHash('#/prayer/qibla'))}
                 {menu.onOpenMicroSession && single('دقيقة مع القرآن', D.clock, run(menu.onOpenMicroSession))}

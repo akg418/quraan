@@ -2,88 +2,43 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Division, Surah } from '../api'
 import { toArabicDigits as ar } from '../api'
-import { dayNo, today } from '../khatma'
-import { MAX_DAYS, againReview, doneOf, doneToday, endReview, markReview, pagesOf, pagesWord, partsOf, rowsOf, startReview, unmarkReview, useReview, type Choice, type Plan } from '../review'
-import { CheckIcon } from './Icons'
-import { PLAN_BOX, PLAN_LINE, PLAN_MAIN, PLAN_QUIET, PlanBar } from './KhatmaCard'
+import { pagesIn, pagesWord, type Row } from '../plan'
+import { MAX_DAYS, againReview, endReview, pagesOf, partsOf, review, startReview, type Choice } from '../review'
+import { PLAN_BOX, PLAN_MAIN, PLAN_QUIET, PlanCard, PlanTable, type Words } from './PlanCard'
+import PlanPaper from './PlanPaper'
 import { Card, Line, Main, Pills, Sheet, Stepper, Tabs } from './Sheet'
 
 const DAYS = [5, 7, 10, 15, 30]
-const dayName = new Intl.DateTimeFormat('ar-EG-u-ca-gregory-nu-arab', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
-const pagesRun = (from: number, to: number) => (from === to ? `ص ${ar(from)}` : `ص ${ar(from)} – ${ar(to)}`)
+const WORDS: Words = { name: 'خطة المراجعة', day: 'مراجعة اليوم', did: 'أتممت مراجعة اليوم', read: 'راجع', readNext: 'راجع التالي', over: 'تمّت المراجعة، ثبّت الله حفظك', again: 'جولة جديدة', ended: 'انتهت أيام المراجعة', table: 'جدول المراجعة' }
 let last: Choice = { juz: [], surahs: [], days: 7 } // what was chosen, for coming back to it
 
 // The plan for reviewing what is memorized, on the home page under the khatma's (feature: review).
 export default function ReviewCard({ surahs, juz, onOpen }: { surahs: Surah[]; juz: Division[]; onOpen: (kind: 'surah', id: number, page: number) => void }) {
-  const p = useReview()
-  const [sheet, setSheet] = useState<'pick' | 'table' | null>(null)
+  const p = review.use()
+  const [sheet, setSheet] = useState<'pick' | 'table' | 'paper' | null>(null)
+  const parts = (r: Row) => { const c = review.get(); return c ? partsOf(c, pagesIn(r), surahs, juz) : [] }
+  const shut = () => setSheet(null)
   return (
     <>
-      {p ? <Running p={p} surahs={surahs} juz={juz} onOpen={onOpen} onTable={() => setSheet('table')} /> : <None onPick={() => setSheet('pick')} />}
-      {sheet && createPortal(<ReviewSheet surahs={surahs} juz={juz} first={sheet} onClose={() => setSheet(null)} />, document.body)}
+      {p ? <PlanCard p={p} store={review} words={WORDS} parts={parts} onOpen={onOpen} onTable={() => setSheet('table')} onPaper={() => setSheet('paper')} onAgain={againReview} /> : (
+        <section aria-label={WORDS.name} className={PLAN_BOX}>
+          <h2 className="font-medium">خطة المراجعة</h2>
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-muted">اختر ما تحفظه من أجزاء وسور، والمدة، ويُقسَم على جدول يومي.</p>
+            <button onClick={() => setSheet('pick')} className={`${PLAN_MAIN} mr-auto`}>اختر</button>
+          </div>
+        </section>
+      )}
+      {(sheet === 'pick' || sheet === 'table') && createPortal(
+        <Sheet name={WORDS.name} onClose={shut}>{close => (sheet === 'table' && p
+          ? <PlanTable store={review} words={WORDS} parts={parts} close={close} onCancel={() => { last = { juz: p.juz, surahs: p.surahs, days: p.days }; setSheet('pick'); endReview() }} />
+          : <Pick surahs={surahs} juz={juz} onDone={() => setSheet('table')} />)}</Sheet>, document.body)}
+      {sheet === 'paper' && p && <PlanPaper rows={p.rows} title="مراجعة الحفظ" name="ورقة المراجعة" file="review" parts={parts} onClose={shut} />}
     </>
   )
 }
 
-function None({ onPick }: { onPick: () => void }) {
-  return (
-    <section aria-label="خطة المراجعة" className={PLAN_BOX}>
-      <h2 className="font-medium">خطة المراجعة</h2>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">اختر ما تحفظه من أجزاء وسور، والمدة، ويُقسَم على جدول يومي.</p>
-        <button onClick={onPick} className={`${PLAN_MAIN} mr-auto`}>اختر</button>
-      </div>
-    </section>
-  )
-}
-
-function Running({ p, surahs, juz, onOpen, onTable }: { p: Plan; surahs: Surah[]; juz: Division[]; onOpen: (kind: 'surah', id: number, page: number) => void; onTable: () => void }) {
-  const done = doneOf(p), over = done >= p.pages.length, marked = doneToday(p)
-  const next = rowsOf(p).find(r => !r.done)
-  const parts = next ? partsOf(p, next.pages, surahs, juz) : []
-  return (
-    <section aria-label="خطة المراجعة" className={PLAN_BOX}>
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-medium">{over ? 'تمّت المراجعة، ثبّت الله حفظك' : marked ? 'أتممت مراجعة اليوم' : 'مراجعة اليوم'}</h2>
-        <span className="shrink-0 text-xs text-muted">{ar(done)} من {ar(p.pages.length)} صفحة</span>
-      </div>
-      <PlanBar part={done / p.pages.length} />
-      {parts.length > 0 && <div className="mt-3 space-y-1 text-sm text-muted">{parts.map((x, i) => <p key={x.from}>{marked && !i ? 'التالي: ' : ''}{pagesRun(x.from, x.to)} · <span className="font-quran text-base">{x.names}</span></p>)}</div>}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        {over ? <button onClick={againReview} className={PLAN_MAIN}>جولة جديدة</button> : <>
-          {!marked && <button onClick={markReview} className={`${PLAN_MAIN} px-4!`}>أتممت مراجعة اليوم</button>}
-          {parts[0] && <button onClick={() => onOpen('surah', parts[0].surah, parts[0].from)} className={`${PLAN_LINE} px-4!`}>{marked ? 'راجع التالي' : 'راجع'}</button>}
-        </>}
-        <button onClick={onTable} className={`${PLAN_LINE} px-4!`}>الجدول</button>
-        {marked && <button onClick={unmarkReview} className={PLAN_QUIET}>تراجع</button>}
-      </div>
-    </section>
-  )
-}
-
 // What to review and in how many days; then the table made of it
-function ReviewSheet({ surahs, juz, first, onClose }: { surahs: Surah[]; juz: Division[]; first: 'pick' | 'table'; onClose: () => void }) {
-  const [view, setView] = useState(first)
-  const [sure, setSure] = useState(false)
-  const p = useReview()
-  return (
-    <Sheet name="خطة المراجعة" onClose={onClose}>{close => (
-      view === 'table' && p
-        ? <>
-          <div className="mb-1 flex min-h-11 items-center justify-between gap-3">
-            <h2 className="font-medium">{sure ? 'إلغاء الخطة؟' : 'جدول المراجعة'}</h2>
-            {sure
-              ? <span className="flex"><button onClick={() => { last = { juz: p.juz, surahs: p.surahs, days: p.days }; setSure(false); setView('pick'); endReview() }} className={`${PLAN_QUIET} text-[#e0626f]!`}>نعم</button><button onClick={() => setSure(false)} className={PLAN_QUIET}>لا</button></span>
-              : <button onClick={() => setSure(true)} className={PLAN_QUIET}>إلغاء الخطة</button>}
-          </div>
-          <Table surahs={surahs} juz={juz} />
-          <Main onClick={close}>تم</Main>
-        </>
-        : <Pick surahs={surahs} juz={juz} onDone={() => setView('table')} />
-    )}</Sheet>
-  )
-}
-
 function Pick({ surahs, juz, onDone }: { surahs: Surah[]; juz: Division[]; onDone: () => void }) {
   const [c, setC] = useState(last)
   const [tab, setTab] = useState<'juz' | 'surah'>('juz')
@@ -119,28 +74,6 @@ function Pick({ surahs, juz, onDone }: { surahs: Surah[]; juz: Division[]; onDon
         <Main disabled={!n} onClick={() => { startReview(c, pages); onDone() }}>أنشئ الجدول</Main>
         {n > 0 && <button onClick={() => change({ juz: [], surahs: [] })} className={PLAN_QUIET}>مسح</button>}
       </div>
-    </>
-  )
-}
-
-function Table({ surahs, juz }: { surahs: Surah[]; juz: Division[] }) {
-  const p = useReview()
-  if (!p) return null
-  const now = today()
-  return (
-    <>
-      <p className="mb-3 text-muted">{pagesWord(p.pages.length)}. وما فاتك يُوزَّع على الأيام الباقية.</p>
-      <ol className="sheet-card mb-4 overflow-hidden rounded-2xl">
-        {rowsOf(p).map((r, i) => (
-          <li key={i} aria-current={r.day === now ? 'date' : undefined} className={`flex items-center gap-3 px-4 py-2.5 ${r.done ? 'text-muted' : ''}`}>
-            <span className={`grid size-8 shrink-0 place-items-center rounded-full text-[13px] tabular-nums ${r.done ? 'bg-accent text-bg' : r.day === now ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'bg-ink/[0.06]'}`}>{r.done ? <><CheckIcon /><span className="sr-only">تمّ</span></> : ar(i + 1)}</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs text-muted">{r.day === now ? 'اليوم، ' : ''}{dayName.format(dayNo(r.day) * 86400000)}</span>
-              {partsOf(p, r.pages, surahs, juz).map(x => <span key={x.from} className="flex items-baseline justify-between gap-3"><span className="min-w-0 font-quran text-base">{x.names}</span><span className="shrink-0 text-[13px]">{pagesRun(x.from, x.to)}</span></span>)}
-            </span>
-          </li>
-        ))}
-      </ol>
     </>
   )
 }

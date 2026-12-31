@@ -39,6 +39,9 @@ Changes that are still to be made. Write your name next to one when you start it
   - The bars are shown and hidden by `barsHidden` in `frontend/src/App.tsx`.
 - [x] **A review plan for those who have memorized.** Like the khatma plan, and a feature of its own to switch on: the reader picks whole juz, surahs or both, and the days, and the table is made of them.
   - In `frontend/src/review.ts` and `frontend/src/components/ReviewCard.tsx`.
+- [x] **The plans on paper, for those who would rather not hold the phone.** The khatma's and the review's table is printed, sent to WhatsApp or saved, and each of its days is ticked by itself.
+  - What the two share is in `frontend/src/plan.ts` and `frontend/src/components/PlanCard.tsx`; the sheet is drawn in `frontend/src/paper.ts`.
+  - The Android app sends and saves it but can't print it: that needs Android's own printing, in a new APK.
 
 ## Ideas for later
 

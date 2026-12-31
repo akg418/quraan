@@ -73,7 +73,7 @@ export const shareInApp = (card: Card, app: string) => !!bridge()?.shareImage?.(
 export const textToApp = Object.assign((text: string, app: string) => !!bridge()?.shareText?.(text, app), { can: () => !!bridge()?.shareText })
 
 // The picture alone: with a title beside it some targets (copying on a Mac) received it twice.
-export const shareOnSheet = (blob: Blob, name: string) => navigator.share({ files: [toFile(blob, name)] })
+export const shareOnSheet = (all: [blob: Blob, name: string][]) => navigator.share({ files: all.map(([blob, name]) => toFile(blob, name)) })
 
 export async function copyImage(blob: Blob): Promise<boolean> {
   try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); return true } catch { return false }

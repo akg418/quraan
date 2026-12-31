@@ -8,7 +8,7 @@ import Verse from './VerseHit'
 import Credit from './Credit'
 import KhatmaCard from './KhatmaCard'
 import ReviewCard from './ReviewCard'
-import { khatmaWaiting, khatmaWanted } from '../khatma'
+import { plansWaiting, plansWanted } from '../plan'
 import { useFeatures } from '../features'
 import { Tabs } from './Sheet'
 import { siteBox } from './Site'
@@ -68,7 +68,7 @@ let left: { tab: Tab; top: number } = { tab: 'surah', top: 0 } // how the index 
 // the surahs on the screen as the index opens, where it was left: the rows of surahGrid are 88 px apart, under about 300 px of heading
 function onOpening() {
   const cols = innerWidth < 640 ? 2 : innerWidth < 1024 ? 3 : innerWidth < 1280 ? 4 : 6
-  const top = khatmaWaiting() ? 0 : left.top
+  const top = plansWaiting() ? 0 : left.top
   const from = Math.max(0, Math.floor((top - 400) / 88)) * cols
   return { from, to: from + (Math.ceil(innerHeight / 88) + 6) * cols }
 }
@@ -122,7 +122,7 @@ export default function Home({ surahs, juz, hizb, bookmarks, last, onOpen, onOpe
   useLayoutEffect(() => {
     const el = siteBox(box.current)
     if (!el) return
-    if (khatmaWanted()) left.top = 0
+    if (plansWanted()) left.top = 0
     if (left.top) el.scrollTop = left.top // at its top already (Site.tsx); asking for it all the same has the page laid out within the press
     const on = () => { left.top = el.scrollTop }
     el.addEventListener('scroll', on, { passive: true })
