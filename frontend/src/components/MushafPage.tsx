@@ -140,19 +140,27 @@ const fitted = new Map<string, { size: number; loose: number[] }>()
 // is one piece on a tight line and on a wide one. Like the size it depends only on the page's shape: measured once.
 const gaps = new Map<string, Record<number, string>>()
 const measured = new WeakMap<HTMLElement, string>() // line → what its --gap was measured for
+const gapOf = (line: HTMLElement, em: number) => {
+  const ws = [...line.children] as HTMLElement[] // offsets, not rects: a turning page is tilted
+  return `${Math.max(0, ...ws.slice(1).map((w, j) => ws[j].offsetLeft - w.offsetLeft - w.offsetWidth)) / em}em`
+}
+const emOf = (box: HTMLElement) => parseFloat(getComputedStyle(box).fontSize)
 function setGaps(box: HTMLElement, key: string) {
   const sure = fitted.has(key), known = (sure && gaps.get(key)) || {}, em = { px: 0 }
   box.querySelectorAll<HTMLElement>('.q-line').forEach((el, i) => {
     if ((sure && measured.get(el) === key) || !el.querySelector(':scope > .q-from')) return
-    if (!known[i]) {
-      em.px ||= parseFloat(getComputedStyle(box).fontSize)
-      const ws = [...el.children] as HTMLElement[] // offsets, not rects: a turning page is tilted
-      known[i] = `${Math.max(0, ...ws.slice(1).map((w, j) => ws[j].offsetLeft - w.offsetLeft - w.offsetWidth)) / em.px}em`
-    }
+    known[i] ??= gapOf(el, em.px ||= emOf(box))
     el.style.setProperty('--gap', known[i])
     if (sure) measured.set(el, key); else measured.delete(el)
   })
   if (sure) gaps.set(key, known)
+}
+// As a finger comes down on the page, which is still as it was laid out: measured after the press, with the verse coloured
+// and its menu there, they had the browser lay out the whole screen once more
+function gapsAhead(box: HTMLElement | null, key: string) {
+  if (!box || !fitted.has(key) || gaps.has(key) || box.querySelector('.q-wait, .q-held')) return
+  const em = emOf(box)
+  gaps.set(key, Object.fromEntries([...box.querySelectorAll<HTMLElement>('.q-line')].map((el, i) => [i, gapOf(el, em)])))
 }
 
 const spans = new WeakMap<PageData, { first: VerseRef; last: VerseRef }>()
@@ -407,6 +415,7 @@ function MushafPage({ page, surahs, width, height, air = 0, scope, zoom = 1, aut
         ) : (
         <div
           ref={linesRef}
+          onPointerDown={() => { if (!glyph || fontReady) gapsAhead(linesRef.current, fitKey) }}
           data-hold={(glyph && !isShort) || undefined}
           className={`page-lines flex flex-1 flex-col text-ink ${isShort ? 'relative justify-center gap-[3.2%] px-[6%]' : 'justify-between'}`}
           style={{ fontSize: `${BASE_FONT}cqw` }}

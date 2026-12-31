@@ -7,6 +7,7 @@ import { CloseButton, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
 import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
 import { leaves } from '../leaves'
+import { afterPaint } from '../afterPaint'
 import { printedVerses, type CardVerse, type CardWord } from '../printed'
 import Switch from './Switch'
 import { useBack } from '../back'
@@ -106,13 +107,29 @@ type Size = { w: number; r: number } // em: its width, and where it is drawn fro
 type Placed = { p: Piece; x: number; w: number }
 // a few of the print's glyphs have far more room at a side than the others, seen as a hole between two words: no more than this
 const SIDE = { left: 0.18, right: 0.02 }
+const sized = new Map<string, Size>() // each measured once: the first time takes the browser a while
 function sizeOf(ctx: CanvasRenderingContext2D, p: Piece): Size {
+  const key = `${p.font}|${p.print && !p.mark ? 1 : 0}|${p.s}`
+  let size = sized.get(key)
+  if (!size) sized.set(key, size = measure(ctx, p))
+  return size
+}
+function measure(ctx: CanvasRenderingContext2D, p: Piece): Size {
   ctx.textAlign = 'right'
   ctx.font = `400 100px ${p.font}`
   const m = ctx.measureText(p.s), w = m.width / 100
   if (!p.print || p.mark) return { w, r: 0 }
   const r = Math.max(0, -m.actualBoundingBoxRight / 100 - SIDE.right)
   return { w: w - r - Math.max(0, w - m.actualBoundingBoxLeft / 100 - SIDE.left), r }
+}
+// The pieces' sizes a few a frame, so that a long verse doesn't hold the screen before its card is drawn
+async function sizeAhead(ctx: CanvasRenderingContext2D, pieces: Piece[], live: () => boolean) {
+  let end = performance.now() + 8
+  for (const p of pieces) {
+    if (!live()) return
+    sizeOf(ctx, p)
+    if (performance.now() > end) { await new Promise<void>(afterPaint); end = performance.now() + 8 }
+  }
 }
 // Lines of the pieces at this size, each piece with its place from the right
 function layLines(pieces: Piece[], sizes: Size[], size: number, maxW: number) {
@@ -134,6 +151,10 @@ function layLines(pieces: Piece[], sizes: Size[], size: number, maxW: number) {
   return lines
 }
 
+// made into a picture at once, so it is kept where that takes no copying back from the screen's memory
+const penOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: true })
+const RISE = 320 // ms, the sheet's way up: the card is drawn once it is there
+
 // Tells whether everything found room on the card.
 function drawCard(
   canvas: HTMLCanvasElement,
@@ -151,7 +172,7 @@ function drawCard(
   const H = aspect === 'story' ? 1920 : 1080
   canvas.width = W
   canvas.height = H
-  const ctx = canvas.getContext('2d')
+  const ctx = penOf(canvas)
   if (!ctx) return true
 
   // Clean soft radial gradient background (no frame)
@@ -293,12 +314,18 @@ export default function ShareVerseModal() {
   const theme = CARD_THEMES.find(x => x.id === themeId) ?? CARD_THEMES[0]
 
   useEffect(() => {
+    opened.current = performance.now()
     setRange(null)
     setLost(false)
     setEditOpen(!!t && t.text.length > 220)
   }, [t])
 
-  const getCard = () => (card.current ??= encodeCard(canvasRef.current!))
+  const drawing = useRef<Promise<void>>(Promise.resolve()) // until the card is drawn as now chosen
+  const opened = useRef(0)
+  const getCard = async () => {
+    for (let d; d !== drawing.current;) { d = drawing.current; await d }
+    return (card.current ??= encodeCard(canvasRef.current!))
+  }
   // the card holds the verse's own words, from one of them to another: they are chosen, never typed
   const words = got && got.t === t ? got.verses[0].words : wordsOf(t?.text ?? '')
   const part = !!range && (range.from > 0 || range.to < words.length - 1)
@@ -340,19 +367,23 @@ export default function ShareVerseModal() {
     if (!t || !ready || !got || !canvasRef.current) return
     const verses = part && !many ? [{ ...got.verses[0], words: got.verses[0].words.slice(range.from, range.to + 1) }] : got.verses
     let live = true
-    let logoImg: HTMLImageElement | null = null
     let timer = 0
-    const render = () => {
-      if (live && canvasRef.current) {
-        card.current = null
-        clearTimeout(timer)
-        timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
-        setFits(drawCard(canvasRef.current, verses, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
-      }
+    const render = async () => {
+      const logoImg = await loadLogoImage(theme.logoInk, theme.logoMark).catch(() => null)
+      const wait = opened.current + RISE - performance.now()
+      if (wait > 0) await new Promise(f => setTimeout(f, wait))
+      const ctx = canvasRef.current && penOf(canvasRef.current)
+      if (ctx) await sizeAhead(ctx, piecesOf(verses, many), () => live)
+      if (!live || !canvasRef.current) return
+      card.current = null
+      clearTimeout(timer)
+      timer = window.setTimeout(() => { getCard().catch(() => {}) }, 400) // ready before the share button is pressed
+      setFits(drawCard(canvasRef.current, verses, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
     }
-    render()
-    loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
-    document.fonts?.ready.then(render).catch(() => {})
+    card.current = null
+    drawing.current = render()
+    // its font may still be on its way: once more when it is here
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(() => { if (live) { sized.clear(); drawing.current = render() } }).catch(() => {})
     return () => { live = false; clearTimeout(timer) }
   }, [t, ready, got, part, range, ref, many, aspect, theme, tafsirOn, tafsir, scale])
 
@@ -443,6 +474,7 @@ export default function ShareVerseModal() {
           <div className="flex justify-center">
             <canvas
               ref={canvasRef}
+              style={{ background: theme.bg, aspectRatio: aspect === 'story' ? '9 / 16' : '1' }} // the card's paper and shape until it is drawn
               className={`rounded-2xl border border-line/70 shadow-lg ${aspect === 'story' ? 'h-80 w-auto' : 'h-64 w-64 sm:h-72 sm:w-72'}`}
             />
           </div>

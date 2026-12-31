@@ -31,7 +31,7 @@ import { cycleMark, getHifz, reveal, setTest, useHifz } from './hifz'
 import PlayerBar from './components/PlayerBar'
 import PickBar from './components/PickBar'
 import { extendPick, getPick, stopPick, usePick } from './pick'
-import VerseMenu, { VerseHint, openVerseMenu } from './components/VerseMenu'
+import VerseMenu, { VerseMenuUnseen, VerseHint, openVerseMenu } from './components/VerseMenu'
 import TafsirPanel from './components/TafsirPanel'
 import { closeTafsir, openTafsir, openWordTip, setTafsirVerse, useTafsir } from './meanings'
 import { closeSide, getPlayer, openPlayer, pauseRecitation, resumeRecitation, setFollow, setSurahs as setPlayerSurahs, stop as stopRecitation, upcoming, usePlayer, verseProgress } from './player'
@@ -867,7 +867,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 2)
+  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 3)
   useWakeLock(contestPage || !!route && !admin && !downloads && !prayerPage && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
@@ -1047,7 +1047,7 @@ export default function App() {
       {/* pages span the full viewport under the header/footer so hiding the bars causes zero layout shift */}
       <main
         ref={main}
-        data-still={menuOpen || undefined}
+        data-under={menuOpen || undefined}
         data-slide=".5"
         onPointerDownCapture={onMainPointerDown}
         onClick={onMainClick}
@@ -1111,7 +1111,7 @@ export default function App() {
       )}
       {navDrawn && menu(navDrawn, !navOpen)}
       {unseen >= 0 && !navDrawn && (
-        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? menu('menu', true) : home()}</div>
+        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? <VerseMenuUnseen /> : unseen === 1 ? menu('menu', true) : home()}</div>
       )}
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}

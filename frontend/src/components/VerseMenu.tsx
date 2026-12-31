@@ -135,6 +135,12 @@ function Choices({ items }: { items: Item[] }) {
   )
 }
 
+// The menu's words and shape, drawn once unseen before it is first asked for (useRehearsal.ts)
+const FIRST = ['استماع', 'تفسير', 'تحديد', 'فاصل', 'مشاركة', 'نسخ', 'المزيد']
+export const VerseMenuUnseen = () => (
+  <VerseCard box={{ x: 8, y: 200, w: FIRST.length * 51, h: HIGH, arrow: 180 }}><Choices items={FIRST.map(label => ({ label, d: MARKER, fn: () => {} }))} /></VerseCard>
+)
+
 export default function VerseMenu({ count, name, busy }: { count: (s: number) => number; name: (s: number) => string; busy: boolean /* reciting by voice */ }) {
   const m = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => st)
   const marks = useMarks()

@@ -25,7 +25,12 @@ Changes that are still to be made. Write your name next to one when you start it
 - [x] **The ring round the chosen colour is cut off.** In the bar for colouring verses, when the first colour (the red one) is chosen, the ring round it is clipped on its right side, next to the verse count.
   - The cause: the row of colours scrolls sideways (`overflow-x-auto`), which cuts anything drawn past its edge, and the ring is drawn outside the circle. The row leaves 4px at its sides, just the ring's own width, so the slight growth under the pointer (`hover:scale-110`) pushes it past the edge.
   - In `frontend/src/components/PickBar.tsx`; the ring is in `ColorChoices` in `frontend/src/components/Marks.tsx`, and the row's style is `.color-row` in `frontend/src/index.css`.
-- [ ] **Find out why everything lags the first time on a phone.** The first time each thing is opened there is a slight lag. The cause is not known yet.
+- [x] **Find out why everything lags the first time on a phone.** The first time each thing is opened there is a slight lag.
+  - The main cause: for some seconds after the app opens, the lines of the pages out of sight are drawn one after another without a rest, and whatever is opened meanwhile waits between them. They stop at a press now (`frontend/src/prepare.ts`).
+  - Opening the side menu had every word of the page styled anew: its mark on the page, `data-still`, was also the name the change of theme uses (`frontend/src/index.css`). It has a name of its own now, `data-under`.
+  - Others: the closing copy of a panel had the screen laid out twice (`leaves.ts`), the panel of fonts made all 604 fonts of every print it shows (`qcf.ts`), the share card was drawn three times while its sheet came up, and the gaps between a verse's words were measured within the press (`MushafPage.tsx`).
+  - The verse menu is drawn once unseen beforehand, as the side menu was (`useRehearsal.ts`).
+  - Measured on a computer slowed down 6 times, where the first opening of a thing is still slower than the second. Not timed on a phone yet.
   - The verse menu, the first time it is opened (`frontend/src/components/VerseMenu.tsx`).
   - The side menu, the first time it is opened, and the first time a toggle inside it is pressed (`frontend/src/components/Navigator.tsx`, `DisplaySettings.tsx`, `Switch.tsx`).
   - PR 124 (2026-12-30) made popups open more smoothly: check on a phone whether the lag is still there after it.

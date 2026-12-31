@@ -131,8 +131,11 @@ function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId
   }, [])
   useEffect(() => { // again with another theme: the tajweed font may have a family for each
     let live = true
-    for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(fontFamily(m, 1)))).catch(() => {})
-    return () => { live = false }
+    // once the panel is open: a font made known has every word on the screen laid out again, and that was done as it opened
+    const t = setTimeout(() => {
+      for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(fontFamily(m, 1)))).catch(() => {})
+    }, 350)
+    return () => { live = false; clearTimeout(t) }
   }, [theme])
   const sample = (m: MushafId) => {
     if (m === 'default') return <span className="font-quran">بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ</span>
