@@ -73,7 +73,8 @@ function banner(c: CanvasRenderingContext2D, y: number, w: number, h: number) {
 }
 
 function day(c: CanvasRenderingContext2D, r: Row, no: number, parts: Part[], right: number, y: number, width: number, h: number) {
-  const R = Math.min(h * 0.4, 8.5 * MM), x = right - R
+  const u = Math.min(h, 12 * MM + h / 3) // in a tall row the two lines keep together, and the room goes around them
+  const R = Math.min(u * 0.4, 8.5 * MM), x = right - R
   star(c, x, y, R)
   c.strokeStyle = GOLD
   c.lineWidth = 0.35 * MM
@@ -97,20 +98,21 @@ function day(c: CanvasRenderingContext2D, r: Row, no: number, parts: Part[], rig
     c.fillText(ar(no), x, y + R * 0.05)
   }
   const at = right - 2 * R - 3 * MM, room = width - 2 * R - 3 * MM
+  // the two lines stand clear of each other at the deepest letter a surah's name ends with, the meem of القلم
   c.textAlign = 'right'
   c.fillStyle = INK
-  c.fillText(fitted(c, parts.map(p => p.names).join('، '), room, Math.min(h * 0.36, 7.4 * MM), NAMES), at, y - h * 0.17)
-  const small = Math.min(h * 0.235, 4.8 * MM), date = `${dayWord(r.day)}  ·  `
+  c.fillText(fitted(c, parts.map(p => p.names).join('، '), room, u * 0.345, NAMES), at, y - u * 0.21)
+  const small = u * 0.235, date = `${dayWord(r.day)}  ·  `
   // the date gives way before the pages do
   c.font = `500 ${small}px ${PLAIN}`
   const pages = parts.map(pagesRun).join('، '), k = Math.min(1, room / (c.measureText(date).width + c.measureText(pages).width))
   c.font = `400 ${small * k}px ${PLAIN}`
   c.fillStyle = SOFT
-  c.fillText(date, at, y + h * 0.24)
+  c.fillText(date, at, y + u * 0.3)
   const used = c.measureText(date).width
   c.font = `500 ${small * k}px ${PLAIN}`
   c.fillStyle = INK
-  c.fillText(pages, at - used, y + h * 0.24)
+  c.fillText(pages, at - used, y + u * 0.3)
 }
 
 // the letters it is written with, before anything is drawn
@@ -141,7 +143,7 @@ export async function drawSheet({ rows, title, parts }: Paper, n: number): Promi
   const mine = rows.slice(n * PER_SHEET, (n + 1) * PER_SHEET), many = rows.length > PER_SHEET
   const top = 67 * MM, bottom = 273 * MM, wide = rows.length <= 10
   const each = many ? PER_SHEET / 2 : wide ? rows.length : Math.ceil(rows.length / 2)
-  const h = Math.min((bottom - top) / each, (wide ? 25 : 18) * MM)
+  const h = Math.min((bottom - top) / each, (wide ? 25 : 22) * MM)
   const start = top + (many ? 0 : (bottom - top - h * each) / 2)
   const width = wide ? 140 * MM : 83 * MM, right = wide ? (W + width) / 2 : W - 17 * MM
   mine.forEach((r, i) => {
