@@ -195,6 +195,9 @@ const Icon = ({ d, className = 'size-5' }: { d: string; className?: string }) =>
   <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
 )
 
+// a menu or a panel over the page; not one drawn unseen beforehand (useRehearsal.ts), which took a tap or a key as if it were open
+const panelOpen = () => !!document.querySelector(':is([role="dialog"], [role="alertdialog"], [role="menu"], .verse-menu):not([data-unseen] *)')
+
 export default function App() {
   const [route, setRoute] = useState<Route>(resolveRoute)
   const [searching, setSearching] = useState(isSearchHash)
@@ -352,7 +355,7 @@ export default function App() {
     let t = 0
     const wait = () => {
       clearTimeout(t)
-      t = window.setTimeout(() => { if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) wait(); else setBarsHidden(true) }, BARS_REST)
+      t = window.setTimeout(() => { if (panelOpen()) wait(); else setBarsHidden(true) }, BARS_REST)
     }
     wait()
     const touches = ['pointerdown', 'pointerup', 'touchend', 'wheel', 'keydown', 'focusin'] as const // focusin: a screen reader going over them
@@ -431,7 +434,7 @@ export default function App() {
     .filter(w => mode === 'scroll' || openPages.current.includes(Number(w.closest<HTMLElement>('[data-pg]')?.dataset.pg)))
   const inSight = (v: VerseRef) => recitedWords(v).some(w => { const r = w.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth })
   // while verses are being picked the page is the reader's: a recitation doesn't turn it under their finger
-  const busyElsewhere = () => !reading.current || getPick().on || !!document.querySelector('.verse-menu, [role="dialog"], [role="alertdialog"]')
+  const busyElsewhere = () => !reading.current || getPick().on || panelOpen()
   // Put a verse in view. Scrolling: the whole of it, number included, between the top bar and the player; one too long
   // for that starts at the top, and `at` (the word being recited) then leads the way down it. Book: its page.
   const bring = (verse: VerseRef, at?: HTMLElement, always = false) => { // always: whether or not the player follows
@@ -630,7 +633,7 @@ export default function App() {
     if (!el || !wheels) return
     let last = 0, sum = 0, done = false, turned = 0
     const on = (e: WheelEvent) => {
-      if (e.ctrlKey || document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return
+      if (e.ctrlKey || panelOpen()) return
       const across = Math.abs(e.deltaX) > Math.abs(e.deltaY)
       const d = across ? -e.deltaX : e.deltaY // the next page lies to the left
       const now = e.timeStamp
@@ -654,7 +657,7 @@ export default function App() {
 
   const onMainPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) { tapRef.current = null; return }
-    if (zoomOpen || navOpen || findOpen || (tafsirState.open && !dock) || document.querySelector('[role="dialog"], [role="menu"], .verse-menu')) {
+    if (zoomOpen || navOpen || findOpen || (tafsirState.open && !dock) || panelOpen()) {
       tapRef.current = null
       return
     }
@@ -681,7 +684,7 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f' && getFeatures().find) { e.preventDefault(); setBarsHidden(false); setFindOpen(true); return } // our search, not the browser's
       const el = e.target as HTMLElement
       if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable) return
-      if (document.querySelector('[role="dialog"], [role="alertdialog"], .verse-menu')) return // note editor / quick-nav panel / verse menu handle their own keys
+      if (panelOpen()) return // note editor / quick-nav panel / verse menu handle their own keys
       if (e.key === 'Escape' && getPick().on) { stopPick(); return }
       if (e.key === ' ' ? el.closest('aside button, .pick-bar button') || pressedByKey(el) : e.key.startsWith('Arrow') && el.closest('[role="slider"]')) return // theirs, in the panel beside the page
       if (getHifz().test && e.key === ' ') { e.preventDefault(); revealNext(); return }
