@@ -129,10 +129,6 @@ const WEAVE = 'M20 20L52.39 20M64.69 20L80 20M80 20L80 52.39M80 64.69L80 80M80 8
 const WEAVE_IN = 'M25.5 25.5L57.89 25.5M70.19 25.5L74.5 25.5M74.5 25.5L74.5 57.89M74.5 70.19L74.5 74.5M74.5 74.5L42.11 74.5M29.81 74.5L25.5 74.5M25.5 74.5L25.5 42.11M25.5 29.81L25.5 25.5'
 const MarkWeave = () => <><path d={WEAVE} strokeWidth="2.1" /><path d={WEAVE_IN} strokeWidth="1.5" /></>
 
-// Lines of the v2 print whose letters touch, moved apart by a hair (em): page, then line from 0. On 541 the tail of
-// «منافع» ran into the tanween of «قوي» under it; the lines around them have room.
-const APART: Record<number, Record<number, number>> = { 541: { 2: -0.07, 3: 0.07 } }
-
 const AMIRI_CENTRE: React.CSSProperties = { lineHeight: 1, transform: 'translateY(-0.37em)' }
 
 const fitted = new Map<string, { size: number; loose: number[] }>()
@@ -191,10 +187,6 @@ function glyphs(g: string, t: string): React.ReactNode {
 }
 // The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
 const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }
-
-// A word of the 1421H print whose font gives it less width than its drawing takes (وَقَالُوا۟, page 146): it ran out past the
-// line's edge → the width it lacks
-const NARROW: Record<string, string> = { '6:138:1': '0.35em' }
 
 // How wide each page of a print is, and its lines set in the middle (scripts/build-page-fit.py)
 const fitOf = (m: MushafId): { w: number[]; short: Record<string, number[]> } => pageFit[m]
@@ -367,7 +359,6 @@ function MushafPage({ page: asked, surahs, width, height, air = 0, scope, zoom =
     // in this print the line over a verse of sajda is drawn in the word's own glyph
     const lined = hasG && mushaf === 'v1' && !w.c ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
     if (lined) style['--cut'] = lined
-    if (font && mushaf === 'v2') style.paddingInlineStart = NARROW[`${w.s}:${w.a}:${w.p}`]
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
       className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${edge} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
@@ -429,7 +420,6 @@ function MushafPage({ page: asked, surahs, width, height, air = 0, scope, zoom =
               <div key={i} className="h-[0.9em] w-full animate-pulse rounded bg-line/60" style={{ opacity: 0.4 + (i % 3) * 0.15 }} />
             ))}
           {page && (!glyph || fontReady) && page.lines.map((line, i) => {
-            const apart = mushaf === 'v2' ? APART[page.number] : undefined
             const h = isShort ? undefined : `${100 / 15}%`
             if (line.type === 'surah')
               return (
@@ -447,7 +437,7 @@ function MushafPage({ page: asked, surahs, width, height, air = 0, scope, zoom =
               )
             if (line.type === 'empty') return <div key={i} style={{ height: h }} />
             return (
-              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h, ...(apart?.[i] && { position: 'relative', top: `${apart[i]}em` }) }}>
+              <div key={i} className={`q-line ${isShort ? 'centered' : ''}`} style={{ height: h }}>
                 {line.words.map((w, j) => (w.e ? mark : word)(w, j, ends(line.words, j)))}
               </div>
             )

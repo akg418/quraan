@@ -139,7 +139,7 @@ func relined(from []Line, lines []int) []Line {
 
 func printPages(m string) []Page {
 	switch m {
-	case "v2":
+	case "v2": // the 1422 print: no longer shown, but the words of v4 are its own, and older copies of the site ask for it
 		return pagesV2()
 	case "v4":
 		return pagesV4()

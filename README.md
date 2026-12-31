@@ -16,7 +16,7 @@ tafsir, the ten qira'at, search, and tools for memorizing. Free, with no ads and
 ## Features
 
 **Reading**
-- Four scripts: the 1405H, 1422H and 1441H Madinah prints, and the colour-coded tajweed print.
+- Three scripts: the 1405H and 1441H Madinah prints, and the colour-coded tajweed print.
 - Two facing pages or continuous scrolling, sixteen colour themes or your own colours, and text up to 250%.
 - Six page styles, from a plain page to ornamented frames.
 - Page marks, coloured verse markers, verses highlighted in any colour, notes, and one verse or several shared as a picture.
@@ -154,7 +154,7 @@ and basic tajweed (madd, shaddah, ghunnah, ikhfa, iqlab, qalqalah). It can be wr
 | Route | Returns |
 | --- | --- |
 | `GET /api/surahs`, `/api/juz`, `/api/hizb` | The index |
-| `GET /api/pages/{n}?m=v2` | A mushaf page, line by line |
+| `GET /api/pages/{n}?m=v4` | A mushaf page, line by line |
 | `GET /api/verse?s=&a=` | One verse and its page |
 | `GET /api/search?q=&scope=&near=&exact=1`, `/api/find`, `/api/suggest?q=` | Search |
 | `GET /api/count?q=&script=u\|i&fold=1`, `/api/stats?scope=`, `/api/wordcounts` | Counts |
