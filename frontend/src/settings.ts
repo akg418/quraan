@@ -6,12 +6,11 @@ import { restAway } from './prepare'
 
 // Reader appearance: which printed mushaf to show, the colour theme, and optional custom page/text colours.
 
-export type MushafId = 'v1' | 'v2' | 'v4' | 'm1441'
+export type MushafId = 'v1' | 'v4' | 'm1441'
 export const MUSHAFS: { id: MushafId; name: string; note: string }[] = [
   { id: 'v1', name: 'مصحف المدينة ١٤٠٥هـ', note: 'خط مجمع الملك فهد – الطبعة القديمة' },
-  { id: 'v2', name: 'مصحف المدينة ١٤٢٢هـ', note: 'خط مجمع الملك فهد – الطبعة الحديثة' },
   { id: 'm1441', name: 'مصحف المدينة ١٤٤١هـ', note: 'خط مجمع الملك فهد – أحدث طبعة' },
-  { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'طبعة ١٤٢٢هـ بألوان أحكام التجويد' },
+  { id: 'v4', name: 'مصحف التجويد الملوّن', note: 'مصحف المدينة بألوان أحكام التجويد' },
 ]
 
 export type ThemeId = 'dark' | 'black' | 'navy' | 'gray' | 'brown' | 'emerald' | 'wine' | 'light' | 'cream' | 'white' | 'green' | 'blue' | 'paper' | 'apricot' | 'silver' | 'teal'
@@ -63,13 +62,12 @@ function read(): Settings {
     if (v) {
       const { markStyle: _gone, ...rest } = JSON.parse(v) // markStyle: the number-only highlight was removed
       const saved: Settings = { ...DEFAULTS, ...rest }
-      if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf
+      if (!MUSHAFS.some(m => m.id === saved.mushaf)) saved.mushaf = DEFAULTS.mushaf // also who had the 1422 print, which was a choice once
       if (!STYLES.some(x => x.id === saved.style)) saved.style = DEFAULTS.style
-      // moved to the default once: who saved a mushaf before there was a choice of prints (no mark), and who has the 1422
-      // print, the default until the 1441 one ('1'). Another print they chose stays, and so does any chosen after the move
+      // moved to the default once: who saved a mushaf before there was a choice of prints (no mark). Any chosen after it stays
       const moved = localStorage.getItem(MOVED_KEY)
       if (moved !== MOVED) {
-        if (!moved || saved.mushaf === 'v2') saved.mushaf = DEFAULTS.mushaf
+        if (!moved) saved.mushaf = DEFAULTS.mushaf
         localStorage.setItem(MOVED_KEY, MOVED)
         localStorage.setItem(KEY, JSON.stringify(saved))
       }

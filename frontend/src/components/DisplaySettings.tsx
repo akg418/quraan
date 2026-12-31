@@ -122,25 +122,25 @@ function StylePicker({ value, onPick }: { value: StyleId; onPick: (v: StyleId) =
 
 // Each mushaf shown with its own opening line (al-Fatiha 1), so the reader recognizes the print they memorized from.
 function MushafPicker({ value, onPick }: { value: MushafId; onPick: (m: MushafId) => void }) {
-  const [p1, setP1] = useState<{ v1?: PageData; v2?: PageData }>({})
+  const [p1, setP1] = useState<{ v1?: PageData; v4?: PageData }>({})
   const [fonts, setFonts] = useState<Set<string>>(new Set())
   const { theme } = useSettings()
   useEffect(() => {
     let live = true
     fetchPage(1, 'v1').then(p => live && setP1(x => ({ ...x, v1: p }))).catch(() => {})
-    fetchPage(1, 'v2').then(p => live && setP1(x => ({ ...x, v2: p }))).catch(() => {})
+    fetchPage(1, 'v4').then(p => live && setP1(x => ({ ...x, v4: p }))).catch(() => {})
     return () => { live = false }
   }, [])
   useEffect(() => { // again with another theme: the tajweed font may have a family for each
     let live = true
     // once the panel is open: a font made known has every word on the screen laid out again, and that was done as it opened
     const t = setTimeout(() => {
-      for (const m of ['v1', 'v2', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(fontFamily(m, 1)))).catch(() => {})
+      for (const m of ['v1', 'm1441', 'v4'] as const) loadPageFont(m, 1).then(() => live && setFonts(f => new Set(f).add(fontFamily(m, 1)))).catch(() => {})
     }, 350)
     return () => { live = false; clearTimeout(t) }
   }, [theme])
   const sample = (m: MushafId) => {
-    const pg = m === 'v1' ? p1.v1 : p1.v2
+    const pg = m === 'v1' ? p1.v1 : p1.v4
     const line = pg?.lines.find(l => l.type === 'text')
     if (!line || line.type !== 'text' || !fonts.has(fontFamily(m, 1))) return <span className="inline-block h-4 w-40 animate-pulse rounded bg-line/60" />
     const fam = fontFamily(m, 1)

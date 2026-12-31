@@ -1,6 +1,6 @@
 """frontend/src/pageFit.json: how wide each printed page is, so the reader knows its font size without measuring it.
 
-For each printed mushaf (v1: 1405, v2: 1421, v4: tajweed, m1441: 1441) and each page: the width of its
+For each printed mushaf (v1: 1405, v4: tajweed, m1441: 1441) and each page: the width of its
 widest line, in thousandths of the font size, and which of its lines the print sets in the middle with normal word
 gaps instead of stretching them (scripts/print-lines.json: [page, line]). The widths are read from the page fonts
 themselves, one per page, downloaded to a cache folder (m1441's are the site's own: scripts/build-mushaf-1441.py).
@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fontTools.ttLib import TTFont
 
 CDN = "https://verses.quran.foundation/fonts/quran/hafs"
-DIRS = {"v1": "v1/woff2", "v2": "v2/woff2", "v4": "v4/colrv1/woff2", "m1441": None}
+DIRS = {"v1": "v1/woff2", "v4": "v4/colrv1/woff2", "m1441": None}
 OWN = os.path.join(os.path.dirname(__file__), "../frontend/public/fonts/m1441")
 DATA = os.path.join(os.path.dirname(__file__), "../backend/app/data")
 

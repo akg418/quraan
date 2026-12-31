@@ -45,12 +45,12 @@ export const TOTAL_PAGES = 604
 
 const cache = new Map<string, Promise<PageData>>()
 const got = new Map<string, PageData>() // pages already arrived, for drawing them in the same frame
-export type Layout = 'v1' | 'v2' | 'v4'
+export type Layout = 'v1' | 'v4'
 export const cachedPage = (n: number, layout: Layout = 'v1') => got.get(`${layout}:${n}`)
 
 // each print has its own line breaks; the tajweed print has those of the 1441 one
-export const layoutOf = (m: string): Layout => (m === 'm1441' ? 'v4' : m === 'v2' || m === 'v4' ? m : 'v1')
-// the print whose pages hold the same verses: the tajweed one breaks its lines elsewhere, but not its pages
+export const layoutOf = (m: string): Layout => (m === 'm1441' || m === 'v4' ? 'v4' : 'v1')
+// which verses its pages hold: those of the 1405 print, or of the newer ones ('v2', the server's name for them)
 export const versesOf = (m: string) => (layoutOf(m) === 'v1' ? 'v1' : 'v2')
 export function fetchPage(n: number, layout: Layout = 'v1'): Promise<PageData> {
   const k = `${layout}:${n}`
@@ -68,7 +68,7 @@ export function fetchPage(n: number, layout: Layout = 'v1'): Promise<PageData> {
   return p
 }
 
-// The API gives a verse's page in the 1405 print; the 1422 one has a few verses on the page beside it.
+// The API gives a verse's page in the 1405 print; the newer ones have a few verses on the page beside it.
 // Every page that is shown, opened or compared goes through here.
 export const openLayout = () => layoutOf(getSettings().mushaf)
 const openVerses = () => versesOf(getSettings().mushaf)
