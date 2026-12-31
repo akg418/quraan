@@ -23,6 +23,12 @@ Changes that are still to be made. Write your name next to one when you start it
 - [ ] **The ring round the chosen colour is cut off.** In the bar for colouring verses, when the first colour (the red one) is chosen, the ring round it is clipped on its right side, next to the verse count.
   - Likely cause, not proven yet: the row of colours scrolls sideways (`overflow-x-auto`), which cuts anything drawn past its edge, and the ring is drawn outside the circle. The row leaves 4px at its sides, just the ring's own width, so the slight growth under the pointer (`hover:scale-110`) pushes it past the edge.
   - In `frontend/src/components/PickBar.tsx`; the ring is in `ColorChoices` in `frontend/src/components/Marks.tsx`, and the row's style is `.color-row` in `frontend/src/index.css`.
+- [ ] **Find out why everything lags the first time on a phone.** The first time each thing is opened there is a slight lag. The cause is not known yet.
+  - The verse menu, the first time it is opened (`frontend/src/components/VerseMenu.tsx`).
+  - The side menu, the first time it is opened, and the first time a toggle inside it is pressed (`frontend/src/components/Navigator.tsx`, `DisplaySettings.tsx`, `Switch.tsx`).
+  - PR 124 (2026-12-30) made popups open more smoothly: check on a phone whether the lag is still there after it.
+- [ ] **The app's bars hide by themselves.** When the reader taps to show the navigation bars and does not touch the screen again for 30 seconds, they should hide on their own.
+  - The bars are shown and hidden by `barsHidden` in `frontend/src/App.tsx`.
 
 ## Ideas for later
 
