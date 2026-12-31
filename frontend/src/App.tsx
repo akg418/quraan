@@ -867,7 +867,7 @@ export default function App() {
   const curSurahId = () => surahAtPage(surahs, page)?.id ?? 1
   const closeDisplay = useCallback(() => setZoomOpen(false), [])
   const saveMarks = (nb: Mark[]) => { setBookmarks(nb); store.set('bookmarks', nb) }
-  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 3)
+  const unseen = useRehearsal(!!route && !!scope && !navOpen && !zoomOpen && !player.open && !voiceOn, 4)
   useWakeLock(contestPage || !!route && !admin && !downloads && !prayerPage && !usulPage && !features && !hifzPage && !recitePage && !similar && !searching)
 
   if (admin) return <Admin />
@@ -1111,7 +1111,7 @@ export default function App() {
       )}
       {navDrawn && menu(navDrawn, !navOpen)}
       {unseen >= 0 && !navDrawn && (
-        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? <VerseMenuUnseen /> : unseen === 1 ? menu('menu', true) : home()}</div>
+        <div data-unseen inert aria-hidden className="pointer-events-none invisible fixed inset-0 -z-10 [contain:strict]">{unseen === 0 ? <VerseMenuUnseen /> : unseen === 1 ? menu('menu', true) : unseen === 2 ? <ShareVerseModal unseen /> : home()}</div>
       )}
       {findOpen && feat.find && (
         <FindBar surahs={surahs} top={HEAD + 6} inBar={vp.w - dock >= 820 && !overlay} onClose={() => setFindOpen(false)}

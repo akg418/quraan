@@ -122,13 +122,14 @@ function measure(ctx: CanvasRenderingContext2D, p: Piece): Size {
   const r = Math.max(0, -m.actualBoundingBoxRight / 100 - SIDE.right)
   return { w: w - r - Math.max(0, w - m.actualBoundingBoxLeft / 100 - SIDE.left), r }
 }
+const SLICE = 8 // ms of work between two frames
 // The pieces' sizes a few a frame, so that a long verse doesn't hold the screen before its card is drawn
 async function sizeAhead(ctx: CanvasRenderingContext2D, pieces: Piece[], live: () => boolean) {
-  let end = performance.now() + 8
+  let end = performance.now() + SLICE
   for (const p of pieces) {
     if (!live()) return
     sizeOf(ctx, p)
-    if (performance.now() > end) { await new Promise<void>(afterPaint); end = performance.now() + 8 }
+    if (performance.now() > end) { await new Promise<void>(afterPaint); end = performance.now() + SLICE }
   }
 }
 // Lines of the pieces at this size, each piece with its place from the right
@@ -155,8 +156,9 @@ function layLines(pieces: Piece[], sizes: Size[], size: number, maxW: number) {
 const penOf = (canvas: HTMLCanvasElement) => canvas.getContext('2d', { willReadFrequently: true })
 const RISE = 320 // ms, the sheet's way up: the card is drawn once it is there
 
-// Tells whether everything found room on the card.
-function drawCard(
+// Drawn on a sheet of its own, a few words a frame, and laid on the card when it is whole.
+// Tells whether everything found room on the card, or nothing if it is no longer wanted.
+async function drawCard(
   canvas: HTMLCanvasElement,
   verses: CardVerse[],
   surahName: string,
@@ -166,14 +168,18 @@ function drawCard(
   aspect: Aspect,
   theme: CardTheme,
   logoImg: HTMLImageElement | null,
-  scale = 1, // the reader's own text size, over the size chosen for the length
-): boolean {
+  scale: number, // the reader's own text size, over the size chosen for the length
+  live: () => boolean,
+): Promise<boolean | undefined> {
   const W = 1080
   const H = aspect === 'story' ? 1920 : 1080
-  canvas.width = W
-  canvas.height = H
-  const ctx = penOf(canvas)
+  const sheet = document.createElement('canvas')
+  sheet.width = W
+  sheet.height = H
+  const ctx = penOf(sheet)
   if (!ctx) return true
+  let end = performance.now() + SLICE
+  const breathe = async () => { if (performance.now() > end) { await new Promise<void>(afterPaint); end = performance.now() + SLICE } }
 
   // Clean soft radial gradient background (no frame)
   const grad = ctx.createRadialGradient(W / 2, H * 0.42, 80, W / 2, H / 2, Math.max(W, H) * 0.72)
@@ -190,6 +196,7 @@ function drawCard(
     const logoSize = aspect === 'story' ? (isLong ? 124 : 150) : (isLong ? 104 : 132)
     ctx.drawImage(logoImg, W - (isLong ? 54 : 68) - logoSize, isLong ? 48 : 60, logoSize, logoSize)
   }
+  await breathe()
 
   const maxW = isLong ? W - 136 : W - 180
   ctx.direction = 'rtl'
@@ -249,6 +256,8 @@ function drawCard(
   ctx.textAlign = 'right'
   for (const line of vLines) {
     for (const { p, x } of line.of) {
+      await breathe()
+      if (!live()) return
       const right = W / 2 + line.w / 2 - x
       ctx.font = `400 ${vSize}px ${p.font}`
       ctx.fillStyle = p.mark ? theme.accent : theme.ink
@@ -286,11 +295,17 @@ function drawCard(
       y += tLineH
     }
   }
+  canvas.width = W
+  canvas.height = H
+  penOf(canvas)?.drawImage(sheet, 0, 0)
   return !(many && tooTall()) && (scale <= 1 || totalH <= H - top * 2 + 40) // a long verse at its own size is drawn as before
 }
 
-export default function ShareVerseModal() {
-  const t = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => target)
+// unseen: the sheet alone, drawn once before it is first asked for (useRehearsal.ts)
+const NONE: ShareTarget = { s: 2, a: 1, page: 2, surahName: '', text: '' }
+export default function ShareVerseModal({ unseen = false }: { unseen?: boolean }) {
+  const asked = useSyncExternalStore(f => { subs.add(f); return () => { subs.delete(f) } }, () => target)
+  const t = unseen ? NONE : asked
   const [aspect, setAspect] = useState<Aspect>('square')
   const [themeId, setThemeId] = useState<string>('paper')
   const [withTafsir, setWithTafsir] = useState(false)
@@ -352,7 +367,7 @@ export default function ShareVerseModal() {
   }, [t, tafsirOn])
 
   useEffect(() => {
-    if (!t) return
+    if (!t || unseen) return
     let live = true
     if (to > t.a) setLost(false)
     printedVerses(t.s, t.a, to, t.page)
@@ -361,7 +376,7 @@ export default function ShareVerseModal() {
       .then(verses => { if (live) setGot({ t, to, verses }) })
       .catch(() => { if (live) { setSpan(null); setLost(true) } })
     return () => { live = false }
-  }, [t, to])
+  }, [t, to, unseen])
 
   useEffect(() => {
     if (!t || !ready || !got || !canvasRef.current) return
@@ -375,10 +390,12 @@ export default function ShareVerseModal() {
       const ctx = canvasRef.current && penOf(canvasRef.current)
       if (ctx) await sizeAhead(ctx, piecesOf(verses, many), () => live)
       if (!live || !canvasRef.current) return
+      const fit = await drawCard(canvasRef.current, verses, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale, () => live)
+      if (!live || fit === undefined) return
       card.current = null
       clearTimeout(timer)
       timer = window.setTimeout(() => { getCard().catch(() => {}) }, 400) // ready before the share button is pressed
-      setFits(drawCard(canvasRef.current, verses, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
+      setFits(fit)
     }
     card.current = null
     drawing.current = render()
@@ -388,13 +405,13 @@ export default function ShareVerseModal() {
   }, [t, ready, got, part, range, ref, many, aspect, theme, tafsirOn, tafsir, scale])
 
   useEffect(() => {
-    if (!t) return
+    if (!t || unseen) return
     const onKey = (e: KeyboardEvent) => { if (e.key !== 'Escape') return; if (picking) setPicking(false); else closeShare() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [t, picking])
+  }, [t, picking, unseen])
 
-  useBack(!!t, closeShare)
+  useBack(!!t && !unseen, closeShare)
   useBack(!!t && picking, () => setPicking(false))
   if (!t) return null
 

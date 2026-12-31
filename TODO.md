@@ -29,7 +29,8 @@ Changes that are still to be made. Write your name next to one when you start it
   - The main cause: for some seconds after the app opens, the lines of the pages out of sight are drawn one after another without a rest, and whatever is opened meanwhile waits between them. They stop at a press now (`frontend/src/prepare.ts`).
   - Opening the side menu had every word of the page styled anew: its mark on the page, `data-still`, was also the name the change of theme uses (`frontend/src/index.css`). It has a name of its own now, `data-under`.
   - Others: the closing copy of a panel had the screen laid out twice (`leaves.ts`), the panel of fonts made all 604 fonts of every print it shows (`qcf.ts`), the share card was drawn three times while its sheet came up, and the gaps between a verse's words were measured within the press (`MushafPage.tsx`).
-  - The verse menu is drawn once unseen beforehand, as the side menu was (`useRehearsal.ts`).
+  - The verse menu and the share sheet are drawn once unseen beforehand, as the side menu was (`useRehearsal.ts`).
+  - Choosing a verse had the pages on both sides drawn again too: a page now hears only of its own verses (`verseFocus.ts`). The share card is drawn a few words a frame.
   - Measured on a computer slowed down 6 times, where the first opening of a thing is still slower than the second. Not timed on a phone yet.
   - The verse menu, the first time it is opened (`frontend/src/components/VerseMenu.tsx`).
   - The side menu, the first time it is opened, and the first time a toggle inside it is pressed (`frontend/src/components/Navigator.tsx`, `DisplaySettings.tsx`, `Switch.tsx`).
