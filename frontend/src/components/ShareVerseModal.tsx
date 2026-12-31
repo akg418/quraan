@@ -7,10 +7,11 @@ import { CloseButton, SvgIcon } from './Icons'
 import { fetchLatest, updateLink } from '../app'
 import { IN_OLD_APP, PASTE_KEY, PLATFORMS, appShares, copyImage, encodeCard, hasSystemSheet, openProgram, saveImage, shareInApp, shareOnSheet, type Card, type Platform } from '../shareImage'
 import { leaves } from '../leaves'
+import { printedVerses, type CardVerse, type CardWord } from '../printed'
 import Switch from './Switch'
 import { useBack } from '../back'
 
-type ShareTarget = { s: number; a: number; surahName: string; text: string } | null
+type ShareTarget = { s: number; a: number; page: number; surahName: string; text: string } | null
 let target: ShareTarget = null
 const subs = new Set<() => void>()
 const emit = () => subs.forEach(f => f())
@@ -82,10 +83,61 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxW: number): st
   return lines
 }
 
+// (a pause mark stands apart in the text: it goes with the word before it, the ۞ that opens a verse with the one after)
+const wordsOf = (text: string): CardWord[] => (text.match(/(?:[^\p{L}\s]+\s+)?\S*\p{L}\S*(?:\s+[^\p{L}\s]+(?=\s|$))*/gu) ?? []).map(t => ({ t }))
+
+// What is written of the verses, piece by piece: each in its page's font, or in Amiri where the print can't be had.
+// tied: it stays on the line of the one before it
+const AMIRI = '"Amiri Quran", serif'
+// gap: from the one before it, in em
+type Piece = { s: string; font: string; gap: number; print?: boolean; tied?: boolean; mark?: boolean }
+function piecesOf(verses: CardVerse[], numbered: boolean): Piece[] {
+  const out: Piece[] = [{ s: '﴿', font: AMIRI, gap: 0 }], print = !!verses[0].font
+  const gap = print ? 0.15 : 0.292 // the print's glyphs have some room of their own at their sides; Amiri has its space
+  for (const v of verses) {
+    const font = v.font ? `"${v.font}"` : AMIRI
+    for (const w of v.words) for (const s of w.g ?? [w.t]) out.push({ s, font, gap: out.length > 1 ? gap : print ? 0.22 : gap, print, tied: out.length === 1 })
+    if (numbered) out.push({ s: v.mark ?? `\u06dd${toArabicDigits(v.a)}`, font, gap, print, tied: true, mark: print })
+  }
+  out.push({ s: '﴾', font: AMIRI, gap: print ? (numbered ? 0.22 : 0.08) : gap, tied: true })
+  return out
+}
+type Size = { w: number; r: number } // em: its width, and where it is drawn from, to the right of its place
+type Placed = { p: Piece; x: number; w: number }
+// a few of the print's glyphs have far more room at a side than the others, seen as a hole between two words: no more than this
+const SIDE = { left: 0.18, right: 0.02 }
+function sizeOf(ctx: CanvasRenderingContext2D, p: Piece): Size {
+  ctx.textAlign = 'right'
+  ctx.font = `400 100px ${p.font}`
+  const m = ctx.measureText(p.s), w = m.width / 100
+  if (!p.print || p.mark) return { w, r: 0 }
+  const r = Math.max(0, -m.actualBoundingBoxRight / 100 - SIDE.right)
+  return { w: w - r - Math.max(0, w - m.actualBoundingBoxLeft / 100 - SIDE.left), r }
+}
+// Lines of the pieces at this size, each piece with its place from the right
+function layLines(pieces: Piece[], sizes: Size[], size: number, maxW: number) {
+  const lines: { of: Placed[]; w: number }[] = []
+  for (let i = 0; i < pieces.length;) {
+    const group: Placed[] = []
+    let w = 0
+    do {
+      if (group.length) w += pieces[i].gap * size
+      group.push({ p: pieces[i], x: w - sizes[i].r * size, w: sizes[i].w * size })
+      w += group.at(-1)!.w
+    } while (++i < pieces.length && pieces[i].tied)
+    const line = lines.at(-1), gap = group[0].p.gap * size
+    if (line && line.w + gap + w <= maxW) {
+      for (const g of group) line.of.push({ ...g, x: line.w + gap + g.x })
+      line.w += gap + w
+    } else lines.push({ of: group, w })
+  }
+  return lines
+}
+
 // Tells whether everything found room on the card.
 function drawCard(
   canvas: HTMLCanvasElement,
-  verseText: string,
+  verses: CardVerse[],
   surahName: string,
   ref: string,
   many: boolean,
@@ -109,6 +161,8 @@ function drawCard(
   ctx.fillStyle = grad
   ctx.fillRect(0, 0, W, H)
 
+  const printed = !!verses[0].font
+  const verseText = verses.map(v => v.words.map(w => w.t).join(' ')).join(' ')
   // App logo in the top-right corner (slightly more compact for long verses to maximize breathing room)
   const isLong = verseText.length > 180
   if (logoImg) {
@@ -122,7 +176,9 @@ function drawCard(
   ctx.textBaseline = 'middle'
 
   // Choose verse font size adaptively based on verse length and aspect
-  const fullVerse = `﴿ ${verseText} ﴾`
+  const pieces = piecesOf(verses, many)
+  const sizes = pieces.map(p => sizeOf(ctx, p))
+  const pitch = printed ? 1.9 : isLong || many ? 2.1 : 2.25 // of the size, from line to line
   let vSize = aspect === 'story' ? 66 : 58
   if (many) { /* as large as they fit, below */ }
   else if (verseText.length > 340) vSize = aspect === 'story' ? 42 : 34
@@ -130,24 +186,21 @@ function drawCard(
   else if (verseText.length > 160) vSize = aspect === 'story' ? 54 : 44
   else if (verseText.length > 90) vSize = aspect === 'story' ? 60 : 50
 
-  ctx.font = `400 ${vSize}px "Amiri Quran", serif`
-  let vLines = wrapText(ctx, fullVerse, maxW)
+  let vLines = layLines(pieces, sizes, vSize, maxW)
   // Shrink once more if lines would overflow card vertically
   const maxVerseLines = aspect === 'story' ? 16 : tafsirText ? 7 : 11
   // several verses fill the card between its logo and the same room below
   const room = H - (aspect === 'story' ? 400 : 360)
-  const tooTall = () => (many ? vLines.length * vSize * 2.1 > room : vLines.length > maxVerseLines && vSize > 24)
+  const tooTall = () => (many ? vLines.length * vSize * pitch > room : vLines.length > maxVerseLines && vSize > 24)
   while (tooTall() && !(many && vSize <= 30)) {
     vSize -= many ? 2 : 3
-    ctx.font = `400 ${vSize}px "Amiri Quran", serif`
-    vLines = wrapText(ctx, fullVerse, maxW)
+    vLines = layLines(pieces, sizes, vSize, maxW)
   }
   if (scale !== 1) {
     vSize = Math.round(vSize * scale)
-    ctx.font = `400 ${vSize}px "Amiri Quran", serif`
-    vLines = wrapText(ctx, fullVerse, maxW)
+    vLines = layLines(pieces, sizes, vSize, maxW)
   }
-  const vLineH = vSize * (isLong ? 2.1 : 2.25)
+  const vLineH = vSize * pitch
 
   // Optional tafsir lines
   let tLines: string[] = []
@@ -172,12 +225,21 @@ function drawCard(
   let y = Math.max(top, (H - totalH) / 2) + vLineH * 0.45
 
   // Draw verse
-  ctx.fillStyle = theme.ink
-  ctx.font = `400 ${vSize}px "Amiri Quran", serif`
+  ctx.textAlign = 'right'
   for (const line of vLines) {
-    ctx.fillText(line, W / 2, y)
+    for (const { p, x } of line.of) {
+      const right = W / 2 + line.w / 2 - x
+      ctx.font = `400 ${vSize}px ${p.font}`
+      ctx.fillStyle = p.mark ? theme.accent : theme.ink
+      ctx.textBaseline = p.print ? 'alphabetic' : 'middle'
+      const at = p.print ? y + vSize * 0.3 : y
+      ctx.fillText(p.s, right, at)
+      if (p.print && !p.mark) ctx.fillText(p.s, right + vSize * 0.022, at) // as heavy as on the page (--heavy in index.css)
+    }
     y += vLineH
   }
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
 
   // Surah & ayah reference
   y += 12
@@ -220,7 +282,7 @@ export default function ShareVerseModal() {
   const [range, setRange] = useState<{ from: number; to: number; open: boolean } | null>(null) // the words chosen, null for the whole verse; open: its other end is still to be pressed
   const [editOpen, setEditOpen] = useState(false)
   const [span, setSpan] = useState<{ t: ShareTarget; to: number } | null>(null) // the last verse on the card, when there is more than one
-  const [rest, setRest] = useState<{ t: ShareTarget; to: number; text: string } | null>(null) // all their words, once here
+  const [got, setGot] = useState<{ t: ShareTarget; to: number; verses: CardVerse[] } | null>(null) // all their words, once here
   const [fits, setFits] = useState(true)
   const [scale, setScale] = useState(1) // the text's size on the card
   const [lost, setLost] = useState(false) // the other verses did not arrive
@@ -238,14 +300,12 @@ export default function ShareVerseModal() {
 
   const getCard = () => (card.current ??= encodeCard(canvasRef.current!))
   // the card holds the verse's own words, from one of them to another: they are chosen, never typed
-  // (a pause mark stands apart in the text: it goes with the word before it, the ۞ that opens a verse with the one after)
-  const words = (t?.text ?? '').match(/(?:[^\p{L}\s]+\s+)?\S*\p{L}\S*(?:\s+[^\p{L}\s]+(?=\s|$))*/gu) ?? []
+  const words = got && got.t === t ? got.verses[0].words : wordsOf(t?.text ?? '')
   const part = !!range && (range.from > 0 || range.to < words.length - 1)
   const to = t && span?.t === t ? span.to : t?.a ?? 0
   const many = !!t && to > t.a
   const lastTo = t ? Math.min(SURAHS[t.s - 1]?.versesCount ?? t.a, t.a + MAX_VERSES - 1) : 0
-  const ready = !many || (rest?.t === t && rest.to === to)
-  const shownText = many ? (ready ? rest!.text : '') : (part ? words.slice(range.from, range.to + 1) : words).join(' ')
+  const ready = got?.t === t && got?.to === to
   const ref = !t ? '' : many ? (to === t.a + 1 ? `الآيتان ${toArabicDigits(t.a)} و${toArabicDigits(to)}` : `الآيات ${toArabicDigits(t.a)} – ${toArabicDigits(to)}`) : `${part ? 'من الآية' : 'آية'} ${toArabicDigits(t.a)}`
   const tafsirOn = withTafsir && !many // there is room for one verse's tafsir only
   const pick = (i: number) => setRange(r => (r?.open ? { from: Math.min(r.from, i), to: Math.max(r.from, i), open: false } : { from: i, to: i, open: true }))
@@ -265,17 +325,20 @@ export default function ShareVerseModal() {
   }, [t, tafsirOn])
 
   useEffect(() => {
-    if (!t || !many) return
+    if (!t) return
     let live = true
-    setLost(false)
-    Promise.all(Array.from({ length: to - t.a + 1 }, (_, i) => (i ? fetchText(t.s, t.a + i) : t.text)))
-      .then(all => { if (live) setRest({ t, to, text: all.map((x, i) => `${x}\u00a0\u06dd${toArabicDigits(t.a + i)}`).join(' ') }) })
+    if (to > t.a) setLost(false)
+    printedVerses(t.s, t.a, to, t.page)
+      // its pages or their font can't be had now: in Amiri, which comes with the app
+      .catch(() => Promise.all(Array.from({ length: to - t.a + 1 }, async (_, i): Promise<CardVerse> => ({ a: t.a + i, words: wordsOf(i ? await fetchText(t.s, t.a + i) : t.text) }))))
+      .then(verses => { if (live) setGot({ t, to, verses }) })
       .catch(() => { if (live) { setSpan(null); setLost(true) } })
     return () => { live = false }
-  }, [t, many, to])
+  }, [t, to])
 
   useEffect(() => {
-    if (!t || !ready || !canvasRef.current) return
+    if (!t || !ready || !got || !canvasRef.current) return
+    const verses = part && !many ? [{ ...got.verses[0], words: got.verses[0].words.slice(range.from, range.to + 1) }] : got.verses
     let live = true
     let logoImg: HTMLImageElement | null = null
     let timer = 0
@@ -284,14 +347,14 @@ export default function ShareVerseModal() {
         card.current = null
         clearTimeout(timer)
         timer = window.setTimeout(() => { getCard().catch(() => {}) }, 200) // ready before the share button is pressed
-        setFits(drawCard(canvasRef.current, shownText, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
+        setFits(drawCard(canvasRef.current, verses, t.surahName, ref, many, tafsirOn ? tafsir : '', aspect, theme, logoImg, scale))
       }
     }
     render()
     loadLogoImage(theme.logoInk, theme.logoMark).then(img => { logoImg = img; render() }).catch(() => {})
     document.fonts?.ready.then(render).catch(() => {})
     return () => { live = false; clearTimeout(timer) }
-  }, [t, ready, shownText, ref, many, aspect, theme, tafsirOn, tafsir, scale])
+  }, [t, ready, got, part, range, ref, many, aspect, theme, tafsirOn, tafsir, scale])
 
   useEffect(() => {
     if (!t) return
@@ -457,7 +520,7 @@ export default function ShareVerseModal() {
                   <div className="scroll-thin mt-1 max-h-44 overflow-y-auto rounded-lg border border-line bg-bg px-2 py-1 font-quran text-lg leading-loose">
                     {words.map((w, i) => {
                       const on = !range || (i >= range.from && i <= range.to)
-                      return <button key={i} onClick={() => pick(i)} aria-pressed={on} className={`rounded-md px-1 transition ${on ? 'text-ink' : 'text-muted/50'} ${range && on ? 'bg-accent-soft' : ''}`}>{w}</button>
+                      return <button key={i} onClick={() => pick(i)} aria-pressed={on} className={`rounded-md px-1 transition ${on ? 'text-ink' : 'text-muted/50'} ${range && on ? 'bg-accent-soft' : ''}`}>{w.t}</button>
                     })}
                   </div>
                 </>
