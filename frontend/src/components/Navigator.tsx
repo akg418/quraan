@@ -63,7 +63,7 @@ const D = {
   day: 'M5 5h14v15H5zM5 9.5h14M8.5 3v4M15.5 3v4M9 14.5l2 2 4-4',
 }
 
-const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean }[] = [
+const FEATURE_LIST: { id: FeatureId; label: string; d: string }[] = [
   { id: 'display', label: 'طبعات المصحف والألوان', d: D.palette },
   { id: 'notes', label: 'الملاحظات على الآيات', d: D.note },
   { id: 'find', label: 'البحث السريع داخل المصحف', d: D.find },
@@ -83,12 +83,11 @@ const FEATURE_LIST: { id: FeatureId; label: string; d: string; appOnly?: boolean
   { id: 'sajda', label: 'التنبيه إلى موضع السجدة', d: D.sajda },
   { id: 'autoscroll', label: 'التمرير التلقائي', d: D.scrolling },
   { id: 'backup', label: 'نسخة احتياطية', d: D.backup },
-  { id: 'downloads', label: 'التنزيلات للعمل دون اتصال', d: D.downloads, appOnly: true },
 ]
 
 // Each turns on what is named here and turns off the rest, but for KEPT: tools of no one way of reading, left as they are.
 // A new feature is added to those it suits, or a press on any of them turns it off.
-const KEPT: FeatureId[] = ['backup', 'downloads', 'prayer']
+const KEPT: FeatureId[] = ['backup', 'prayer']
 const PRESETS: { id: string; label: string; ids: FeatureId[] }[] = [
   { id: 'read', label: 'قراءة هادئة', ids: ['display', 'find', 'khatma', 'sajda', 'autoscroll', 'sleep'] },
   { id: 'hifz', label: 'حفظ ومراجعة', ids: ['hifzTest', 'hifzPage', 'review', 'recite', 'contest', 'breath', 'similar', 'find', 'gharib', 'display'] },
@@ -254,9 +253,8 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
 
   const marksCount = (tabs.marks ? marks.fawasil.length + hlRanges(marks.hl).length : 0) + (tabs.bookmark ? bookmarks.length : 0)
   const showMarksTab = tabs.marks || !!tabs.bookmark
-  const visibleFeatures = FEATURE_LIST.filter(f => !f.appOnly || CAN_DOWNLOAD)
-  const enabledCount = visibleFeatures.filter(f => feat[f.id]).length
-  const allEnabled = enabledCount === visibleFeatures.length // of the lines shown here: «معنى الكلمة» has one of its own above
+  const enabledCount = FEATURE_LIST.filter(f => feat[f.id]).length
+  const allEnabled = enabledCount === FEATURE_LIST.length // of the lines shown here: «معنى الكلمة» has one of its own above
   const applyPreset = (ids: FeatureId[]) => {
     const keep = new Set(ids)
     for (const id of FEATURE_IDS) if (!KEPT.includes(id)) setFeature(id, keep.has(id))
@@ -286,7 +284,6 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       ...has(feat.tafsir, { label: 'التفاسير وأسباب النزول', d: D.tafsir, fn: run(menu.onOpenTafsir), on: menu.tafsirOpen }),
       ...has(menu.onOpenSurahInfo && current.surah, { label: 'تعريف السورة ومقاصدها', d: D.about, fn: run(menu.onOpenSurahInfo!) }),
       ...has(feat.search, { label: 'البحث المتقدم', d: D.search, fn: goHash('#/search') }),
-      ...has(CAN_DOWNLOAD && feat.downloads, { label: 'التنزيلات دون اتصال', d: D.downloads, fn: goHash('#/downloads') }),
     ] },
     view: { id: 'view', label: 'العرض والتخصيص', d: D.palette, items: [
       ...has(keepAwakeSupported, { label: 'إبقاء الشاشة مضاءة', d: D.bulb, fn: () => setKeepAwake(!keepAwake), on: keepAwake, toggle: true }),
@@ -305,7 +302,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       )}
     </> },
     features: { id: 'features', label: 'التحكم في المميزات', d: 'M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z',
-      note: `${toArabicDigits(enabledCount)} من ${toArabicDigits(visibleFeatures.length)}`,
+      note: `${toArabicDigits(enabledCount)} من ${toArabicDigits(FEATURE_LIST.length)}`,
       top: (
         <div className="nav-leaf gap-1.5">
           {PRESETS.map(p => {
@@ -321,7 +318,7 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
       ),
       items: [
         { label: 'تفعيل الكل', d: D.power, fn: () => setAll(!allEnabled), on: allEnabled, toggle: true },
-        ...visibleFeatures.map(f => ({ label: f.label, d: f.d, fn: () => setFeature(f.id, !feat[f.id]), on: feat[f.id], toggle: true })),
+        ...FEATURE_LIST.map(f => ({ label: f.label, d: f.d, fn: () => setFeature(f.id, !feat[f.id]), on: feat[f.id], toggle: true })),
       ],
     },
   } : null
@@ -492,6 +489,13 @@ export default function Navigator({ tab: asked = 'surah', leaving = false, tabs,
                 {groups && group(groups.view)}
                 {groups && group(groups.features)}
                 {single('دليل المميزات', 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 16v-4M12 8h.01', goHash('#/features'))}
+                {/* the Android app's downloads: a line of their own, the last, that opens their page */}
+                {CAN_DOWNLOAD && (
+                  <button onClick={goHash('#/downloads')} className={row}>
+                    {icon(D.downloads)}<span className="flex-1">التنزيلات دون اتصال</span>
+                    <Icon d="M15 6l-6 6 6 6" className="size-4 text-muted" />
+                  </button>
+                )}
                 <a href={REPORT_URL} target={IN_APP ? undefined : '_blank'} rel="noopener" className="mx-auto mt-1 mb-2 flex min-h-9 w-fit items-center gap-1.5 rounded-full px-3 text-xs text-muted transition hover:text-ink">
                   <Icon d="M5 21V4m0 1h12l-2.5 4L17 13H5" className="size-3.5" />الإبلاغ عن خطأ
                 </a>

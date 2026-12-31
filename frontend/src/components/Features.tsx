@@ -257,7 +257,6 @@ const GROUPS: Group[] = [
         go: { label: 'تحميل', hash: APK_URL },
       },
       {
-        id: 'downloads',
         appOnly: true,
         title: 'التنزيلات دون اتصال',
         what: 'تنزيل التلاوات ونطق الكلمات وخطوط المصاحف والتفاسير على الجهاز للعمل دون إنترنت.',

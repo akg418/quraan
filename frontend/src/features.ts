@@ -1,7 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { whenStored } from './stored'
 import { afterPaint } from './afterPaint'
-import { CAN_DOWNLOAD } from './offline'
 
 // Optional features. Reading the mushaf, moving between surahs/pages and the text size are always on;
 // everything else starts off so the site stays simple (except DEFAULT_ON), and each one is switched on from
@@ -26,7 +25,7 @@ const none = (): State => Object.fromEntries(FEATURE_IDS.map(id => [id, false]))
 // on for newcomers, and switched on once for everyone who already had saved choices (DEFAULTS_KEY)
 const DEFAULT_ON: FeatureId[] = ['display', 'recite', 'contest', 'find', 'search', 'gharib', 'prayer', 'downloads']
 // part of the reader for everyone: no longer switchable, so whatever was saved for them is overridden
-export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation']
+export const ALWAYS_ON: FeatureId[] = ['marks', 'bookmark', 'tafsir', 'recitation', 'downloads']
 const always = (s: State): State => ({ ...s, ...Object.fromEntries(ALWAYS_ON.map(id => [id, true])) })
 const DEFAULTS_KEY = 'features.defaults'
 // v1 (6 Dec 2026, live for a few hours) also switched on 'find': v2 switched it back off.
@@ -36,7 +35,7 @@ const DEFAULTS_KEY = 'features.defaults'
 // pressed word, until then on for everyone, is off until switched on.
 // v6 (27 Dec 2026): the recitation contest
 // v7 (30 Dec 2026): prayer times and the qibla
-// v8 (31 Dec 2026): the downloads page of the Android app
+// v8 (31 Dec 2026): the downloads page of the Android app, which has since been always on
 const DEFAULTS_VER = '8'
 
 const raw = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
@@ -113,8 +112,8 @@ export const onFeatures = onSwitched // outside the page: the adhan
 export const useFeature = (id: FeatureId) => useSyncExternalStore(onShown, () => shown[id])
 export function setFeature(id: FeatureId, on: boolean) { st = always({ ...st, [id]: on }); emit() }
 export function setAll(on: boolean) { st = always(Object.fromEntries(FEATURE_IDS.map(id => [id, on])) as State); emit() }
-// what the reader can switch: not those always on, nor the downloads in a browser, where they are not shown
-export const SWITCHED = FEATURE_IDS.filter(id => !ALWAYS_ON.includes(id) && (id !== 'downloads' || CAN_DOWNLOAD))
+// what the reader can switch: not those always on
+export const SWITCHED = FEATURE_IDS.filter(id => !ALWAYS_ON.includes(id))
 export const allOn = (s: State) => SWITCHED.every(id => s[id])
 
 // the verse options menu (tap a verse number, long-press, select) has something to offer
