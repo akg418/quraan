@@ -386,7 +386,7 @@ for (const item of qRaw.data) {
 }
 
 fillRawis(vMap, rawis)
-mendAudio(vMap, JSON.parse(fs.readFileSync(path.join(root, 'scripts/qiraat-audio.json'), 'utf8')))
+mendAudio(vMap, rawis, JSON.parse(fs.readFileSync(path.join(root, 'scripts/qiraat-audio.json'), 'utf8')))
 splitJoined(vMap)
 const outPath = path.join(root, 'backend/app/data/qiraat.json')
 fs.writeFileSync(

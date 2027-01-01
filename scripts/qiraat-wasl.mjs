@@ -65,11 +65,15 @@ export function moveAudio(faces, rawis, from, to) {
 
 // Recordings of a part of the verse in which the word is not heard: another count of the verses divides it, and the source
 // has the part before (qiraat-audio.json: verse, word, the source's file, the one it is heard in). Found by writing down
-// what is said in every recording beside a difference in the count.
-export function mendAudio(v, mends) {
-  for (const [at, word, file, right] of mends) {
+// what is said in the recordings. Where the source has no such file, it is the file of another reader of the same face,
+// named last.
+export function mendAudio(v, rawis, mends) {
+  for (const [at, word, file, right, reader] of mends) {
     const faces = (v[at]?.w ?? []).filter(x => x[2] === word).flatMap(x => x[3]).filter(f => f[2] === file)
     if (!faces.length) throw new Error(`${at} ${word}: no recording ${file} to mend`)
-    for (const f of faces) f[2] = right
+    for (const f of faces) {
+      f[2] = right
+      if (reader) f[3] = rawis.findIndex(r => r[0] === reader)
+    }
   }
 }

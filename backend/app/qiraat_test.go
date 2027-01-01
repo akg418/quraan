@@ -289,3 +289,19 @@ func TestAudioOfItsVerse(t *testing.T) {
 		t.Errorf("only %d recordings checked", checked)
 	}
 }
+
+// The other counts divide some verses elsewhere: their files were listened to, and these stood a verse off.
+func TestAudioMended(t *testing.T) {
+	loadQiraat(t)
+	for at, want := range map[string][2]string{
+		"11:78": {"286/011077.mp3", "286/011076.mp3"},
+		"19:50": {"257/019049.mp3", "257/019050.mp3"},
+		"67:18": {"272/067018.mp3", "272/067019.mp3"},
+		"73:6":  {"257/073006.mp3", "257/073005.mp3"},
+	} {
+		words := string(qiraatData.V[at].W)
+		if !strings.Contains(words, want[0]) || strings.Contains(words, want[1]) {
+			t.Errorf("%s: want %s and not %s", at, want[0], want[1])
+		}
+	}
+}
