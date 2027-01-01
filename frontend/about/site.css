@@ -93,14 +93,15 @@ h2 { font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.4; margin: 0 0 .6rem;
 .platforms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
 .platform { background: var(--paper-2); border-radius: 22px; padding: 1.8rem; display: flex; flex-direction: column; gap: .4rem; }
 .platform[data-here] { outline: 2px solid var(--gold); }
-.platform h3 { margin: 0; font-size: 1.25rem; display: flex; align-items: center; gap: .6rem; }
-.platform h3 svg { width: 26px; height: 26px; color: var(--gold-deep); }
+.platform h2 { margin: 0; font-size: 1.25rem; line-height: 1.8; display: flex; align-items: center; gap: .6rem; }
+.platform h2 svg { width: 26px; height: 26px; color: var(--gold-deep); }
 .platform p { margin: 0 0 1rem; color: var(--body); }
 .platform .btn { margin-top: auto; align-self: flex-start; }
 .platform .btn-gold { background: var(--night); color: #f3ead6; }
 .platform .btn-gold:hover { background: #1b2a44; }
 .platform ol { margin: 0 0 1rem; padding-inline-start: 1.3rem; color: var(--body); }
-.platform ol li { padding: .15rem 0; }
+.platform ol li { padding: .15rem 0; text-wrap: pretty; }
+.platform .about-apk { margin: 0 0 1.2rem; font-size: .88rem; line-height: 1.7; color: var(--muted); }
 .note { font-size: .88rem; color: var(--muted); }
 
 /* features page */
@@ -186,19 +187,23 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 /* ---- fihris: the features as a mushaf's table of contents ---- */
 .fihris { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .fihris li { border-bottom: 1px solid var(--line); }
-.fihris a { display: grid; grid-template-columns: 9rem 1fr minmax(2rem, 6rem) 2.5rem; align-items: baseline; gap: 1.5rem;
+.fihris a { display: grid; grid-template-columns: 9rem 1fr minmax(2rem, 4rem) 4.5rem; align-items: baseline; gap: 1.5rem;
   padding: 1.5rem .5rem; text-decoration: none; position: relative; isolation: isolate; }
 .fihris a::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--paper-2);
   transform: scaleX(0); transform-origin: right; transition: transform .55s cubic-bezier(.16, 1, .3, 1); }
 .f-name { font-family: var(--quran); font-size: 2rem; line-height: 1.4; color: var(--ink); transition: color .3s; }
 .f-items { color: var(--body); line-height: 2; }
-.f-items i { font-style: normal; color: var(--gold); margin-inline: .55em; font-size: .8em; display: inline-block; transition: transform .6s cubic-bezier(.16, 1, .3, 1); }
+.f-items i, .fold i { display: inline-block; width: 6px; height: 6px; border-radius: 1px; background: var(--gold); transform: rotate(45deg); vertical-align: .2em; }
+.f-items i { margin-inline: .8em; transition: transform .6s cubic-bezier(.16, 1, .3, 1); }
 .f-lead { align-self: center; height: 0; border-bottom: 2px dotted var(--line); transition: border-color .3s; }
-.f-n { font-family: var(--quran); font-size: 1.6rem; color: var(--gold-deep); text-align: left; }
+.f-last { white-space: nowrap; } /* a tool's last word holds the mark after it: no line starts with one */
+@media (min-width: 901px) { .f-items > span { display: inline-block; } } /* and where there is room, each tool stays whole */
+.f-n { font-family: var(--quran); font-size: 1.6rem; color: var(--gold-deep); text-align: left; white-space: nowrap; }
+.f-n small { font-family: var(--ui); font-size: .85rem; }
 .fihris a:hover::before, .fihris a:focus-visible::before { transform: scaleX(1); }
 .fihris a:hover .f-name { color: var(--gold-deep); }
 .fihris a:hover .f-lead { border-color: var(--gold); }
-.fihris a:hover .f-items i { transform: rotate(45deg); }
+.fihris a:hover .f-items i { transform: rotate(135deg); }
 
 /* ---- qira'at sample ---- */
 .sample .hint { margin: 0; text-align: center; font-size: .85rem; color: #9a9385; }
@@ -389,9 +394,9 @@ footer a { transition: color .25s; }
 .write, .rise, .fihris li { --d: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .js .write, .js .rise, .js .fihris li {
-    clip-path: none; opacity: 0; transform: translateY(26px) scale(.985);
-    transition: opacity .9s ease-out, transform 1s cubic-bezier(.16, 1, .3, 1);
-    transition-delay: calc(var(--d) * 120ms + 100ms);
+    clip-path: none; opacity: 0; transform: translateY(14px);
+    transition: opacity .35s ease-out, transform .45s cubic-bezier(.16, 1, .3, 1);
+    transition-delay: calc(var(--d) * 30ms); /* short: a reader who scrolls fast must not meet empty cards */
   }
   .js .write.in, .js .rise.in, .js .fihris li.in { clip-path: none; opacity: 1; transform: none; }
 }
@@ -405,10 +410,11 @@ footer a { transition: color .25s; }
 /* light mode: the hero is the parchment counterpart of the night one, so it can melt into the paper below */
 :root:not([data-theme="dark"]) .hero { background: radial-gradient(55% 85% at 85% 40%, #f2e4c4 0%, #d9c39a 55%, #c7ad7f 100%); color: var(--ink); }
 :root:not([data-theme="dark"]) .hero h1 { color: #2a2418; }
-:root:not([data-theme="dark"]) .hero .verse { color: var(--gold-deep); }
-:root:not([data-theme="dark"]) .hero .verse small { color: var(--muted); }
+/* darker than the gold and the grey of the other sections: the parchment goes down to #c7ad7f, and words on it need 4.5:1 */
+:root:not([data-theme="dark"]) .hero .verse { color: #523a0e; }
+:root:not([data-theme="dark"]) .hero .verse small { color: var(--body); }
 :root:not([data-theme="dark"]) .hero p.lead { color: var(--body); }
-:root:not([data-theme="dark"]) .hero .btn-line { color: var(--gold-deep); border-color: color-mix(in srgb, var(--gold-deep) 55%, transparent); }
+:root:not([data-theme="dark"]) .hero .btn-line { color: #523a0e; border-color: color-mix(in srgb, #523a0e 60%, transparent); }
 :root:not([data-theme="dark"]) .hero .btn-line:hover { color: #fff; }
 :root:not([data-theme="dark"]) .hero .btn-line::before { background: var(--gold-deep); }
 :root:not([data-theme="dark"]) .hero .btn-gold { background: #2a2418; color: #f3ead6; }
@@ -422,7 +428,7 @@ footer a { transition: color .25s; }
 /* ---- from one page of the site to the next: the page fades over, the bar stays (browsers without it just open the page) ---- */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
-  .bar { view-transition-name: site-bar; }
+  .bar .wrap { view-transition-name: site-bar; } /* on the pill itself: on .bar around it, its blur had nothing behind it to work on */
   ::view-transition-old(root) { animation: page-out .2s ease-in both; }
   ::view-transition-new(root) { animation: page-in .45s cubic-bezier(.16, 1, .3, 1) .08s both; }
   @keyframes page-out { to { opacity: 0; } }
@@ -443,3 +449,72 @@ footer a { transition: color .25s; }
 .r-say { margin: 0; min-height: 1.8em; font-weight: 600; color: var(--gold-deep); }
 .r-say.bad { color: #b3323e; }
 :root[data-theme="dark"] .r-say.bad { color: #ef8c96; }
+
+/* ---- the mushaf itself, photographed in the reader (pages 293 and 294: the first begins with the verse above it) ----
+   A background and not an <img>: the theme is chosen by a button, and only the picture that shows is downloaded. */
+.hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 3.5rem; align-items: center; }
+.leaf { aspect-ratio: 1040 / 788; border-radius: 1.75% / 2.3%; background: #fbf7ee url('/about/mushaf/spread-light.webp') center / 100% 100% no-repeat;
+  box-shadow: 0 2px 4px rgba(60, 45, 20, .12), 0 34px 60px -28px rgba(60, 45, 20, .6); }
+:root[data-theme="dark"] .leaf { background-color: #131d2f; background-image: url('/about/mushaf/spread-dark.webp');
+  box-shadow: 0 0 0 1px rgba(212, 178, 115, .16), 0 34px 70px -28px #000; }
+@media (min-width: 901px) { .hero .wrap { padding-block: 8.5rem 6rem; } }
+@media (max-width: 900px) {
+  .hero .wrap { grid-template-columns: minmax(0, 1fr); gap: 2.6rem; }
+  .leaf { width: min(100%, 26rem); margin-inline: auto; aspect-ratio: 519 / 788; border-radius: 3.4% / 2.3%; background-image: url('/about/mushaf/page-light.webp'); }
+  :root[data-theme="dark"] .leaf { background-image: url('/about/mushaf/page-dark.webp'); }
+}
+
+/* ---- the colours of the mushaf: one picture at a time, on the screen colour of its theme ---- */
+.stage { position: relative; overflow: hidden; display: grid; justify-items: center; padding: 2rem; border-radius: 22px; background: var(--b); box-shadow: var(--shadow), var(--edge); }
+.stage { --b: #07130e; }
+.stage[data-look="paper"] { --b: #d9c7a2; }
+.stage[data-look="wine"] { --b: #16090d; }
+.stage[data-look="white"] { --b: #e6e6e6; }
+.stage[data-look="navy"] { --b: #08101c; }
+.stage[data-look="cream"] { --b: #e9dcc2; }
+.stage[data-look="teal"] { --b: #cde6e4; }
+.stage[data-look="green"] { --b: #d7e7d9; }
+.stage img { grid-area: 1 / 1; width: min(100%, 42rem); height: auto; border-radius: 1.75% / 2.3%; box-shadow: 0 24px 50px -26px rgba(0, 0, 0, .6); }
+.looks { display: grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin-top: 1.2rem; }
+.look { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: .8rem; min-height: 60px; padding: .6rem .9rem; border-radius: 16px;
+  background: var(--card); box-shadow: var(--shadow), var(--edge); color: var(--ink); font-weight: 600; }
+.look i { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--c); border: 3px solid var(--k); }
+.look:hover { color: var(--gold-deep); }
+.look[aria-pressed="true"] { box-shadow: var(--shadow), 0 0 0 2px var(--gold); }
+.look:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+@media (max-width: 900px) { .looks { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 680px) {
+  /* a phone shows one page: the right half of the same picture */
+  .stage { padding: 1rem; }
+  .stage::before { content: ''; grid-area: 1 / 1; width: 100%; aspect-ratio: 519 / 788; }
+  .stage img { position: absolute; grid-area: 1 / 1 / 2 / 2; top: 0; right: 0; width: 200%; max-width: none; clip-path: inset(0 0 0 50% round 0 12px 12px 0); box-shadow: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stage { transition: background-color .5s; }
+  .js .stage.rise:not(.settled) { transition: opacity .35s ease-out, transform .45s cubic-bezier(.16, 1, .3, 1); }
+  .js .stage.rise.settled { transition: background-color .5s; }
+  .stage img.new { animation: look-in .45s ease-out both; }
+  @keyframes look-in { from { opacity: 0; } }
+}
+
+/* ---- features page: the way to each part, and the lists at its end ---- */
+.page-head .jump { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.6rem; }
+.jump a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 1.1rem; border-radius: 999px; white-space: nowrap; text-decoration: none; font-size: .95rem;
+  color: var(--ink); background: var(--bar); border: 1px solid var(--bar-line); transition: background-color .2s; }
+.jump a:hover { background: var(--bar-on); }
+@media (max-width: 680px) {
+  /* one row that slides, to the edges of the screen */
+  .page-head .jump { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1.25rem; padding: .2rem 1.25rem; scrollbar-width: none; }
+}
+.fold { margin-top: 1rem; border-radius: 18px; background: var(--card); box-shadow: var(--shadow), var(--edge); }
+.fold summary { display: flex; align-items: center; gap: .7rem; min-height: 64px; padding: .6rem 1.5rem; cursor: pointer; list-style: none; font-weight: 600; font-size: 1.08rem; border-radius: inherit; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: ''; margin-inline-start: auto; width: .55rem; height: .55rem; border: solid var(--gold-deep); border-width: 0 2px 2px 0; transform: translateY(-.15rem) rotate(45deg); transition: transform .25s; }
+.fold[open] summary::after { transform: translateY(.15rem) rotate(225deg); }
+.fold small { color: var(--muted); font-size: .88rem; font-weight: 400; }
+.fold ul { list-style: none; margin: 0; padding: 0 1.5rem 1.2rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 2rem; }
+.fold li { padding: .55rem 0; border-top: 1px solid var(--line); }
+.fold i { margin-inline: .35em; }
+.fold .sources { margin: 0; padding: 0 1.5rem 1.2rem; }
+@media (max-width: 900px) { .fold ul { grid-template-columns: 1fr 1fr; gap: 0 1.2rem; } }
+@media (max-width: 480px) { .fold ul { grid-template-columns: 1fr; } }
