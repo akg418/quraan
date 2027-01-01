@@ -1,6 +1,8 @@
 {
   "note": "Narrators Quranpedia leaves out of a reading. Each is put in by the text of his own mushaf, King Fahd Complex (github.com/thetruetruth/quran-data-kfgqpc); the length of a madd, which a text does not show, is the one the source gives that narrator everywhere else. to: a reading that is there already; new: one the source lacks, worded as the source words it in the verse named in as.",
   "reword": [
+    { "at": "36:1", "pos": 1, "in": "إمالة (يا) وادغام سين في الواو وبإسكان الراء وبعدها همزة مفتوحة وبعدم السكت (والقُرْءَان)", "to": "إمالة (يا) وإظهار سين دون سكت وبإسكان الراء وبعدها همزة مفتوحة (والقُرْءَان)" },
+    { "at": "36:2", "pos": 1, "in": "إمالة (يا) وادغام سين في الواو وبإسكان الراء وبعدها همزة مفتوحة وبعدم السكت (والقُرْءَان)", "to": "إمالة (يا) وإظهار سين دون سكت وبإسكان الراء وبعدها همزة مفتوحة (والقُرْءَان)" },
     { "at": "10:30", "pos": 2, "in": "(تَبْلُوا) بياء ساكنة بعد التاء المفتوحة", "to": "(تَبْلُوا) بباء ساكنة بعد التاء المفتوحة" }
   ],
   "fill": [
