@@ -256,3 +256,36 @@ func TestJoinedReadings(t *testing.T) {
 		}
 	}
 }
+
+// The mushafs of the Kufan count number their files as ours: a word plays its own verse in them, never the one beside it.
+func TestAudioOfItsVerse(t *testing.T) {
+	loadQiraat(t)
+	kufi := map[string]bool{"عاصم": true, "حمزة": true, "الكسائي": true, "خلف": true}
+	checked := 0
+	for at, v := range qiraatData.V {
+		var s, a int
+		fmt.Sscanf(at, "%d:%d", &s, &a)
+		var words [][]json.RawMessage
+		if len(v.W) > 0 && json.Unmarshal(v.W, &words) != nil {
+			t.Fatal(at)
+		}
+		for _, w := range words {
+			var faces [][]any
+			if json.Unmarshal(w[3], &faces) != nil {
+				t.Fatal(at)
+			}
+			for _, f := range faces {
+				if len(f) < 4 || !kufi[qiraatData.Rawis[int(f[3].(float64))][1]] {
+					continue
+				}
+				checked++
+				if file := f[2].(string); !strings.HasSuffix(file, fmt.Sprintf("%03d%03d.mp3", s, a)) {
+					t.Errorf("%s %s plays %s", at, w[2], file)
+				}
+			}
+		}
+	}
+	if checked < 6000 {
+		t.Errorf("only %d recordings checked", checked)
+	}
+}

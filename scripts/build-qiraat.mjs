@@ -10,7 +10,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { fillRawis } from './qiraat-fill.mjs'
-import { splitJoined } from './qiraat-wasl.mjs'
+import { mendAudio, moveAudio, splitJoined } from './qiraat-wasl.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const AUDIO_PREFIX = 'https://files.quranpedia.net/recitations/'
@@ -366,6 +366,7 @@ for (const item of qRaw.data) {
       // [text, rawis, audio (the verse, read by audioRawi's mushaf), audioRawi]
       if (text) faces.push(audio ? [text, rIds, audio, audioRawi] : [text, rIds])
     }
+    if (targetA !== item.ayah) moveAudio(faces, rawis, item.ayah, targetA)
     if (faces.length) {
       const wText = String(qw.ayah_word || '').trim()
       const k = `${targetS}:${targetA}`
@@ -385,6 +386,7 @@ for (const item of qRaw.data) {
 }
 
 fillRawis(vMap, rawis)
+mendAudio(vMap, JSON.parse(fs.readFileSync(path.join(root, 'scripts/qiraat-audio.json'), 'utf8')))
 splitJoined(vMap)
 const outPath = path.join(root, 'backend/app/data/qiraat.json')
 fs.writeFileSync(

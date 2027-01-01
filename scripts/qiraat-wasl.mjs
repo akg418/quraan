@@ -49,3 +49,27 @@ export function splitJoined(v) {
   }
   if (left.size) throw new Error(`no reading across two verses at ${[...left].join(', ')}`)
 }
+
+// The schools whose count of the verses is the mushaf's own: their files have our numbers
+const KUFI = new Set(['عاصم', 'حمزة', 'الكسائي', 'خلف'])
+
+// A word the source files under a verse beside its own (from) has the recordings of that verse, in which it is not heard:
+// they are moved with it. A few rows have the right ones already, which the Kufan mushafs of the row tell.
+export function moveAudio(faces, rawis, from, to) {
+  const number = f => Number(f[2].slice(-7, -4))
+  const heard = faces.filter(f => f[2])
+  const kufi = heard.filter(f => KUFI.has(rawis[f[3]][1]))
+  if (kufi.some(f => number(f) === to)) return
+  for (const f of heard) f[2] = `${f[2].slice(0, -7)}${String(number(f) + to - from).padStart(3, '0')}.mp3`
+}
+
+// Recordings of a part of the verse in which the word is not heard: another count of the verses divides it, and the source
+// has the part before (qiraat-audio.json: verse, word, the source's file, the one it is heard in). Found by writing down
+// what is said in every recording beside a difference in the count.
+export function mendAudio(v, mends) {
+  for (const [at, word, file, right] of mends) {
+    const faces = (v[at]?.w ?? []).filter(x => x[2] === word).flatMap(x => x[3]).filter(f => f[2] === file)
+    if (!faces.length) throw new Error(`${at} ${word}: no recording ${file} to mend`)
+    for (const f of faces) f[2] = right
+  }
+}
