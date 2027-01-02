@@ -1,57 +1,84 @@
-// A reading across two verses («الرَّحِيمِ مَالِكِ», 1:3-4) stands at both, and the table gives both the recording of the first alone.
-// The mushafs are recorded verse by verse, and the reciter stops at the end of each: here each of the two verses keeps only the
-// recording in which its own part of the difference is heard. What is heard in joining alone has the text and no recording.
+// A reading across two verses («الرَّحِيمِ مَالِكِ», 1:3-4) is heard in joining them. The mushafs are recorded verse by verse, and
+// the reciter stops at the end of each, so the word that ends the first verse has the text alone: no recording. The word that
+// opens the second plays its own verse, where its own part of the reading is heard (مالك or ملك); where nothing in it
+// differs but the joining, it has the text alone as well.
 //
 // The build calls it. It needs the table's own recordings, so it is not run again on data it has been through.
 
-const ALL = 'all'
-// verse → the folders of the recordings that are heard [in the first verse, in the second]
-const HEARD = {
-  '1:3': [[], ALL], // the first differs in the idgham of the two meems; the second is مالك or ملك
-  '19:1': [['283', '270', '275', '261', '257'], []], // not the idgham of صاد in ذكر, but where both verses are in one file
-  '19:53': [['257', '261', '288', '269'], []], // not the joining of نبيا to the waw
-  '26:57': [ALL, []], // the vowel of عيون
-  '26:134': [['257', '286', '268', '32', '273', '278', '280', '275', '277'], ALL], // عيون; then the ya of إني
-  '26:147': [ALL, []],
-  '29:1': [['283', '261'], ['283', '261']], // both verses are in one file
-  '33:68': [['32', '261', '286', '288', '278'], ALL], // كبيرا or كثيرا; then the madd of يا أيها
-  '36:1': [['282', '32', '274', '269', '277'], ['282', '274', '269']], // the second: in one file with the first
-  '40:35': [['280', '261', '257'], []], // the alif of جبار
-  '42:11': [[], []], // the ra of البصير in joining
-  '44:52': [ALL, []],
-  '47:13': [['272', '270'], []], // not the meem of لهم joined to a hamza
-  '51:15': [['257', '279', '277'], []], // not the naql
-  '52:23': [[], []], // the end of تأثيم, which a stop takes away
-  '71:16': [['272', '261', '257'], []], // the seen and the ra
-  '79:30': [['280'], []], // the imala; not the madd before أخرج
-  '101:10': [[], []], // the ha of ماهيه: all stop on it
+// The schools whose count of the verses is the mushaf's own: their files have our numbers
+const KUFI = new Set(['عاصم', 'حمزة', 'الكسائي', 'خلف'])
+
+// The readings written at both words, by the first verse → is the second heard in its own verse?
+const BOTH = {
+  '1:3': true, // مالك or ملك
+  '19:1': 'joined',
+  '19:53': false,
+  '26:57': false,
+  '26:134': true, // the ya of إني
+  '26:147': false,
+  '29:1': 'joined',
+  '33:68': true, // the madd of يا أيها
+  '36:1': true, // القرءان or القران
+  '40:35': false,
+  '42:11': false,
+  '44:52': false,
+  '47:13': false,
+  '51:15': false,
+  '52:23': false,
+  '71:16': false,
+  '79:30': false,
+  '101:10': false,
 }
 
-// The openings that only the Kufan count makes a verse of their own: in the other mushafs file 001 has the next verse in it
+// The openings that only the Kufan count makes a verse of their own: in the other mushafs file 001 has the next verse in it,
+// read in joining. 'joined' above: it is heard in those files alone.
 const OPENINGS = new Set(['19:1', '29:1', '36:1'])
 
-export function splitJoined(v) {
-  const left = new Set(Object.keys(HEARD))
+// The readings written at the first word alone
+const FIRST = ['13:43', '14:52', '56:94', '77:6', '81:24']
+
+// The readings written at the second word alone, in which nothing but the joining (or the word before it) differs
+const SECOND = `
+  2:106 2:271 2:286 3:186 3:192 3:194 4:50 4:164 5:78 11:100 12:9 13:11 13:14 13:18 14:27 14:28 14:51 15:46 17:21 17:48
+  18:2 18:17 18:19 18:45 18:56 18:57 18:82 18:84 18:88 18:107 19:3 19:31 19:42 19:50 19:55 19:71 19:73 19:78 19:92 19:93
+  20:15 20:24 20:40 20:42 20:43 20:101 24:37 24:38 25:9 28:3 34:6 37:4 38:16 38:42 38:66 38:85 40:43 40:57 41:31 41:32
+  44:26 46:3 50:34 51:10 51:42 53:23 54:4 56:57 56:60 56:73 57:22 60:5 62:5 69:20 69:29 69:45 74:28 74:29 74:37 77:42
+  79:7 79:17 82:9 85:15 88:23 97:3 97:4 106:3`.trim().split(/\s+/)
+
+// Openings written at the second word, heard only where both verses are in one file
+const SECOND_JOINED = ['3:2', '42:2']
+
+const silent = faces => faces.map(([text, rawis]) => [text, rawis])
+
+export function splitJoined(v, rawis) {
+  const kufi = f => KUFI.has(rawis[f[3]][1])
+  const joined = faces => faces.map(f => f[2] && !kufi(f) ? f : f.slice(0, 2))
+  const left = new Set(Object.keys(BOTH))
   for (const [at, { w }] of Object.entries(v)) {
     const [s, a] = at.split(':').map(Number)
     for (const word of w) {
       const next = v[`${s}:${a + 1}`]?.w.find(x => x !== word && x[0] === 1 && x[2] === word[2] && JSON.stringify(x[3]) === JSON.stringify(word[3]))
       if (!next) continue
-      if (!HEARD[at]) throw new Error(`${at}: a new reading across two verses: say in which of them it is heard`)
+      if (!(at in BOTH)) throw new Error(`${at}: a new reading across two verses: say whether the second is heard in its own`)
       left.delete(at)
-      const keep = (heard, file) => word[3].map(([text, rawis, audio, rawi]) =>
-        audio && (heard === ALL || heard.includes(audio.split('/').at(-2))) ? [text, rawis, file(audio), rawi] : [text, rawis])
-      const [first, second] = HEARD[at]
       // each mushaf numbers its files by its own count of the verses: its next verse is the next number
-      next[3] = keep(second, f => OPENINGS.has(at) ? f : f.replace(/\d{3}(?=\.mp3$)/, n => String(Number(n) + 1).padStart(3, '0')))
-      word[3] = keep(first, f => f)
+      const own = f => !f[2] || (OPENINGS.has(at) && !kufi(f)) ? f
+        : [f[0], f[1], f[2].replace(/\d{3}(?=\.mp3$)/, n => String(Number(n) + 1).padStart(3, '0')), f[3]]
+      next[3] = BOTH[at] === 'joined' ? joined(word[3]) : BOTH[at] ? word[3].map(own) : silent(word[3])
+      word[3] = silent(word[3])
     }
   }
   if (left.size) throw new Error(`no reading across two verses at ${[...left].join(', ')}`)
-}
 
-// The schools whose count of the verses is the mushaf's own: their files have our numbers
-const KUFI = new Set(['عاصم', 'حمزة', 'الكسائي', 'خلف'])
+  const change = (at, to, first) => {
+    const found = (v[at]?.w ?? []).filter(x => x[2].split(' ').length > x[1] && (first || x[0] === 1))
+    if (found.length !== 1) throw new Error(`${at}: ${found.length} readings across two verses, not one`)
+    found[0][3] = to(found[0][3])
+  }
+  for (const at of FIRST) change(at, silent, true)
+  for (const at of SECOND) change(at, silent)
+  for (const at of SECOND_JOINED) change(at, joined)
+}
 
 // A word the source files under a verse beside its own (from) has the recordings of that verse, in which it is not heard:
 // they are moved with it. A few rows have the right ones already, which the Kufan mushafs of the row tell.
