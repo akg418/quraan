@@ -221,3 +221,127 @@ func TestReaders(t *testing.T) {
 		t.Fatalf("%d %v %q, %d sections", r.Code, err, page.Title, len(page.Sections))
 	}
 }
+
+// Of a reading across two verses, the word that ends the first has the text alone: the reciter stops on it. The one that opens
+// the second plays its own verse where its own part of the reading is heard there (qiraat-wasl.mjs).
+func TestJoinedReadings(t *testing.T) {
+	loadQiraat(t)
+	type word struct {
+		pos, n int
+		text   string
+		files  []string
+	}
+	words := func(at string) (out []word) {
+		var raw [][]json.RawMessage
+		if v := qiraatData.V[at].W; len(v) > 0 && json.Unmarshal(v, &raw) != nil {
+			t.Fatal(at)
+		}
+		for _, w := range raw {
+			var x word
+			var faces [][]any
+			if json.Unmarshal(w[0], &x.pos) != nil || json.Unmarshal(w[1], &x.n) != nil || json.Unmarshal(w[2], &x.text) != nil || json.Unmarshal(w[3], &faces) != nil {
+				t.Fatal(at)
+			}
+			for _, f := range faces {
+				if len(f) > 2 {
+					x.files = append(x.files, f[2].(string))
+				}
+			}
+			out = append(out, x)
+		}
+		return out
+	}
+
+	both := 0
+	for at := range qiraatData.V {
+		var s, a int
+		fmt.Sscanf(at, "%d:%d", &s, &a)
+		next := words(fmt.Sprintf("%d:%d", s, a+1))
+		for _, w := range words(at) {
+			for _, x := range next {
+				if x.text == w.text && x.pos == 1 && w.pos > 1 && len(strings.Fields(w.text)) > w.n {
+					both++
+					if len(w.files) > 0 {
+						t.Errorf("%s %s: the verse ends on it, and it plays %v", at, w.text, w.files)
+					}
+				}
+			}
+		}
+	}
+	if both < 13 {
+		t.Errorf("only %d readings written at both verses", both)
+	}
+
+	for _, c := range []struct{ at, text, want string }{
+		{"1:3", "الرَّحِيمِ مَالِكِ", ""},
+		{"1:4", "الرَّحِيمِ مَالِكِ", "288/001004.mp3 272/001003.mp3 277/001004.mp3"},
+		{"19:1", "كهيعص ذِكْرُ", ""},
+		{"19:2", "كهيعص ذِكْرُ", "283/019001.mp3 270/019001.mp3 261/019001.mp3 257/019001.mp3"}, // both verses are one in these mushafs
+		{"42:11", "الْبَصِيرُ لَهُ", ""},
+		{"42:12", "الْبَصِيرُ لَهُ", ""},
+		{"2:286", "الْمَصِيرُ لاَ", ""}, // nothing but the joining differs
+		{"81:24", "الْغَيْبِ بِضَنِينٍ وَمَا", ""},
+	} {
+		found := false
+		for _, w := range words(c.at) {
+			if w.text == c.text {
+				found = true
+				if got := strings.Join(w.files, " "); got != c.want {
+					t.Errorf("%s: %q, want %q", c.at, got, c.want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no %s", c.at, c.text)
+		}
+	}
+}
+
+// The mushafs of the Kufan count number their files as ours: a word plays its own verse in them, never the one beside it.
+func TestAudioOfItsVerse(t *testing.T) {
+	loadQiraat(t)
+	kufi := map[string]bool{"عاصم": true, "حمزة": true, "الكسائي": true, "خلف": true}
+	checked := 0
+	for at, v := range qiraatData.V {
+		var s, a int
+		fmt.Sscanf(at, "%d:%d", &s, &a)
+		var words [][]json.RawMessage
+		if len(v.W) > 0 && json.Unmarshal(v.W, &words) != nil {
+			t.Fatal(at)
+		}
+		for _, w := range words {
+			var faces [][]any
+			if json.Unmarshal(w[3], &faces) != nil {
+				t.Fatal(at)
+			}
+			for _, f := range faces {
+				if len(f) < 4 || !kufi[qiraatData.Rawis[int(f[3].(float64))][1]] {
+					continue
+				}
+				checked++
+				if file := f[2].(string); !strings.HasSuffix(file, fmt.Sprintf("%03d%03d.mp3", s, a)) {
+					t.Errorf("%s %s plays %s", at, w[2], file)
+				}
+			}
+		}
+	}
+	if checked < 6000 {
+		t.Errorf("only %d recordings checked", checked)
+	}
+}
+
+// The other counts divide some verses elsewhere: their files were listened to, and these stood a verse off.
+func TestAudioMended(t *testing.T) {
+	loadQiraat(t)
+	for at, want := range map[string][2]string{
+		"11:78":  {"286/011077.mp3", "286/011076.mp3"},
+		"11:123": {"257/011122.mp3", "257/011121.mp3"},
+		"67:18":  {"272/067018.mp3", "272/067019.mp3"},
+		"73:6":   {"257/073006.mp3", "257/073005.mp3"},
+	} {
+		words := string(qiraatData.V[at].W)
+		if !strings.Contains(words, want[0]) || strings.Contains(words, want[1]) {
+			t.Errorf("%s: want %s and not %s", at, want[0], want[1])
+		}
+	}
+}

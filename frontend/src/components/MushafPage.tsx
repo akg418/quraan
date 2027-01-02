@@ -188,6 +188,10 @@ function glyphs(g: string, t: string): React.ReactNode {
 // The coloured words of the 1405H print whose glyph has the line of a sajda in it → where the letters end below it
 const LINED: Record<string, string> = { '17:107:16': '1.145em', '17:107:17': '1.145em', '38:24:30': '1.09em', '38:24:31': '1.09em' }
 
+// A word drawn over the long tail of the one before it (the nun of ٱلرَّحْمَـٰنِ in the first verse): the space between the words
+// brought the dots of its ya down on the end of that tail → how much nearer it stands
+const NEARER: Record<string, string> = { '1:1:4': '-0.15em' }
+
 // How wide each page of a print is, and its lines set in the middle (scripts/build-page-fit.py)
 const fitOf = (m: MushafId): { w: number[]; short: Record<string, number[]> } => pageFit[m]
 
@@ -359,6 +363,7 @@ function MushafPage({ page: asked, surahs, width, height, air = 0, scope, zoom =
     // in this print the line over a verse of sajda is drawn in the word's own glyph
     const lined = hasG && mushaf === 'v1' && !w.c ? LINED[`${w.s}:${w.a}:${w.p}`] : undefined
     if (lined) style['--cut'] = lined
+    if (font && mushaf !== 'v1') style.marginInlineStart = NEARER[`${w.s}:${w.a}:${w.p}`]
     return <span key={key} data-w={w.t} data-v={`${w.s}:${w.a}`} data-p={w.p} style={style}
       className={`q-word ${out(w) ? 'opacity-25' : ''} ${isHl(w) ? 'q-hl' : ''} ${hc ? 'q-hc' : ''} ${found(w)} ${cls} ${rc} ${focusOf(w)} ${edge} ${hasQ ? 'q-qiraa' : ''} ${hasG ? (mushaf === 'v4' ? 'q-gharib-v4' : 'q-gharib') : ''} ${lined ? 'q-lined' : ''} ${mushaf === 'v4' && w.s === 40 && w.a === 77 && w.p === 5 ? 'q-nowidth' : ''}`}>
       {text}
