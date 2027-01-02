@@ -13,7 +13,7 @@
         el.classList.add('in'); io.unobserve(el)
         // after its staggered entrance, hand the element back to its normal (undelayed) transitions
         var d = parseFloat(getComputedStyle(el).getPropertyValue('--d')) || 0
-        setTimeout(function () { el.classList.add('settled') }, 1100 + d * 120 + 100)
+        setTimeout(function () { el.classList.add('settled') }, 500 + d * 30)
       })
     }, { rootMargin: '0px 0px -12% 0px' })
     items.forEach(function (el) { io.observe(el) })
@@ -55,6 +55,30 @@
       } catch (e) { /* storage blocked: the switch still works for this page */ }
     })
   }
+
+  // The colours of the mushaf: the picture of the one pressed comes over the one before it, once it is here.
+  var stage = document.querySelector('.stage'), wanted = ''
+  document.querySelectorAll('.look').forEach(function (btn) {
+    var name = btn.dataset.look, src = '/about/mushaf/' + name + '.webp'
+    btn.addEventListener('pointerenter', function () { new Image().src = src }) // on its way before the press
+    btn.addEventListener('click', function () {
+      if (wanted === name || (!wanted && btn.getAttribute('aria-pressed') === 'true')) return
+      wanted = name
+      document.querySelectorAll('.look').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)) })
+      var img = new Image(1300, 985)
+      img.alt = 'صفحة من سورة الرحمن كما تظهر في المصحف باللون: ' + btn.textContent.trim()
+      img.className = 'new'
+      img.onload = function () {
+        if (wanted !== name) return // another was pressed meanwhile
+        var old = stage.querySelectorAll('img')
+        stage.dataset.look = name
+        stage.appendChild(img)
+        setTimeout(function () { old.forEach(function (o) { o.remove() }) }, 500)
+      }
+      img.onerror = function () { if (wanted === name) wanted = '-' } // the picture before it stays, and a press tries again
+      img.src = src
+    })
+  })
 
   // Reciting sample: each right word shows; a wrong one stops there until it is said right.
   var recite = document.querySelector('.recite')

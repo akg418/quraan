@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 // The opening is a loading screen: it is in the page from the first moment (index.html, drawn there by vite.config.ts) and
 // goes when the mushaf under it is ready and the name is written to its end, at its own pace. Once per session; once there is a
-// mushaf to go to, a tap ends it and a line at the top says so, not before. Reduced motion does without it.
+// mushaf to go to, a tap ends it and a line says so, not before. Reduced motion does without it.
 const HOLD = 500 // ms the name stays once written
 const WAITED = 150 // and when it was written before the mushaf was ready
 const FADE = 350
@@ -28,7 +28,8 @@ function ready() {
 
 function hint(el: HTMLElement) {
   const line = document.createElement('span')
-  line.className = 'fade-in absolute right-4 top-[max(1rem,var(--sys-top,0px),env(safe-area-inset-top))] rounded-full border border-(--opening-ink)/16 bg-(--opening-ink)/6 px-3.5 py-1.5 text-xs text-(--opening-ink)'
+  // on a wide screen the corner is far from the name, where no one looks: there it stands under it, and larger
+  line.className = 'fade-in absolute right-4 top-[max(1rem,var(--sys-top,0px),env(safe-area-inset-top))] rounded-full border border-(--opening-ink)/16 bg-(--opening-ink)/6 px-3.5 py-1.5 text-xs text-(--opening-ink) md:inset-x-0 md:top-auto md:bottom-[max(2rem,9vh)] md:mx-auto md:w-fit md:px-6 md:py-2.5 md:text-base'
   line.textContent = 'اضغط في أي مكان للتخطي'
   el.append(line)
 }
