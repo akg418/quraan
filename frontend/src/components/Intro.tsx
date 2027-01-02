@@ -7,6 +7,7 @@ const HOLD = 500 // ms the name stays once written
 const WAITED = 150 // and when it was written before the mushaf was ready
 const FADE = 350
 const PATIENCE = 10_000 // ms: whatever is under it by then is shown
+const STUCK = 12_000 // and the name is not waited for longer than this, if its pen stands still for good
 const KEY = 'intro-seen'
 
 const inView = (el: Element) => {
@@ -35,7 +36,7 @@ function hint(el: HTMLElement) {
 }
 
 let begun = false
-type Opening = HTMLElement & { pen?: { left: () => number; stop: () => void } | null } // pen: the worker that writes the name, where there is one
+type Opening = HTMLElement & { pen?: { left: () => number; stop: () => void } | null } // pen: what writes the name (src/intro/start.js), where its pace can be known
 function finish(el: Opening) {
   try { sessionStorage.setItem(KEY, '1') } catch { /* storage blocked: it shows again next time */ }
   const end = performance.now() + PATIENCE
@@ -53,12 +54,17 @@ function finish(el: Opening) {
   const look = () => {
     if (leaving) return
     if (!ready() && performance.now() < end) { setTimeout(look, 60); return }
-    if (!el.getAnimations || !document.getAnimations) { leave(); return } // an old browser: how much is left can't be known
-    const strokes = el.getAnimations({ subtree: true })
-    const left = el.pen ? el.pen.left() : Math.max(0, ...strokes.map(a => Number(a.effect?.getComputedTiming().endTime ?? 0) - Number(a.currentTime ?? 0)))
+    if (!el.pen) { leave(); return } // an old browser: how much is left can't be known
     el.addEventListener('pointerdown', leave)
-    if (left) hint(el) // written already, it goes at once and the line would only flash
-    setTimeout(leave, left ? left + HOLD : WAITED)
+    if (!el.pen.left()) { setTimeout(leave, WAITED); return } // written already, it goes at once and the line would only flash
+    hint(el)
+    // what is left is asked of the pen until it is done, not counted once: the phone may hold it back on the way
+    const stuck = performance.now() + STUCK
+    const written = () => {
+      if (el.pen?.left() && performance.now() < stuck) setTimeout(written, 60)
+      else setTimeout(leave, HOLD)
+    }
+    written()
   }
   look()
 }
